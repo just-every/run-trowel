@@ -240,7 +240,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "f7a2e7fe5cadc71a76767ceb894f66e31e51fceeb00800025f9f93cfca5a273d",
+      "sha256": "e4ba8ecf2dbd2fb52c290b23a93b0daa644df0014a38fc938476405a793ea4bc",
       "executable": false
     },
     "package.json": {
@@ -304,7 +304,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "75cce6611f636ab4c7b78ca7769d051c07aa94a70aa9ba74565c1a97946b6e25",
+      "sha256": "900076734d085748bb1fdb5e7247e0cccffef7046cfd44ec797f088de14709ba",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {

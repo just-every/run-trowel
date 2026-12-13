@@ -4,33 +4,22 @@
 Allow roughly 500 MB–1 GB of downloads and 1–3 GB of disk space for a first run, including Node, rer, the app and its dependencies. The app and your computer can need more; later runs reuse downloads.
 <!-- END COLD RUN BUDGET -->
 
-Start a published seed with one line (Node 22 or later; git is required; rer brings pnpm):
+Start Trowel with Node 22 or later and Git. From outside the checkout, run:
 
 ```sh
-npm view @runeditrun/rer time dist-tags --json | node -e 'const p=JSON.parse(require("fs").readFileSync(0)),t=p.time,l=t[p["dist-tags"].latest];console.log(Object.keys(t).filter(v=>/^\d+\.\d+\.\d+$/.test(v)&&t[v]<=l&&Date.now()-Date.parse(t[v])>=6e5).sort((a,b)=>t[a]<t[b]?-1:1).pop())'
-npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev <owner/repo>
+npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 dev just-every/run-trowel
 ```
 
-`VERSION` is one rer version for the whole session: the newest npm has listed for at least
-10 minutes (for minutes after each publish, `@latest` can name a version npm cannot install yet).
-Print it once with the first line above and write that number into every command, as rer's own
-messages do.
-
-For example, use `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev just-every/run-inkwell`.
-It clones the seed into `./<repo>`, installs its dependencies, sets up a local
+It clones Trowel into `./run-trowel`, installs its dependencies, sets up a local
 owner and starts the app. The clone has every commit and release tag (file
 contents arrive as a checkout needs them), so `git checkout <tag>` adopts an
-older release. To set up without starting, use
-`npx -y --cache .rer-home/npm @runeditrun/rer@VERSION setup <owner/repo>`. To start the seed again later, run
-`cd <repo> && npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev`. Without Node 22 or later, use
-`curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev <owner/repo>`: it
-brings its own Node and installs `rer` in `~/.local/bin`, editing no shell
-profile (its last lines say how to put it on PATH; `"$HOME/.local/bin/rer" cli path`
-shows the line for your shell). A person who wants a bare `rer` can also run
-`npx -y @runeditrun/rer cli install`. The installer's Node stays private to `rer`:
-it puts no `node`, `npm` or `npx` on PATH. In the rest of this file `rer VERB`
-means `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION VERB` run from the checkout, or a bare `rer VERB`
-if you installed it. First-party commands fetch and verify
+older release. Use the rer pin in that release's `package.json`. To set up
+without starting, use `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 setup just-every/run-trowel`.
+To start this checkout again, run `cd run-trowel` and then `rer dev`.
+
+In this guide, `rer VERB` means `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 VERB`
+from the Trowel checkout. Trowel pins that exact package in `package.json` and
+declares its first-party commands in `OPERATIONS.json`. First-party commands fetch and verify
 the exact pnpm version declared in `package.json` when it is missing, using
 `$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed. That pnpm stays
 off PATH, so where a project's docs say `pnpm run X -- ARGS`, run
@@ -38,35 +27,17 @@ off PATH, so where a project's docs say `pnpm run X -- ARGS`, run
 `rer run` alone lists the scripts.
 
 Downloaded JavaScript tools also run with rer's runtime. Open the
-folder containing the file and run `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION run --script ./tool.mjs`
+folder containing the file and run `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 run --script ./tool.mjs`
 followed by its arguments. For the Oncall PagerDuty exporter, from Downloads:
 
 ```sh
-npx -y --cache .rer-home/npm @runeditrun/rer@VERSION run --script ./oncall-export.mjs pagerduty
+npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 run --script ./oncall-export.mjs pagerduty
 ```
 
 This uses the Node running `rer`. It
 needs no checkout or pnpm. The path is relative to the current
 folder, or to `--cwd DIR` when supplied before `--script`; all remaining
 arguments go directly to the file.
-
-First-party seeds pin the command implementation in either vendored mode or
-package mode. Vendored mode carries Base's exported CLI; package mode pins an
-exact `@runeditrun/rer` devDependency. In both modes the checkout's
-`OPERATIONS.json` argv and `package.json` aliases select the version that
-`rer VERB` runs.
-
-To bring existing data into a seed, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Import a supported source export using the authorized session. Choose the preview if the company wants to review the plan before applying it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
 
 ## Launch with one command
 
@@ -175,7 +146,7 @@ ports in one browser each keep their own sign-in.
 A first `rer setup` without `--port` saves the first free port from 8787 and prints
 it in one line; it never saves a port another process listens on, on any
 address. To move a checkout whose saved port is held by another checkout (or
-by nothing), run `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev --port N` in it: only the saved port
+by nothing), run `rer dev --port N` in it: only the saved port
 changes, its owner and data are kept, no reset is needed, and the app starts
 there. A refusal for a busy port names the process or checkout that holds it
 and gives that exact command with a free port. A first start whose port another
@@ -220,9 +191,7 @@ archive's rows replace them. Any other row refuses the import, naming its table.
 
 Queue waits report immediately with a reason and numeric one-based position,
 then refresh about every 15 seconds while waiting. The running command reports
-its live queue position. Package mode has no queue status verb; vendored mode
-can inspect the live queue from the runnable project root with
-`node scripts/base-cli/modules/job-queue/cli.mjs status`.
+its live queue position.
 
 Supply the company's owner mailbox in the private setup answers or use `--owner-email`. Setup builds the app, applies local
 migrations, prepares the first owner, requests an ordinary sign-in message and
@@ -287,9 +256,8 @@ start anyway. Reusing a checkout's running server is never refused for memory.
 
 ## Back up and restore this installation
 
-Use `/app/import` above for owner move-in. The low-level `rer export` and
-`rer import` commands below back up and restore this installation. They do not
-use the shared door's reviewed plan, reconciliation or Undo, and their `.rer` archive cannot be uploaded to that screen.
+Use `rer export` and `rer import` to back up and restore this installation from
+a `.rer` archive. For campaign move-in coverage, see the [Trowel product contract](CONTRACT.md#page-003--move-in-a-campaign-with-known-coverage).
 
 Reset is destructive local cleanup; preserve a backup of any data you need to
 keep before resetting. Archive export saves under
@@ -299,22 +267,32 @@ accepted. An absolute path outside the checkout is also accepted. Export
 refuses other paths in the checkout, `..` segments, unsafe symlinks and any
 path served by the app. Archive restore requires an empty destination.
 
-To back up and restore this installation locally, run these in order from the same checkout:
+Stop dev and preview before taking the backup:
 
 ```sh
 rer dev --stop
+rer preview --stop
 rer export --output exports/x.rer
-rer reset --yes
-rer import --input exports/x.rer
+```
+
+Confirm the export succeeded and keep the archive private. Restore into an
+empty installation. To reuse this checkout, review the reset inventory and
+confirm reset only after securing the backup. Then run:
+
+```sh
+rer import --input /private/path/latest.rer
 rer setup --owner-email you@example.com
 rer dev
 ```
 
-Stop the running app so no operation can write during the backup. Export saves
-its domain data before reset removes the local installation. Reset makes the
-destination empty, as import requires. Import restores the saved domain data;
-setup then establishes the owner and private local configuration excluded from
-the archive. Start development to use the restored installation.
+Protect archives in encrypted independent storage, including the latest archive needed as an erasure journal.
+When restoring an earlier snapshot, use `rer import --input /private/path/earlier.rer --journal /private/path/latest.rer`.
+Both inputs must come from the same installation. If an erasure checkpoint refuses the earlier snapshot,
+restore the latest clean archive before reopening writes.
+
+Keep writes stopped during backup and restore. Setup establishes the owner and
+private local configuration excluded from the archive. Start development to
+check the restored installation before resuming work.
 
 After restore or upgrade to installation-local mail authority, the owner requests
 a fresh sign-in email on the hosted app and confirms the link once. This
@@ -364,7 +342,25 @@ complete remote import, as in the maintained references.
 
 ## Deployment and command inspection
 
-Real deployment uses the owner-account procedure and its private credentials.
+Use Trowel's pinned rer from the checkout root to plan deployment. With the
+toolchain and locked dependencies installed, run:
+
+```sh
+rer deploy --dry-run --json
+```
+
+In `@runeditrun/rer` 0.2.247, this builds Trowel and invokes Base's `local-plan`
+against `deploy.json`. The JSON result includes `"dryRun": true`,
+`"deployed": false` and `"providerChecked": false`. The offline plan uses local inputs,
+makes zero provider requests and may list outstanding inputs under
+`neededForRealDeploy`. The default environment is `production`. Use
+`--environment NAME` to plan for another environment.
+
+Hosted readiness still requires an owner-authorized deployment and evidence of
+upload acceptance, hosted health and any required production mail delivery.
+Follow the public [set-up guide](https://github.com/runeditrun/agent-harness/blob/main/skills/set-up/SKILL.md)
+for the hosted workflow.
+
 After building, use `rer smoke --local recorder --company-name NAME` to check
 the emitted Worker, its declared core job and one matching mail receipt on a
 disposable local D1. Use `--local none` to check explicit mail-off and zero
@@ -381,16 +377,6 @@ is a Worker whose owner has not yet signed in with a verified email: that is
 expected until the owner's first verified sign-in (or the first after the owner
 address changes), not a fault, and nothing is sent. A Worker with no mail proof or a sender the proof cannot verify fails the
 mail check, named by Worker and version, and nothing is sent.
-
-`rer deploy --dry-run` validates and builds locally, then reads the target
-secret bindings using `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. It uses
-the same required-secret resolver as deploy: every missing binding and its input
-name is reported with the same nonzero exit and error, including in `--json` mode.
-Secrets held by the target are inherited; optional absent secrets stay unbound.
-Missing credentials or a refused secret-list read fail the dry run. It performs
-no provider writes, uploads, secret changes or resource creation. The default environment is `production`; select another with
-`--environment NAME`. The dry run does not establish upload acceptance,
-hosted health or mail delivery.
 
 `rer describe` reads the current checkout's actual verbs,
 flags, aliases, pins, effects and local state without installing or running

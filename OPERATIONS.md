@@ -1,14 +1,12 @@
 # Trowel operations
 
-Start a fresh copy with one line: `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev just-every/run-trowel`
-(set up only: `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION setup just-every/run-trowel`; without
-Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-trowel`).
-It clones, installs, sets up a local owner and starts the app; to start it again
-later, run `cd run-trowel && npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev`. Run all other
-first-party operations from the composed, runnable edition checkout the same way
-(`rer VERB` below is `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION VERB`; a person may install a bare
-`rer` with `npx -y @runeditrun/rer cli install`). `VERSION` is one rer version for the whole session: the newest npm has listed for at least 10 minutes, which the first command in `RUN-LOCALLY.md` prints (`@latest` can name a version npm cannot install yet for minutes after each publish). The detailed flags and
-effects are in `RUN-LOCALLY.md` and `SEED-COMMAND-CONTRACT.md`.
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 dev just-every/run-trowel`.
+It clones Trowel, installs dependencies, sets up a local owner and starts the app.
+For later runs, enter `run-trowel` and run `rer dev`. Run first-party operations
+from the checkout root. `rer VERB` below means
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 VERB`, matching Trowel's pin
+in `package.json`. See [local commands](RUN-LOCALLY.md) and the
+[command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
 
 To install for a real owner instead, run the verbs yourself inside the checkout:
 
@@ -28,28 +26,22 @@ access or at `/signin`. The same one-click entry opens `/app` with their assigne
 role. Each local browser profile first opens `RER_OPEN` for the checkout key
 cookie. Mail is silently suppressed; there is no email-reading step.
 
-```sh
-rer build
-rer reset --yes
-rer deploy
-rer describe
-```
+## Deployment checks
 
-Before a deploy, run the tests of the files you touched and `rer build`; add
-`rer deploy --dry-run` to validate the real target. `rer verify` is the whole
-suite and runs in CI, so do not run it locally before a deploy.
-
-To back up and restore this installation, use:
+Before a deploy, run the tests for files you touched and `rer build`.
+`rer verify` runs the whole suite in CI. With locked dependencies installed,
+use the pinned CLI to generate Trowel's offline plan:
 
 ```sh
-rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
+rer deploy --dry-run --json
 ```
 
-These commands save and restore a supported installation archive. They do not
-use the reviewed import door or provide its plan, reconciliation and Undo.
-Archive restore requires an empty destination. Use
-the signed-in import door when bringing records in.
+Version 0.2.247 builds locally and uses Base's `local-plan` for Trowel's
+`deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
+`"providerChecked": false`. The plan makes zero provider requests. Hosted
+readiness still requires an owner-authorized deployment and evidence of upload
+acceptance, hosted health and any required production mail delivery. Follow the
+public [set-up guide](https://github.com/runeditrun/agent-harness/blob/main/skills/set-up/SKILL.md).
 
 Use `rer describe` to inspect the checkout's actual
 capabilities. `rer check --profile first-party` validates the
@@ -63,10 +55,41 @@ Dev and preview use the same owner and canonical `.wrangler/state`. Local dev
 sign-in uses the checkout’s private key; keep `RER_OPEN` private. Private
 settings are kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
+To back up and restore a local installation, stop dev and preview before
+exporting. Check that the export succeeded, keep the archive private and run
+the import in an empty destination. See the [local recovery steps](RUN-LOCALLY.md#back-up-and-restore-this-installation).
+
+```sh
+rer export --output exports/installation.rer
+# In the empty destination, restore the latest archive.
+rer import --input /private/path/installation.rer --yes
+```
+
+When restoring an earlier archive, supply the latest trusted archive from the same installation
+with `--journal /private/path/latest.rer`. Erasure and expiry advance the portability epoch.
+If the journal refuses the earlier snapshot, restore the newest clean archive. Never bypass the
+refusal by dropping the journal. Archive files can hold contact information and mode 0600 does
+not provide encryption. Protect backups and the latest journal in encrypted independent storage.
+Scheduling, off-host storage and disaster recovery remain duties of the installation operator.
+
+The first signed version starts with an empty installation. Keep applied migration bytes.
+Some unpublished trial checkouts carried earlier SQL under the same migration names. The pinned
+migration ledger refuses a mismatched history and `/health` returns 503 on an incompatible schema.
+Keep the trial database and its source separately if it contains work that matters. Use a fresh
+destination to evaluate this release.
+
 Keep a private source reference and configuration backup. Stop writes before taking a database snapshot. Preserve all applied migration names and bytes. Restore to an empty target, validate owner access and revocations, then compare page digests, live routes and aggregate results. Keep sending and traffic off until the comparison succeeds.
 
 ## Public routes and measurement
 
-Only published revisions are served at `/p/{slug}`. A request to `/go/{revision}` counts a link activation and redirects to the revision’s HTTPS destination. `/lead/{revision}` accepts same-origin form submissions. Processing consent and optional marketing consent are separate. Local capture sends no email. A configured delivery destination must be authorised for this release before an agent can deliver.
+Only published revisions are served at `/p/{slug}`. A request to `/go/{revision}` counts a link activation and redirects to the revision’s HTTPS destination. `/lead/{revision}` accepts same-origin form submissions. Processing consent and optional marketing consent are separate. Reusing the same submitted form
+records one request. Replaced and retired forms cannot accept new submissions. Owners open
+**Requests** in release history to view and erase contact details. The form sends no email.
+Contact details expire after 30 days or sooner under the captured destination policy. Expired
+contacts are hidden immediately and redacted on the next scheduled sweep or inbox read. The
+hosted schedule must be verified on a real installation. Erasure retains a receipt key and
+anonymous aggregates, so the same form cannot restore a deleted contact. Historical delivery
+routing is preserved by rollback, including revocation. Connecting and exercising a live
+destination remains outside the currently exposed workflow.
 
 To accept a downstream goal, bind a release ID as `TROWEL_GOAL_RELEASE` and its dedicated high-entropy secret as `TROWEL_GOAL_SECRET` outside Git. Send JSON to `POST /api/trowel/goal` with releaseId, eventId, timestamp and signature. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.
