@@ -2252,7 +2252,7 @@
       "executable": false
     },
     "src/trowel/view.ts": {
-      "sha256": "0bb63db61a20aaae5ec5740297f409dbfa1fdccfa58410d2cb041a792e8c96b1",
+      "sha256": "ef4e9c42a9f954bd9b268e10468fcee2717708a7f4e063fa577e4f3e28ec1063",
       "executable": false
     },
     "src/trowel/workspace.ts": {
@@ -2272,7 +2272,7 @@
       "executable": false
     },
     "tests/agent.test.mjs": {
-      "sha256": "1df023d9834f7234d24a7cde955f982443c7270e5d117c3cb78ae03352fd3117",
+      "sha256": "7d5a55a11f7bddac2fb14f117d450a314219ac3f3f932373731962791c785c51",
       "executable": false
     },
     "tests/change.test.mjs": {

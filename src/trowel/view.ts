@@ -56,7 +56,7 @@ function editor(w:Workspace, origin:string, fresh:boolean) {
 
 function detail(w:Workspace, owner:boolean) {
   const p=w.page!, o=p.observation, current=w.current, live=current?.release, t=w.totals
-  const selected=live?.revision===p.id && current.action!=='unpublish'
+  const selected=current!==null && live?.revision===p.id && current.action!=='unpublish'
   const operation = crypto.randomUUID()
   return `<div class="grid">
     <section><p class="eyebrow">Search evidence</p><h2>${e(o.query)}</h2>

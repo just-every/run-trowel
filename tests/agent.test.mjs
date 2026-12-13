@@ -186,6 +186,23 @@ test('signed Business access carries an observation through a guarded, replay-sa
   const {revision:draft}=done(await tool('change.propose',args))
   const revisionId=draft.id
   assert.equal(done(await tool('page.preview',{revisionId})).revision.observation.id,observationId)
+  // A paired native editor can draft, but neither a broad token nor a live
+  // tool grant elevates that editor to owner. Revoking the native role applies immediately.
+  const editorEmail='editor@example.test'
+  sql.prepare(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+    VALUES('editor',?,'Site editor','admin','active',?)`).run(editorEmail,Date.now())
+  sql.prepare(`INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role)
+    VALUES(?,'editor',1,'active','editor-subject','admin')`).run(editorEmail)
+  const editor={email:editorEmail,sub:'editor-subject',act:{sub:'editor-agent',name:'Editor agent'}}
+  const edit={...args,previous:revisionId, idempotency_key:'editor-draft'}
+  const draftDenied=await tool('change.propose',edit,{...editor,scope:'trowel:workspace:read'})
+  assert.equal(draftDenied.status,403)
+  assert.notEqual(done(await tool('change.propose',edit,editor)).revision.id,revisionId)
+  assert.equal(code(await tool('release.publish',{
+    revisionId,expected:null,operation:'editor-publish',idempotency_key:'editor-publish'
+  },editor)),'forbidden')
+  sql.prepare("UPDATE oa_operators SET role='member' WHERE id='editor'").run()
+  assert.equal(code(await tool('change.propose',edit,editor)),'forbidden')
   const prepared=done(await tool('release.prepare',{revisionId,idempotency_key:'prepare'}))
   assert.equal(prepared.url,origin+'/p/trial')
   const publish={revisionId,expected:prepared.expected,operation:'first',idempotency_key:'publish'}
