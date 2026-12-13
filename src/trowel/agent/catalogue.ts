@@ -22,6 +22,14 @@ interface Essential {
 export const essentials: Record<keyof typeof schemas, Essential> = {
   'search.snapshot_import': { description: 'Import a dated search observation with source and coverage.', role: 'editor', readOnly: false, facts: [standard, sensitive('search evidence')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
   'search.observations': { description: 'Read retained search observations and their coverage.', role: 'reader', readOnly: true, facts: [sensitive('search evidence report')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
+  'change.save_draft': {
+    description: 'Save private editorial copy before evidence exists. Supply draft.title, draft.body and optional draft.notes as plain text. Use previous null to start or the latest draft ID to revise. This cannot publish or record an observation.',
+    role: 'editor', readOnly: false, facts: [standard, sensitive('private draft')], clauses: ['PAGE-002'],
+  },
+  'page.read_draft': {
+    description: 'Read one private editorial draft by draftId, including its version links and signed-in path. The copy is unverified.',
+    role: 'reader', readOnly: true, facts: [sensitive('private draft')], clauses: ['PAGE-002'],
+  },
   'change.observe_site': {
     description: 'Record a private draft source. Declare the company’s public HTTPS site and quote one page within it. Give the read time and a proposed visitor question ending in ?. No search data, ownership proof or publication.',
     role: 'editor', readOnly: false, facts: [standard, sensitive('revision evidence')], clauses: ['PAGE-001', 'SEARCH-001', 'SEARCH-008'],

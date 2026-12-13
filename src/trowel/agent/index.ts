@@ -57,7 +57,7 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
     people, tools: agentTools(commands, people.person), capabilities, prompts,
-    instructions: 'Start with a dated quotation from the company site via trowel.change.observe_site. Use its id for trowel.change.propose and inspect trowel.page.preview. Keep the draft private unless separately authorised to publish. See /agents for policy and approvals.',
+    instructions: 'Before evidence exists, save private copy with trowel.change.save_draft and read its id with trowel.page.read_draft. For an evidenced change, record a dated quotation from the company site via trowel.change.observe_site. Use its id for trowel.change.propose and inspect trowel.page.preview. Keep the draft private unless separately authorised to publish. See /agents for policy and approvals.',
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),
     ...(access.currentScopes ? { currentScopes: access.currentScopes } : {}),

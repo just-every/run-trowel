@@ -25,6 +25,40 @@
       ]
     },
     {
+      "id": "change.save_draft",
+      "tool": "trowel.change.save_draft",
+      "args": {
+        "draft": {
+          "title": "Trial options",
+          "body": "Could we explain how to ask for a trial?"
+        },
+        "previous": null
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "page.read_draft",
+      "tool": "trowel.page.read_draft",
+      "args": {
+        "draftId": {
+          "$from": "change.save_draft",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "change.observe_site",
       "tool": "trowel.change.observe_site",
       "args": {
@@ -561,6 +595,68 @@
       }
     },
     {
+      "name": "trowel.change.save_draft",
+      "scope": "trowel:change:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 12000,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+              },
+              "notes": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+              }
+            },
+            "required": [
+              "title",
+              "body"
+            ],
+            "additionalProperties": false
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "draft",
+          "previous"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "trowel.page.preview",
       "scope": "trowel:page:read",
       "readOnly": true,
@@ -582,6 +678,34 @@
         },
         "required": [
           "revisionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.page.read_draft",
+      "scope": "trowel:page:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "draftId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          }
+        },
+        "required": [
+          "draftId"
         ],
         "additionalProperties": false
       },

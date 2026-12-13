@@ -1,4 +1,6 @@
 import { inbox, eraseFromInbox } from './leads/inbox.ts'
+import { draftPage } from './editorial.ts'
+import { editorialView } from './editorial-view.ts'
 import { leadView } from './lead-view.ts'
 import { type Context, type Observation, Invalid, field } from './model.ts'
 import { htmlHeaders } from './public.ts'
@@ -46,10 +48,13 @@ async function draft(ctx:Context, data:Record<string,string>) {
 export async function app(ctx:Context, request:Request, brand:string, role:'owner'|'editor' = 'owner') {
   const {pathname, searchParams}=new URL(request.url)
   const owner = role === 'owner'
-  if (!owner && !(['/app','/app/draft'].includes(pathname) || pathname.startsWith('/app/preview/'))) {
+  if (!owner && !(['/app','/app/draft','/app/drafts'].includes(pathname) || pathname.startsWith('/app/preview/'))) {
     throw new Invalid('Owner access required', 403)
   }
   if (request.method==='GET') {
+    if (pathname==='/app/drafts') {
+      return new Response(editorialView(await draftPage(ctx,searchParams),brand),{headers:privateHeaders})
+    }
     if (pathname==='/app/leads') {
       const releaseId = searchParams.get('release') ?? ''
       const rawPage = searchParams.get('page') ?? '1'

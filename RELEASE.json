@@ -1,7 +1,7 @@
 {
-  "version": "0.1.1",
-  "previousVersion": "0.1.0",
-  "publicReleaseNotes": "Draft a private answer from one dated quotation on your company’s site. An editor can record the page, propose the answer and open its preview without importing a search report. The question is a hypothesis and traffic remains unmeasured.",
+  "version": "0.1.2",
+  "previousVersion": "0.1.1",
+  "publicReleaseNotes": "Save a private page draft before you have a source or search report. Your paired agent can revise the copy and reopen any version by ID. Open Editorial drafts to read it in your workspace. Publication still requires a separate revision with evidence.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -32,8 +32,9 @@
     "0027_change.sql",
     "0028_business_settings.sql",
     "0029_business_people.sql",
-    "0030_business_retired.sql"
+    "0030_business_retired.sql",
+    "0031_editorial_drafts.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply the normal update over 0.1.0. No new migrations or grants are required for existing editors with change write and page read. Keep search imports separate and preserve the existing publication policy."
+  "agentUpdateInstructions": "Apply the normal update over 0.1.1 including additive migration 0031. Existing change write and page read grants cover editorial drafts. Keep the draft table and all applied migration history during recovery. Earlier versions cannot display this copy."
 }

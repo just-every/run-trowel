@@ -186,6 +186,12 @@
       "name": "0030_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0031_editorial_drafts.sql",
+      "sha256": "d3f33aa2b98fef8474ab5a9c6aab96c4f90652c5bc01714a7f9917edcbe5a9fd",
+      "sql": "-- Private copy has no route, release artifact or observation. One successor\n-- per saved version prevents two editors from replacing the same draft.\nCREATE TABLE tw_editorial_drafts (\n  id TEXT PRIMARY KEY NOT NULL,\n  previous TEXT UNIQUE REFERENCES tw_editorial_drafts(id),\n  title TEXT NOT NULL,\n  body TEXT NOT NULL,\n  notes TEXT,\n  actor TEXT NOT NULL,\n  created_at TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

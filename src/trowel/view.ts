@@ -99,7 +99,7 @@ export function view(w:Workspace, origin:string, brand:string, mode:string, owne
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>${e(brand)} · Search and landing pages</title><style>${style}</style></head>
     <body><nav><a class="logo" href="/app"><img width="32" height="32" src="/brand/mark.svg" alt="">${e(brand)}</a>
-    <span>Search and landing pages</span><a class="end" href="/agents">Agent access</a><a class="button" href="/app?new">New page</a></nav>
+    <span>Search and landing pages</span><a class="end" href="/app/drafts">Editorial drafts</a><a href="/agents">Agent access</a><a class="button" href="/app?new">New page</a></nav>
     <main><header><div><p class="eyebrow">${edit?'Page editor':'Search and landing pages'}</p>
     <h1>${edit?(mode==='edit'?'Revise the answer':'Give the search a better answer.'):e(w.page?.copy.heading)}</h1></div>
     ${w.revisions.length?`<form class="actions" action="/app"><label>Revision<select name="revision">${w.revisions.map(r=>`<option value="${e(r.id)}" ${r.id===w.page?.id?'selected':''}>${e(r.slug)} · ${e(r.id.slice(0,8))}</option>`).join('')}</select></label><button class="secondary">Open</button></form>`:''}</header>

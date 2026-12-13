@@ -148,9 +148,10 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
         },
       } : !readOnly ? {
         summary(input) {
-          const id = input.revisionId ?? input.releaseId ?? input.observationId
+          const id = input.revisionId ?? input.releaseId ?? input.observationId ?? input.previous
           return {
             ...(typeof id === 'string' ? { target: { id } } : {}),
+            ...(name === 'change.save_draft' ? { items: [id ? 'Revise private editorial copy' : 'Save new private editorial copy'] } : {}),
             ...(typeof input.slug === 'string' ? { items: ['Page ' + input.slug] } : {}),
           }
         },

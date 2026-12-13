@@ -32,10 +32,11 @@ export async function workspace(ctx: Context, selected?: string) {
 export type Workspace = Awaited<ReturnType<typeof workspace>>
 
 // Change detection for agents without permission to read a private report.
-// Agent writes append observations, revisions, releases or checks, and can move routes.
+// Agent writes append editorial drafts, observations, revisions, releases or checks, and can move routes.
 // Public outcome receipts accrue independently of those writes.
 export async function workspaceVersion(ctx: Context) {
   const state = await ctx.db.prepare(`SELECT
+    (SELECT id FROM tw_editorial_drafts ORDER BY rowid DESC LIMIT 1) AS drafted,
     (SELECT max(rowid) FROM tw_observations) AS observed,
     (SELECT id FROM tw_revisions ORDER BY rowid DESC LIMIT 1) AS revised,
     (SELECT id FROM tw_releases ORDER BY rowid DESC LIMIT 1) AS published,

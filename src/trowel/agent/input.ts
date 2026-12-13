@@ -33,6 +33,11 @@ const copy = closed({
 export const schemas = {
   'search.snapshot_import': observation,
   'search.observations': closed({}),
+  'change.save_draft': closed({
+    draft: closed({ title:text(300), body:text(12000), notes:text(2000) }, ['notes']),
+    previous: nullableToken,
+  }),
+  'page.read_draft': closed({ draftId:token }),
   'change.observe_site': closed({ companySite: text(1000), question: text(250), fact }),
   'change.propose': closed({
     observationId: token, slug: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },

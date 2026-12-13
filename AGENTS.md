@@ -32,7 +32,12 @@ Use the [archive and restore procedure](OPERATIONS.md) with the latest journal a
 
 ## Work on Trowel
 
-For the first private page, read the company’s public site. Save one exact quotation and its actual read time
+Before you have evidence, save editorial copy privately with `trowel.change.save_draft` under
+`trowel:change:write`. Supply `draft` with a title, body and optional notes. Set `previous` to null
+for a first save. Read the returned ID with `trowel.page.read_draft` under `trowel:page:read`.
+Return the signed-in path. Keep unverified copy out of observations and releases.
+
+For a sourced revision, read the company’s public site. Save one exact quotation and its actual read time
 with `trowel.change.observe_site`. Use the returned ID for `trowel.change.propose` and open `trowel.page.preview`.
 Request `trowel:change:write` for the first two calls and `trowel:page:read` for the last. Return the private
 preview link and the source. Leave publication alone. Follow the [MCP guide](src/trowel/agent/README.md)

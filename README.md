@@ -13,6 +13,12 @@ pnpm exec rer dev
 
 Open the private `RER_OPEN` address on that computer. Development suppresses email. Keep this address, configuration and exports private. Stop with `pnpm exec rer dev --stop`. For a deployment use the [operations guide](OPERATIONS.md).
 
+## Save copy before you have a source
+
+Ask your paired agent to save the proposed title, text and any open questions as an editorial draft. Sign in and open **Editorial drafts** in the workspace. Select a saved version to see its copy, notes, author and time. The agent can use the latest ID to save an edit and send back a private link. Earlier versions remain available.
+
+Drafts have no public address, traffic counts or publication action. Once you have evidence, review the copy against it and create a separate sourced revision.
+
 ## Draft from a company page
 
 An editor can use the [agent workflow](src/trowel/agent/README.md) to record a dated quotation, propose an answer and share a private preview before any search reports exist. Trowel keeps the proposed question out of search reports. The page read establishes neither demand nor ownership.

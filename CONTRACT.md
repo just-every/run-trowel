@@ -52,13 +52,14 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 
 *Tier:* Core
 
-**Requirement.** Create a conversion page from the brief by drawing a bespoke design, editing a reusable page, or bringing a page the business owns. Provide mobile and desktop previews with editable sections, image and font usage, accessible text, metadata, links and a lead form or external CTA. Save a named immutable revision with an artifact, visible content evidence and diff from its predecessor.
+**Requirement.** Before a source is available, an editor can save private, unverified editorial copy and notes. Each version has an ID, author and time. It supplies no observation, measurement or publishable artifact. Create a conversion page from the brief by drawing a bespoke design, editing a reusable page, or bringing a page the business owns. Provide mobile and desktop previews with editable sections, image and font usage, accessible text, metadata, links and a lead form or external CTA. Save a named immutable revision with an artifact, visible content evidence and diff from its predecessor.
 
 **Acceptance.**
 
 1. Draw two different campaigns from their briefs and show two attributable designs. Within each, edit a section on desktop, inspect the mobile rendering and see the changed revision without changing the earlier artifact.
 2. Inspect a captured unsupported price claim in the proposed copy. The correction pass removes it or associates it with substantiated evidence. If a design provider fails, display the paid job and available artifacts accurately and keep the campaign editable from its real saved revisions.
 3. A keyboard user can read the preview, reach the form, recover from a validation error and activate the CTA.
+4. With no observation, provider connection or import, save editorial copy through the paired agent. Reopen it by ID and find it as the signed-in owner. A replay preserves the ID, a stale edit conflicts and a draft ID cannot be released. Check the original version after a new save.
 
 #### PAGE-003 — Move in a campaign with known coverage
 
@@ -253,6 +254,8 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 | MCP tool | Job | Core clauses served | Possible risk classes |
 |---|---|---|---|
 | `campaign.create`, `campaign.fact_upsert` | Create a brief, attach a named source and record a claim version | PAGE-001, SEARCH-008 | standard, external, sensitive |
+| `change.save_draft` | Save private editorial copy under the same change write scope as a proposal, without importing evidence | PAGE-002 | standard, sensitive |
+| `page.read_draft` | Reopen one editorial version with the page read scope used for preview | PAGE-002 | sensitive |
 | `page.design`, `page.revise`, `page.preview` | Design or edit page sections and show the exact revision, source facts and assets | PAGE-002, SEARCH-008 | standard, external, money, sensitive |
 | `page.import_plan`, `page.import_apply`, `page.export` | Compare incumbent source coverage, stage mapped records and package an artifact | PAGE-003 | standard, sensitive, destructive |
 | `release.prepare`, `release.publish`, `release.verify` | Resolve release destination, apply or verify an exact artifact and return public evidence | PAGE-004, SEARCH-009 | standard, external, live, commitment, access, gated |
@@ -269,6 +272,8 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 | `change.observe_site` | Record one dated quotation within the declared company site for a private proposal. Treat the question as a hypothesis with no measured demand. This grants no ownership or publication rights. | PAGE-001, SEARCH-001, SEARCH-008 | standard, sensitive |
 | `change.propose`, `change.stage`, `change.handoff`, `change.record_receipt` | Prepare a patch, apply it through an authorised publishing route or route a reserved act, then verify evidence and link reversal | SEARCH-008, SEARCH-009, PAGE-004, PAGE-005 | standard, external, gated, live, commitment, access |
 | `search.notify`, `search.compare` | Submit a sitemap or available change notification, inspect and compare the release and outcome window | SEARCH-010 | standard, external, access, live |
+
+**Import scopes.** The top-level `importScopes` array in `seed.json` lists only `trowel:search:write`. The paired tool `search.snapshot_import` uses this scope for both manual and historical search reports. Local search reads, comparisons, site quotations, editorial drafts and live rollback do not ingest historical records. Bulk ingestion and archive restoration are separate from the mounted tools.
 
 **Resources.** Scope private records to the actor and verified site. Provide `campaign/{id}/brief`, `page/{id}/revision/{revision}`, `release/{id}/receipt`, `site/{id}/audit/{run}`, `site/{id}/observations` and `change/{id}/patch`. Return revision and source identifiers. Individual lead bodies require the corresponding scoped product role and explicit selection outside the default agent reporting surface.
 
