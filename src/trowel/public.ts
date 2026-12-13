@@ -4,7 +4,7 @@ import { record } from './outcomes/index.ts'
 import { accept } from './leads/index.ts'
 
 export const htmlHeaders = {
-  'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+  'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff',
   'Content-Type': 'text/html; charset=utf-8',
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'"
 }
@@ -35,7 +35,7 @@ export async function publicPage(ctx: Context, request: Request): Promise<Respon
     const target = new URL(page.brief.href)
     if (target.protocol !== 'https:' || target.username || target.password) throw new Invalid('Invalid destination')
     if (measure) await record(ctx, release, 'click', crypto.randomUUID())
-    return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
+    return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } })
   }
   if (kind === 'lead' && page.brief.href === 'lead') {
     if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
