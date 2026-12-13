@@ -1,9 +1,19 @@
 {
   "witness": {
-    "tool": "trowel.workspace.read",
+    "tool": "trowel.workspace.version",
     "args": {}
   },
   "journey": [
+    {
+      "id": "workspace.version",
+      "tool": "trowel.workspace.version",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
     {
       "id": "workspace.read",
       "tool": "trowel.workspace.read",
@@ -846,6 +856,26 @@
       "readOnly": true,
       "classes": [
         "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.workspace.version",
+      "scope": "trowel:workspace:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
       ],
       "clauses": [
         "PAGE-AGENT-001"

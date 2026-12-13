@@ -60,7 +60,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "1819e1e256095e6efd2f84158949a7578e54fb550018aa072677090204578eeb",
+      "sha256": "ffbd37db0996b2a4a826022a5d480dc0388426058df6e157b160b639f3d4be1b",
       "executable": false
     },
     "AGENTS.md": {
@@ -1980,7 +1980,7 @@
       "executable": false
     },
     "src/trowel/agent/catalogue.ts": {
-      "sha256": "e8509b53bb827ea46e7bc76444f458247846dc6628d89d0eb578862407ba64ef",
+      "sha256": "acfb0580601720c6b7c70bff9296a536252442c51875ddceecc89bf902e3d390",
       "executable": false
     },
     "src/trowel/agent/index.ts": {
@@ -1988,7 +1988,7 @@
       "executable": false
     },
     "src/trowel/agent/input.ts": {
-      "sha256": "37d94748ad6d41a0f8736efc779d23fc046969e192fadbaa3d762dadf4049f06",
+      "sha256": "e66c2cb65064fc4a186d60c608e353f6f7650fbe406540af5bd61b5b55cac4d3",
       "executable": false
     },
     "src/trowel/agent/native.ts": {
@@ -2028,7 +2028,7 @@
       "executable": false
     },
     "src/trowel/commands.ts": {
-      "sha256": "c3b0f1df7b14a15e0de783111919f2a4fbbb322a7e773b1190ae844a6b98571d",
+      "sha256": "400cbbb6bcb6a26fe5953f030475b13251a0d62d66f8cbb84ea175a615d9452b",
       "executable": false
     },
     "src/trowel/experiments/index.ts": {
@@ -2216,7 +2216,7 @@
       "executable": false
     },
     "src/trowel/workspace.ts": {
-      "sha256": "dc9f405584d94a8164cd1c7e0817c540c00e3e25ea0411fb58355e1240d6cd48",
+      "sha256": "9f25790bb95c1c33812833759485a461b91fa81c82859b3f7c773f4c5ecd5103",
       "executable": false
     },
     "tests/agent-journey.mjs": {
@@ -2232,7 +2232,7 @@
       "executable": false
     },
     "tests/agent.test.mjs": {
-      "sha256": "9a7b71f3f4eb6e5c4d58b74079729dacea84b393db2db4a73a74162b106f53be",
+      "sha256": "95496387015f6674df39aaef71f54c4ae239471e89a50f6e078e6427fb586a9e",
       "executable": false
     },
     "tests/change.test.mjs": {

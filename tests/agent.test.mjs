@@ -143,11 +143,12 @@ test('signed Business access carries an observation through a guarded, replay-sa
   assert.equal((await tool('workspace.read', {}, { scope: '' })).status, 403)
   assert.equal(code(await tool('unknown.write')), 'tool_not_found')
 
-  const witness = { tool: 'trowel.workspace.read', args: {} }
+  const witness = { tool: 'trowel.workspace.version', args: {} }
   const from=($from,pointer='/id')=>({$from,pointer})
   const revision={revisionId:from('change.propose','/revision/id')}
   const release={releaseId:from('release.publish')}
   const journey = [
+    ['workspace.version', {}, ['standard']],
     ['workspace.read', {}, ['sensitive']],
     ['search.snapshot_import', observation, ['standard', 'sensitive']],
     ['search.observations', {}, ['sensitive']],
@@ -170,11 +171,14 @@ test('signed Business access carries an observation through a guarded, replay-sa
   assert.deepEqual(listed.map(item => item.name), surface.tools.map(item => item.name))
   assert.equal((await call('prompts/list')).prompts.length, 3)
 
+  const version=async()=>done(await tool('workspace.version')).version
+  const initial=await version()
   const snapshot = { ...observation, idempotency_key: 'import' }
   assert.equal(code(await tool('search.snapshot_import', { ...snapshot, impressions: -1 })), 'invalid_arguments')
   assert.equal(code(await tool('search.snapshot_import', { ...snapshot, url: 'file:///private' })), 'invalid_arguments')
   assert.equal(code(await tool('search.snapshot_import', { ...snapshot, end: '2025-01-01' })), 'invalid_arguments')
   const observationId = done(await tool('search.snapshot_import',snapshot)).id
+  assert.notEqual(await version(),initial)
   assert.equal(done(await tool('search.observations')).items[0].id, observationId)
   const args={...proposal,observationId,idempotency_key:'draft'}
   const unsafeFact={...proposal.brief,fact:{...proposal.brief.fact,source:'javascript:alert(1)'}}
@@ -201,8 +205,12 @@ test('signed Business access carries an observation through a guarded, replay-sa
   const retire={expected:releaseId,operation:'retire',idempotency_key:'retire'}
   const policy=autonomousPolicy()
   policy.rules.push({id:'stop-destructive',class:'destructive',do:'blocked'})
+  policy.rules.push({id:'private-reports',class:'sensitive',do:'blocked'})
   await adopt(policy)
+  assert.equal(code(await tool('workspace.read')),'policy_blocked')
+  const before=await version()
   assert.equal(code(await tool('release.unpublish',retire)),'policy_blocked')
+  assert.equal(await version(),before)
   assert.equal((await fetch(prepared.url)).status,200)
   await adopt(autonomousPolicy())
   done(await tool('release.unpublish',retire))

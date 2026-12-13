@@ -45,6 +45,7 @@ export const schemas = {
   'release.unpublish': closed({ expected: token, operation: token }),
   'campaign.results': closed({ releaseId: token }),
   'search.compare': closed({ releaseId: token, previousReleaseId: token, days:{type:'integer',minimum:1,maximum:365} }, ['previousReleaseId','days']),
+  'workspace.version': closed({}),
   'workspace.read': closed({}),
 }
 

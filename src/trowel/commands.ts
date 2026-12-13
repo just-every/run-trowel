@@ -8,10 +8,11 @@ import { commands as leads } from './leads/index.ts'
 import { commands as move } from './move/index.ts'
 import { prepare, propose } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
-import { workspace } from './workspace.ts'
+import { workspace, workspaceVersion } from './workspace.ts'
 
 export const commands: Record<string,Command> = {
   ...sites, ...search, ...changes, ...outcomes, ...experiments, ...leads, ...move,
+  'workspace.version': workspaceVersion,
   'workspace.read': (ctx,args) => workspace(ctx,args.revisionId ? field(args,'revisionId') : undefined),
   'change.propose': propose,
   'page.revise': propose,

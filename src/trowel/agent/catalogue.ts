@@ -31,6 +31,7 @@ export const essentials: Record<keyof typeof schemas, Essential> = {
   'release.unpublish': { description: 'Unpublish the current release with a live-state precondition.', role: 'owner', readOnly: false, facts: [live, external, destructive], clauses: ['PAGE-005'], exactRelease: true },
   'campaign.results': { description: 'Read aggregate outcomes for a release.', role: 'reader', readOnly: true, facts: [sensitive('aggregate outcome report')], clauses: ['PAGE-007', 'SEARCH-010'] },
   'search.compare': { description: 'Compare release-scoped search evidence and outcome windows.', role: 'reader', readOnly: true, facts: [sensitive('comparison report')], clauses: ['SEARCH-010'] },
+  'workspace.version': { description: 'Check for workspace changes using an opaque version without reading private reports.', role: 'reader', readOnly: true, facts: [standard], clauses: [] },
   'workspace.read': { description: 'Read the sponsoring person’s permitted workspace summary.', role: 'reader', readOnly: true, facts: [sensitive('workspace summary')], clauses: [] },
 }
 
