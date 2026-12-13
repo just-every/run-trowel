@@ -56,7 +56,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "029545ee23ba0139ed163be3c2fa69c48865b8fb22c850f021e90f2b79e9fa2b",
+      "sha256": "6089357d3352f8a616495af1191db14468089aaad3d11d9822789af520d043e0",
       "executable": false
     },
     "agent-surface.json": {
@@ -80,7 +80,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "eda1b69e38a00850cca79e416f642c1c87b6d5e1914450d242cae8b3d7501074",
+      "sha256": "5a4daa29ae35ea8c064d64a3d87c715205a9ec90faa99a4f4896530a3d5ccdac",
       "executable": false
     },
     "deploy-site.json": {
@@ -108,7 +108,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "7d9ab6a2bea9eb09cb9a282f62f0948df590d6c61ab94df3de0984a06b025dad",
+      "sha256": "14f539748d2d9c584832693823f428c58966129d4de119d156191ecd37925f15",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -248,7 +248,7 @@
       "executable": false
     },
     "packaging.json": {
-      "sha256": "12065db46e5d6fe65fe29891e8fb17287222c97d571cb955688a44472408a420",
+      "sha256": "a00b4736d37aff73af9a4b2717afa65ac96dcab42d63e0b48e387f7a7d4594b8",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -296,7 +296,7 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "6219c59806773819de1fafdbfe4ee4180d9febb50e3d91d8f01870021e189df0",
+      "sha256": "715dfa7e44a68a8c91aceb1ee0ff6f941a233d9e9d9d718549f9e441b52b3752",
       "executable": false
     },
     "rer-setup.json": {
@@ -368,7 +368,7 @@
       "executable": false
     },
     "scripts/delivery/base/packaging.json": {
-      "sha256": "12065db46e5d6fe65fe29891e8fb17287222c97d571cb955688a44472408a420",
+      "sha256": "a00b4736d37aff73af9a4b2717afa65ac96dcab42d63e0b48e387f7a7d4594b8",
       "executable": false
     },
     "scripts/delivery/base/paths.mjs": {

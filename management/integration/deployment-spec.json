@@ -212,10 +212,12 @@
     "MAIL_API_KEY",
     "INSTALLATION_KEY_PREVIOUS"
   ],
-  "schedules": [],
+  "schedules": [
+    "17 * * * *"
+  ],
   "queueConsumers": [],
   "healthPath": "/health",
-  "recovery": "Pause writes. Retain source and private settings, export with rer export, then use rer import on fresh resources. Check the owner, revision digests and goal counts before directing traffic to the restored installation. Keep access revocations in force.",
+  "recovery": "Pause writes. Keep source and private settings, and protect archives in encrypted independent storage. Restore the newest archive on fresh resources. For an older archive use rer import with the latest trusted same-source archive as --journal. Check owner access, revocations, route and artifact digests, erased contacts and aggregate counts before resuming.",
   "providerEffects": [
     "outbound-mail"
   ],

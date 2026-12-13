@@ -13,7 +13,7 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 | Later | 0 | 0 | 4 | 4 |
 | Full target | 0 | 19 | 4 | 23 |
 
-Judged from the code and tests at commit `a9fa47c3cb504c635e11643d226c536f3b277b18` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
+Judged from the code and tests at commit `50a433bd56026233bad2bd8bb22197076b477e4a` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
 ## Core
 
