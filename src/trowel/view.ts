@@ -35,17 +35,20 @@ function editor(w:Workspace, origin:string, fresh:boolean) {
       <article><p class="eyebrow">02 &nbsp; Page revision</p>
         ${input('slug','Page address under /p/',p?.slug)}
         <small>${e(origin)}/p/…</small>
-        ${input('title','Browser title',c?.title)}${input('heading','Visitor question',c?.heading)}
-        ${area('answer','Answer',c?.answer)}${input('description','Search description',c?.description)}
+        <label>Visitor question<select name="framing"><option value="direct">Search query as a question</option>
+          <option value="looking" ${c?.heading.startsWith('Looking for ')?'selected':''}>Looking for …?</option>
+          <option value="about" ${c?.heading.startsWith('What should I know about ')?'selected':''}>What should I know about …?</option></select></label>
+        ${area('assertion','Answer · exact offer from your source',b?.fact.assertion)}
+        ${input('factSource','First-party source URL',b?.fact.source,'url')}
+        <small>The question becomes the title. The answer doubles as the search description.</small>
         <label>Discovery<select name="indexed"><option value="yes">Allow indexing</option><option value="no" ${c?.indexed===false?'selected':''}>Campaign only · noindex</option></select></label>
         ${area('rationale','Why change this page?',p?.rationale)}
       </article>
       <aside><p class="eyebrow">03 &nbsp; Customer action</p>
         ${input('audience','Audience',b?.audience)}${input('channel','Channel',b?.channel)}
-        ${input('offer','Offer',b?.offer)}${area('assertion','Source quotation',b?.fact.assertion)}
-        ${input('factSource','First-party source URL',b?.fact.source,'url')}
-        ${input('goal','Goal',b?.goal)}${input('cta','Button label',b?.cta)}
-        ${input('href','HTTPS destination or “lead” for a form',b?.href)}
+        ${input('goal','Goal',b?.goal)}
+        ${input('href','HTTPS destination or “lead” for a form',b?.href ?? 'lead')}
+        <small>Forms ask for an email and consent. The button says “Send request” for forms or “Learn more” for links.</small>
         <button>Save and preview</button><small>Saving keeps the public page unchanged.</small>
       </aside>
     </div></form>`

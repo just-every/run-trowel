@@ -20,11 +20,10 @@ try {
     const slug='wholesale-'+width
     const fields={query:'coffee tasting for cafés',url:'https://coffee.example.org/wholesale',source:'Google Search Console',
       start:'2026-10-01',end:'2026-10-31',impressions:'2412',clicks:'51',coverage:'Top queries, mobile',
-      slug,title:'Wholesale espresso',heading:'Can I try a wholesale sample?',answer:'We roast two seasonal espresso blends each week.',
-      description:'Sample the seasonal blends.',rationale:'Answer the sampling question before describing the range.',
-      audience:'Independent cafés',channel:'Organic search',offer:'Two seasonal espresso blends',
+      slug,rationale:'Answer the sampling question before describing the range.',
+      audience:'Independent cafés',channel:'Organic search',
       assertion:'We roast two seasonal espresso blends each week.',factSource:'https://coffee.example.org/roastery',
-      goal:'Wholesale sample requests',cta:'Request a sample',href:'lead'}
+      goal:'Wholesale sample requests',href:'lead'}
     for(const [name,value] of Object.entries(fields))await page.locator('[name="'+name+'"]').fill(value)
     await page.locator('form[action="/app/draft"] button').click()
     await page.waitForSelector('iframe')

@@ -13,6 +13,7 @@ function openRevision(id:string) {
 
 async function draft(ctx:Context, data:Record<string,string>) {
   let observationId = data.observationId
+  let query: string
   if (!observationId) {
     const observation = await commands['search.snapshot_import'](ctx,{
       query:field(data,'query'), url:field(data,'url',2048), source:field(data,'source'),
@@ -21,13 +22,22 @@ async function draft(ctx:Context, data:Record<string,string>) {
       clicks:data.clicks ? Number(data.clicks) : null
     }) as Observation
     observationId=observation.id
+    query=observation.query
+  } else {
+    const [record]=await commands['search.observations'](ctx,{id:observationId}) as Observation[]
+    if (!record) throw new Invalid('Choose a recorded search')
+    query=record.query
   }
-  const {slug,previous,rationale,audience,channel,offer,goal,cta,href,title,heading,answer,description}=data
+  const {slug,previous,rationale,audience,channel,goal,href,assertion}=data
+  const prefix=data.framing==='looking'?'Looking for ':data.framing==='about'?'What should I know about ':''
+  const heading=prefix + query.replace(/\?+$/, '').trimEnd()+'?'
+  const cta=href==='lead'?'Send request':'Learn more'
   const original=previous ? (await revision(ctx,previous)).body.brief.fact : null
   const fact = original && original.source===data.factSource && original.assertion===data.assertion ? original :
     { source:data.factSource, assertion:data.assertion, capturedAt:ctx.now }
   const result=await propose(ctx,{observationId,slug,previous:previous||null,rationale,
-    brief:{audience,channel,offer,goal,cta,href,fact},copy:{title,heading,answer,description,indexed:data.indexed==='yes'}})
+    brief:{audience,channel,offer:assertion,goal,cta,href,fact},
+    copy:{title:heading,heading,answer:assertion,description:assertion,indexed:data.indexed==='yes'}})
   return openRevision(result.revision.id)
 }
 

@@ -1,0 +1,177 @@
+import { Invalid, field } from '../model.ts'
+import type { Brief, Copy, Input, Observation, Revision } from '../model.ts'
+
+export { renderPage } from './render.ts'
+
+function record(value: unknown, name: string): Input {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Invalid('Check ' + name)
+  }
+  return value as Input
+}
+
+function plain(input: Input, key: string, limit?: number): string {
+  const value = field(input, key, limit)
+  if (/<\s*[!/?a-z]/i.test(value)) throw new Invalid('Use plain text for ' + key)
+  return value
+}
+
+function https(value: string, name: string): string {
+  if (!/^https:\/\/[^/?#]/i.test(value) || /[\s\\<>"\u007f]/.test(value)) {
+    throw new Invalid('Use an HTTPS URL for ' + name)
+  }
+  const url = URL.parse(value)
+  if (!url || url.username || url.password) throw new Invalid('Check ' + name)
+  return value
+}
+
+function captureTime(input: Input): string {
+  const value = field(input, 'capturedAt', 40)
+  const iso = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:[0-5]\d)$/
+  if (!iso.test(value) || !Number.isFinite(Date.parse(value))) {
+    throw new Invalid('Use an ISO capture time with a timezone')
+  }
+  const day = value.slice(0, 10)
+  if (new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) {
+    throw new Invalid('Check the capture date')
+  }
+  return value
+}
+
+const externalActions = ['learn more', 'view offer', 'visit site', 'get details', 'continue']
+const leadActions = ['send request', 'request information', 'contact us', 'get in touch']
+
+function readBrief(input: Input): Brief {
+  const evidence = record(input.fact, 'fact')
+  const fact = Object.freeze({
+    assertion: plain(evidence, 'assertion', 2000),
+    source: https(field(evidence, 'source', 2048), 'fact source'),
+    capturedAt: captureTime(evidence),
+  })
+  const offer = plain(input, 'offer', 2000)
+  if (offer !== fact.assertion) throw new Invalid('Use the complete source assertion for the offer')
+
+  const href = field(input, 'href', 2048)
+  const cta = plain(input, 'cta', 100)
+  const quoted = cta === fact.assertion.replace(/[.!]$/, '')
+  const action = cta.toLowerCase()
+  if (href === 'lead') {
+    if (!leadActions.includes(action) && !(quoted && /^request\b/i.test(cta))) {
+      throw new Invalid('Choose a supported request label such as “Get in touch”')
+    }
+  } else {
+    https(href, 'CTA destination')
+    const quotedAction = quoted && /^(?:start|try|book|schedule|request|sign up|register|download|join)\b/i.test(cta)
+    if (!externalActions.includes(action) && !quotedAction) {
+      throw new Invalid('The CTA needs a matching source assertion or a label such as “Learn more”')
+    }
+  }
+  return Object.freeze({
+    audience: plain(input, 'audience'),
+    channel: plain(input, 'channel'),
+    offer,
+    fact,
+    goal: plain(input, 'goal'),
+    cta,
+    href,
+  })
+}
+
+function normalized(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+function readCopy(input: Input, observation: Observation, assertion: string): Copy {
+  const title = plain(input, 'title', 250)
+  const heading = plain(input, 'heading', 300)
+  const answer = plain(input, 'answer', 2000)
+  const description = plain(input, 'description', 2000)
+  const indexed = input.indexed
+  if (typeof indexed !== 'boolean') throw new Invalid('Choose an indexing intent')
+
+  const query = normalized(observation.query).replace(/\?+$/, '').trimEnd()
+  const questions = [query + '?', 'looking for ' + query + '?', 'what should i know about ' + query + '?']
+  if (!query || !questions.includes(normalized(heading))) {
+    throw new Invalid('Use the observation query as a question, or ask “Looking for [query]?”')
+  }
+  if (answer !== assertion) throw new Invalid('Use the complete source assertion for the answer')
+  for (const value of [title, description]) {
+    if (value !== assertion && normalized(value) !== query && !questions.includes(normalized(value))) {
+      throw new Invalid('Use the observation question or complete source assertion in the page metadata')
+    }
+  }
+  return Object.freeze({ title, heading, answer, description, indexed })
+}
+
+export function makeRevision(
+  input: Input, observation: Observation, previous: Revision | null, actor: string, now: string,
+): Revision {
+  const draft = record(input, 'revision')
+  const slug = field(draft, 'slug', 80)
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw new Invalid('Use lowercase letters, numbers and hyphens for the page slug')
+  }
+  const brief = readBrief(record(draft.brief, 'brief'))
+  const copy = readCopy(record(draft.copy, 'copy'), observation, brief.fact.assertion)
+  return Object.freeze({
+    id: crypto.randomUUID(),
+    slug,
+    previous: previous?.id ?? null,
+    observation: Object.freeze({ ...observation }),
+    brief,
+    copy,
+    rationale: plain(draft, 'rationale', 2000),
+    createdAt: now,
+    actor,
+  })
+}
+
+function editable(revision: Revision) {
+  const { slug, observation, brief, copy, rationale } = revision
+  return {
+    slug,
+    'observation.id': observation.id,
+    'observation.url': observation.url,
+    'brief.audience': brief.audience,
+    'brief.channel': brief.channel,
+    'brief.offer': brief.offer,
+    'brief.fact.assertion': brief.fact.assertion,
+    'brief.fact.source': brief.fact.source,
+    'brief.fact.capturedAt': brief.fact.capturedAt,
+    'brief.goal': brief.goal,
+    'brief.cta': brief.cta,
+    'brief.href': brief.href,
+    'copy.title': copy.title,
+    'copy.heading': copy.heading,
+    'copy.answer': copy.answer,
+    'copy.description': copy.description,
+    'copy.indexed': copy.indexed,
+    rationale,
+  }
+}
+
+export function diff(previous: Revision | null, next: Revision) {
+  const before = previous && editable(previous)
+  const after = editable(next)
+  const fields = Object.keys(after) as (keyof typeof after)[]
+  const changes = fields.flatMap(field => {
+    const oldValue = before?.[field] ?? null
+    return oldValue === after[field] ? [] : [{ field, before: oldValue, after: after[field] }]
+  })
+  return {
+    previous: previous?.id ?? null,
+    next: next.id,
+    observation: { ...next.observation },
+    evidence: {
+      before: previous ? { ...previous.brief.fact } : null,
+      after: { ...next.brief.fact },
+    },
+    changes,
+    check: {
+      path: '/p/' + next.slug,
+      title: next.copy.title,
+      heading: next.copy.heading,
+      indexed: next.copy.indexed,
+    },
+  }
+}

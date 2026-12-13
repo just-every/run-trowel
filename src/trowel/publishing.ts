@@ -38,7 +38,7 @@ export async function publish(ctx: Context, input: Input, action: Action) {
   const steps = [insert, move]
   if (page.brief.href === 'lead' && action !== 'unpublish') {
     steps.push(ctx.db.prepare(`INSERT INTO lead_forms(release_id,notice)
-      SELECT id,? FROM tw_releases WHERE id=?`).bind('We use your email to respond to your request. Marketing is optional.', result.id))
+      SELECT id,? FROM tw_releases WHERE id=?`).bind('Your email goes to the company running this page.', result.id))
   }
   await ctx.db.batch(steps)
   const row = await ctx.db.prepare('SELECT * FROM tw_releases WHERE operation=?').bind(operation).first<Stored>()
