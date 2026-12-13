@@ -1,0 +1,106 @@
+{
+  "id": "trowel",
+  "name": "Trowel",
+  "version": "0.1.0",
+  "maturity": "initial",
+  "category": "marketing",
+  "spine": {
+    "id": "revision",
+    "record": "A page revision linked to its search evidence, publication and results"
+  },
+  "description": "Search and landing pages with sourced copy, verified revisions and first-party outcomes.",
+  "capabilities": [
+    {
+      "id": "pages",
+      "clauses": [
+        "PAGE-001",
+        "PAGE-002",
+        "PAGE-004",
+        "PAGE-005",
+        "PAGE-007"
+      ]
+    },
+    {
+      "id": "search",
+      "clauses": [
+        "SEARCH-008",
+        "SEARCH-009",
+        "SEARCH-010"
+      ]
+    }
+  ],
+  "nonGoals": [
+    "Search rank guarantees",
+    "Advertising purchases"
+  ],
+  "externals": [
+    {
+      "id": "cloudflare",
+      "required": true,
+      "why": "Worker hosting",
+      "data": [
+        "HTTP requests"
+      ],
+      "adapters": []
+    }
+  ],
+  "env": [],
+  "deploy": {
+    "healthPath": "/health",
+    "publicPaths": [
+      "/",
+      "/health",
+      "/signin",
+      "/p/*",
+      "/go/*",
+      "/lead/*"
+    ],
+    "notes": "Native owner sessions guard /app; unknown paths return real 404s; development and demo mail is suppressed."
+  },
+  "extensionPoints": {
+    "contributions": [],
+    "policies": [],
+    "events": [],
+    "slots": [],
+    "adapters": []
+  },
+  "limits": {
+    "status": "unmeasured"
+  },
+  "accessibility": {
+    "level": "WCAG 2.2 AA",
+    "status": "target; unaudited"
+  },
+  "operatingCost": {
+    "status": "unmeasured"
+  },
+  "composition": {
+    "base": "base",
+    "family": "marketing",
+    "edition": "trowel",
+    "modules": [
+      "delivery-producer",
+      "job-queue",
+      "release",
+      "deploy-kit",
+      "site",
+      "container",
+      "demo-host",
+      "demo",
+      "first-run",
+      "integrations",
+      "mail",
+      "ai",
+      "portability",
+      "d1-transport",
+      "import-kit",
+      "erasure",
+      "dependencies",
+      "operator-auth",
+      "owner-claim",
+      "agent-door",
+      "specialist-events",
+      "agent-access-revocation"
+    ]
+  }
+}
