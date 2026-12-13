@@ -1,0 +1,78 @@
+// One installation owns one business. Keep external identities separate from our keys.
+export interface Observation {
+  id: string
+  query: string
+  url: string
+  source: string
+  capturedAt: string
+  start: string
+  end: string
+  impressions: number | null
+  clicks: number | null
+  coverage: string
+}
+export interface Fact {
+  assertion: string
+  source: string
+  capturedAt: string
+}
+export interface Brief {
+  audience: string
+  channel: string
+  offer: string
+  fact: Fact
+  goal: string
+  cta: string
+  href: string
+}
+export interface Copy {
+  title: string
+  heading: string
+  answer: string
+  description: string
+  indexed: boolean
+}
+export interface Revision {
+  id: string
+  slug: string
+  previous: string | null
+  observation: Observation
+  brief: Brief
+  copy: Copy
+  rationale: string
+  createdAt: string
+  actor: string
+}
+export interface Release {
+  id: string
+  revision: string
+  url: string
+  digest: string
+  actor: string
+  publishedAt: string
+  verifiedAt: string | null
+}
+export interface Context {
+  db: D1Database
+  origin: string
+  actor: string
+  now: string
+}
+export type Input = Record<string, unknown>
+export type Command = (ctx: Context, input: Input) => Promise<unknown>
+
+export class Invalid extends Error {
+  status: number
+  constructor(message: string, status = 400) {
+    super(message)
+    this.status = status
+  }
+}
+
+export function field(input: Input, key: string, limit = 500): string {
+  const value = input[key]
+  if (typeof value !== 'string' || !value.trim() || value.length > limit || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) {
+    throw new Invalid('Check ' + key)
+  }
+  return value.trim()
+}
