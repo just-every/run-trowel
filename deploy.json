@@ -13,12 +13,17 @@
   "originVar": "AUTH_ORIGIN",
   "publicOriginSetting": "PUBLIC_ORIGIN",
   "vars": {
-    "AUTH_LOCAL": "false"
+    "AUTH_LOCAL": "false",
+    "MAIL_PROVIDER": "none",
+    "MAIL_RELAY_URL": "",
+    "MAIL_FROM": "",
+    "MAIL_ACCOUNT_ID": ""
   },
   "publicSettings": [
     "MAIL_PROVIDER",
     "MAIL_FROM",
-    "MAIL_RELAY_URL"
+    "MAIL_RELAY_URL",
+    "MAIL_ACCOUNT_ID"
   ],
   "secrets": [
     {
@@ -64,6 +69,11 @@
       "environment": "MAIL_API_KEY",
       "optional": true,
       "verifyStandIn": "verification-only-mail-key"
+    },
+    {
+      "binding": "MAIL_ACCOUNT_ID",
+      "environment": "MAIL_ACCOUNT_ID",
+      "optional": true
     }
   ]
 }

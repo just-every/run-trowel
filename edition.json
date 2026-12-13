@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "just-every/run-trowel",
+  "toolchain": {
+    "id": "runeditrun/edition-authoring",
+    "version": "1.1.0"
+  },
+  "parent": null,
+  "components": [
+    {
+      "id": "just-every/run-trowel",
+      "role": "edition",
+      "source": {
+        "kind": "local",
+        "paths": [
+          "src",
+          "public",
+          "migrations",
+          "scripts",
+          "tests",
+          "package.json",
+          "pnpm-lock.yaml",
+          "rer-setup.json",
+          "deploy.json",
+          "wrangler.jsonc",
+          "CONTRACT.md",
+          "rer-project.json",
+          "management",
+          "verification.json",
+          ".github/workflows"
+        ]
+      }
+    }
+  ]
+}

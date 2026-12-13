@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "projectId": "just-every/run-trowel",
+  "name": "Trowel",
+  "sourceRepository": "https://github.com/just-every/run-trowel",
+  "license": "MIT",
+  "deployment": {
+    "target": "cloudflare-workers",
+    "artifactFile": "rer-worker-artifact.json"
+  },
+  "operations": {
+    "setup": "pnpm install --frozen-lockfile && pnpm exec rer install",
+    "build": "pnpm run build",
+    "verify": "pnpm exec rer check --profile first-party && pnpm check:deployment-spec && pnpm run verify",
+    "artifact": "node scripts/delivery/base/cli.mjs artifact --config packaging.json",
+    "recovery": "Pause writes. Retain source and private settings, export with rer export, then use rer import on fresh resources. Check the owner, revision digests and goal counts before directing traffic to the restored installation. Keep access revocations in force."
+  },
+  "setup": {
+    "path": "rer-setup.json",
+    "sha256": "1afd220e74321f6fac784567899f03e652d9256580ff283c1a7bb1a62eba4d25"
+  }
+}

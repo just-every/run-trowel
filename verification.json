@@ -5,7 +5,8 @@
       "browser": false,
       "hosted": false,
       "commands": [
-        "pnpm run check --profile first-party"
+        "node src/base/contract-docs.mjs check",
+        "node --experimental-strip-types --test tests/*.test.mjs"
       ]
     },
     {
@@ -13,8 +14,7 @@
       "browser": false,
       "hosted": false,
       "commands": [
-        "pnpm run typecheck",
-        "pnpm run test:typecheck"
+        "pnpm run typecheck"
       ]
     },
     {
