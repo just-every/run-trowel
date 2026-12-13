@@ -1,0 +1,43 @@
+import { Invalid, type Context, type Release } from '../model.ts'
+
+type Kind = 'visit' | 'click' | 'lead' | 'goal'
+type Counts = { visits: number; clicks: number; leads: number; goals: number }
+
+export function checkEventId(eventId: unknown): asserts eventId is string {
+  if (typeof eventId !== 'string' || !eventId || eventId.length > 128 || /[^a-zA-Z0-9._:-]/.test(eventId)) {
+    throw new Invalid('Use an opaque eventId')
+  }
+}
+
+// Use a stable opaque receipt ID generated independently of visitor data.
+export async function record(ctx: Context, release: Release, kind: Kind, eventId: string): Promise<void> {
+  checkEventId(eventId)
+  const receipt = new TextEncoder().encode(JSON.stringify([release.id, kind, eventId]))
+  const digest = await crypto.subtle.digest('SHA-256', receipt)
+  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+  const result = await ctx.db.prepare(
+    'INSERT INTO tw_outcome_receipts (release_id, kind, receipt_hash) VALUES (?, ?, ?) ' +
+    'ON CONFLICT (release_id, kind, receipt_hash) DO NOTHING',
+  ).bind(release.id, kind, hash).run()
+  if (!result.success) throw new Error('Could not record outcome')
+}
+
+export async function summary(ctx: Context, release: Release): Promise<Counts> {
+  const counts = await ctx.db.prepare(`
+    SELECT COUNT(CASE WHEN kind = 'visit' THEN 1 END) AS visits,
+           COUNT(CASE WHEN kind = 'click' THEN 1 END) AS clicks,
+           COUNT(CASE WHEN kind = 'lead' THEN 1 END) AS leads,
+           COUNT(CASE WHEN kind = 'goal' THEN 1 END) AS goals
+    FROM tw_outcome_receipts WHERE release_id = ?
+  `).bind(release.id).first<Counts>()
+  if (!counts) throw new Error('Could not read outcomes')
+  return counts
+}
+
+export async function loadRelease(ctx: Context, id: string): Promise<Release> {
+  const row = await ctx.db.prepare('SELECT body FROM tw_releases WHERE id = ?').bind(id).first<{ body: string }>()
+  if (!row) throw new Invalid('Release not found', 404)
+  const release = JSON.parse(row.body) as Release
+  if (release.id !== id) throw new Error('Release ID does not match its stored body')
+  return release
+}

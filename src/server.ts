@@ -1,3 +1,4 @@
+import { trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
@@ -34,6 +35,8 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     if (state) return state
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity, undefined, request => operatorAuth(runtimeBindings(env)).getSession(request))
     if (lobby) return lobby
+    const product = await trowel(request, runtimeBindings(env))
+    if (product) return product
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },
 } satisfies ExportedHandler<Bindings>)

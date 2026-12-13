@@ -1,0 +1,41 @@
+import { type Bindings, operatorAuth } from '../auth.server'
+import { createBusinessSettings } from '../modules/business-settings/index.ts'
+import branding from '../branding.json'
+import { commands } from './commands.ts'
+import { agentResponse } from './agent/index.ts'
+import { publicPage } from './public.ts'
+import { app } from './app.ts'
+import { recordSignedGoal } from './outcomes/index.ts'
+import { Invalid } from './model.ts'
+
+export async function trowel(request:Request,env:Bindings) {
+  const {pathname}=new URL(request.url)
+  const business=createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
+    business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
+    team:operatorAuth(env).businessTeam})
+  const base={db:env.DB,origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
+  try {
+    if (pathname==='/api/trowel/goal' && request.method==='POST') {
+      if (!env.TROWEL_GOAL_SECRET || !env.TROWEL_GOAL_RELEASE) throw new Invalid('No goal is connected',404)
+      if (Number(request.headers.get('Content-Length'))>4096) throw new Invalid('Receipt too large',413)
+      const input = await request.json<Record<string,unknown>>()
+      await recordSignedGoal({...base,actor:'downstream'},input,{releaseId:env.TROWEL_GOAL_RELEASE,secret:env.TROWEL_GOAL_SECRET})
+      return new Response(null,{status:204})
+    }
+    if (pathname==='/api/rer/business-settings') return business.handle(request)
+    if (pathname==='/app'||pathname.startsWith('/app/')) {
+      const session=await operatorAuth(env).getSession(request)
+      if (!session) return new Response(null,{status:303,headers:{Location:'/signin','Cache-Control':'no-store'}})
+      if (session.operator.status!=='active'||session.operator.role!=='owner') throw new Invalid('Owner access required',403)
+      const {displayName}=await business.publicBrand()
+      return await app({...base,actor:session.operator.id},request,displayName ?? branding.name)
+    }
+    if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request)
+    return await agentResponse(request,env,commands)
+  } catch(error) {
+    const known=error instanceof Invalid
+    return new Response(known?error.message:'The request could not be completed.',{
+      status:known?error.status:500,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
+    })
+  }
+}

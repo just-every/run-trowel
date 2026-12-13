@@ -1,0 +1,66 @@
+import { type Context, type Observation, Invalid, field } from './model.ts'
+import { htmlHeaders } from './public.ts'
+import { propose, revision } from './revisions.ts'
+import { publish, verify } from './publishing.ts'
+import { commands } from './commands.ts'
+import { workspace } from './workspace.ts'
+import { view } from './view.ts'
+
+const privateHeaders = { ...htmlHeaders, 'X-Robots-Tag': 'noindex,nofollow' }
+function openRevision(id:string) {
+  return new Response(null, { status:303, headers:{ ...privateHeaders, Location:'/app?revision='+encodeURIComponent(id) } })
+}
+
+async function draft(ctx:Context, data:Record<string,string>) {
+  let observationId = data.observationId
+  if (!observationId) {
+    const observation = await commands['search.snapshot_import'](ctx,{
+      query:field(data,'query'), url:field(data,'url',2048), source:field(data,'source'),
+      start:data.start, end:data.end, capturedAt:ctx.now, coverage:field(data,'coverage'),
+      impressions:data.impressions ? Number(data.impressions) : null,
+      clicks:data.clicks ? Number(data.clicks) : null
+    }) as Observation
+    observationId=observation.id
+  }
+  const {slug,previous,rationale,audience,channel,offer,goal,cta,href,title,heading,answer,description}=data
+  const original=previous ? (await revision(ctx,previous)).body.brief.fact : null
+  const fact = original && original.source===data.factSource && original.assertion===data.assertion ? original :
+    { source:data.factSource, assertion:data.assertion, capturedAt:ctx.now }
+  const result=await propose(ctx,{observationId,slug,previous:previous||null,rationale,
+    brief:{audience,channel,offer,goal,cta,href,fact},copy:{title,heading,answer,description,indexed:data.indexed==='yes'}})
+  return openRevision(result.revision.id)
+}
+
+export async function app(ctx:Context, request:Request, brand:string) {
+  const {pathname, searchParams}=new URL(request.url)
+  if (request.method==='GET') {
+    if (pathname.startsWith('/app/preview/')) {
+      const page=await revision(ctx,pathname.slice('/app/preview/'.length))
+      return new Response(page.html,{ headers:{ ...privateHeaders,
+        'Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'; base-uri 'none'" } })
+    }
+    if (pathname==='/app') {
+      const id=searchParams.get('edit') || searchParams.get('revision') || undefined
+      const state=await workspace(ctx,id)
+      const mode=searchParams.has('new')?'new':searchParams.has('edit')?'edit':'detail'
+      return new Response(view(state,ctx.origin,brand,mode),{headers:privateHeaders})
+    }
+  }
+  if (request.method==='POST') {
+    if (request.headers.get('Origin')!==ctx.origin) throw new Invalid('Invalid origin',403)
+    if (Number(request.headers.get('Content-Length'))>65536 ||
+        !request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) throw new Invalid('Check form format')
+    const text=await request.text()
+    if (text.length>65536) throw new Invalid('Form too large',413)
+    const args=Object.fromEntries(new URLSearchParams(text))
+    if (pathname==='/app/draft') return draft(ctx,args)
+    if (pathname==='/app/verify') return openRevision((await verify(ctx,args)).release.revision)
+    const action=pathname.slice(5)
+    if (action==='publish'||action==='rollback'||action==='unpublish') {
+      const result=await publish(ctx,{...args,expected:args.expected||null},action)
+      await verify(ctx,{releaseId:result.id})
+      return openRevision(result.revision)
+    }
+  }
+  return new Response(null,{status:404})
+}

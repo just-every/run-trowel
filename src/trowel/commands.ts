@@ -1,0 +1,24 @@
+import { type Command, field } from './model.ts'
+import { commands as search } from './observations/index.ts'
+import { commands as sites } from './sites/index.ts'
+import { commands as changes } from './change/index.ts'
+import { commands as outcomes } from './outcomes/index.ts'
+import { commands as experiments } from './experiments/index.ts'
+import { commands as leads } from './leads/index.ts'
+import { commands as move } from './move/index.ts'
+import { prepare, propose } from './revisions.ts'
+import { publish, verify } from './publishing.ts'
+import { workspace } from './workspace.ts'
+
+export const commands: Record<string,Command> = {
+  ...sites, ...search, ...changes, ...outcomes, ...experiments, ...leads, ...move,
+  'workspace.read': (ctx,args) => workspace(ctx,args.revisionId ? field(args,'revisionId') : undefined),
+  'change.propose': propose,
+  'page.revise': propose,
+  'page.preview': prepare,
+  'release.prepare': prepare,
+  'release.publish': (ctx,args) => publish(ctx,args,'publish'),
+  'release.rollback': (ctx,args) => publish(ctx,args,'rollback'),
+  'release.unpublish': (ctx,args) => publish(ctx,args,'unpublish'),
+  'release.verify': verify
+}

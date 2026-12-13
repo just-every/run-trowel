@@ -1,22 +1,4 @@
-# Foundation operations
-
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+# Trowel operations
 
 Start a fresh copy with one line: `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION dev just-every/run-trowel`
 (set up only: `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION setup just-every/run-trowel`; without
@@ -81,52 +63,10 @@ Dev and preview use the same owner and canonical `.wrangler/state`. Local dev
 sign-in uses the checkout’s private key; keep `RER_OPEN` private. Private
 settings are kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
-Local export creates a private archive with an integrity receipt and explicit
-exclusions. The foundation has no product-domain tables or background jobs; an
-edition's archive contains the supported domain tables and resources that its
-adapter declares. Owner/auth, outbox, bookkeeping, private settings and
-transient runtime state are excluded. Archive restore validates and restores atomically
-into an empty destination; confirmed reset preserves export archives. Run setup
-after restore to establish a fresh owner. Each first-party seed verifies local
-export/import/export equivalence across its supported resources. Remote transfer
-is available only when the adapter declares complete resource coverage.
+Keep a private source reference and configuration backup. Stop writes before taking a database snapshot. Preserve all applied migration names and bytes. Restore to an empty target, validate owner access and revocations, then compare page digests, live routes and aggregate results. Keep sending and traffic off until the comparison succeeds.
 
-Preserve ambiguous state and applied migration history. Never place a remote
-credential, owner secret or local resource ID in source. A schema change needs
-a forward migration and verified transition/recovery.
+## Public routes and measurement
 
-## Deployment
+Only published revisions are served at `/p/{slug}`. A request to `/go/{revision}` counts a link activation and redirects to the revision’s HTTPS destination. `/lead/{revision}` accepts same-origin form submissions. Processing consent and optional marketing consent are separate. Local capture sends no email. A configured delivery destination must be authorised for this release before an agent can deliver.
 
-`rer deploy --dry-run` validates the real owner-account
-deployment declaration and builds locally without provider requests. Real
-deployment requires privately supplied `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN` and the declared owner/session/setup secrets.
-Choose outbound mail explicitly in an owned mode-0600 `--env-file`:
-`MAIL_PROVIDER=none` needs neither `MAIL_FROM` nor `MAIL_API_KEY`. The deploy
-reports mail off and names `rer signin`, the existing owner sign-in command
-which requires the deploying account's credentials and owned deployment record.
-Email sign-in and invitations remain unavailable; nothing is sent. For enabled
-mail, set `MAIL_PROVIDER=resend` (or `sendgrid` or `cloudflare`), a real verified
-`MAIL_FROM`, and `MAIL_API_KEY`. Cloudflare additionally needs a declared
-`MAIL_ACCOUNT_ID` binding. Missing enabled-provider inputs still refuse. Do not
-combine `none` with sending credentials. A missing provider never means off.
-Follow the owner-account deploy-kit
-instructions under `scripts/base-cli/modules/deploy-kit`; account scope,
-resource ownership, migrations, receipt and health checks are defined there.
-Local validation does not prove hosted acceptance, provider delivery or remote
-health.
-
-### Where mail settings go
-
-Never edit `deploy.json` or Wrangler vars for mail. From a computer connected to
-the Business, a plain `rer deploy` asks the Business for this tool's sender
-itself. For managed setup, run
-`rer business call mail.sender --tool NAME --address URL --env-file FILE`.
-rer installs the settings and key in the private file (0600). Pass the same
-file to `rer deploy --env-file FILE`. The company's own provider
-settings go in the same file the same way. rer binds each of these names as
-given, over the defaults the checkout ships, whether or not `deploy.json` lists
-them. A Worker already deployed keeps the mail settings it holds: change them
-with `rer deploy --env-file FILE --set-secret` and the names that change.
-
-— Codex, 2026-11-15T03:31:15Z
+To accept a downstream goal, bind a release ID as `TROWEL_GOAL_RELEASE` and its dedicated high-entropy secret as `TROWEL_GOAL_SECRET` outside Git. Send JSON to `POST /api/trowel/goal` with releaseId, eventId, timestamp and signature. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.

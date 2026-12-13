@@ -1,0 +1,46 @@
+import { Invalid, type Context, type Release, type Revision } from './model.ts'
+import { record } from './outcomes/index.ts'
+import { accept } from './leads/index.ts'
+
+export const htmlHeaders = {
+  'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+  'Content-Type': 'text/html; charset=utf-8',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'"
+}
+
+export async function publicPage(ctx: Context, request: Request): Promise<Response | null> {
+  const path = new URL(request.url).pathname
+  const match = /^\/(p|go|lead)\/([a-z0-9-]+)$/.exec(path)
+  if (!match) return null
+  const [, kind, key] = match
+  if (request.method !== (kind === 'lead' ? 'POST' : 'GET')) return new Response(null, { status: 405 })
+  const row = await ctx.db.prepare(`SELECT r.body, r.action, p.body AS revision, p.html
+    FROM tw_routes t JOIN tw_releases r ON t.current_id=r.id
+    JOIN tw_revisions p ON p.id=json_extract(r.body,'$.revision')
+    WHERE ${kind === 'p' ? 't.slug' : 'p.id'}=?`).bind(key)
+    .first<{body:string, action:string, revision:string, html:string}>()
+  if (!row) return new Response('Page unavailable', { status: 404 })
+  const release: Release = JSON.parse(row.body)
+  const page: Revision = JSON.parse(row.revision)
+  const headers = { ...htmlHeaders, 'X-Trowel-Release': release.id }
+  if (row.action === 'unpublish') return new Response('Page unavailable', { status: 404, headers })
+  const measure = request.headers.get('Sec-GPC') !== '1' && request.headers.get('DNT') !== '1' &&
+    request.headers.get('X-Trowel-Check') !== release.id && !request.headers.get('Sec-Purpose')?.includes('prefetch')
+  if (kind === 'p') {
+    if (measure) await record(ctx, release, 'visit', crypto.randomUUID())
+    return new Response(row.html, { headers })
+  }
+  if (kind === 'go' && page.brief.href !== 'lead') {
+    const target = new URL(page.brief.href)
+    if (target.protocol !== 'https:' || target.username || target.password) throw new Invalid('Invalid destination')
+    if (measure) await record(ctx, release, 'click', crypto.randomUUID())
+    return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
+  }
+  if (kind === 'lead' && page.brief.href === 'lead') {
+    if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
+    const receipt = await accept(ctx, release, await request.formData())
+    if (measure) await record(ctx, release, 'lead', receipt.id)
+    return new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;max-width:36rem;font:1.25rem system-ui;color:#114937"><h1>Request received</h1><p>Thank you. Your details have been saved.</p></main></html>', { headers })
+  }
+  return new Response(null, { status: 404 })
+}

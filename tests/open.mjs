@@ -1,0 +1,59 @@
+// Hosted isolated proof. Never expose the private development entry in logs.
+import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { chromium } from '@playwright/test'
+
+const rer=(...args)=>execFileSync('pnpm',['exec','rer',...args],{encoding:'utf8',stdio:'pipe',timeout:360000})
+let browser
+try {
+  const output=rer('dev')
+  const address=output.match(/^RER_OPEN (\S+)/m)?.[1]
+  if(!address || !['localhost','127.0.0.1'].includes(new URL(address).hostname)) throw Error('Local owner entry missing')
+  const origin=new URL(address).origin
+  browser=await chromium.launch()
+  const page=await browser.newPage()
+  await page.goto(address)
+  await page.waitForURL(url=>url.pathname==='/app')
+  for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:940})
+    await page.goto(origin+'/app?new')
+    const slug='wholesale-'+width
+    const fields={query:'coffee tasting for cafés',url:'https://coffee.example.org/wholesale',source:'Google Search Console',
+      start:'2026-10-01',end:'2026-10-31',impressions:'2412',clicks:'51',coverage:'Top queries, mobile',
+      slug,title:'Wholesale espresso',heading:'Can I try a wholesale sample?',answer:'We roast two seasonal espresso blends each week.',
+      description:'Sample the seasonal blends.',rationale:'Answer the sampling question before describing the range.',
+      audience:'Independent cafés',channel:'Organic search',offer:'Two seasonal espresso blends',
+      assertion:'We roast two seasonal espresso blends each week.',factSource:'https://coffee.example.org/roastery',
+      goal:'Wholesale sample requests',cta:'Request a sample',href:'lead'}
+    for(const [name,value] of Object.entries(fields))await page.locator('[name="'+name+'"]').fill(value)
+    await page.locator('form[action="/app/draft"] button').click()
+    await page.waitForSelector('iframe')
+    const detail=page.url()
+    await page.locator('form[action="/app/publish"] button').click()
+    await page.waitForSelector('form[action="/app/verify"]')
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    const visitor=await browser.newPage({viewport:{width,height:940}})
+    const response=await visitor.goto(origin+'/p/'+slug)
+    assert.equal(response.status(),200)
+    assert.ok(response.headers()['x-trowel-release'])
+    await visitor.locator('input[name=email]').fill('sample@example.invalid')
+    await visitor.locator('input[name=consent]').check()
+    await visitor.locator('form button').click()
+    await visitor.waitForURL(url=>url.pathname.startsWith('/lead/'))
+    await page.goto(detail)
+    assert.equal(await page.locator('[data-outcome]').getAttribute('data-outcome'),'verified')
+    assert.equal(await page.locator('[data-leads]').getAttribute('data-leads'),'1')
+    await page.locator('form[action="/app/unpublish"] button').click()
+    await page.waitForSelector('form[action="/app/publish"]')
+    assert.equal((await visitor.goto(origin+'/p/'+slug)).status(),404)
+    await visitor.close()
+    console.log('Native owner, search, verified publication, form receipt and retirement passed at',width)
+  }
+} catch(error) {
+  const message=String(error.message).split('\n')[0].replace(/https?:\S+/g,'[address]')
+  console.error(error.name,message.slice(0,160))
+  process.exitCode=1
+} finally {
+  await browser?.close()
+  try {rer('dev','--stop')} catch {console.error('Could not stop development copy');process.exitCode=1}
+}

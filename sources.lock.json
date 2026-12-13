@@ -35,6 +35,10 @@
     }
   ],
   "files": {
+    ".github/workflows/journeys.yml": {
+      "sha256": "acb3697bdb2336cebd2dbaf744eeb6f3a94894bb1ffc6cb7a4fc469760001a76",
+      "executable": false
+    },
     ".github/workflows/rer-managed.yml": {
       "sha256": "7f5f61b7c2548b27e2fc5c3e7b10bd874bb1de2232a98531c97b09dcd4043d73",
       "executable": false
@@ -183,6 +187,14 @@
       "sha256": "5db539ea4a2dd25e2eb003d6024282aab7b1697b2cd1825a14979784be1091d2",
       "executable": false
     },
+    "migrations/core/0025_leads.sql": {
+      "sha256": "69bb83b15bd02dacf5fc8294cc08216c488a7a35b7c06d0b3ed591e7408f7697",
+      "executable": false
+    },
+    "migrations/core/0027_change.sql": {
+      "sha256": "5e6fcfd9f887d3833aaeeb59bd18fa5be5f6e3895efa07a44fe8abffe728a7a2",
+      "executable": false
+    },
     "migrations/core/0028_business_settings.sql": {
       "sha256": "a16f736a781aa3fe02a2e090c993f8c360c904f9fb6d86126acdab6e1f24e773",
       "executable": false
@@ -196,7 +208,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "d261bb4430a7b49eda91826ef6025634f5a6047098a6fef225cb95d8714dfe50",
+      "sha256": "294cd844cc5899e635e310802ba2fc16089b4d7f96ba023f65af6961246e0467",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -204,7 +216,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "50a558e6beebbeca7f304e4cb704b53354a6885b428b1b3e47eb03b11a31d2e4",
+      "sha256": "f7a2e7fe5cadc71a76767ceb894f66e31e51fceeb00800025f9f93cfca5a273d",
       "executable": false
     },
     "package.json": {
@@ -252,7 +264,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "8ef4349afa0c823a91c2d730c6766ff74b3165f534dbcf6ed9aa1492d7285ed3",
+      "sha256": "14a4102c0b9896d63e5972d697d5b2f0863b6ffcdac56322547efbe8b12a1ec2",
       "executable": false
     },
     "rer-project.json": {
@@ -432,7 +444,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "fb3dc6cf9f571df50502ecb2e23bb9bc7429c9be3ea92d27732ec892ec55b4ee",
+      "sha256": "84b4b69baad2f15df6e6ae5f4a85dc451edabe9c37e57004fbbf94a6649c4e7f",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -1943,12 +1955,36 @@
       "sha256": "81452d9c1d5bc2ab72d6eedb4ce9564d0609a089bb99e07a07ff814088f597de",
       "executable": false
     },
+    "src/trowel/change/index.ts": {
+      "sha256": "e3714d7dc64262d1fa3a283323d370855db481e5d7dcf7ab5cd829dd001eead6",
+      "executable": false
+    },
+    "src/trowel/change/protocol.ts": {
+      "sha256": "04965fc9640833a2245b7687c1bc85c92b38c18b832723df949577bcf451211c",
+      "executable": false
+    },
+    "src/trowel/change/public.ts": {
+      "sha256": "ee5e04da9a46418b5952fddc470d8f60578f5bdb5b53e36ed1665026f47956fc",
+      "executable": false
+    },
+    "src/trowel/change/store.ts": {
+      "sha256": "949a2f245495b6a53179bb9c4facbc26e9195115fcd18d5782b1eecac05f2af0",
+      "executable": false
+    },
     "src/trowel/commands.ts": {
       "sha256": "c3b0f1df7b14a15e0de783111919f2a4fbbb322a7e773b1190ae844a6b98571d",
       "executable": false
     },
     "src/trowel/http.ts": {
-      "sha256": "b207863ce968ac7871bdb59e4f25457fbb622fc301f057f7b2f91b63ffaa3c94",
+      "sha256": "e9e13a6bfbfe2f6c6fc8ac97c6a1f2b2a94b8966460aec0f2691c65107849394",
+      "executable": false
+    },
+    "src/trowel/leads/delivery.ts": {
+      "sha256": "ce5d897d40f1d3e220b538f421388cee8a47f51016c7042c131b0f877a929462",
+      "executable": false
+    },
+    "src/trowel/leads/index.ts": {
+      "sha256": "7e3f96a484360b2a8eea5eeabde6af3924911f3a86bdc39e2a5481897ba03be8",
       "executable": false
     },
     "src/trowel/model.ts": {
@@ -1960,7 +1996,7 @@
       "executable": false
     },
     "src/trowel/outcomes/index.ts": {
-      "sha256": "fe59f037e1f1df95fe5310988386ac46031055504bb2abb741777cce17ee4d45",
+      "sha256": "139879a9c245ebbabae03bd86833cbb222a7b2f93f45ddac35b97dc4233aa3b5",
       "executable": false
     },
     "src/trowel/outcomes/receipts.ts": {
@@ -1972,7 +2008,7 @@
       "executable": false
     },
     "src/trowel/publishing.ts": {
-      "sha256": "aa3bbd3379b4b5d1a51c82c9374acb79cf63b8036a09ac222f3f2eba882ead13",
+      "sha256": "dab59aded2d96d29cb4061f716caffe77cdbcf35bfeca03e82c3e40a47acf444",
       "executable": false
     },
     "src/trowel/revisions.ts": {
@@ -1984,15 +2020,27 @@
       "executable": false
     },
     "src/trowel/view.ts": {
-      "sha256": "45ca092449e7852d2efc89e7b5d571dcd41a66d27acfbc0d68e9715654870aed",
+      "sha256": "245fae72c9071ca469f886f5ff9c5f64d42e22d897eb1dc0ce51a1b73af2ec99",
       "executable": false
     },
     "src/trowel/workspace.ts": {
       "sha256": "dc9f405584d94a8164cd1c7e0817c540c00e3e25ea0411fb58355e1240d6cd48",
       "executable": false
     },
+    "tests/change.test.mjs": {
+      "sha256": "947788715a63e68af3afe87d943f4b0f3e3e5cd22d51495a285d2de0eff00f71",
+      "executable": false
+    },
     "tests/incremental-typecheck.test.mjs": {
       "sha256": "a11d6b89e7219137540c7052683c5f4d9ba7ddf16f66d34c1f56ae34029c0a95",
+      "executable": false
+    },
+    "tests/leads.test.mjs": {
+      "sha256": "21d17815f58b82613b39716009d5ba9c4607667626bf8e69867192c76fa46b2d",
+      "executable": false
+    },
+    "tests/open.mjs": {
+      "sha256": "334479c92409930ddfda134fa653e8414cb2ea8380751a19f0d466ff162c97bf",
       "executable": false
     },
     "tests/outcomes.test.mjs": {
@@ -2004,7 +2052,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "6c2f172c20f4d646e236532e0a88a8b0daa81a05689a84ca21d94c59bcdf53b3",
+      "sha256": "4b98946509888e4db2f208d49d17af713e751ed71393e1823148a73c9f4a179a",
       "executable": false
     },
     "tests/store.mjs": {
