@@ -1,0 +1,52 @@
+import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
+import { Invalid, type Context } from '../model.ts'
+
+// The shorter of the notice's 30-day maximum and the policy of the
+// destination selected at capture. A missing destination still has a limit.
+export const withinRetention = `julianday(r.captured_at) >
+  julianday(?) - MIN(30, COALESCE((SELECT d.retention_days FROM lead_destinations d
+  WHERE d.release_id=r.release_id AND d.id=r.destination_id),30))`
+
+const redact = `UPDATE lead_receipts AS r SET
+  email=NULL, marketing=NULL, destination_id=NULL, delivery_id=NULL, captured_at=NULL,
+  erased_at=?, erased_by=?`
+
+async function journal(ctx: Context) {
+  return [...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db)]
+}
+
+export async function eraseLead(ctx: Context, releaseId: string, id: string) {
+  const existing = await ctx.db.prepare('SELECT erased_at FROM lead_receipts WHERE release_id=? AND id=?')
+    .bind(releaseId, id).first<{erased_at: string | null}>()
+  if (!existing) throw new Invalid('Lead receipt unavailable', 404)
+  if (existing.erased_at) return
+  const now = Date.parse(ctx.now)
+  const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
+    WHERE lead_id=? AND outcome='sending' AND expires_at<=?`).bind(id, now)
+  const guard = ctx.db.prepare(`INSERT INTO rer_erasure_guard(value)
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=? AND outcome='sending') THEN 0 ELSE 1 END`).bind(id)
+  const update = ctx.db.prepare(redact + ' WHERE release_id=? AND id=? AND erased_at IS NULL')
+    .bind(ctx.now, ctx.actor, releaseId, id)
+  try {
+    await ctx.db.batch([expire, guard, ...await journal(ctx), update,
+      ctx.db.prepare('DELETE FROM rer_erasure_guard')])
+  } catch (error) {
+    if (error instanceof Error && /CHECK constraint failed: value=1/.test(error.message)) {
+      throw new Invalid('Delivery in progress. Retry erasure shortly.', 409)
+    }
+    throw error
+  }
+}
+
+export async function expireLeads(ctx: Context) {
+  const pending = `r.erased_at IS NULL AND NOT COALESCE((${withinRetention}),false)`
+  const found = await ctx.db.prepare(`SELECT 1 FROM lead_receipts r WHERE ${pending} LIMIT 1`).bind(ctx.now).first()
+  if (!found) return
+  const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
+    WHERE outcome='sending' AND expires_at<=?
+    AND lead_id IN (SELECT r.id FROM lead_receipts r WHERE ${pending})`).bind(Date.parse(ctx.now), ctx.now)
+  const update = ctx.db.prepare(`${redact} WHERE ${pending}
+    AND NOT EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=r.id AND outcome='sending')`)
+    .bind(ctx.now, ctx.actor, ctx.now)
+  await ctx.db.batch([expire, ...await journal(ctx), update])
+}

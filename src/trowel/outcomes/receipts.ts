@@ -9,12 +9,16 @@ export function checkEventId(eventId: unknown): asserts eventId is string {
   }
 }
 
-// Use a stable opaque receipt ID generated independently of visitor data.
-export async function record(ctx: Context, release: Release, kind: Kind, eventId: string): Promise<void> {
+// Stable opaque event IDs are generated independently of visitor data.
+export async function receiptHash(releaseId: string, kind: Kind, eventId: string) {
   checkEventId(eventId)
-  const receipt = new TextEncoder().encode(JSON.stringify([release.id, kind, eventId]))
-  const digest = await crypto.subtle.digest('SHA-256', receipt)
-  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+  const bytes = new TextEncoder().encode(JSON.stringify([releaseId, kind, eventId]))
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function record(ctx: Context, release: Release, kind: Kind, eventId: string): Promise<void> {
+  const hash = await receiptHash(release.id, kind, eventId)
   const result = await ctx.db.prepare(
     'INSERT INTO tw_outcome_receipts (release_id, kind, receipt_hash, recorded_at) VALUES (?, ?, ?, ?) ' +
     'ON CONFLICT (release_id, kind, receipt_hash) DO NOTHING',

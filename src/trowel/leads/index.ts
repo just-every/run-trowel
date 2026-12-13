@@ -1,19 +1,7 @@
 import { field, Invalid } from '../model.ts'
 import type { Command, Context, Input, Release } from '../model.ts'
-import { deliver, expire, receiver } from './delivery.ts'
-
-function emailAddress(value: unknown): string {
-  if (typeof value !== 'string' || value.length > 254 || /[\u0000-\u001f\u007f]/.test(value)) {
-    throw new Invalid('Check email')
-  }
-  const [local = '', domain, extra] = value.trim().split('@')
-  if (!domain || extra !== undefined || local.length > 64 ||
-      !/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/i.test(local) ||
-      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain)) {
-    throw new Invalid('Check email')
-  }
-  return local + '@' + domain.toLowerCase()
-}
+import { deliver, receiver } from './delivery.ts'
+import { eraseLead } from './retention.ts'
 
 async function capture(
   ctx: Context, releaseId: string, id: string, email: string, marketing: boolean, synthetic: boolean
@@ -39,18 +27,6 @@ export async function formNotice(ctx: Context, release: Release): Promise<string
     .bind(release.id).first<string>('notice')
   if (notice === null) throw new Invalid('Lead form unavailable', 409)
   return notice
-}
-
-export async function accept(ctx: Context, release: Release, form: FormData): Promise<{ id: string }> {
-  const emails = form.getAll('email')
-  const consent = form.getAll('consent')
-  const marketing = form.getAll('marketing')
-  if (emails.length !== 1) throw new Invalid('Check email')
-  if (consent.length !== 1 || consent[0] !== 'on') throw new Invalid('Processing consent required')
-  if (marketing.length && (marketing.length !== 1 || marketing[0] !== 'on')) {
-    throw new Invalid('Check marketing consent')
-  }
-  return capture(ctx, release.id, crypto.randomUUID(), emailAddress(emails[0]), !!marketing.length, false)
 }
 
 async function configure(ctx: Context, input: Input) {
@@ -140,19 +116,8 @@ async function redeliver(ctx: Context, input: Input) {
 async function erase(ctx: Context, input: Input) {
   const releaseId = field(input, 'releaseId', 128)
   const id = field(input, 'id', 128)
-  await ctx.db.batch([
-    expire(ctx, releaseId, id, Date.now()),
-    ctx.db.prepare(`
-      UPDATE lead_receipts
-      SET email = NULL, marketing = NULL, destination_id = NULL, delivery_id = NULL, captured_at = NULL,
-          erased_at = ?, erased_by = ?
-      WHERE release_id = ? AND id = ? AND erased_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id = ? AND outcome = 'sending')
-    `).bind(ctx.now, ctx.actor, releaseId, id, id)
-  ])
-  const receipt = await receiptStatus(ctx, releaseId, id)
-  if (receipt.status !== 'erased') throw new Invalid('Delivery in progress. Retry erasure shortly.', 409)
-  return receipt
+  await eraseLead(ctx, releaseId, id)
+  return receiptStatus(ctx, releaseId, id)
 }
 
 export const commands: Record<string, Command> = {

@@ -197,8 +197,13 @@ test('signed Business access carries an observation through a guarded, replay-sa
   assert.equal(done(await tool('release.publish',publish)).id,releaseId)
   assert.equal(code(await tool('release.publish',{...publish,operation:'other',idempotency_key:'other'})),'revision_conflict')
   assert.equal(done(await tool('release.verify',{releaseId,idempotency_key:'verify'})).outcome,'verified')
-  assert.equal((await fetch(prepared.url)).status,200)
-  const request=await fetch(origin+'/lead/'+revisionId,{method:'POST',headers:{origin},body:new URLSearchParams({email:'buyer@example.invalid',consent:'on'})})
+  const visitor=await fetch(prepared.url)
+  assert.equal(visitor.status,200)
+  const token=(await visitor.text()).match(/name="request" value="([^"]+)"/)?.[1]
+  assert.ok(token)
+  const request=await fetch(origin+'/lead/'+revisionId,{method:'POST',headers:{origin},body:new URLSearchParams({
+    release:releaseId,request:token,email:'buyer@example.invalid',consent:'on'
+  })})
   assert.equal(request.status,200)
   assert.equal(done(await tool('campaign.results',{releaseId})).current.counts.leads,1)
   assert.equal(done(await tool('search.compare',{releaseId,days:7})).elapsed,false)

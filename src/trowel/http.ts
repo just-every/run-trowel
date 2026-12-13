@@ -1,3 +1,4 @@
+import { workspaceRole } from './access.ts'
 import { type Bindings, operatorAuth } from '../auth.server'
 import { createBusinessSettings } from '../modules/business-settings/index.ts'
 import branding from '../branding.json'
@@ -26,9 +27,10 @@ export async function trowel(request:Request,env:Bindings) {
     if (pathname==='/app'||pathname.startsWith('/app/')) {
       const session=await operatorAuth(env).getSession(request)
       if (!session) return new Response(null,{status:303,headers:{Location:'/signin','Cache-Control':'no-store'}})
-      if (session.operator.status!=='active'||session.operator.role!=='owner') throw new Invalid('Owner access required',403)
+      const role = workspaceRole({role:session.operator.role, active:session.operator.status==='active'})
+      if (!role) throw new Invalid('Workspace access required',403)
       const {displayName}=await business().publicBrand()
-      return await app({...base,actor:session.operator.id},request,displayName ?? branding.name)
+      return await app({...base,actor:session.operator.id},request,displayName ?? branding.name, role)
     }
     if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request)
     return await agentResponse(request,env,nativeCommands)

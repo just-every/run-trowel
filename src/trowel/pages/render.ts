@@ -1,3 +1,4 @@
+import { notice } from '../leads/form.ts'
 import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
 
@@ -120,7 +121,7 @@ export function renderPage(revision: Revision, origin: string): string {
         <label class="email">Email address
           <input type="email" name="email" autocomplete="email" required aria-describedby="lead-notice">
         </label>
-        <p class="notice" id="lead-notice">Your email goes to the company running this page.</p>
+        <p class="notice" id="lead-notice">${notice}</p>
         <label class="choice"><input type="checkbox" name="consent" value="on" required>
           <span>I agree to be contacted about this request.</span>
         </label>

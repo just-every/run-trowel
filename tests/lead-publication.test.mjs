@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { store } from './store.mjs'
+import { publicPage } from '../src/trowel/public.ts'
+import { publish, verify } from '../src/trowel/publishing.ts'
+import { propose } from '../src/trowel/revisions.ts'
+import { commands as search } from '../src/trowel/observations/index.ts'
+import { createPortability, readArchive } from '@runeditrun/rer/modules/portability'
+import { portabilityPolicy } from '../scripts/installer/portability.mjs'
+import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
+import { expireLeads } from '../src/trowel/leads/retention.ts'
+
+async function setup(t) {
+  const db=store()
+  t.after(()=>db.close())
+  const ctx={db,origin:'https://cafe.example.com',actor:'owner',now:'2026-10-03T12:00:00.000Z'}
+  const ask='Coffee samples?'
+  const answer='We send two sample bags.'
+  const source='https://cafe.example.com/coffee'
+  const observation=await search['search.snapshot_import'](ctx,{
+    query:'Coffee samples',url:source,source:'Search report',start:'2026-10-01',end:'2026-10-02',
+    capturedAt:ctx.now,coverage:'One page',impressions:200,clicks:4
+  })
+  const {revision}=await propose(ctx,{observationId:observation.id,slug:'samples',previous:null,
+    rationale:'Answer the request directly.',
+    brief:{audience:'Cafés',channel:'Search',offer:answer,cta:'Send request',href:'lead',goal:'Sample request',
+      fact:{assertion:answer,source,capturedAt:ctx.now}},
+    copy:{title:ask,heading:ask,description:answer,answer,indexed:false}})
+  const release=await publish(ctx,{revisionId:revision.id,expected:null,operation:'first'},'publish')
+  const receive=request=>publicPage(ctx,request)
+  t.mock.method(globalThis,'fetch',(url,init)=>receive(new Request(url,init)))
+  assert.equal((await verify(ctx,{releaseId:release.id})).outcome,'verified')
+  const html=await (await receive(new Request(release.url))).text()
+  const request=html.match(/name="request" value="([^"]+)"/)[1]
+  const form=new URLSearchParams({release:release.id,request,email:'buyer@example.invalid',consent:'on'})
+  const action=ctx.origin+'/lead/'+revision.id
+  const submit=(body=form)=>receive(new Request(action,{method:'POST',headers:{Origin:ctx.origin,
+    'Content-Type':'application/x-www-form-urlencoded'},body,duplex:'half'}))
+  const count=table=>db.sql.prepare('SELECT count(*) AS n FROM '+table).get().n
+  return {ctx,db,release,submit,form,count}
+}
+
+test('request capture and measurement commit once, including after a failed write',async t=>{
+  const {db,submit,count}=await setup(t)
+  db.sql.exec("CREATE TRIGGER refuse_capture BEFORE INSERT ON lead_receipts BEGIN SELECT RAISE(ABORT,'capture refused'); END")
+  await assert.rejects(submit(),/capture refused/)
+  assert.equal(count('lead_receipts'),0)
+  assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,0)
+  db.sql.exec('DROP TRIGGER refuse_capture')
+  assert.equal((await submit()).status,200)
+  assert.equal((await submit()).status,200)
+  assert.equal(count('lead_receipts'),1)
+  assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,1)
+})
+
+test('retirement rejects a paused submit and rollback preserves the authorized receiver',async t=>{
+  const {ctx,db,release,submit,form,count}=await setup(t)
+  db.sql.prepare('INSERT INTO lead_destinations VALUES (?,?,?,?,?)').run(release.id,'crm','https://crm.example.com/requests',7,1)
+  db.sql.prepare("UPDATE lead_forms SET destination_id='crm' WHERE release_id=?").run(release.id)
+  const reached=Promise.withResolvers(), unblock=Promise.withResolvers()
+  const delayed=submit(new ReadableStream({async pull(controller){
+    reached.resolve()
+    await unblock.promise
+    controller.enqueue(new TextEncoder().encode(form.toString()))
+    controller.close()
+  } }, {highWaterMark:0}))
+  // Wait until the actual handler starts consuming the body after route lookup.
+  await reached.promise
+  const retired=await publish(ctx,{expected:release.id,operation:'retire'},'unpublish')
+  unblock.resolve()
+  await assert.rejects(delayed,{status:409})
+  assert.equal(count('lead_receipts'),0)
+  const restored=await publish(ctx,{expected:retired.id,releaseId:release.id,operation:'restore'},'rollback')
+  const route=db.sql.prepare(`SELECT f.destination_id,d.endpoint,d.enabled,d.retention_days FROM lead_forms f
+    JOIN lead_destinations d ON d.release_id=f.release_id AND d.id=f.destination_id WHERE f.release_id=?`).get(restored.id)
+  assert.deepEqual({...route},{destination_id:'crm',endpoint:'https://crm.example.com/requests',enabled:1,retention_days:7})
+  await assert.rejects(submit(),{status:409})
+  assert.equal(count('lead_receipts'),0)
+})
+
+async function archive(service) {
+  const id=await service.exports.create()
+  try {
+    while ((await service.exports.advance(id,{maxParts:20})).phase==='building') {}
+    const records=[]
+    for await(const record of readArchive(await service.exports.download(id))) records.push(record)
+    return records
+  } finally {
+    await service.exports.abort(id)
+  }
+}
+
+async function restore(service, records, journal) {
+  const id=await service.imports.create(records[0])
+  try {
+    for(const record of records) {
+      if (record.kind==='part') await service.imports.uploadPart(id,record.index,record)
+    }
+    const {contentHash, archiveHash}=records.at(-1)
+    return await service.imports.finalize(id,{contentHash,archiveHash,laterJournal:journal})
+  } catch (error) {
+    await service.imports.abort(id)
+    throw error
+  }
+}
+
+test('owner erasure and retention survive archive restore with the latest journal',async t=>{
+  const {ctx,db,release,submit,form}=await setup(t)
+  const service=await createPortability({db,policy:portabilityPolicy})
+  assert.equal((await submit()).status,200)
+  form.set('request',crypto.randomUUID())
+  form.set('email','later@example.invalid')
+  assert.equal((await submit()).status,200)
+  const original=await archive(service)
+  const incoming=await inbox(ctx,release.id,1)
+  await eraseFromInbox(ctx,{releaseId:release.id,id:incoming.results.find(row=>row.email==='buyer@example.invalid').id})
+  await expireLeads({...ctx,now:'2026-11-04T00:00:00Z',actor:'retention'})
+  const after=await archive(service)
+  const {epoch,journal,sourceIdentity}=after[0]
+  assert.doesNotMatch(JSON.stringify(after),/buyer@example\.invalid|later@example\.invalid/)
+  const target=store()
+  t.after(()=>target.close())
+  const targetService=await createPortability({db:target,policy:portabilityPolicy})
+  await assert.rejects(restore(targetService,original,{epoch,journal,sourceIdentity}),/erasure_epoch/)
+  assert.equal(target.sql.prepare('SELECT count(*) AS n FROM lead_receipts').get().n,0)
+  assert.equal((await restore(targetService,after,{epoch,journal,sourceIdentity})).phase,'complete')
+  assert.deepEqual(target.sql.prepare('SELECT erased_by,email FROM lead_receipts ORDER BY erased_by').all().map(row=>[row.erased_by,row.email]),
+    [['owner',null],['retention',null]])
+  assert.equal(target.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,2)
+  assert.equal((await submit()).status,200)
+  assert.equal(db.sql.prepare('SELECT count(email) AS n FROM lead_receipts').get().n,0)
+})

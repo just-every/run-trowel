@@ -1,3 +1,4 @@
+import { withinRetention } from './retention.ts'
 import type { Context } from '../model.ts'
 
 const sendTimeout = 10_000
@@ -74,18 +75,18 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
       SELECT r.release_id, r.id, ?, ?, ?, ?, 'sending'
       FROM lead_receipts r JOIN lead_destinations d
         ON d.release_id = r.release_id AND d.id = r.destination_id
-      WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1
+      WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1 AND ${withinRetention}
         AND NOT EXISTS (
           SELECT 1 FROM lead_attempts WHERE lead_id = r.id AND outcome IN ('sending', 'delivered')
         )
       ON CONFLICT (lead_id, event_key) DO NOTHING
       RETURNING id
-    `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id),
+    `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now),
     ctx.db.prepare(`
       SELECT r.delivery_id AS deliveryId, r.email, r.marketing, r.synthetic, d.endpoint
       FROM lead_receipts r JOIN lead_destinations d
         ON d.release_id = r.release_id AND d.id = r.destination_id
-      WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1
+      WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1 AND ${withinRetention}
     `).bind(releaseId, id)
   ])
   const attempt = claim?.results[0]

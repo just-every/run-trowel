@@ -9,22 +9,27 @@ export function store() {
     sql.exec(readFileSync(new URL(file,folder),'utf8'))
   }
   function prepare(query) {
-    const statement=sql.prepare(query)
     const bind=(...args)=>({
       bind,
       async first(column) {
+        const statement=sql.prepare(query)
         const row=statement.get(...args)
         return row ? column ? row[column] : {...row} : null
       },
-      async all() {return {success:true,results:statement.all(...args).map(row=>({...row}))}},
+      async all() {return {success:true,results:sql.prepare(query).all(...args).map(row=>({...row}))}},
       async run() {
+        const statement=sql.prepare(query)
+        if (statement.columns().length) {
+          const results=statement.all(...args).map(row=>({...row}))
+          return {success:true,results,meta:sql.prepare('SELECT changes() AS changes').get()}
+        }
         const {changes,lastInsertRowid}=statement.run(...args)
         return {success:true,results:[],meta:{changes,last_row_id:lastInsertRowid}}
       }
     })
     return bind()
   }
-  return {prepare,close:()=>sql.close(),async batch(stmts){
+  return {prepare,sql,close:()=>sql.close(),async batch(stmts){
     sql.exec('BEGIN')
     try {
       const results=[]

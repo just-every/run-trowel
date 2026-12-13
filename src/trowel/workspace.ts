@@ -8,27 +8,38 @@ export async function workspace(ctx: Context, selected?: string) {
   const selectedId = selected ?? rows.results[0]?.id
   const page: Revision | null = selectedId ? (await revision(ctx, selectedId)).body : null
   const observations = await ctx.db.prepare('SELECT body FROM tw_observations ORDER BY rowid DESC LIMIT 50').all<{body:string}>()
-  const history = page ? (await ctx.db.prepare(`SELECT r.body,r.action,r.previous, f.due_at,
-    (SELECT outcome FROM tw_checks WHERE release_id=r.id ORDER BY rowid DESC LIMIT 1) AS outcome
-    FROM tw_releases r LEFT JOIN tw_followup f ON r.id=f.release_id WHERE slug=? ORDER BY r.rowid DESC LIMIT 25`)
-    .bind(page.slug).all<{body:string,action:string,previous:string|null,due_at:string|null,outcome:string|null}>()).results
-    .map(({body,...row}) => ({...row,release: JSON.parse(body) as Release})) : []
-  const current = history[0]
+  // Reserve a history slot for the routed release before sorting for display.
+  const releases = page ? (await ctx.db.prepare(`WITH displayed AS (
+    SELECT r.id, r.body, r.action, r.previous, r.id IS t.current_id AS is_current,
+      julianday(json_extract(r.body,'$.publishedAt')) AS published_at
+    FROM tw_releases r LEFT JOIN tw_routes t ON t.slug=r.slug WHERE r.slug=?
+    ORDER BY is_current DESC, published_at DESC, r.id DESC LIMIT 25
+  )
+  SELECT r.body, r.action, r.previous, r.is_current, f.due_at,
+    (SELECT outcome FROM tw_checks WHERE release_id=r.id ORDER BY julianday(checked_at) DESC, id DESC LIMIT 1) AS outcome
+  FROM displayed r LEFT JOIN tw_followup f ON r.id=f.release_id
+  ORDER BY r.published_at DESC, r.id DESC`)
+    .bind(page.slug).all<{body:string,action:string,previous:string|null,is_current:number,due_at:string|null,outcome:string|null}>()).results : []
+  const entries = releases.map(({body,is_current,...row}) => ({
+    isCurrent: is_current === 1, entry: {...row, release: JSON.parse(body) as Release}
+  }))
+  const current = entries.find(row => row.isCurrent)?.entry ?? null
+  const history = entries.map(row => row.entry)
   const totals = current && current.action !== 'unpublish' ? await summary(ctx, current.release) : null
   return { page, revisions: rows.results, observations: observations.results.map(r => JSON.parse(r.body) as Observation),
-    history, totals }
+    current, history, totals }
 }
 export type Workspace = Awaited<ReturnType<typeof workspace>>
 
 // Change detection for agents without permission to read a private report.
-// Drafts, checks and receipts are append-only. Include the routing state too.
+// Agent writes append observations, revisions, releases or checks, and can move routes.
+// Public outcome receipts accrue independently of those writes.
 export async function workspaceVersion(ctx: Context) {
   const state = await ctx.db.prepare(`SELECT
     (SELECT max(rowid) FROM tw_observations) AS observed,
     (SELECT id FROM tw_revisions ORDER BY rowid DESC LIMIT 1) AS revised,
     (SELECT id FROM tw_releases ORDER BY rowid DESC LIMIT 1) AS published,
     (SELECT id FROM tw_checks ORDER BY rowid DESC LIMIT 1) AS checked,
-    (SELECT group_concat(current_id) FROM (SELECT current_id FROM tw_routes ORDER BY slug)) AS routes,
-    (SELECT count(*) FROM tw_outcome_receipts) AS measured`).first()
+    (SELECT group_concat(current_id) FROM (SELECT current_id FROM tw_routes ORDER BY slug)) AS routes`).first()
   return { version: await digest(JSON.stringify(state)) }
 }

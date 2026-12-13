@@ -1,3 +1,5 @@
+import { inbox, eraseFromInbox } from './leads/inbox.ts'
+import { leadView } from './lead-view.ts'
 import { type Context, type Observation, Invalid, field } from './model.ts'
 import { htmlHeaders } from './public.ts'
 import { propose, revision } from './revisions.ts'
@@ -41,9 +43,20 @@ async function draft(ctx:Context, data:Record<string,string>) {
   return openRevision(result.revision.id)
 }
 
-export async function app(ctx:Context, request:Request, brand:string) {
+export async function app(ctx:Context, request:Request, brand:string, role:'owner'|'editor' = 'owner') {
   const {pathname, searchParams}=new URL(request.url)
+  const owner = role === 'owner'
+  if (!owner && !(['/app','/app/draft'].includes(pathname) || pathname.startsWith('/app/preview/'))) {
+    throw new Invalid('Owner access required', 403)
+  }
   if (request.method==='GET') {
+    if (pathname==='/app/leads') {
+      const releaseId = searchParams.get('release') ?? ''
+      const rawPage = searchParams.get('page') ?? '1'
+      if (!/^\d{1,6}$/.test(rawPage) || Number(rawPage)<1) throw new Invalid('Invalid page')
+      const page = Number(rawPage)
+      return new Response(leadView(await inbox(ctx, releaseId, page), brand, page), {headers:privateHeaders})
+    }
     if (pathname.startsWith('/app/preview/')) {
       const page=await revision(ctx,pathname.slice('/app/preview/'.length))
       return new Response(page.html,{ headers:{ ...privateHeaders,
@@ -53,7 +66,7 @@ export async function app(ctx:Context, request:Request, brand:string) {
       const id=searchParams.get('edit') || searchParams.get('revision') || undefined
       const state=await workspace(ctx,id)
       const mode=searchParams.has('new')?'new':searchParams.has('edit')?'edit':'detail'
-      return new Response(view(state,ctx.origin,brand,mode),{headers:privateHeaders})
+      return new Response(view(state,ctx.origin,brand,mode,owner),{headers:privateHeaders})
     }
   }
   if (request.method==='POST') {
@@ -64,6 +77,10 @@ export async function app(ctx:Context, request:Request, brand:string) {
     if (text.length>65536) throw new Invalid('Form too large',413)
     const args=Object.fromEntries(new URLSearchParams(text))
     if (pathname==='/app/draft') return draft(ctx,args)
+    if (pathname==='/app/leads/erase') {
+      const releaseId=await eraseFromInbox(ctx,args)
+      return new Response(null,{status:303,headers:{...privateHeaders, Location:'/app/leads?release='+encodeURIComponent(releaseId)}})
+    }
     if (pathname==='/app/verify') return openRevision((await verify(ctx,args)).release.revision)
     const action=pathname.slice(5)
     if (action==='publish'||action==='rollback'||action==='unpublish') {

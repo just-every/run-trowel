@@ -1,3 +1,4 @@
+import { notice, withoutLeadEnvelope } from './leads/form.ts'
 import { decorateLabel } from '../modules/demo/label.mjs'
 import { field, Invalid, type Context, type Input, type Release } from './model.ts'
 import { digest, revision } from './revisions.ts'
@@ -37,8 +38,26 @@ export async function publish(ctx: Context, input: Input, action: Action) {
     .bind(result.id)
   const steps = [insert, move]
   if (page.brief.href === 'lead' && action !== 'unpublish') {
-    steps.push(ctx.db.prepare(`INSERT INTO lead_forms(release_id,notice)
-      SELECT id,? FROM tw_releases WHERE id=?`).bind('Your email goes to the company running this page.', result.id))
+    if (rollback) {
+      // Restore the historical form and its authorized destination together.
+      // Revocation (enabled=0) travels with the destination.
+      steps.push(ctx.db.prepare(`INSERT INTO lead_destinations(release_id,id,endpoint,retention_days,enabled)
+        SELECT new.id,d.id,d.endpoint,d.retention_days,d.enabled AND NOT EXISTS (
+          SELECT 1 FROM lead_destinations revoked
+          WHERE revoked.id=d.id AND revoked.endpoint=d.endpoint AND revoked.enabled=0
+        )
+        FROM tw_releases new JOIN lead_forms f ON f.release_id=?
+        JOIN lead_destinations d ON d.release_id=f.release_id AND d.id=f.destination_id
+        WHERE new.id=?`).bind(rollback.body.id, result.id))
+      steps.push(ctx.db.prepare(`INSERT INTO lead_forms(release_id,notice,destination_id)
+        SELECT new.id,COALESCE(f.notice,?),d.id FROM tw_releases new
+        LEFT JOIN lead_forms f ON f.release_id=?
+        LEFT JOIN lead_destinations d ON d.release_id=new.id AND d.id=f.destination_id
+        WHERE new.id=?`).bind(notice, rollback.body.id, result.id))
+    } else {
+      steps.push(ctx.db.prepare(`INSERT INTO lead_forms(release_id,notice)
+        SELECT id,? FROM tw_releases WHERE id=?`).bind(notice, result.id))
+    }
   }
   await ctx.db.batch(steps)
   const row = await ctx.db.prepare('SELECT * FROM tw_releases WHERE operation=?').bind(operation).first<Stored>()
@@ -57,12 +76,15 @@ export async function verify(ctx: Context, input: Input) {
     const response = await fetch(body.url, { redirect: 'manual', cache: 'no-store',
       headers: { 'X-Trowel-Check': body.id }, signal: AbortSignal.timeout(8000) })
     status = response.status
-    hash = await digest(await response.text())
+    const html = await response.text()
+    const page = action === 'unpublish' ? null : await revision(ctx, body.revision)
+    const artifact = page?.body.brief.href === 'lead' ? withoutLeadEnvelope(html, body.id) : html
+    hash = artifact === null ? null : await digest(artifact)
     // Base adds a deterministic title and label to a local development document.
     // Match the entire labelled artifact, never a subset of its visible text.
     let expected = body.digest
     if (hash !== expected && status === 200 && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(ctx.origin)) {
-      const page = await revision(ctx, body.revision)
+      if (!page) throw new Error('Verified artifacts require a revision')
       const source = new Response(page.html, { headers: { 'Content-Type': 'text/html' } })
       expected = await digest(await (await decorateLabel(source, 'Dev')).text())
     }

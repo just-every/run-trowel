@@ -1,7 +1,8 @@
 import branding from '../branding.json' with { type: 'json' }
 import { Invalid, type Context, type Release, type Revision } from './model.ts'
 import { record } from './outcomes/index.ts'
-import { accept } from './leads/index.ts'
+import { accept, submittedForm } from './leads/public-capture.ts'
+import { leadPage } from './leads/form.ts'
 
 export const htmlHeaders = {
   'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff',
@@ -15,11 +16,12 @@ export async function publicPage(ctx: Context, request: Request): Promise<Respon
   if (!match) return null
   const [, kind, key] = match
   if (request.method !== (kind === 'lead' ? 'POST' : 'GET')) return new Response(null, { status: 405 })
-  const row = await ctx.db.prepare(`SELECT r.body, r.action, p.body AS revision, p.html
+  const row = await ctx.db.prepare(`SELECT r.body, r.action, p.body AS revision, p.html, f.release_id AS leadForm
     FROM tw_routes t JOIN tw_releases r ON t.current_id=r.id
     JOIN tw_revisions p ON p.id=json_extract(r.body,'$.revision')
+    LEFT JOIN lead_forms f ON f.release_id=r.id
     WHERE ${kind === 'p' ? 't.slug' : 'p.id'}=?`).bind(key)
-    .first<{body:string, action:string, revision:string, html:string}>()
+    .first<{body:string, action:string, revision:string, html:string, leadForm:string|null}>()
   if (!row) return new Response('Page unavailable', { status: 404 })
   const release: Release = JSON.parse(row.body)
   const page: Revision = JSON.parse(row.revision)
@@ -28,8 +30,11 @@ export async function publicPage(ctx: Context, request: Request): Promise<Respon
   const measure = request.headers.get('Sec-GPC') !== '1' && request.headers.get('DNT') !== '1' &&
     request.headers.get('X-Trowel-Check') !== release.id && !request.headers.get('Sec-Purpose')?.includes('prefetch')
   if (kind === 'p') {
+    let html: string | null = row.html
+    if (page.brief.href === 'lead') html = row.leadForm ? leadPage(row.html, release.id) : null
+    if (html === null) throw new Invalid('Lead form unavailable', 503)
     if (measure) await record(ctx, release, 'visit', crypto.randomUUID())
-    return new Response(row.html, { headers })
+    return new Response(html, { headers: { ...headers, 'Cache-Control': 'no-store, no-transform' } })
   }
   if (kind === 'go' && page.brief.href !== 'lead') {
     const target = new URL(page.brief.href)
@@ -39,9 +44,8 @@ export async function publicPage(ctx: Context, request: Request): Promise<Respon
   }
   if (kind === 'lead' && page.brief.href === 'lead') {
     if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
-    const receipt = await accept(ctx, release, await request.formData())
-    if (measure) await record(ctx, release, 'lead', receipt.id)
-    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. Your details have been saved.</p></main></html>`, { headers })
+    await accept(ctx, release, await submittedForm(request), measure)
+    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. The company received your request.</p></main></html>`, { headers })
   }
   return new Response(null, { status: 404 })
 }

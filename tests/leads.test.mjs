@@ -1,48 +1,18 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
-import { accept, commands, formNotice } from '../src/trowel/leads/index.ts'
+import { commands, formNotice } from '../src/trowel/leads/index.ts'
+import { accept } from '../src/trowel/leads/public-capture.ts'
+import { store } from './store.mjs'
 
-const migration = readFileSync(new URL('../migrations/core/0025_leads.sql', import.meta.url), 'utf8')
-const release = { id: 'release-1' }
+const release = { id: crypto.randomUUID() }
 const notice = 'We process your address to respond to this request. Marketing is optional.'
 const email = 'Visitor@example.invalid'
 
 function setup(t) {
-  const sqlite = new DatabaseSync(':memory:')
-  t.after(() => sqlite.close())
-  sqlite.exec(migration)
-
-  // Adapt the D1 calls to real SQLite, including transactional batches.
-  const prepare = source => ({
-    bind(...values) {
-      const statement = sqlite.prepare(source)
-      return {
-        first: async column => {
-          const row = statement.get(...values)
-          return column ? row?.[column] ?? null : row ?? null
-        },
-        all: async () => ({ results: statement.all(...values) }),
-        run: async () => statement.run(...values),
-        rows: () => ({ results: statement.all(...values) })
-      }
-    }
-  })
-  const db = {
-    prepare,
-    async batch(statements) {
-      sqlite.exec('BEGIN')
-      try {
-        const results = statements.map(statement => statement.rows())
-        sqlite.exec('COMMIT')
-        return results
-      } catch (error) {
-        sqlite.exec('ROLLBACK')
-        throw error
-      }
-    }
-  }
+  const db = store(), sqlite = db.sql
+  t.after(()=>db.close())
+  sqlite.prepare("INSERT INTO tw_releases(id,slug,body,operation,action) VALUES (?,'offer','{}','publish','publish')").run(release.id)
+  sqlite.prepare("INSERT INTO tw_routes VALUES ('offer',?)").run(release.id)
   const ctx = { db, origin: 'https://trowel.example', now: '2026-01-01T00:00:00.000Z', actor: 'operator' }
   const approve = (id, endpoint, releaseId = release.id) => sqlite.prepare(
     'INSERT INTO lead_destinations (release_id, id, endpoint, retention_days) VALUES (?, ?, ?, 30)'
@@ -53,7 +23,7 @@ function setup(t) {
 }
 
 function form(marketing = false) {
-  const data = new FormData()
+  const data = new URLSearchParams({release:release.id,request:crypto.randomUUID()})
   data.set('email', email)
   data.set('consent', 'on')
   if (marketing) data.set('marketing', 'on')
@@ -63,7 +33,7 @@ function form(marketing = false) {
 test('validates native consent and scopes configuration to approved receivers', async t => {
   const { ctx, approve, call } = setup(t)
   const network = t.mock.method(globalThis, 'fetch', () => assert.fail('Capture made a network request'))
-  await assert.rejects(accept(ctx, release, form()), { status: 409 })
+  await assert.rejects(accept(ctx, release, form(), true), { status: 409 })
   await assert.rejects(call('configure', { destinationId: 'other', notice }), { status: 409 })
   await assert.rejects(call('configure', { releaseId: 'other-release', destinationId: 'crm', notice }), { status: 409 })
   approve('private', 'https://127.0.0.1/receipt')
@@ -81,10 +51,10 @@ test('validates native consent and scopes configuration to approved receivers', 
   const ambiguous = form(true)
   ambiguous.append('marketing', 'off')
   for (const invalid of [missing, duplicated, malformed, ambiguous]) {
-    await assert.rejects(accept(ctx, release, invalid), { status: 400 })
+    await assert.rejects(accept(ctx, release, invalid, true), { status: 400 })
   }
 
-  const { id } = await accept(ctx, release, form())
+  const { id } = await accept(ctx, release, form(), true)
   const receipt = await call('delivery_status', { id })
   assert.equal(receipt.status, 'captured')
   assert.equal(receipt.email, undefined)
@@ -96,7 +66,7 @@ test('validates native consent and scopes configuration to approved receivers', 
 test('rejected delivery is recoverable and replay retains one idempotency key', async t => {
   const { sqlite, ctx, call } = setup(t)
   await call('configure', { destinationId: 'crm', notice })
-  const { id } = await accept(ctx, release, form())
+  const { id } = await accept(ctx, release, form(), true)
   const keys = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(url.href, 'https://crm.example.com/receipt')
@@ -183,7 +153,7 @@ test('never follows a redirect or changes a captured receipt’s destination', a
 test('an uncertain send recovers with the same receiver operation', async t => {
   const { ctx, call } = setup(t)
   await call('configure', { destinationId: 'crm', notice })
-  const { id } = await accept(ctx, release, form())
+  const { id } = await accept(ctx, release, form(), true)
   const accepted = new Set()
   const network = t.mock.method(globalThis, 'fetch', (_url, init) => {
     const key = init.headers['Idempotency-Key']

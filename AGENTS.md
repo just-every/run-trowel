@@ -12,12 +12,9 @@ Give the owner `RER_READY`'s address; `RER_OPEN` is a credential for the owner a
 
 ## Set up for a company
 
-Follow [bring-it-up](https://github.com/runeditrun/agent-harness/blob/main/skills/bring-it-up/SKILL.md) with the
-company's records: `rer install`, `rer setup --answers PATH --non-interactive` (private mode-0600 JSON keyed by
-`rer-setup.json`), `rer deploy`, `rer smoke`. `rer signin` prints the owner's one-time link, `--as operator` an
-agent's own member link, `--mail` sends the owner's sign-in mail. Secrets go in a mode-0600 `--env-file`, never
-`deploy.json`, a command line or Git. The owner's alone: a provider sign-in or approval click, a payment, a legal
-commitment.
+Follow the public [set-up skill](https://github.com/runeditrun/agent-harness/blob/main/skills/set-up/SKILL.md)
+for an authorized company installation. Keep provider inputs in private files and verify the actual installation
+before reporting readiness. The README describes the isolated local trial.
 
 ## Change it
 
@@ -29,7 +26,7 @@ itself. Applied migrations never change; schema changes go in new numbered files
 
 [take-update](https://github.com/runeditrun/agent-harness/blob/main/skills/take-update/SKILL.md) merges a release;
 a pin move is `node /path/to/base/foundation/pin-move.mjs --to VERSION`, then regenerate the source lock last.
-Records come in at `/app/import`; [backup-and-restore](https://github.com/runeditrun/agent-harness/blob/main/skills/backup-and-restore/SKILL.md).
+Use the [archive and restore procedure](OPERATIONS.md) with the latest journal after contact erasure.
 
 <!-- The sections above are Base's, regenerated from Base's foundation/template/AGENTS.md. Everything below is this seed's own and is kept as it is. -->
 
