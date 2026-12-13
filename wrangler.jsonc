@@ -13,5 +13,13 @@
       "database_id": "local-trowel-only",
       "migrations_dir": "migrations/core"
     }
-  ]
+  ],
+  "vars": {
+    "AUTH_ORIGIN": "",
+    "AUTH_LOCAL": "false",
+    "MAIL_PROVIDER": "none",
+    "MAIL_FROM": "",
+    "MAIL_RELAY_URL": "",
+    "MAIL_ACCOUNT_ID": ""
+  }
 }
