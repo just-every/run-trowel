@@ -1,7 +1,7 @@
 import { type Bindings, operatorAuth } from '../auth.server'
 import { createBusinessSettings } from '../modules/business-settings/index.ts'
 import branding from '../branding.json'
-import { commands } from './commands.ts'
+import { nativeCommands } from './agent/native.ts'
 import { agentResponse } from './agent/index.ts'
 import { publicPage } from './public.ts'
 import { app } from './app.ts'
@@ -31,7 +31,7 @@ export async function trowel(request:Request,env:Bindings) {
       return await app({...base,actor:session.operator.id},request,displayName ?? branding.name)
     }
     if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request)
-    return await agentResponse(request,env,commands)
+    return await agentResponse(request,env,nativeCommands)
   } catch(error) {
     const known=error instanceof Invalid
     return new Response(known?error.message:'The request could not be completed.',{

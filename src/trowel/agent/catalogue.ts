@@ -1,0 +1,77 @@
+import type { ClassAndFacts, ClassId } from '../../modules/agent-door/index.ts'
+import { schemas } from './input.ts'
+
+export type Role = 'reader' | 'editor' | 'owner'
+export const roles = { reader: 0, editor: 1, owner: 2 } as const
+
+const standard = { class: 'standard', facts: { measure: 1 } } satisfies ClassAndFacts
+const sensitive = (kind: string): ClassAndFacts => ({ class: 'sensitive', facts: { measure: 1, kind } })
+const external = { class: 'external', facts: { measure: 1, counterparty: 'public' } } satisfies ClassAndFacts
+const live = { class: 'live', facts: { measure: 1, service: 'publishing' } } satisfies ClassAndFacts
+const destructive = { class: 'destructive', facts: { measure: 1 } } satisfies ClassAndFacts
+
+interface Essential {
+  description: string
+  role: Role
+  readOnly: boolean
+  facts: ClassAndFacts[]
+  clauses: string[]
+  exactRelease?: true
+}
+
+export const essentials: Record<keyof typeof schemas, Essential> = {
+  'search.snapshot_import': { description: 'Import a dated search observation with source and coverage.', role: 'editor', readOnly: false, facts: [standard, sensitive('search evidence')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
+  'search.observations': { description: 'Read retained search observations and their coverage.', role: 'reader', readOnly: true, facts: [sensitive('search evidence report')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
+  'change.propose': { description: 'Use the query as a question for heading and title. Repeat the exact source assertion for offer, answer and description. Use Send request with href lead or Learn more with an HTTPS URL.', role: 'editor', readOnly: false, facts: [standard, sensitive('revision evidence')], clauses: ['PAGE-001', 'PAGE-002', 'SEARCH-008'] },
+  'page.preview': { description: 'Read the preview and evidence for the exact saved revision.', role: 'reader', readOnly: true, facts: [sensitive('private revision')], clauses: ['PAGE-002', 'SEARCH-008'] },
+  'release.prepare': { description: 'Prepare an exact revision for the configured publishing destination.', role: 'editor', readOnly: false, facts: [standard, sensitive('release artifact')], clauses: ['PAGE-004', 'SEARCH-009'] },
+  'release.publish': { description: 'Publish an exact revision with the native release operation and live-state precondition.', role: 'owner', readOnly: false, facts: [live, external], clauses: ['PAGE-004', 'SEARCH-009'], exactRelease: true },
+  'release.verify': { description: 'Check the configured public URL against the released artifact and record the result.', role: 'editor', readOnly: false, facts: [standard, external], clauses: ['PAGE-004', 'SEARCH-009'] },
+  'release.rollback': { description: 'Restore a retained release with a live-state precondition.', role: 'owner', readOnly: false, facts: [live, external, destructive], clauses: ['PAGE-005', 'SEARCH-009'], exactRelease: true },
+  'release.unpublish': { description: 'Unpublish the current release with a live-state precondition.', role: 'owner', readOnly: false, facts: [live, external, destructive], clauses: ['PAGE-005'], exactRelease: true },
+  'campaign.results': { description: 'Read aggregate outcomes for a release.', role: 'reader', readOnly: true, facts: [sensitive('aggregate outcome report')], clauses: ['PAGE-007', 'SEARCH-010'] },
+  'search.compare': { description: 'Compare release-scoped search evidence and outcome windows.', role: 'reader', readOnly: true, facts: [sensitive('comparison report')], clauses: ['SEARCH-010'] },
+  'workspace.read': { description: 'Read the sponsoring person’s permitted workspace summary.', role: 'reader', readOnly: true, facts: [sensitive('workspace summary')], clauses: [] },
+}
+
+type Optional = readonly [Role, boolean, readonly ClassId[], readonly string[]]
+
+export const optional = {
+  'campaign.create': ['editor', false, ['standard', 'external', 'sensitive'], ['PAGE-001', 'SEARCH-008']],
+  'campaign.fact_upsert': ['editor', false, ['standard', 'external', 'sensitive'], ['PAGE-001', 'SEARCH-008']],
+  'page.design': ['editor', false, ['standard', 'external', 'money', 'sensitive'], ['PAGE-002', 'SEARCH-008']],
+  'page.revise': ['editor', false, ['standard', 'external', 'money', 'sensitive'], ['PAGE-002', 'SEARCH-008']],
+  'page.import_plan': ['editor', false, ['standard', 'sensitive', 'destructive'], ['PAGE-003']],
+  'page.import_apply': ['owner', false, ['standard', 'sensitive', 'destructive'], ['PAGE-003']],
+  'page.export': ['owner', true, ['standard', 'sensitive', 'destructive'], ['PAGE-003']],
+  'lead.configure': ['owner', false, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],
+  'lead.test': ['editor', false, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],
+  'lead.delivery_status': ['editor', true, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],
+  'lead.redeliver': ['owner', false, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],
+  'lead.erase': ['owner', false, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],
+  'goal.connect': ['owner', false, ['standard', 'access', 'external', 'sensitive'], ['PAGE-007', 'SEARCH-010']],
+  'goal.check': ['editor', false, ['standard', 'access', 'external', 'sensitive'], ['PAGE-007', 'SEARCH-010']],
+  'experiment.prepare': ['editor', false, ['standard', 'external', 'live'], ['PAGE-008']],
+  'experiment.start': ['owner', false, ['standard', 'external', 'live'], ['PAGE-008']],
+  'experiment.results': ['reader', true, ['standard', 'external', 'live'], ['PAGE-008']],
+  'experiment.finish': ['owner', false, ['standard', 'external', 'live'], ['PAGE-008']],
+  'site.register': ['owner', false, ['standard', 'external', 'access', 'security', 'money'], ['SEARCH-001', 'SEARCH-002']],
+  'site.verify': ['owner', false, ['standard', 'external', 'access', 'security', 'money'], ['SEARCH-001', 'SEARCH-002']],
+  'site.crawl': ['editor', false, ['standard', 'external', 'access', 'security', 'money'], ['SEARCH-001', 'SEARCH-002']],
+  'provider.connection_prepare': ['owner', false, ['standard', 'accounts', 'gated', 'access', 'security', 'sensitive'], ['SEARCH-001', 'SEARCH-003', 'SEARCH-004', 'SEARCH-005', 'SEARCH-006', 'SEARCH-009']],
+  'provider.connection_state': ['owner', true, ['standard', 'accounts', 'gated', 'access', 'security', 'sensitive'], ['SEARCH-001', 'SEARCH-003', 'SEARCH-004', 'SEARCH-005', 'SEARCH-006', 'SEARCH-009']],
+  'provider.connection_disconnect': ['owner', false, ['standard', 'accounts', 'gated', 'access', 'security', 'sensitive'], ['SEARCH-001', 'SEARCH-003', 'SEARCH-004', 'SEARCH-005', 'SEARCH-006', 'SEARCH-009']],
+  'search.sync': ['editor', false, ['standard', 'external', 'access', 'sensitive'], ['SEARCH-003', 'SEARCH-004', 'SEARCH-007']],
+  'answer.panel_revise': ['editor', false, ['standard', 'external', 'money', 'sensitive'], ['SEARCH-005']],
+  'answer.sample': ['editor', false, ['standard', 'external', 'money', 'sensitive'], ['SEARCH-005']],
+  'answer.record_observation': ['editor', false, ['standard', 'external', 'money', 'sensitive'], ['SEARCH-005']],
+  'query.watch': ['editor', false, ['standard', 'external', 'money'], ['SEARCH-006']],
+  'query.measure': ['editor', false, ['standard', 'external', 'money'], ['SEARCH-006']],
+  'search.import_plan': ['editor', false, ['standard', 'external', 'sensitive'], ['SEARCH-007']],
+  'search.import_apply': ['owner', false, ['standard', 'external', 'sensitive'], ['SEARCH-007']],
+  'search.export': ['owner', true, ['standard', 'external', 'sensitive'], ['SEARCH-007']],
+  'change.stage': ['editor', false, ['standard', 'external', 'gated', 'live', 'commitment', 'access'], ['SEARCH-008', 'SEARCH-009', 'PAGE-004', 'PAGE-005']],
+  'change.handoff': ['owner', false, ['standard', 'external', 'gated', 'live', 'commitment', 'access'], ['SEARCH-008', 'SEARCH-009', 'PAGE-004', 'PAGE-005']],
+  'change.record_receipt': ['editor', false, ['standard', 'external', 'gated', 'live', 'commitment', 'access'], ['SEARCH-008', 'SEARCH-009', 'PAGE-004', 'PAGE-005']],
+  'search.notify': ['owner', false, ['standard', 'external', 'access', 'live'], ['SEARCH-010']],
+} as const satisfies Record<string, Optional>

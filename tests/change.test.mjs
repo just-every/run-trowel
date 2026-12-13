@@ -16,7 +16,8 @@ function fixture(t) {
   const sql = new DatabaseSync(':memory:')
   sql.exec('CREATE TABLE tw_revisions (id TEXT PRIMARY KEY, body TEXT NOT NULL, html TEXT NOT NULL)')
   sql.exec(readFileSync(new URL('../migrations/core/0027_change.sql', import.meta.url), 'utf8'))
-  sql.prepare('INSERT INTO tw_change_public_origins VALUES (?)').run(origin)
+  sql.exec(readFileSync(new URL('../migrations/core/0022_sites.sql', import.meta.url), 'utf8'))
+  sql.prepare("INSERT INTO trowel_sites VALUES ('site',?,'/offer',?,?,'proof','2026-01-01','owner','2026-01-01','owner')").run(origin,publicUrl,publicUrl)
   const insert = sql.prepare('INSERT INTO tw_revisions VALUES (?, ?, ?)')
   for (const [id, previous, html] of [['old', null, oldHtml], ['new', 'old', newHtml]]) {
     const capturedAt = '2026-12-01T00:00:00Z'

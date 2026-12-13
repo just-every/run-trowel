@@ -1,0 +1,76 @@
+import { validateSchema } from '../../modules/agent-door/json-schema.ts'
+import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
+import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
+
+const text = (maxLength: number): JsonSchema => ({
+  type: 'string', maxLength, pattern: '^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$',
+})
+const token = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$' }
+const nullableToken = { anyOf: [token, { type: 'null' }] }
+const datetime = { type: 'string', format: 'date-time', maxLength: 40 }
+const date = { anyOf: [datetime, { type: 'string', format: 'date', maxLength: 10 }] }
+const count = { type: ['integer', 'null'], minimum: 0, maximum: Number.MAX_SAFE_INTEGER }
+
+function closed(properties: Record<string, JsonSchema>, optional: string[] = []): JsonSchemaObject {
+  return { type: 'object', properties, required: Object.keys(properties).filter(key => !optional.includes(key)), additionalProperties: false }
+}
+
+const observation = closed({
+  query: text(500), url: text(2048), source: text(2048), capturedAt: datetime,
+  start: date, end: date, impressions: count, clicks: count, coverage: text(2000),
+} satisfies Record<keyof Omit<Observation, 'id'>, JsonSchema>)
+const fact = closed({
+  assertion: text(2000), source: text(2048), capturedAt: datetime,
+} satisfies Record<keyof Fact, JsonSchema>)
+const brief = closed({
+  audience: text(500), channel: text(500), offer: text(2000), fact,
+  goal: text(500), cta: text(300), href: text(2048),
+} satisfies Record<keyof Brief, JsonSchema>)
+const copy = closed({
+  title: text(300), heading: text(500), answer: text(2000), description: text(2000), indexed: { type: 'boolean' },
+} satisfies Record<keyof Copy, JsonSchema>)
+
+export const schemas = {
+  'search.snapshot_import': observation,
+  'search.observations': closed({}),
+  'change.propose': closed({
+    observationId: token, slug: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+    previous: nullableToken, brief, copy, rationale: text(4000),
+  }),
+  'page.preview': closed({ revisionId: token }),
+  'release.prepare': closed({ revisionId: token }),
+  'release.publish': closed({ revisionId: token, expected: nullableToken, operation: token }),
+  'release.verify': closed({ releaseId: token }),
+  'release.rollback': closed({ releaseId: token, expected: token, operation: token }),
+  'release.unpublish': closed({ expected: token, operation: token }),
+  'campaign.results': closed({ releaseId: token }),
+  'search.compare': closed({ releaseId: token, previousReleaseId: token, days:{type:'integer',minimum:1,maximum:365} }, ['previousReleaseId','days']),
+  'workspace.read': closed({}),
+}
+
+function webUrl(value: unknown, relative = false): boolean {
+  if (typeof value !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(value)) return false
+  if (relative && /^\/(?!\/)/.test(value)) return true
+  if (!/^https?:\/\/[^/]/i.test(value)) return false
+  try {
+    const url = new URL(value)
+    return !url.username && !url.password
+  } catch {
+    return false
+  }
+}
+
+export function validateInput(name: string, schema: JsonSchemaObject, input: Input) {
+  if (!validateSchema(schema, input)) throw new ToolRefusal('invalid_arguments')
+  if (name === 'search.snapshot_import') {
+    if (!webUrl(input.url)) throw new ToolRefusal('invalid_arguments', 'Invalid observation URL', { field: 'url' })
+    if (Date.parse(String(input.start)) > Date.parse(String(input.end))) {
+      throw new ToolRefusal('invalid_arguments', 'Invalid reporting window', { field: 'end' })
+    }
+  }
+  if (name === 'change.propose') {
+    const brief = input.brief as Brief
+    if (brief.href !== 'lead' && !webUrl(brief.href)) throw new ToolRefusal('invalid_arguments', 'Invalid CTA URL', { field: 'brief.href' })
+    if (!webUrl(brief.fact.source)) throw new ToolRefusal('invalid_arguments', 'Invalid fact source', { field: 'brief.fact.source' })
+  }
+}

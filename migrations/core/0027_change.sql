@@ -1,8 +1,3 @@
--- Only trusted site enrollment writes this table. Commands read it before public egress.
-CREATE TABLE tw_change_public_origins (
-  origin TEXT PRIMARY KEY
-);
-
 CREATE TABLE tw_changes (
   id TEXT PRIMARY KEY,
   target_key TEXT NOT NULL,

@@ -1,3 +1,4 @@
+import { verified } from '../sites/index.ts'
 import { Invalid, type Context, type Revision } from '../model.ts'
 import type { Direction, Plan, Receipt, Route } from './protocol.ts'
 import type { Evidence, Snapshot } from './public.ts'
@@ -54,8 +55,7 @@ export async function revision(ctx: Context, id: string): Promise<{ body: Revisi
 export async function scope(ctx: Context, publicUrl: string): Promise<void> {
   const url = new URL(publicUrl)
   if (url.hostname === new URL(ctx.origin).hostname ||
-      !await ctx.db.prepare('SELECT origin FROM tw_change_public_origins WHERE origin = ?')
-        .bind(url.origin).first()) {
+      !await verified(ctx, publicUrl)) {
     throw new Invalid('Public destination is outside the enrolled external origins', 403)
   }
 }

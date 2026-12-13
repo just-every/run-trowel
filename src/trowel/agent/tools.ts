@@ -1,0 +1,174 @@
+import {
+  ToolRefusal, type AgentDoorOptions, type Person, type ToolContext, type ToolDefinition,
+} from '../../modules/agent-door/index.ts'
+import { Invalid, type Command, type Context, type Input } from '../model.ts'
+import { essentials, optional, roles, type Role } from './catalogue.ts'
+import { schemas, validateInput } from './input.ts'
+
+type ReleaseAction = 'release.publish' | 'release.rollback' | 'release.unpublish'
+type ReleaseTarget = { id: string; revisionId: string; url: string }
+type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'outputSchema' | 'classes' | 'classify' | 'authority' | 'summary' | 'target'>
+type NativeAdapters = Pick<AgentDoorOptions, 'nativeProof' | 'companyPolicy' | 'currentScopes' | 'localCredentials'>
+
+export interface AgentAccess extends NativeAdapters {
+  authorize(name: string, input: Input, caller: ToolContext): Promise<Role | null>
+  describeRelease?: (name: ReleaseAction, input: Input, caller: ToolContext) => Promise<ReleaseTarget | null>
+  optionalTools?: Partial<Record<keyof typeof optional, OptionalTool>>
+  stepUp?: readonly string[]
+}
+
+export type AgentInvocation = ToolContext & { readonly role: Role }
+const accessByRegistry = new WeakMap<Record<string, Command>, AgentAccess>()
+const invocations = new WeakMap<Context, AgentInvocation>()
+
+export function bindAgentCommands(commands: Record<string, Command>, access: AgentAccess): Record<string, Command> {
+  const registry = Object.freeze({ ...commands })
+  for (const key of access.stepUp ?? []) {
+    if (!access.nativeProof || !Object.hasOwn(registry, key) ||
+      !(Object.hasOwn(essentials, key) || Object.hasOwn(access.optionalTools ?? {}, key) && Object.hasOwn(optional, key))) {
+      throw new TypeError('A step-up tool must have a registered native command and proof adapter')
+    }
+  }
+  for (const key of ['release.publish', 'release.rollback', 'release.unpublish']) {
+    if (Object.hasOwn(registry, key) && !access.describeRelease) throw new TypeError('Live release tools require a native release description')
+  }
+  accessByRegistry.set(registry, access)
+  return registry
+}
+
+export function agentAccess(commands: Record<string, Command>): AgentAccess {
+  const access = accessByRegistry.get(commands)
+  if (!access) throw new TypeError('Bind the native commands before mounting the agent door')
+  return access
+}
+
+/** Native commands use the sponsor ID for access and the actor label in receipts. */
+export function agentInvocation(ctx: Context): AgentInvocation | undefined {
+  return invocations.get(ctx)
+}
+
+function refusal(error: unknown): never {
+  if (error instanceof Invalid) {
+    switch (error.status) {
+      case 400:
+      case 422: throw new ToolRefusal('invalid_arguments')
+      case 403: throw new ToolRefusal('forbidden')
+      case 404: throw new ToolRefusal('record_unavailable')
+      case 409: throw new ToolRefusal('revision_conflict')
+    }
+  }
+  throw error
+}
+
+const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
+
+export function agentTools(commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>): ToolDefinition[] {
+  const access = agentAccess(commands)
+
+  function tool(name: string, role: Role, definition: Omit<ToolDefinition, 'name' | 'title' | 'scope' | 'run'>): ToolDefinition {
+    const command = commands[name]!
+    const requireRole = definition.classes.some(risk => ownerEffects.has(risk)) ? 'owner' : role
+    const [area] = name.split('.')
+    const scope = definition.readOnly ? 'read' : requireRole === 'owner' ? 'manage' : 'write'
+    const { classify, target, summary, authority } = definition
+    async function guard(input: Input, ctx: ToolContext): Promise<AgentInvocation> {
+      validateInput(name, definition.inputSchema, input)
+      const person = await readPerson(ctx.person.id)
+      if (!person?.active || person.id !== ctx.person.id) throw new ToolRefusal('forbidden')
+      const current = Object.freeze({ ...ctx, person: Object.freeze(person) })
+      try {
+        const role = await access.authorize(name, input, current)
+        if (!role || !Object.hasOwn(roles, role) || roles[role] < roles[requireRole]) throw new ToolRefusal('forbidden')
+        return Object.freeze({ ...current, role })
+      } catch (error) { refusal(error) }
+    }
+
+    return {
+      ...definition,
+      name: 'trowel.' + name,
+      title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
+      scope: 'trowel:' + area + ':' + scope,
+      clauses: ['PAGE-AGENT-001', ...definition.clauses],
+      untrusted: true,
+      ...(access.stepUp?.includes(name) ? { proof: 'native', proofKind: 'step_up' } : {}),
+      async classify(input, ctx, completed) { return classify(input, await guard(input, ctx), completed) },
+      ...(target ? { async target(input, ctx) { return target(input, await guard(input, ctx)) } } : {}),
+      ...(summary ? { async summary(input, ctx) { return summary(input, await guard(input, ctx)) } } : {}),
+      ...(typeof authority === 'function' ? {
+        async authority(input, ctx) {
+          const current = await guard(input, ctx)
+          const effect = await authority(input, current)
+          if (effect?.widens) {
+            const subject = effect.subject.trim().toLowerCase()
+            if (![current.person.id, current.person.email, current.agent.id].some(id => id.toLowerCase() === subject)) {
+              throw new ToolRefusal('authority_widening_forbidden')
+            }
+          }
+          return effect
+        },
+      } : {}),
+      async run(input, ctx) {
+        const current = await guard(input, ctx)
+        const context: Context = Object.freeze({
+          db: current.db, origin: current.origin, actor: current.actor.label, now: new Date(current.now()).toISOString(),
+        })
+        invocations.set(context, current)
+        try {
+          const result = await command(context, input)
+          return { result: Array.isArray(result) ? { items: result } : result && typeof result === 'object' ? result : { value: result ?? null } }
+        } catch (error) { refusal(error) }
+        finally { invocations.delete(context) }
+      },
+    }
+  }
+
+  const tools: ToolDefinition[] = []
+  for (const name of Object.keys(essentials) as Array<keyof typeof essentials>) {
+    if (!Object.hasOwn(commands, name) || typeof commands[name] !== 'function') continue
+    const { role, description, facts, readOnly, clauses, exactRelease } = essentials[name]
+    const inputSchema = schemas[name]
+    async function release(input: Input, ctx: ToolContext) {
+      try {
+        const resolved = await access.describeRelease!(name as ReleaseAction, input, ctx)
+        if (!resolved) throw new ToolRefusal('record_unavailable')
+        const url = new URL(resolved.url)
+        if (url.protocol !== 'https:' || url.username || url.password) throw new ToolRefusal('release_destination_unavailable')
+        return resolved
+      } catch (error) { refusal(error) }
+    }
+    tools.push(tool(name, role, {
+      description, readOnly, clauses, inputSchema, outputSchema: { type: 'object' },
+      classes: facts.map(item => item.class), classify: () => structuredClone(facts),
+      ...(exactRelease ? {
+        async target(input, ctx) { return { kind: 'release', id: (await release(input, ctx)).id } },
+        async summary(input, ctx) {
+          const resolved = await release(input, ctx)
+          return { target: { id: resolved.id, name: resolved.url },
+            items: ['Revision ' + resolved.revisionId, 'Expected live release ' + (input.expected ?? '(none)')] }
+        },
+      } : !readOnly ? {
+        summary(input) {
+          const id = input.revisionId ?? input.releaseId ?? input.observationId
+          return {
+            ...(typeof id === 'string' ? { target: { id } } : {}),
+            ...(typeof input.slug === 'string' ? { items: ['Page ' + input.slug] } : {}),
+          }
+        },
+      } : {}),
+    }))
+  }
+
+  for (const name of Object.keys(optional) as Array<keyof typeof optional>) {
+    if (!Object.hasOwn(commands, name) || typeof commands[name] !== 'function' || !Object.hasOwn(access.optionalTools ?? {}, name)) continue
+    const definition = access.optionalTools?.[name]
+    if (!definition) continue
+    const [role, readOnly, possibleClasses, clauses] = optional[name]
+    const classes: readonly string[] = possibleClasses
+    if (definition.inputSchema.additionalProperties !== false || definition.classes.some(risk => !classes.includes(risk)) ||
+      definition.authority === 'none' || definition.classes.some(risk => risk === 'access' || risk === 'security') && typeof definition.authority !== 'function') {
+      throw new TypeError('Invalid native agent declaration for ' + name)
+    }
+    tools.push(tool(name, role, { ...definition, readOnly, clauses: [...clauses] }))
+  }
+  return tools.sort((a, b) => a.name.localeCompare(b.name))
+}
