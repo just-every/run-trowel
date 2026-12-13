@@ -17,6 +17,22 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 
 [Base duties](BASELINE.md) cover identity, authority, Pause, recovery and privacy. The clauses below specify what Trowel adds. Agents use standing access and own the research, execution, verification and follow-up. A missing connector calls for another permitted route. Skip prohibited promotion. Where original human writing is mandatory, provide sources alone. Never turn a restriction into a standing manual queue.
 
+## Published clauses
+
+- `PAGE-009`: *Tier:* Core
+
+### Core · Native search-to-request workflow
+
+#### PAGE-009 — Publish a sourced answer and count a request
+
+**Requirement.** An installation owner can record one search observation and a cited first-party offer, preview a native landing page based on them, and publish it on the installation. Trowel verifies the served revision and counts consented requests made through the page's native form.
+
+**Acceptance.**
+
+1. Record a query and its observation window, supply the offer assertion and source URL, and preview the resulting page. Publish it, open the public URL, and confirm the owner sees the served revision as verified.
+2. Submit one consented request through the public form. The owner sees one counted request and can erase the contact details while retaining the count. A visitor opening the receipt URL cannot read the contact details.
+3. Retire the native page. Its public URL returns 404.
+
 ## Target clauses
 
 ### Core · Campaign pages
@@ -333,16 +349,17 @@ No field outcomes are claimed. Keep site contents, provider evidence and custome
 
 ## Status
 
-Judged from the code and tests at commit `50a433bd56026233bad2bd8bb22197076b477e4a` (2026-12-13).
+Judged from the code and tests at commit `b186c9a2a8410a50e57e68e55ab9ad5d34892325` (2026-12-13).
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Published | 0 | 0 | 0 | 0 |
+| Published | 1 | 0 | 0 | 1 |
 | Target and push further | 0 | 19 | 4 | 23 |
-| All | 0 | 19 | 4 | 23 |
+| All | 1 | 19 | 4 | 24 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
+| `PAGE-009` | Publish a sourced answer and count a request | published | done | `tests/open.mjs`, `tests/lead-publication.test.mjs` | |
 | `PAGE-001` | Ground a campaign in a real offer | target | partial | `tests/pages.test.mjs` | The editor uses a cited offer. Automatic site extraction and tagged distribution links remain open. |
 | `PAGE-002` | Design and edit a campaign page | target | partial | `tests/pages.test.mjs` | One responsive design supports sourced text and actions. A section library and media controls remain open. |
 | `PAGE-003` | Move in a campaign with known coverage | target | partial | `tests/move.test.mjs` | Archive and CSV adapters need integration with the operator workspace and restore workflow. |

@@ -8,14 +8,31 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 0 | 18 | 0 | 18 |
+| Core | 1 | 18 | 0 | 19 |
 | Agent surface | 0 | 1 | 0 | 1 |
 | Later | 0 | 0 | 4 | 4 |
-| Full target | 0 | 19 | 4 | 23 |
+| Full target | 1 | 19 | 4 | 24 |
 
-Judged from the code and tests at commit `50a433bd56026233bad2bd8bb22197076b477e4a` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
+Judged from the code and tests at commit `b186c9a2a8410a50e57e68e55ab9ad5d34892325` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
 ## Core
+
+### Core · Native search-to-request workflow
+
+#### PAGE-009 — Publish a sourced answer and count a request
+
+Core · published · **done**
+
+**Requirement.** An installation owner can record one search observation and a cited first-party offer, preview a native landing page based on them, and publish it on the installation. Trowel verifies the served revision and counts consented requests made through the page's native form.
+
+**Acceptance.**
+
+1. Record a query and its observation window, supply the offer assertion and source URL, and preview the resulting page. Publish it, open the public URL, and confirm the owner sees the served revision as verified.
+2. Submit one consented request through the public form. The owner sees one counted request and can erase the contact details while retaining the count. A visitor opening the receipt URL cannot read the contact details.
+3. Retire the native page. Its public URL returns 404.
+
+**Evidence.** `tests/open.mjs`, `tests/lead-publication.test.mjs`
+**Gap.** None.
 
 ### Core · Campaign pages
 
