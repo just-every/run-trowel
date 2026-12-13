@@ -10,7 +10,7 @@ import { Invalid } from './model.ts'
 
 export async function trowel(request:Request,env:Bindings) {
   const {pathname}=new URL(request.url)
-  const business=createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
+  const business=()=>createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
     business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
     team:operatorAuth(env).businessTeam})
   const base={db:env.DB,origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
@@ -22,12 +22,12 @@ export async function trowel(request:Request,env:Bindings) {
       await recordSignedGoal({...base,actor:'downstream'},input,{releaseId:env.TROWEL_GOAL_RELEASE,secret:env.TROWEL_GOAL_SECRET})
       return new Response(null,{status:204})
     }
-    if (pathname==='/api/rer/business-settings') return business.handle(request)
+    if (pathname==='/api/rer/business-settings') return business().handle(request)
     if (pathname==='/app'||pathname.startsWith('/app/')) {
       const session=await operatorAuth(env).getSession(request)
       if (!session) return new Response(null,{status:303,headers:{Location:'/signin','Cache-Control':'no-store'}})
       if (session.operator.status!=='active'||session.operator.role!=='owner') throw new Invalid('Owner access required',403)
-      const {displayName}=await business.publicBrand()
+      const {displayName}=await business().publicBrand()
       return await app({...base,actor:session.operator.id},request,displayName ?? branding.name)
     }
     if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request)

@@ -2056,7 +2056,7 @@
       "executable": false
     },
     "src/trowel/http.ts": {
-      "sha256": "89062c413204e12f6692e906279c7c553c2d8a5ffddd59fd0ccc98da32001385",
+      "sha256": "b96a9c0c60d9246d73b19b25e37e8509e6c376a8949d56110b3f08b51f221598",
       "executable": false
     },
     "src/trowel/leads/delivery.ts": {
