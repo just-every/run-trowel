@@ -6,8 +6,7 @@ import { test } from 'node:test'
 import { accessToken, autonomousPolicy, policyEnvelope } from './agent-signing.mjs'
 import { nativeCommands } from '../src/trowel/agent/native.ts'
 import { publicPage } from '../src/trowel/public.ts'
-import { createAuthHandler, createOperatorAuth } from '../src/modules/operator-auth/index.mjs'
-import { Invalid } from '../src/trowel/model.ts'
+import { createAuthHandler } from '../src/modules/operator-auth/index.mjs'
 
 // Resolve the intact foundation's bundler-style imports under Node stripping.
 const foundation = registerHooks({
@@ -25,8 +24,8 @@ const foundation = registerHooks({
     return next(url, context)
   },
 })
-const { agentResponse, agentSurface, agentInvocation, bindAgentCommands } = await import('../src/trowel/agent/index.ts')
-const { authConfig, operatorAuth } = await import('../src/auth.server.ts')
+const { agentResponse, agentSurface } = await import('../src/trowel/agent/index.ts')
+const { operatorAuth } = await import('../src/auth.server.ts')
 foundation.deregister()
 
 function database(t) {
@@ -145,22 +144,27 @@ test('signed Business access carries an observation through a guarded, replay-sa
   assert.equal(code(await tool('unknown.write')), 'tool_not_found')
 
   const witness = { tool: 'trowel.workspace.read', args: {} }
-  const revision = { revisionId: 'revision' }, release = { releaseId: 'release' }
+  const from=($from,pointer='/id')=>({$from,pointer})
+  const revision={revisionId:from('change.propose','/revision/id')}
+  const release={releaseId:from('release.publish')}
   const journey = [
     ['workspace.read', {}, ['sensitive']],
     ['search.snapshot_import', observation, ['standard', 'sensitive']],
     ['search.observations', {}, ['sensitive']],
-    ['change.propose', proposal, ['standard', 'sensitive']],
+    ['change.propose', {...proposal,observationId:from('search.snapshot_import')}, ['standard', 'sensitive']],
     ['page.preview', revision, ['sensitive']],
     ['release.prepare', revision, ['standard', 'sensitive']],
-    ['release.publish', { ...revision, expected: null, operation: 'release' }, ['live', 'external']],
+    ['release.publish', { ...revision, expected:from('release.prepare','/expected'), operation:revision.revisionId }, ['live', 'external']],
     ['release.verify', release, ['standard', 'external']],
     ['campaign.results', release, ['sensitive']],
     ['search.compare', release, ['sensitive']],
-    ['release.rollback', { ...release, expected: 'release-two', operation: 'rollback' }, ['live', 'external', 'destructive']],
-    ['release.unpublish', { expected: 'release', operation: 'unpublish' }, ['live', 'external', 'destructive']],
+    ['release.rollback', { ...release, expected:release.releaseId, operation:release.releaseId }, ['live', 'external', 'destructive']],
+    ['release.unpublish', { expected:from('release.rollback'), operation:from('release.rollback') }, ['live', 'external', 'destructive']],
   ].map(([name, args, classes]) => ({ id: name, tool: 'trowel.' + name, args, expect: classes.map(risk => ({ class: risk })) }))
-  const surface = agentSurface(commands, { witness, journey })
+  const surface = agentSurface(commands, { witness, journey, verification:{
+    journey:'tests/agent-journey.mjs',
+    network:{module:'tests/agent-network.mjs',origins:['https://rer-hosted-check.invalid']}
+  } })
   if (process.env.WRITE_SURFACE) writeFileSync('agent-surface.json', JSON.stringify(surface,null,2)+'\n')
   const listed = (await call('tools/list')).tools
   assert.deepEqual(listed.map(item => item.name), surface.tools.map(item => item.name))

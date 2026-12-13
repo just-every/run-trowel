@@ -60,7 +60,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "0e1a2ebb690e55f8b63c4bde761be6fcb0e57e98b57c0a3b50888460b154e193",
+      "sha256": "1819e1e256095e6efd2f84158949a7578e54fb550018aa072677090204578eeb",
       "executable": false
     },
     "AGENTS.md": {
@@ -108,7 +108,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "05357afa1b2aab30b6a1cd2d9248f5f7242c40f561d907dd532dc371fe16e158",
+      "sha256": "7d9ab6a2bea9eb09cb9a282f62f0948df590d6c61ab94df3de0984a06b025dad",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -2219,12 +2219,20 @@
       "sha256": "dc9f405584d94a8164cd1c7e0817c540c00e3e25ea0411fb58355e1240d6cd48",
       "executable": false
     },
+    "tests/agent-journey.mjs": {
+      "sha256": "13407277038b233eb2990c5f319634d200213e246e981f8d103e9fdf125aa48e",
+      "executable": false
+    },
+    "tests/agent-network.mjs": {
+      "sha256": "0eb3b0734e7382568fea1fdf2c1c95a9446d0a9b2e49c7308c5a1c2c5b570097",
+      "executable": false
+    },
     "tests/agent-signing.mjs": {
       "sha256": "fea7829f3d31512f99649a657ecd641b554c158abd6caf99be1d4e9d357225ad",
       "executable": false
     },
     "tests/agent.test.mjs": {
-      "sha256": "7c52667c5dcd1a87508b4e1cd4d3874ba83745633a30b1d30cc9e623968af6cc",
+      "sha256": "9a7b71f3f4eb6e5c4d58b74079729dacea84b393db2db4a73a74162b106f53be",
       "executable": false
     },
     "tests/change.test.mjs": {

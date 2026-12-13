@@ -51,7 +51,10 @@
       "id": "change.propose",
       "tool": "trowel.change.propose",
       "args": {
-        "observationId": "observation",
+        "observationId": {
+          "$from": "search.snapshot_import",
+          "pointer": "/id"
+        },
         "slug": "trial",
         "previous": null,
         "rationale": "Answer the trial query.",
@@ -89,7 +92,10 @@
       "id": "page.preview",
       "tool": "trowel.page.preview",
       "args": {
-        "revisionId": "revision"
+        "revisionId": {
+          "$from": "change.propose",
+          "pointer": "/revision/id"
+        }
       },
       "expect": [
         {
@@ -101,7 +107,10 @@
       "id": "release.prepare",
       "tool": "trowel.release.prepare",
       "args": {
-        "revisionId": "revision"
+        "revisionId": {
+          "$from": "change.propose",
+          "pointer": "/revision/id"
+        }
       },
       "expect": [
         {
@@ -116,9 +125,18 @@
       "id": "release.publish",
       "tool": "trowel.release.publish",
       "args": {
-        "revisionId": "revision",
-        "expected": null,
-        "operation": "release"
+        "revisionId": {
+          "$from": "change.propose",
+          "pointer": "/revision/id"
+        },
+        "expected": {
+          "$from": "release.prepare",
+          "pointer": "/expected"
+        },
+        "operation": {
+          "$from": "change.propose",
+          "pointer": "/revision/id"
+        }
       },
       "expect": [
         {
@@ -133,7 +151,10 @@
       "id": "release.verify",
       "tool": "trowel.release.verify",
       "args": {
-        "releaseId": "release"
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        }
       },
       "expect": [
         {
@@ -148,7 +169,10 @@
       "id": "campaign.results",
       "tool": "trowel.campaign.results",
       "args": {
-        "releaseId": "release"
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        }
       },
       "expect": [
         {
@@ -160,7 +184,10 @@
       "id": "search.compare",
       "tool": "trowel.search.compare",
       "args": {
-        "releaseId": "release"
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        }
       },
       "expect": [
         {
@@ -172,9 +199,18 @@
       "id": "release.rollback",
       "tool": "trowel.release.rollback",
       "args": {
-        "releaseId": "release",
-        "expected": "release-two",
-        "operation": "rollback"
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "expected": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "operation": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        }
       },
       "expect": [
         {
@@ -192,8 +228,14 @@
       "id": "release.unpublish",
       "tool": "trowel.release.unpublish",
       "args": {
-        "expected": "release",
-        "operation": "unpublish"
+        "expected": {
+          "$from": "release.rollback",
+          "pointer": "/id"
+        },
+        "operation": {
+          "$from": "release.rollback",
+          "pointer": "/id"
+        }
       },
       "expect": [
         {
@@ -208,6 +250,15 @@
       ]
     }
   ],
+  "verification": {
+    "journey": "tests/agent-journey.mjs",
+    "network": {
+      "module": "tests/agent-network.mjs",
+      "origins": [
+        "https://rer-hosted-check.invalid"
+      ]
+    }
+  },
   "schema": "rer-agent-surface/1",
   "seed": "trowel",
   "specialist": "acquisition",
