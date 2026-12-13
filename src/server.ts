@@ -1,3 +1,4 @@
+import { storageReady } from './trowel/readiness.ts'
 import { expireLeads } from './trowel/leads/retention.ts'
 import { trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
@@ -15,15 +16,8 @@ import { identity } from './identity'
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', async context => {
   const { env } = context
-  try {
-    // A health check must be useful before owner claim and after schema changes.
-    await env.DB.prepare(`SELECT reported.recorded_at,leads.erased_at,route.current_id,portability.epoch
-      FROM tw_outcome_receipts reported, lead_receipts leads, tw_routes route, rer_portability_state portability
-      LIMIT 0`).all()
-    return context.json({ status: 'ok', ...deploymentHealth(env) })
-  } catch {
-    return context.json({ status: 'unavailable', ok: false }, 503)
-  }
+  if (!await storageReady(env.DB)) return context.json({ status: 'unavailable', ok: false }, 503)
+  return context.json({ status: 'ok', ...deploymentHealth(env) })
 })
 
 // Start documents keep their own cache policy and add no-transform, so no proxy

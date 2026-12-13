@@ -89,8 +89,8 @@ Core · target · **partial**
 1. Change a campaign path, verify a single redirect hop that preserves permitted campaign parameters, then restore the previous version and its route state. Historical experiment and goal reports retain their original release references.
 2. On a host outside the seed's publishing adapter, the agent obtains the rollback package with previous content, route mapping and expected live comparison. It applies the package through a permitted host interface and verifies the public state. If only an external custodian can act, the agent requests the specific reverse change and keeps it open until verified.
 
-**Evidence.** `tests/publication.test.mjs`
-**Gap.** The native route supports restoration. Remote reversal still depends on publisher evidence.
+**Evidence.** `tests/workspace.test.mjs`, `tests/lead-publication.test.mjs`
+**Gap.** The native route supports restoration with retained form routing. Remote reversal still depends on publisher evidence.
 
 #### PAGE-006 — Capture and deliver a lead
 
@@ -103,8 +103,8 @@ Core · target · **partial**
 1. Submit a test lead with marketing consent off. Confirm the form receipt and permitted CRM delivery and see no marketing subscription. Repeat one retry event and see one delivered lead.
 2. Simulate destination rejection, leave the visitor's submission captured, and recover delivery through the configured destination. The operator can distinguish captured, delivered, rejected and erased records. Aggregate reporting and default MCP reads expose no contact fields.
 
-**Evidence.** `tests/leads.test.mjs`
-**Gap.** Native capture works. Live destination enrollment, automated retention and end-to-end delivery proof remain open.
+**Evidence.** `tests/lead-publication.test.mjs`, `tests/open.mjs`
+**Gap.** Native capture, owner erasure and local archive recovery are supported. Live destination enrollment, delivery tools and hosted scheduled retention need field proof.
 
 #### PAGE-007 — Measure the chosen action
 
@@ -321,7 +321,7 @@ Agent surface · target · **partial**
 2. With only draft authority, the agent creates and validates the exact patch and uses any existing authorised route to publication. If the destination or company policy requires a native approval with no delegated path, the agent requests only that approval on the exact revision. It observes the ensuing provider state, checks the public URL, records the actual actor and schedules the outcome comparison once.
 
 **Evidence.** `tests/agent.test.mjs`
-**Gap.** The native agent path covers one search through verification and results. Additional connectors and field proof remain open.
+**Gap.** The native agent path covers one search through verification and results. Per-site delegation, additional connectors and field proof remain open.
 
 ## Later
 

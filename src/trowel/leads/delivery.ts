@@ -87,7 +87,7 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
       FROM lead_receipts r JOIN lead_destinations d
         ON d.release_id = r.release_id AND d.id = r.destination_id
       WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1 AND ${withinRetention}
-    `).bind(releaseId, id)
+    `).bind(releaseId, id, ctx.now)
   ])
   const attempt = claim?.results[0]
   const payload = data?.results[0]

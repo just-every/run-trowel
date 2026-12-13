@@ -59,7 +59,9 @@ try {
     console.log('Native owner, search, verified publication, private request erasure and retirement passed at',width)
   }
   rer('dev','--stop')
-  const plan=JSON.parse(rer('deploy','--dry-run','--json'))
+  const plan=rer('deploy','--dry-run','--json').trim().split('\n')
+    .map(line=>JSON.parse(line)).find(event=>event.event==='result')
+  assert.ok(plan)
   assert.equal(plan.dryRun,true)
   assert.equal(plan.deployed,false)
   assert.equal(plan.providerChecked,false)

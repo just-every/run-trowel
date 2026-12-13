@@ -19,7 +19,10 @@ Open the private `RER_OPEN` address on that computer. Development suppresses ema
 2. Write the answer, describe the change and cite the exact offer. Choose a unique page address, a goal and an HTTPS action. Enter `lead` for a first-party request form. Save and preview the revision.
 3. Check the full preview. **Publish and check** changes the installation’s public `/p/` route. Trowel reads that address back, compares the release identity and HTML digest, and records the result. A stale or unreachable response stays unverified. Check again after the host serves the new version.
 4. Visit the public address as a separate visitor. Follow the link or submit the form with permission. Reopen the revision. A click measures intent, a form receipt measures a request, and a signed downstream receipt can confirm completion. Compare like time windows and account for reporting delays.
-5. Edit a copy to preserve the previous version. Restore a verified revision from its release history or unpublish the route. Each change keeps its own measurements.
+5. An owner can open **Requests** in release history to read or erase contacts. The form is first-party and sends no mail. Contact details expire after 30 days or sooner under the configured destination policy. The anonymous count remains after erasure.
+6. Edit a copy to preserve the previous version. Restore a verified revision from its release history or unpublish the route. Each change keeps its own measurements.
+
+An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. General campaign or leads CSV move-in remains a contract target.
 
 The agent works under the company’s existing role, policy and Pause settings. It can prepare an edit and verify a published page without a manual queue. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.
 
