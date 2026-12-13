@@ -8,12 +8,12 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 0 | 0 | 18 | 18 |
-| Agent surface | 0 | 0 | 1 | 1 |
+| Core | 0 | 18 | 0 | 18 |
+| Agent surface | 0 | 1 | 0 | 1 |
 | Later | 0 | 0 | 4 | 4 |
-| Full target | 0 | 0 | 23 | 23 |
+| Full target | 0 | 19 | 4 | 23 |
 
-Judged from the code and tests at commit `5e1f3c9e7e36ffaffad83fe90aba7a0cdadcce6c` (2026-12-12). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
+Judged from the code and tests at commit `a9fa47c3cb504c635e11643d226c536f3b277b18` (2026-12-13). Field proof register: 0 rows; 0 passed, 0 failed, 0 not run.
 
 ## Core
 
@@ -21,7 +21,7 @@ Judged from the code and tests at commit `5e1f3c9e7e36ffaffad83fe90aba7a0cdadcce
 
 #### PAGE-001 — Ground a campaign in a real offer
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Create a campaign from a site URL or a brief, with a named audience, source channel, tagged distribution URL, offer, CTA, measurable goal and versioned claims. Each material claim cites a supplied first-party source, with its quote or exact assertion, URL and capture time. A new operator-supplied fact includes its provenance and owner.
 
@@ -30,12 +30,12 @@ Core · target · **missing**
 1. From an existing site and email campaign, produce a one-page brief with a working trial CTA and source links for its assertions. A requested unavailable demo CTA results in a named unresolved decision and an alternative action grounded in the site's offer.
 2. Change the source pricing. Existing evidence remains inspectable, and a new revision identifies the affected claim without overwriting the earlier one.
 
-**Evidence.** None.
-**Gap.** Ground a campaign in a real offer has no tested implementation yet.
+**Evidence.** `tests/pages.test.mjs`
+**Gap.** The editor uses a cited offer. Automatic site extraction and tagged distribution links remain open.
 
 #### PAGE-002 — Design and edit a campaign page
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Create a conversion page from the brief by drawing a bespoke design, editing a reusable page, or bringing a page the business owns. Provide mobile and desktop previews with editable sections, image and font usage, accessible text, metadata, links and a lead form or external CTA. Save a named immutable revision with an artifact, visible content evidence and diff from its predecessor.
 
@@ -45,12 +45,12 @@ Core · target · **missing**
 2. Inspect a captured unsupported price claim in the proposed copy. The correction pass removes it or associates it with substantiated evidence. If a design provider fails, display the paid job and available artifacts accurately and keep the campaign editable from its real saved revisions.
 3. A keyboard user can read the preview, reach the form, recover from a validation error and activate the CTA.
 
-**Evidence.** None.
-**Gap.** Design and edit a campaign page has no tested implementation yet.
+**Evidence.** `tests/pages.test.mjs`
+**Gap.** One responsive design supports sourced text and actions. A section library and media controls remain open.
 
 #### PAGE-003 — Move in a campaign with known coverage
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Rebuild an owned Unbounce or Instapage campaign from permitted page sources or archives, with mappings for original URLs, copy, assets, variants, forms, metadata, scripts, goals and aggregate history. Offer native lead CSV import with field mapping and a preview. Extend `BASE-DATA-001` with an archive that restores campaign-specific drafting and publishing records, and produces a static page bundle with an integration manifest.
 
@@ -60,12 +60,12 @@ Core · target · **missing**
 2. Import a historical leads CSV twice with a defined source ID mapping. The operator can see counts, duplicates and rejected rows and can confirm there was no outbound delivery.
 3. Restore the campaign in a fresh installation and render the released revision. Deploy the static bundle on a separate HTTPS host. Test the declared live form destination or external CTA there.
 
-**Evidence.** None.
-**Gap.** Move in a campaign with known coverage has no tested implementation yet.
+**Evidence.** `tests/move.test.mjs`
+**Gap.** Archive and CSV adapters need integration with the operator workspace and restore workflow.
 
 #### PAGE-004 — Publish one revision with a verified destination
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Publish on a company-controlled custom host using a connected HTTPS target or the portable bundle. Preview the exact revision and destination, show source channel, canonical/index intent, current live state, sender/receiver configuration and the expected change, then record actor, artifact digest, host, route, time and deployment evidence. Declare public page and form routes under `BASE-ACCESS-003`. Private previews use operator access or scoped preview links, with indexing disabled.
 
@@ -75,12 +75,12 @@ Core · target · **missing**
 2. Replay the same release operation twice, and submit another release based on an older live revision. See one deployment of the original revision, and a conflict for the stale operation.
 3. The agent deploys the exact bundle through a permitted external host interface and verifies the rendered URL. A downloaded bundle, provider job and verified live page have distinct receipts. A timed-out job is checked against the destination and original operation before any retry.
 
-**Evidence.** None.
-**Gap.** Publish one revision with a verified destination has no tested implementation yet.
+**Evidence.** `tests/publication.test.mjs`
+**Gap.** The installation serves the page. External custom-host provisioning and field proof remain open.
 
 #### PAGE-005 — Restore a previous release
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Keep immutable release and URL/redirect history. Unpublish or restore a prior confirmed artifact and routing state, with an explicit result when a remote release cannot be reversed through its adapter.
 
@@ -89,12 +89,12 @@ Core · target · **missing**
 1. Change a campaign path, verify a single redirect hop that preserves permitted campaign parameters, then restore the previous version and its route state. Historical experiment and goal reports retain their original release references.
 2. On a host outside the seed's publishing adapter, the agent obtains the rollback package with previous content, route mapping and expected live comparison. It applies the package through a permitted host interface and verifies the public state. If only an external custodian can act, the agent requests the specific reverse change and keeps it open until verified.
 
-**Evidence.** None.
-**Gap.** Restore a previous release has no tested implementation yet.
+**Evidence.** `tests/publication.test.mjs`
+**Gap.** The native route supports restoration. Remote reversal still depends on publisher evidence.
 
 #### PAGE-006 — Capture and deliver a lead
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Accept a validated form submission into a business-owned receipt, with an explicit privacy notice and separate choices for required processing and optional marketing consent. Deliver to an authorised destination through a declared adapter, with stable delivery identifiers and a visible failure and recovery path. Extend `BASE-DATA-003` to campaign leads, delivery recoveries and export staging. Declare recipient fields, destination, retention and token custody under `BASE-DATA-004`.
 
@@ -103,12 +103,12 @@ Core · target · **missing**
 1. Submit a test lead with marketing consent off. Confirm the form receipt and permitted CRM delivery and see no marketing subscription. Repeat one retry event and see one delivered lead.
 2. Simulate destination rejection, leave the visitor's submission captured, and recover delivery through the configured destination. The operator can distinguish captured, delivered, rejected and erased records. Aggregate reporting and default MCP reads expose no contact fields.
 
-**Evidence.** None.
-**Gap.** Capture and deliver a lead has no tested implementation yet.
+**Evidence.** `tests/leads.test.mjs`
+**Gap.** Native capture works. Live destination enrollment, automated retention and end-to-end delivery proof remain open.
 
 #### PAGE-007 — Measure the chosen action
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Report campaign URLs, release, channel and named goal using attributable page and action events. Support native form and CTA events, signed external goal receipts, and a Pencil linked or origin-scoped embedded form. Load the optional embed after the relevant interaction under `BASE-PUBLIC-001`. A form completed signal carries a countable action without putting answers into the page's analytics. Support site-scoped Vane goals and aggregates when connected. Default exposure and measurement respect `BASE-PUBLIC-001`. Use privacy-minimizing first-party counters, keep UTM inputs to an allowed set, distinguish a visit estimate from a goal outcome and identify each reporting source and coverage.
 
@@ -117,12 +117,12 @@ Core · target · **missing**
 1. Follow a campaign URL, activate a trial link and produce a signed downstream trial event. The report distinguishes the page load, outbound click and completed trial. Repeat the external event and see one completed trial.
 2. Run the same journey without any connected analytics tool using first-party collection, then with a mapped Vane goal. The selected measurement source is visible and deduplicates overlapping receipts. Counts with no source, incomplete coverage and measured zero render distinctly from each other. A Pencil form finish counts completion and the operator can inspect qualified outcomes separately.
 
-**Evidence.** None.
-**Gap.** Measure the chosen action has no tested implementation yet.
+**Evidence.** `tests/outcomes.test.mjs`
+**Gap.** Native and signed actions work. Pencil and Vane connections remain open.
 
 #### PAGE-008 — Run one controlled landing-page experiment
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Record the hypothesis, hold a stable public URL, set a control and treatment with declared assignment and goal measurement, and report exposures, completion counts, intervals, minimum sample and imbalance. An owned experiment works with local aggregate receipts. When the site delegates measurement to Vane, use its assigned experiment and results and retain only the campaign mapping. Declare any duration of assignment in the report and honor the selected consent mode.
 
@@ -132,14 +132,14 @@ Core · target · **missing**
 2. Exercise low sample, balanced null and imbalanced cases. Show the actual counts and an inconclusive result when the interval spans parity or exposure quality is insufficient. Finishing the test returns traffic to the chosen revision with a new receipt.
 3. Repeat the mapped journey with Vane and see the same reported counts and decision as the connected measurement source.
 
-**Evidence.** None.
-**Gap.** Run one controlled landing-page experiment has no tested implementation yet.
+**Evidence.** `tests/experiments.test.mjs`
+**Gap.** Assignment and reporting run in isolation. Public consent-based routing and Vane integration remain open.
 
 ### Core · Search growth
 
 #### SEARCH-001 — Register and bound an owned site
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Register a verified site and URL scope, receiving proof from an authorised provider property, a supported domain proof or a published ownership token. Page work may use a supplied public brand source before domain verification. Search projects can be used with a hosted CMS, a Git repository, Pane or any site without a publishing adapter. Store canonical URL candidates separately from URL strings observed at the crawl or provider.
 
@@ -148,12 +148,12 @@ Core · target · **missing**
 1. Verify a company homepage and crawl its approved subpaths without creating a campaign or moving its hosting. The operator can see both the provider's URL form and the resolved public canonical.
 2. One property cannot write through another property's credentials. Confine crawling and redirects to the declared scope and show skipped destinations, budgets and skipped protected sources in the receipt.
 
-**Evidence.** None.
-**Gap.** Register and bound an owned site has no tested implementation yet.
+**Evidence.** `tests/sites.test.mjs`
+**Gap.** Published-token verification works in the site adapter. Additional property proof methods and agent integration remain open.
 
 #### SEARCH-002 — Find and reproduce crawl and index problems
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Run bounded, rate-limited audits using robots rules and sitemap discovery. Record fetch and render evidence for response codes, redirects, broken links, canonicals, index directives, metadata, headings, internal links and structured-data validation. Add optional rendered checks for JS-dependent public pages, optional synthetic performance evidence, and index inspection where supported.
 
@@ -162,12 +162,12 @@ Core · target · **missing**
 1. On a bounded company site, identify a redirect loop, missing internal destination, conflicting canonical and page accidentally excluded from indexing. Each issue shows the affected URL, evidence, known scope and the method used to see it.
 2. Re-audit an edited page and confirm the old issue is resolved against the live response. A crawl blocked by robots, an unauthorised page, a crawl with unrendered JS and a URL with unknown search index state remain distinguishable.
 
-**Evidence.** None.
-**Gap.** Find and reproduce crawl and index problems has no tested implementation yet.
+**Evidence.** `tests/sites.test.mjs`
+**Gap.** Bounded HTML audits need agent integration, rendered checks and performance evidence.
 
 #### SEARCH-003 — Read first-party organic search evidence
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Connect read-only Google Search Console and Bing Webmaster data directly or from a mapped Vane site where available. Show available query and page trends for each provider, metric definitions, attribution scope, date window, provider freshness and query coverage. Expose source freshness and quota interruptions when data is sparse or late.
 
@@ -176,12 +176,12 @@ Core · target · **missing**
 1. On a verified property, inspect query-to-page evidence with clicks, impressions and available position, then open the recorded source or mapping. Google and Bing totals remain separate and identifiable.
 2. A late day, a response limited to top rows and an unauthorised connection each report their condition. A new sync applies new rows once. Disconnecting revokes local use of the credentials and preserves authorised historical snapshots.
 
-**Evidence.** None.
-**Gap.** Read first-party organic search evidence has no tested implementation yet.
+**Evidence.** `tests/observations.test.mjs`
+**Gap.** Dated imports work. Live provider authorization and Bing integration remain open.
 
 #### SEARCH-004 — Measure first-party answer discovery
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Read the verified property's Google Search Console generative AI scope and display supported date, page and country observations. The agent retrieves Bing’s site-level or page-level AI citation evidence from a supported export or the authorised report UI where provider terms permit it. Keep report provenance and distinguish first-party model-surface metrics, synthetic samples, observed referrals and conventional organic results.
 
@@ -190,12 +190,12 @@ Core · target · **missing**
 1. Pull one supported Google page report and show clicks, impressions and CTR with its dates and scope. A request for AI average position or queries returns unsupported with the available dimensions. A thin or empty API response carries a coverage note and leaves missing parts unmeasured.
 2. Add a dated Bing AI report snapshot with cited URLs and open the source report evidence from the trend. Google impressions and Bing citations cannot be combined into a single impressions, rank or citation-share number.
 
-**Evidence.** None.
-**Gap.** Measure first-party answer discovery has no tested implementation yet.
+**Evidence.** `tests/observations.test.mjs`
+**Gap.** Structured evidence is supported. Live first-party retrieval remains open.
 
 #### SEARCH-005 — Sample answer coverage
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Monitor a small versioned panel of questions a prospective customer might ask. Save claim-level or URL-level citations from allowed surfaces, with timestamp, market, language, provider, model or endpoint, source, prompt revision and observed results. The agent collects evidence through authorised APIs or permitted user-facing surfaces, and can retain a consensually supplied sample with actual actor and provenance. Make costs, sampling count, method and failure coverage visible.
 
@@ -204,12 +204,12 @@ Core · target · **missing**
 1. Run the same two panel questions twice against a named web-enabled API and compare answer-text mentions with actual linked citations. An answer without a brand citation and an unavailable sample have different records and denominators.
 2. Change the market or prompt, then see the old and new series separately. Without an authorised sampling path the observation is unavailable. The display identifies the actual surface, method and attributed collector for each sample.
 
-**Evidence.** None.
-**Gap.** Sample answer coverage has no tested implementation yet.
+**Evidence.** `tests/observations.test.mjs`
+**Gap.** Panel revisions and citation imports need live authorized collection.
 
 #### SEARCH-006 — Watch the queries that matter
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Track a group of selected queries for the buying question or page, with market, device and chronology visible. Distinguish Search Console's provider-reported average position from a captured SERP position. Permit repeat samples from a configured data provider and imported historical reports, with observed demand and estimated demand clearly identified.
 
@@ -218,12 +218,12 @@ Core · target · **missing**
 1. Display a tracked query's Search Console average position beside a separate daily rank observation and link each to its method and scope. A missing provider credential leaves the sampling view unavailable without removing verified-property reporting.
 2. Recheck a targeted phrase for another device or region. The affected cohort is labelled, and rank and volume changes visibly distinguish provider evidence, estimated search demand and qualitative hypotheses.
 
-**Evidence.** None.
-**Gap.** Watch the queries that matter has no tested implementation yet.
+**Evidence.** `tests/observations.test.mjs`
+**Gap.** Query tracking needs live provider scope and cost controls.
 
 #### SEARCH-007 — Move in an existing search project
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Attach an existing provider property and baseline. Retrieve and stage permitted Ahrefs, Semrush and Peec AI exports for ranks, audit findings and answer observations, plus verified-property snapshots and URL/redirect lists where accessible. Show mappings, unsupported fields, time spans, measurement changes and counts before import. Extend `BASE-DATA-001` to preserve project history, claim evidence and deployment receipts for restoration.
 
@@ -232,12 +232,12 @@ Core · target · **missing**
 1. Stage an owned Semrush site audit, Ahrefs rank export and Peec answer export. Imported findings, competitive ranks and samples retain per-row sources and date coverage. Unrecognized columns or rows are reported with their original file retained within project custody.
 2. Import the same files again and get no duplicate series. Export, restore and reconcile the project while keeping old and new providers' definitions visible. Preview intended redirects before any move and keep property data available throughout the change.
 
-**Evidence.** None.
-**Gap.** Move in an existing search project has no tested implementation yet.
+**Evidence.** `tests/observations.test.mjs`
+**Gap.** Mapped import and export need operator integration and incumbent field proof.
 
 #### SEARCH-008 — Turn an observation into a portable change
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Link an auditable crawl finding, measured query or observed answer gap to a specific site/page opportunity. Propose a title, canonical, internal link, structured-data or buyer-answer update with a rationale, grounded claims, impacted URLs, editable before/after diff and a check. Use the same fact records as a campaign when the offer is shared.
 
@@ -246,12 +246,12 @@ Core · target · **missing**
 1. From a high-impression query or a reproducible technical issue, draft one concrete change for the existing URL and show its cause. Use relevant company facts, and compare the proposed claim with its evidence next to the rendered change.
 2. Prepare an organic page and a paid-only variant for the same offer. Verify that the canonical, links, sitemap and indexing intent match each one's goal and can be inspected before publication.
 
-**Evidence.** None.
-**Gap.** Turn an observation into a portable change has no tested implementation yet.
+**Evidence.** `tests/pages.test.mjs`
+**Gap.** Sourced page answers are supported. Existing-site patch integration remains open.
 
 #### SEARCH-009 — Carry a site change to its publishing destination
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** The agent prepares a versioned patch with the target repository, CMS record or live page revision and carries it through a connected Git PR, scoped WordPress draft/publish or permitted external publishing interface. For Pane, it uses the scoped integration token to prepare the exact draft and follows the installed revision's native publication rules. Validate permissions and record who changed what, provider state, public evidence and the reverse change.
 
@@ -261,12 +261,12 @@ Core · target · **missing**
 2. The agent sends a scoped WordPress page change as a draft and follows it through the provider's publishing path. An allowed UI or other provider interface can complete the job when the connector lacks the operation. When a destination requires a specific entitled actor, the agent provides the exact revision, destination and required step. Draft, pending prerequisite, provider reported and live verified are distinct states.
 3. The agent verifies that the crawl issue is resolved in the public version. If verification fails, it records the actual response and controlling destination, diagnoses the failure and applies a permitted reverse patch or prior revision when needed.
 
-**Evidence.** None.
-**Gap.** Carry a site change to its publishing destination has no tested implementation yet.
+**Evidence.** `tests/change.test.mjs`
+**Gap.** The external handoff adapter requires a connected publisher and live verification proof.
 
 #### SEARCH-010 — Follow a verified change through to the outcome
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Compare pre/post crawl, search visibility and available first-party site results with a dated release annotation and compatible scope. Support sitemap update/submission where exposed, ordinary Google URL inspection when authorised, and optional IndexNow notification for eligible sites and engines. Include confidence, reporting delay, sample size and other known site changes in periodic reports.
 
@@ -275,8 +275,8 @@ Core · target · **missing**
 1. Publish a change and record the crawl check immediately, any sitemap or supported notification receipt, and a follow-up for provider reporting. A notification receipt indicates submission, and only inspection/provider evidence can mark observed index status.
 2. Compare the same URL and applicable metric across comparable date windows and render the tracked search metrics and trial conversions as distinct series. A traffic rise concurrent with a larger launch appears with both annotations and no automatic causal conclusion.
 
-**Evidence.** None.
-**Gap.** Follow a verified change through to the outcome has no tested implementation yet.
+**Evidence.** `tests/outcomes.test.mjs`
+**Gap.** Matched windows work. Automated follow-up collection, index notification and engine readback remain open.
 
 ## Agent surface
 
@@ -284,7 +284,7 @@ Core · target · **missing**
 
 #### PAGE-AGENT-001 — Manage a page change from evidence to public verification through MCP
 
-Agent surface · target · **missing**
+Agent surface · target · **partial**
 
 **Requirement.** The agent completes acquisition page and search workflows under standing company authority. The named person and their role are carried through MCP operations and downstream receipts. Each row lists possible risk classes based on the target, data and effect. Company policy determines disposition. People set that policy and Pause. The agent cannot widen its authority, inherit another role, supply a person's password or MFA, solve a CAPTCHA or claim it performed a person's action. Visitor form entry stays on the public page. The tools operate on configuration, synthetic test submissions and appropriately covered delivery records.
 
@@ -320,8 +320,8 @@ Agent surface · target · **missing**
 1. With authority to publish, an agent traces a search observation to a revision, publishes it and reads the live URL back. A successful deployment that still serves the old revision remains unverified. The release links the evidence and the rollback action.
 2. With only draft authority, the agent creates and validates the exact patch and uses any existing authorised route to publication. If the destination or company policy requires a native approval with no delegated path, the agent requests only that approval on the exact revision. It observes the ensuing provider state, checks the public URL, records the actual actor and schedules the outcome comparison once.
 
-**Evidence.** None.
-**Gap.** Manage a page change from evidence to public verification through MCP has no tested implementation yet.
+**Evidence.** `tests/agent.test.mjs`
+**Gap.** The native agent path covers one search through verification and results. Additional connectors and field proof remain open.
 
 ## Later
 

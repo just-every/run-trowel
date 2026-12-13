@@ -333,35 +333,35 @@ No field outcomes are claimed. Keep site contents, provider evidence and custome
 
 ## Status
 
-Judged from the code and tests at commit `5e1f3c9e7e36ffaffad83fe90aba7a0cdadcce6c` (2026-12-12).
+Judged from the code and tests at commit `a9fa47c3cb504c635e11643d226c536f3b277b18` (2026-12-13).
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 0 | 0 | 0 | 0 |
-| Target and push further | 0 | 0 | 23 | 23 |
-| All | 0 | 0 | 23 | 23 |
+| Target and push further | 0 | 19 | 4 | 23 |
+| All | 0 | 19 | 4 | 23 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
-| `PAGE-001` | Ground a campaign in a real offer | target | missing | | Ground a campaign in a real offer has no tested implementation yet. |
-| `PAGE-002` | Design and edit a campaign page | target | missing | | Design and edit a campaign page has no tested implementation yet. |
-| `PAGE-003` | Move in a campaign with known coverage | target | missing | | Move in a campaign with known coverage has no tested implementation yet. |
-| `PAGE-004` | Publish one revision with a verified destination | target | missing | | Publish one revision with a verified destination has no tested implementation yet. |
-| `PAGE-005` | Restore a previous release | target | missing | | Restore a previous release has no tested implementation yet. |
-| `PAGE-006` | Capture and deliver a lead | target | missing | | Capture and deliver a lead has no tested implementation yet. |
-| `PAGE-007` | Measure the chosen action | target | missing | | Measure the chosen action has no tested implementation yet. |
-| `PAGE-008` | Run one controlled landing-page experiment | target | missing | | Run one controlled landing-page experiment has no tested implementation yet. |
-| `SEARCH-001` | Register and bound an owned site | target | missing | | Register and bound an owned site has no tested implementation yet. |
-| `SEARCH-002` | Find and reproduce crawl and index problems | target | missing | | Find and reproduce crawl and index problems has no tested implementation yet. |
-| `SEARCH-003` | Read first-party organic search evidence | target | missing | | Read first-party organic search evidence has no tested implementation yet. |
-| `SEARCH-004` | Measure first-party answer discovery | target | missing | | Measure first-party answer discovery has no tested implementation yet. |
-| `SEARCH-005` | Sample answer coverage | target | missing | | Sample answer coverage has no tested implementation yet. |
-| `SEARCH-006` | Watch the queries that matter | target | missing | | Watch the queries that matter has no tested implementation yet. |
-| `SEARCH-007` | Move in an existing search project | target | missing | | Move in an existing search project has no tested implementation yet. |
-| `SEARCH-008` | Turn an observation into a portable change | target | missing | | Turn an observation into a portable change has no tested implementation yet. |
-| `SEARCH-009` | Carry a site change to its publishing destination | target | missing | | Carry a site change to its publishing destination has no tested implementation yet. |
-| `SEARCH-010` | Follow a verified change through to the outcome | target | missing | | Follow a verified change through to the outcome has no tested implementation yet. |
-| `PAGE-AGENT-001` | Manage a page change from evidence to public verification through MCP | target | missing | | Manage a page change from evidence to public verification through MCP has no tested implementation yet. |
+| `PAGE-001` | Ground a campaign in a real offer | target | partial | `tests/pages.test.mjs` | The editor uses a cited offer. Automatic site extraction and tagged distribution links remain open. |
+| `PAGE-002` | Design and edit a campaign page | target | partial | `tests/pages.test.mjs` | One responsive design supports sourced text and actions. A section library and media controls remain open. |
+| `PAGE-003` | Move in a campaign with known coverage | target | partial | `tests/move.test.mjs` | Archive and CSV adapters need integration with the operator workspace and restore workflow. |
+| `PAGE-004` | Publish one revision with a verified destination | target | partial | `tests/publication.test.mjs` | The installation serves the page. External custom-host provisioning and field proof remain open. |
+| `PAGE-005` | Restore a previous release | target | partial | `tests/publication.test.mjs` | The native route supports restoration. Remote reversal still depends on publisher evidence. |
+| `PAGE-006` | Capture and deliver a lead | target | partial | `tests/leads.test.mjs` | Native capture works. Live destination enrollment, automated retention and end-to-end delivery proof remain open. |
+| `PAGE-007` | Measure the chosen action | target | partial | `tests/outcomes.test.mjs` | Native and signed actions work. Pencil and Vane connections remain open. |
+| `PAGE-008` | Run one controlled landing-page experiment | target | partial | `tests/experiments.test.mjs` | Assignment and reporting run in isolation. Public consent-based routing and Vane integration remain open. |
+| `SEARCH-001` | Register and bound an owned site | target | partial | `tests/sites.test.mjs` | Published-token verification works in the site adapter. Additional property proof methods and agent integration remain open. |
+| `SEARCH-002` | Find and reproduce crawl and index problems | target | partial | `tests/sites.test.mjs` | Bounded HTML audits need agent integration, rendered checks and performance evidence. |
+| `SEARCH-003` | Read first-party organic search evidence | target | partial | `tests/observations.test.mjs` | Dated imports work. Live provider authorization and Bing integration remain open. |
+| `SEARCH-004` | Measure first-party answer discovery | target | partial | `tests/observations.test.mjs` | Structured evidence is supported. Live first-party retrieval remains open. |
+| `SEARCH-005` | Sample answer coverage | target | partial | `tests/observations.test.mjs` | Panel revisions and citation imports need live authorized collection. |
+| `SEARCH-006` | Watch the queries that matter | target | partial | `tests/observations.test.mjs` | Query tracking needs live provider scope and cost controls. |
+| `SEARCH-007` | Move in an existing search project | target | partial | `tests/observations.test.mjs` | Mapped import and export need operator integration and incumbent field proof. |
+| `SEARCH-008` | Turn an observation into a portable change | target | partial | `tests/pages.test.mjs` | Sourced page answers are supported. Existing-site patch integration remains open. |
+| `SEARCH-009` | Carry a site change to its publishing destination | target | partial | `tests/change.test.mjs` | The external handoff adapter requires a connected publisher and live verification proof. |
+| `SEARCH-010` | Follow a verified change through to the outcome | target | partial | `tests/outcomes.test.mjs` | Matched windows work. Automated follow-up collection, index notification and engine readback remain open. |
+| `PAGE-AGENT-001` | Manage a page change from evidence to public verification through MCP | target | partial | `tests/agent.test.mjs` | The native agent path covers one search through verification and results. Additional connectors and field proof remain open. |
 | `PAGE-101` | Personalise a campaign by explicit audience signal | target | missing | | Personalise a campaign by explicit audience signal has no tested implementation yet. |
 | `PAGE-102` | Coordinate multi-client campaigns and localisation | target | missing | | Coordinate multi-client campaigns and localisation has no tested implementation yet. |
 | `SEARCH-101` | Connect deeper competitive datasets | target | missing | | Connect deeper competitive datasets has no tested implementation yet. |
