@@ -127,6 +127,85 @@ async function installation(t, setupCommands) {
   return { send, adopt, tool, call, cookie, sql, commands, env }
 }
 
+function installEditor(sql) {
+  const editorEmail='editor@example.test'
+  sql.prepare(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+    VALUES('editor',?,'Site editor','admin','active',?)`).run(editorEmail,Date.now())
+  sql.prepare(`INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role)
+    VALUES(?,'editor',1,'active','editor-subject','admin')`).run(editorEmail)
+  return {email:editorEmail,sub:'editor-subject',act:{sub:'editor-agent',name:'Editor agent'}}
+}
+
+const siteRead = {
+  companySite: 'https://coffee.example.org/wholesale/',
+  question: 'Can my café request a sample?',
+  fact: {
+    source: 'https://coffee.example.org/wholesale/samples',
+    capturedAt: '2026-01-03T11:30:00.000Z',
+    assertion: 'Wholesale customers can request a sample of either seasonal espresso blend.',
+  },
+}
+
+test('a scoped editor can draft and preview a company page without importing search data', async t => {
+  const { adopt, tool, sql, env } = await installation(t, () => nativeCommands)
+  await adopt(autonomousPolicy())
+  const editor = installEditor(sql)
+  const write = { ...editor, scope: 'trowel:change:write' }
+  const read = { ...editor, scope: 'trowel:page:read' }
+  const workspace = async () => done(await tool('workspace.read', {}, {scope:'trowel:workspace:read'}))
+  const observe = (args, key, auth = write) => tool('change.observe_site', {...args, idempotency_key:key}, auth)
+  assert.equal((await workspace()).observations.length, 0)
+  assert.equal((await observe(siteRead, 'no-write', read)).status, 403)
+  assert.equal((await tool('search.snapshot_import', {...observation,idempotency_key:'import'}, write)).status, 403)
+  assert.equal(code(await tool('change.propose', {...proposal,idempotency_key:'missing'}, write)), 'record_unavailable')
+  for (const [i, extra] of [
+    {source:'https://coffee.example.org.evil.example.com/wholesale/samples'},
+    {source:'https://coffee.example.org/wholesale-other/'},
+    {source:'https://coffee.example.org/wholesale/%2e%2e/private'},
+    {source:'https://user@coffee.example.org/wholesale/samples'},
+    {source:'https://coffee.example.org/wholesale/samples?token=private'},
+    {capturedAt:'2999-01-01T00:00:00Z'}, {capturedAt:null}, {impressions:1}, {provider:'search'},
+  ].entries()) {
+    const result = await observe({...siteRead, fact:{...siteRead.fact,...extra}}, 'invalid-'+i)
+    assert.ok(['invalid_arguments','forbidden'].includes(code(result)), JSON.stringify(result))
+  }
+  assert.equal((await workspace()).observations.length, 0)
+  const receipt = await observe(siteRead, 'read')
+  const record = done(receipt)
+  const decision = receipt._meta['com.runeditrun/decision']
+  assert.equal(decision.disposition, 'autonomous')
+  assert.deepEqual(done(await observe(siteRead, 'read')), record)
+  assert.deepEqual(done(await observe(siteRead, 'same-read')), record)
+  assert.equal(code(await observe({...siteRead, question:'Another question?'}, 'read')), 'idempotency_conflict')
+  assert.equal(record.impressions, null)
+  assert.equal(record.clicks, null)
+  assert.ok(record.coverage)
+  assert.equal(record.url, siteRead.fact.source)
+  assert.equal(record.capturedAt, siteRead.fact.capturedAt)
+  assert.equal(done(await tool('search.observations', {}, {scope:'trowel:search:read'})).items.length, 0)
+  const {fact, question} = siteRead
+  const brief = {...proposal.brief, fact, audience:'Café owners', channel:'Company website', goal:'Sample request', offer:fact.assertion}
+  const args = {observationId:record.id, previous:null, slug:'samples', rationale:'Make the sample policy easy to find.',
+    brief, copy:{title:question, heading:question, answer:fact.assertion, description:fact.assertion, indexed:false},
+    idempotency_key:'propose'}
+  const wrong = {...brief, fact:{...fact, source:'https://outside.example.org/'}}
+  assert.equal(code(await tool('change.propose', {...args,brief:wrong,idempotency_key:'wrong'},write)), 'invalid_arguments')
+  const {revision} = done(await tool('change.propose', args, write))
+  assert.equal(done(await tool('change.propose', args, write)).revision.id, revision.id)
+  const preview = done(await tool('page.preview', {revisionId:revision.id}, read))
+  assert.deepEqual(preview.revision.observation, record)
+  assert.deepEqual(preview.revision.brief.fact, fact)
+  const state = await workspace()
+  assert.equal(state.observations.length, 1)
+  assert.equal(state.revisions.length, 1)
+  assert.deepEqual(state.history, [])
+  assert.equal((await publicPage({origin,db:env.DB,actor:'visitor',now:new Date().toISOString()}, new Request(preview.url))).status, 404)
+  const audit = sql.prepare("SELECT row FROM agent_door_audit WHERE json_extract(row,'$.tool')='trowel.change.observe_site'").all()
+  const rows = audit.map(({row}) => JSON.parse(row))
+  assert.ok(rows.some(row => row.id === decision.id && row.outcome === 'done' && row.agent.id === editor.act.sub))
+  assert.ok(rows.some(row => row.outcome === 'replayed' && row.replay_of === decision.id))
+})
+
 test('signed Business access carries an observation through a guarded, replay-safe public release', async t => {
   const state = await installation(t, () => nativeCommands)
   const oldFetch=globalThis.fetch
@@ -150,6 +229,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
   const journey = [
     ['workspace.version', {}, ['standard']],
     ['workspace.read', {}, ['sensitive']],
+    ['change.observe_site', siteRead, ['standard', 'sensitive']],
     ['search.snapshot_import', observation, ['standard', 'sensitive']],
     ['search.observations', {}, ['sensitive']],
     ['change.propose', {...proposal,observationId:from('search.snapshot_import')}, ['standard', 'sensitive']],
@@ -188,12 +268,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
   assert.equal(done(await tool('page.preview',{revisionId})).revision.observation.id,observationId)
   // A paired native editor can draft, but neither a broad token nor a live
   // tool grant elevates that editor to owner. Revoking the native role applies immediately.
-  const editorEmail='editor@example.test'
-  sql.prepare(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
-    VALUES('editor',?,'Site editor','admin','active',?)`).run(editorEmail,Date.now())
-  sql.prepare(`INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role)
-    VALUES(?,'editor',1,'active','editor-subject','admin')`).run(editorEmail)
-  const editor={email:editorEmail,sub:'editor-subject',act:{sub:'editor-agent',name:'Editor agent'}}
+  const editor = installEditor(sql)
   const edit={...args,previous:revisionId, idempotency_key:'editor-draft'}
   const draftDenied=await tool('change.propose',edit,{...editor,scope:'trowel:workspace:read'})
   assert.equal(draftDenied.status,403)

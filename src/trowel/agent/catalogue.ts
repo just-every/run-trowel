@@ -22,6 +22,10 @@ interface Essential {
 export const essentials: Record<keyof typeof schemas, Essential> = {
   'search.snapshot_import': { description: 'Import a dated search observation with source and coverage.', role: 'editor', readOnly: false, facts: [standard, sensitive('search evidence')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
   'search.observations': { description: 'Read retained search observations and their coverage.', role: 'reader', readOnly: true, facts: [sensitive('search evidence report')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
+  'change.observe_site': {
+    description: 'Record a private draft source. Declare the company’s public HTTPS site and quote one page within it. Give the read time and a proposed visitor question ending in ?. No search data, ownership proof or publication.',
+    role: 'editor', readOnly: false, facts: [standard, sensitive('revision evidence')], clauses: ['PAGE-001', 'SEARCH-001', 'SEARCH-008'],
+  },
   'change.propose': { description: 'Use the query as a question for heading and title. Repeat the exact source assertion for offer, answer and description. Use Send request with href lead or Learn more with an HTTPS URL.', role: 'editor', readOnly: false, facts: [standard, sensitive('revision evidence')], clauses: ['PAGE-001', 'PAGE-002', 'SEARCH-008'] },
   'page.preview': { description: 'Read the preview and evidence for the exact saved revision.', role: 'reader', readOnly: true, facts: [sensitive('private revision')], clauses: ['PAGE-002', 'SEARCH-008'] },
   'release.prepare': { description: 'Prepare an exact revision for the configured publishing destination.', role: 'editor', readOnly: false, facts: [standard, sensitive('release artifact')], clauses: ['PAGE-004', 'SEARCH-009'] },

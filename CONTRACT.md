@@ -266,6 +266,7 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 | `answer.panel_revise`, `answer.sample`, `answer.record_observation` | Version the panel, collect permitted samples and record their actual surface and attribution | SEARCH-005 | standard, external, money, sensitive |
 | `query.watch`, `query.measure` | Configure scoped rank/demand tracking and collect allowed provider results | SEARCH-006 | standard, external, money |
 | `search.import_plan`, `search.import_apply`, `search.export` | Stage incumbent and property history and export a portable project | SEARCH-007 | standard, external, sensitive |
+| `change.observe_site` | Record one dated quotation within the declared company site for a private proposal. Treat the question as a hypothesis with no measured demand. This grants no ownership or publication rights. | PAGE-001, SEARCH-001, SEARCH-008 | standard, sensitive |
 | `change.propose`, `change.stage`, `change.handoff`, `change.record_receipt` | Prepare a patch, apply it through an authorised publishing route or route a reserved act, then verify evidence and link reversal | SEARCH-008, SEARCH-009, PAGE-004, PAGE-005 | standard, external, gated, live, commitment, access |
 | `search.notify`, `search.compare` | Submit a sitemap or available change notification, inspect and compare the release and outcome window | SEARCH-010 | standard, external, access, live |
 

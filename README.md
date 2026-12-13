@@ -13,6 +13,10 @@ pnpm exec rer dev
 
 Open the private `RER_OPEN` address on that computer. Development suppresses email. Keep this address, configuration and exports private. Stop with `pnpm exec rer dev --stop`. For a deployment use the [operations guide](OPERATIONS.md).
 
+## Draft from a company page
+
+An editor can use the [agent workflow](src/trowel/agent/README.md) to record a dated quotation, propose an answer and share a private preview before any search reports exist. Trowel keeps the proposed question out of search reports. The page read establishes neither demand nor ownership.
+
 ## Follow one search
 
 1. Open **New page**. Choose a recorded search or enter the query, original URL, source, observation dates and coverage. Leave missing counts blank.

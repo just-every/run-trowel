@@ -6,6 +6,7 @@ import { commands as outcomes } from './outcomes/index.ts'
 import { commands as experiments } from './experiments/index.ts'
 import { commands as leads } from './leads/index.ts'
 import { commands as move } from './move/index.ts'
+import { observeSite } from './observations/site.ts'
 import { prepare, propose } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { workspace, workspaceVersion } from './workspace.ts'
@@ -14,6 +15,7 @@ export const commands: Record<string,Command> = {
   ...sites, ...search, ...changes, ...outcomes, ...experiments, ...leads, ...move,
   'workspace.version': workspaceVersion,
   'workspace.read': (ctx,args) => workspace(ctx,args.revisionId ? field(args,'revisionId') : undefined),
+  'change.observe_site': observeSite,
   'change.propose': propose,
   'page.revise': propose,
   'page.preview': prepare,

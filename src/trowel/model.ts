@@ -1,5 +1,6 @@
 // One installation owns one business. Keep external identities separate from our keys.
 export interface Observation {
+  siteRead?: { companySite: string; assertion: string }
   id: string
   query: string
   url: string

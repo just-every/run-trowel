@@ -32,7 +32,11 @@ Use the [archive and restore procedure](OPERATIONS.md) with the latest journal a
 
 ## Work on Trowel
 
-See `README.md`.
+For the first private page, read the company’s public site. Save one exact quotation and its actual read time
+with `trowel.change.observe_site`. Use the returned ID for `trowel.change.propose` and open `trowel.page.preview`.
+Request `trowel:change:write` for the first two calls and `trowel:page:read` for the last. Return the private
+preview link and the source. Leave publication alone. Follow the [MCP guide](src/trowel/agent/README.md)
+for fields, access decisions and replay. See `README.md` for the operator workflow.
 
 Pinned reference: https://github.com/runeditrun/base/blob/95ba3ad68ef2100d558c61c47c2bfdd699c00327/TANSTACK-START-MIGRATION.md
 Native-session/runtime evidence: https://github.com/runeditrun/base/tree/95ba3ad68ef2100d558c61c47c2bfdd699c00327/default-seed

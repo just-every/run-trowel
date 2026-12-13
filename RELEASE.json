@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0",
-  "previousVersion": null,
-  "publicReleaseNotes": "Turn a dated search observation and a first-party quotation into a landing page. Preview, publish and check the exact release, count consented requests and restore or retire the page. The same workflow supports scoped agent access and Pause.",
+  "version": "0.1.1",
+  "previousVersion": "0.1.0",
+  "publicReleaseNotes": "Draft a private answer from one dated quotation on your company’s site. An editor can record the page, propose the answer and open its preview without importing a search report. The question is a hypothesis and traffic remains unmeasured.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -35,5 +35,5 @@
     "0030_business_retired.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "First release. Use an empty installation, apply migrations in order and configure the owner and origin. Keep delivery off until a permitted destination is configured. Record the source revision and take a private backup before changing live routes."
+  "agentUpdateInstructions": "Apply the normal update over 0.1.0. No new migrations or grants are required for existing editors with change write and page read. Keep search imports separate and preserve the existing publication policy."
 }

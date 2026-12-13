@@ -112,6 +112,10 @@ export function makeRevision(
     throw new Invalid('Use lowercase letters, numbers and hyphens for the page slug')
   }
   const brief = readBrief(record(draft.brief, 'brief'))
+  if (observation.siteRead && (brief.fact.source !== observation.url ||
+      brief.fact.assertion !== observation.siteRead.assertion || Date.parse(brief.fact.capturedAt) !== Date.parse(observation.capturedAt))) {
+    throw new Invalid('Use the exact page, quotation and capture time from the site read')
+  }
   const copy = readCopy(record(draft.copy, 'copy'), observation, brief.fact.assertion)
   return Object.freeze({
     id: crypto.randomUUID(),

@@ -25,6 +25,27 @@
       ]
     },
     {
+      "id": "change.observe_site",
+      "tool": "trowel.change.observe_site",
+      "args": {
+        "companySite": "https://coffee.example.org/wholesale/",
+        "question": "Can my café request a sample?",
+        "fact": {
+          "source": "https://coffee.example.org/wholesale/samples",
+          "capturedAt": "2026-01-03T11:30:00.000Z",
+          "assertion": "Wholesale customers can request a sample of either seasonal espresso blend."
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "search.snapshot_import",
       "tool": "trowel.search.snapshot_import",
       "args": {
@@ -303,6 +324,71 @@
         },
         "required": [
           "releaseId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.change.observe_site",
+      "scope": "trowel:change:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-001",
+        "SEARCH-001",
+        "SEARCH-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "companySite": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 250,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "fact": {
+            "type": "object",
+            "properties": {
+              "assertion": {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 2048,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+              },
+              "capturedAt": {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40
+              }
+            },
+            "required": [
+              "assertion",
+              "source",
+              "capturedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "companySite",
+          "question",
+          "fact"
         ],
         "additionalProperties": false
       },

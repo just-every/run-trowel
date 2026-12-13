@@ -18,7 +18,7 @@ function closed(properties: Record<string, JsonSchema>, optional: string[] = [])
 const observation = closed({
   query: text(500), url: text(2048), source: text(2048), capturedAt: datetime,
   start: date, end: date, impressions: count, clicks: count, coverage: text(2000),
-} satisfies Record<keyof Omit<Observation, 'id'>, JsonSchema>)
+} satisfies Record<keyof Omit<Observation, 'id' | 'siteRead'>, JsonSchema>)
 const fact = closed({
   assertion: text(2000), source: text(2048), capturedAt: datetime,
 } satisfies Record<keyof Fact, JsonSchema>)
@@ -33,6 +33,7 @@ const copy = closed({
 export const schemas = {
   'search.snapshot_import': observation,
   'search.observations': closed({}),
+  'change.observe_site': closed({ companySite: text(1000), question: text(250), fact }),
   'change.propose': closed({
     observationId: token, slug: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
     previous: nullableToken, brief, copy, rationale: text(4000),

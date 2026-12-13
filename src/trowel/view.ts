@@ -17,11 +17,14 @@ export function action(tool:string, label:string, args:Record<string,unknown>, s
 
 function editor(w:Workspace, origin:string, fresh:boolean) {
   const p = fresh ? null : w.page, b=p?.brief, c=p?.copy, o=p?.observation
+  const searches = w.observations.filter(v => !v.siteRead)
   return `<form method="post" action="/app/draft">
     ${hidden('previous',p?.id)}
     <div class="grid">
-      <section><p class="eyebrow">01 &nbsp; Search evidence</p>
-        ${w.observations.length ? `<label>Recorded search<select name="observationId"><option value="">Add a search</option>${w.observations.map(v=>`<option value="${e(v.id)}" ${v.id===o?.id?'selected':''}>${e(v.query)}</option>`).join('')}</select></label>` : ''}
+      <section><p class="eyebrow">01 &nbsp; ${o?.siteRead?'Company page':'Search evidence'}</p>
+        ${o?.siteRead ? `${hidden('observationId',o.id)}<h2>${e(o.query)}</h2><p>${e(o.source)}</p><p>${e(o.coverage)}</p>
+        <small>Keep the original quotation and page address. A different source needs a new observation.</small>` : `
+        ${searches.length ? `<label>Recorded search<select name="observationId"><option value="">Add a search</option>${searches.map(v=>`<option value="${e(v.id)}" ${v.id===o?.id?'selected':''}>${e(v.query)}</option>`).join('')}</select></label>` : ''}
         <details ${o?'':'open'}><summary>Source report</summary><div class="stack">
         ${input('query','Search query',o?.query,'text',false)}
         ${input('url','Observed page URL',o?.url,'url',false)}
@@ -30,12 +33,12 @@ function editor(w:Workspace, origin:string, fresh:boolean) {
         ${input('impressions','Impressions',o?.impressions,'number',false)}
         ${input('clicks','Search clicks',o?.clicks,'number',false)}
         ${input('coverage','Coverage and limits',o?.coverage,'text',false)}</div></details>
-        <small>Leave unavailable counts empty. Choose a recorded search to reuse it unchanged.</small>
+        <small>Leave unavailable counts empty. Choose a recorded search to reuse it unchanged.</small>`}
       </section>
       <article><p class="eyebrow">02 &nbsp; Page revision</p>
         ${input('slug','Page address under /p/',p?.slug)}
         <small>${e(origin)}/p/…</small>
-        <label>Visitor question<select name="framing"><option value="direct">Search query as a question</option>
+        <label>Visitor question<select name="framing"><option value="direct">${o?.siteRead?'Proposed question':'Search query as a question'}</option>
           <option value="looking" ${c?.heading.startsWith('Looking for ')?'selected':''}>Looking for …?</option>
           <option value="about" ${c?.heading.startsWith('What should I know about ')?'selected':''}>What should I know about …?</option></select></label>
         ${area('assertion','Answer · exact offer from your source',b?.fact.assertion)}
@@ -59,9 +62,9 @@ function detail(w:Workspace, owner:boolean) {
   const selected=current!==null && live?.revision===p.id && current.action!=='unpublish'
   const operation = crypto.randomUUID()
   return `<div class="grid">
-    <section><p class="eyebrow">Search evidence</p><h2>${e(o.query)}</h2>
+    <section><p class="eyebrow">${o.siteRead?'Company page':'Search evidence'}</p><h2>${e(o.query)}</h2>
       <p>${e(o.source)}<br><small>${e(o.start)} – ${e(o.end)}</small></p>
-      ${metrics({'Impressions':o.impressions,'Search clicks':o.clicks})}
+      ${o.siteRead?'':metrics({'Impressions':o.impressions,'Search clicks':o.clicks})}
       <p class="sub">${e(o.coverage)}</p><a href="${e(o.url)}" rel="noreferrer">Observed page ↗</a>
       <h3>Reason for the change</h3><p>${e(p.rationale)}</p>
       <details><summary>Offer evidence</summary><p>${e(p.brief.fact.assertion)}</p><a href="${e(p.brief.fact.source)}" rel="noreferrer">Source ↗</a><p class="sub">${date(p.brief.fact.capturedAt)}</p></details>

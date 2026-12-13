@@ -28,7 +28,7 @@ function observationBody(input: Input): Omit<Observation, 'id'> {
   }
 }
 
-function observationInsert(ctx: Context, record: Observation) {
+export function observationInsert(ctx: Context, record: Observation) {
   return ctx.db.prepare('INSERT INTO tw_observations (id, body) VALUES (?, ?) ON CONFLICT(id) DO NOTHING')
     .bind(record.id, JSON.stringify(record))
 }
@@ -44,7 +44,8 @@ export async function observations(ctx: Context, input: Input): Promise<Observat
   keys(input, ['query', 'url', 'source', 'id', 'limit', 'after'])
   const limit = number(input.limit, 'limit', 1, 100) ?? 100
   const after = text(input, 'after', 64)
-  const where: string[] = []
+  // The editor can reopen a specific draft source. Search reports exclude site reads.
+  const where: string[] = input.id ? [] : ["json_type(body, '$.siteRead') IS NULL"]
   const values: (string | number)[] = []
   const filters = [
     ['id', text(input, 'id', 64)],
