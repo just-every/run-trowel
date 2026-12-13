@@ -16,20 +16,23 @@ export async function record(ctx: Context, release: Release, kind: Kind, eventId
   const digest = await crypto.subtle.digest('SHA-256', receipt)
   const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
   const result = await ctx.db.prepare(
-    'INSERT INTO tw_outcome_receipts (release_id, kind, receipt_hash) VALUES (?, ?, ?) ' +
+    'INSERT INTO tw_outcome_receipts (release_id, kind, receipt_hash, recorded_at) VALUES (?, ?, ?, ?) ' +
     'ON CONFLICT (release_id, kind, receipt_hash) DO NOTHING',
-  ).bind(release.id, kind, hash).run()
+  ).bind(release.id, kind, hash, Date.parse(ctx.now)).run()
   if (!result.success) throw new Error('Could not record outcome')
 }
 
-export async function summary(ctx: Context, release: Release): Promise<Counts> {
+export async function summary(ctx: Context, release: Release, days?: number): Promise<Counts> {
+  const start = Date.parse(release.publishedAt)
+  const range = days ? [start, start + days * 86400000] : []
   const counts = await ctx.db.prepare(`
     SELECT COUNT(CASE WHEN kind = 'visit' THEN 1 END) AS visits,
            COUNT(CASE WHEN kind = 'click' THEN 1 END) AS clicks,
            COUNT(CASE WHEN kind = 'lead' THEN 1 END) AS leads,
            COUNT(CASE WHEN kind = 'goal' THEN 1 END) AS goals
     FROM tw_outcome_receipts WHERE release_id = ?
-  `).bind(release.id).first<Counts>()
+    ${days ? 'AND recorded_at >= ? AND recorded_at < ?' : ''}
+  `).bind(release.id, ...range).first<Counts>()
   if (!counts) throw new Error('Could not read outcomes')
   return counts
 }

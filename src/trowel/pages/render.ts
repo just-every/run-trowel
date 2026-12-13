@@ -1,3 +1,4 @@
+import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
 
 function escape(value: string): string {
@@ -6,7 +7,7 @@ function escape(value: string): string {
 }
 
 const styles = `
-:root { --fir: #114937; --mint: #E0F1DB; --leaf: #99C94B; color-scheme: light; }
+:root { --fir: ${branding.primaryColor}; --mint: #E0F1DB; --leaf: #99C94B; color-scheme: light; }
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -51,7 +52,7 @@ h1 {
   border-radius: clamp(1rem, 3vw, 2rem);
   color: var(--mint);
   background: var(--fir);
-  box-shadow: 0 1.25rem 3.5rem #11493725;
+  box-shadow: 0 1.25rem 3.5rem ${branding.primaryColor}25;
 }
 .action--link {
   display: grid;

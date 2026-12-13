@@ -1,3 +1,4 @@
+import branding from '../branding.json' with { type: 'json' }
 import { Invalid, type Context, type Release, type Revision } from './model.ts'
 import { record } from './outcomes/index.ts'
 import { accept } from './leads/index.ts'
@@ -40,7 +41,7 @@ export async function publicPage(ctx: Context, request: Request): Promise<Respon
     if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
     const receipt = await accept(ctx, release, await request.formData())
     if (measure) await record(ctx, release, 'lead', receipt.id)
-    return new Response('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;max-width:36rem;font:1.25rem system-ui;color:#114937"><h1>Request received</h1><p>Thank you. Your details have been saved.</p></main></html>', { headers })
+    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. Your details have been saved.</p></main></html>`, { headers })
   }
   return new Response(null, { status: 404 })
 }

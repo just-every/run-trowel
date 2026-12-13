@@ -1,6 +1,7 @@
+import branding from '../branding.json' with { type: 'json' }
 export const style = `
 *{box-sizing:border-box}
-:root{--fir:#114937;--paper:#fafbf6;--line:#d5dfd5;--leaf:#99c94b;--mint:#e0f1db;color:#173e32;background:var(--paper);font:16px/1.5 "Avenir Next",system-ui,sans-serif}
+:root{--fir:${branding.primaryColor};--paper:#fafbf6;--line:#d5dfd5;--leaf:#99c94b;--mint:#e0f1db;color:#173e32;background:var(--paper);font:16px/1.5 "Avenir Next",system-ui,sans-serif}
 body{margin:0}
 main,nav{width:min(1200px,92%);margin:auto}
 nav,header,.actions,.spread{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
@@ -22,7 +23,7 @@ small,.sub,dt{color:#557066;font-size:14px}
 .grid{display:grid;grid-template-columns:1fr 1.65fr 1fr;gap:24px;align-items:start}
 section,aside,article,form,label{min-width:0}
 section,aside,article{border-top:2px solid var(--fir);padding:18px 0;display:grid;gap:18px;overflow-wrap:anywhere}
-article{border:1px solid var(--line);border-radius:9px;background:white;padding:26px;box-shadow:0 5px 10px #11493705}
+article{border:1px solid var(--line);border-radius:9px;background:white;padding:26px;box-shadow:0 5px 10px ${branding.primaryColor}05}
 strong,b{font-weight:650}
 .spread{justify-content:space-between;gap:10px}
 form{margin:0}

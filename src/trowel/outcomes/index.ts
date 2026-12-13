@@ -4,14 +4,14 @@ import { loadRelease, summary } from './receipts.ts'
 export { record, summary } from './receipts.ts'
 export { recordSignedGoal, type GoalConfig } from './goals.ts'
 
-async function describe(ctx: Context, release: Release) {
+async function describe(ctx: Context, release: Release, days?: number) {
   return {
     releaseId: release.id,
     revisionId: release.revision,
     url: release.url,
     publishedAt: release.publishedAt,
     verifiedAt: release.verifiedAt,
-    counts: await summary(ctx, release),
+    counts: await summary(ctx, release, days),
   }
 }
 
@@ -25,12 +25,19 @@ const results: Command = async (ctx, input) => {
     previousId === null ? null : loadRelease(ctx, previousId),
   ])
 
+  const days = input.days
+  if (days !== undefined && (typeof days !== 'number' || !Number.isSafeInteger(days) || days < 1 || days > 365)) {
+    throw new Invalid('Supply a whole reporting window in days')
+  }
+  const complete = (value: Release) => days === undefined ||
+    Date.parse(ctx.now) >= Date.parse(value.publishedAt) + days * 86400000
+  const elapsed = complete(release) && (!baseline || complete(baseline))
   const [current, previous] = await Promise.all([
-    describe(ctx, release),
-    baseline && describe(ctx, baseline),
+    describe(ctx, release, days),
+    baseline && describe(ctx, baseline, days),
   ])
   const scope = previous && (current.url === previous.url ? 'same-url' : 'different-url')
-  const delta = previous && scope === 'same-url' ? {
+  const delta = elapsed && previous && scope === 'same-url' ? {
     visits: current.counts.visits - previous.counts.visits,
     clicks: current.counts.clicks - previous.counts.clicks,
     leads: current.counts.leads - previous.counts.leads,
@@ -40,7 +47,10 @@ const results: Command = async (ctx, input) => {
   return {
     source: 'trowel-receipts',
     coverage: 'recorded-receipts-only',
-    interpretation: 'Lifetime totals by release. Exposure periods may differ. No causal inference.',
+    days: days ?? null,
+    elapsed,
+    interpretation: days ? 'From publication for the selected number of days. Downtime and reporting delays can affect counts. No causal inference.' :
+      'Lifetime totals by release. Exposure periods may differ. No causal inference.',
     current,
     previous,
     scope: scope ?? 'no-baseline',

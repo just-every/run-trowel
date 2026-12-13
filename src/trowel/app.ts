@@ -2,7 +2,7 @@ import { type Context, type Observation, Invalid, field } from './model.ts'
 import { htmlHeaders } from './public.ts'
 import { propose, revision } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
-import { commands } from './commands.ts'
+import { commands } from './observations/index.ts'
 import { workspace } from './workspace.ts'
 import { view } from './view.ts'
 

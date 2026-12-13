@@ -188,7 +188,7 @@
       "executable": false
     },
     "migrations/core/0023_outcomes.sql": {
-      "sha256": "5db539ea4a2dd25e2eb003d6024282aab7b1697b2cd1825a14979784be1091d2",
+      "sha256": "32e22897c136eb8d52c585966856280eab1ddf0ac0dcc4403b02d139dadc4955",
       "executable": false
     },
     "migrations/core/0024_experiments.sql": {
@@ -1960,7 +1960,7 @@
       "executable": false
     },
     "src/trowel/app.ts": {
-      "sha256": "08297a45ec428658133bb31a7335b90bef02ba4fea8b3b827207ba81ecacc5f2",
+      "sha256": "f638ea501752c40af9df34179225edc2a14b8e977b04217b016fbaeb84d78b74",
       "executable": false
     },
     "src/trowel/change/index.ts": {
@@ -2060,11 +2060,11 @@
       "executable": false
     },
     "src/trowel/outcomes/index.ts": {
-      "sha256": "139879a9c245ebbabae03bd86833cbb222a7b2f93f45ddac35b97dc4233aa3b5",
+      "sha256": "594f82694ca6bc967160bfd4b9a9db44d79fe33eb03e1efb2a35b3fd0a559372",
       "executable": false
     },
     "src/trowel/outcomes/receipts.ts": {
-      "sha256": "9f3af0ef46160d3e8cdac1b5fcde2ec2c3a2526cc6e5b6acf4735380d1e8ece0",
+      "sha256": "2350d7bdec19bbe3c922387d8155676e83bc48ad27c6ec443dca3ce3cf8aafab",
       "executable": false
     },
     "src/trowel/pages/index.ts": {
@@ -2072,11 +2072,11 @@
       "executable": false
     },
     "src/trowel/pages/render.ts": {
-      "sha256": "2455ed013754dce0685efb1155056ae04c9dd68ccd4f3d066aaf814c4c6cf812",
+      "sha256": "497493477fd64c89edfa37e2a47a2922fe2b475bb9ca0daaea3203b06dac07b5",
       "executable": false
     },
     "src/trowel/public.ts": {
-      "sha256": "1976a30e729106833130169bbe2f17911e3a0af6a9b373f121137530562a2f79",
+      "sha256": "eaa58e115450a9890dd6039a2814beb2fe6ea6c57505aa9d5ee3189f0e971c71",
       "executable": false
     },
     "src/trowel/publishing.ts": {
@@ -2088,7 +2088,7 @@
       "executable": false
     },
     "src/trowel/style.ts": {
-      "sha256": "be6f835de70c575eb5ca03913eb4dcae2ddd1f023b0246f002f71f348076e784",
+      "sha256": "ff2efdd40d2dd9d547a070d6cce7cdaba5b4607878e4d43abd9c1b5a8539711a",
       "executable": false
     },
     "src/trowel/view.ts": {
@@ -2124,7 +2124,7 @@
       "executable": false
     },
     "tests/outcomes.test.mjs": {
-      "sha256": "eb8b3adcc9f9359d6794abab842abd86b583cb37d7006e0865f321a57267e227",
+      "sha256": "4252ce39dcfdb51f22be675a0e341865c05d72a294f29ad51e0a03daee4af9b1",
       "executable": false
     },
     "tests/pages.test.mjs": {

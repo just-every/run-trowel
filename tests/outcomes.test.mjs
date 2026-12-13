@@ -110,6 +110,10 @@ test('search comparison attributes totals to releases and checks URL scope', asy
   assert.equal(report.previous.verifiedAt, previous.verifiedAt)
   assert.deepEqual(report.delta, { visits: 0, clicks: -1, leads: 0, goals: 1 })
 
+  await record({ ...ctx, now: '2026-02-05T14:02:00Z' }, release, 'lead', 'request')
+  const window = {releaseId:release.id, previousReleaseId:previous.id, days:7}
+  assert.deepEqual((await compare(ctx,window)).delta, { visits:0, clicks:0, leads:1, goals:0 })
+  assert.equal((await compare({...ctx,now:'2026-02-06T08:25:30Z'},window)).delta,null)
   const other = await compare(ctx, { releaseId: release.id, previousReleaseId: different.id })
   assert.equal(other.scope, 'different-url')
   assert.equal(other.delta, null)
