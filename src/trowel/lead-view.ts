@@ -1,4 +1,5 @@
-import { action, e } from './view.ts'
+import { action } from './view.ts'
+import { e } from './fields.ts'
 import { style } from './style.ts'
 import type { inbox } from './leads/inbox.ts'
 

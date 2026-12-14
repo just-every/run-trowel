@@ -1,12 +1,14 @@
+import { inspectProof } from './proof.ts'
 import { type Context, type Release, type Revision, type Observation } from './model.ts'
 import { summary } from './outcomes/index.ts'
 import { digest, revision } from './revisions.ts'
 
-export async function workspace(ctx: Context, selected?: string) {
-  const rows = await ctx.db.prepare('SELECT id,slug,json_extract(body,\'$.copy.heading\') AS title FROM tw_revisions ORDER BY rowid DESC LIMIT 50')
-    .all<{id:string,slug:string,title:string}>()
+export async function appWorkspace(ctx: Context, selected?: string) {
+  const rows = await ctx.db.prepare('SELECT id,slug,json_type(body,\'$.observation.siteRead\') AS company,json_extract(body,\'$.copy.heading\') AS title FROM tw_revisions ORDER BY rowid DESC LIMIT 50')
+    .all<{id:string,slug:string,title:string,company:string|null}>()
   const selectedId = selected ?? rows.results[0]?.id
-  const page: Revision | null = selectedId ? (await revision(ctx, selectedId)).body : null
+  const saved = selectedId ? await revision(ctx,selectedId) : null
+  const page: Revision | null = saved?.body ?? null
   const observations = await ctx.db.prepare('SELECT body FROM tw_observations ORDER BY rowid DESC LIMIT 50').all<{body:string}>()
   // Reserve a history slot for the routed release before sorting for display.
   const releases = page ? (await ctx.db.prepare(`WITH displayed AS (
@@ -26,10 +28,20 @@ export async function workspace(ctx: Context, selected?: string) {
   const current = entries.find(row => row.isCurrent)?.entry ?? null
   const history = entries.map(row => row.entry)
   const totals = current && current.action !== 'unpublish' ? await summary(ctx, current.release) : null
-  return { page, revisions: rows.results, observations: observations.results.map(r => JSON.parse(r.body) as Observation),
+  const revisions = rows.results
+  if (page && !revisions.some(r=>r.id===page.id)) {
+    revisions.push({id:page.id,slug:page.slug,title:page.copy.heading,company:page.observation.siteRead?'object':null})
+  }
+  return { page, html:saved?.html, canonical:saved?await inspectProof(saved):undefined, revisions, observations: observations.results.map(r => JSON.parse(r.body) as Observation),
     current, history, totals }
 }
-export type Workspace = Awaited<ReturnType<typeof workspace>>
+export type Workspace = Awaited<ReturnType<typeof appWorkspace>>
+
+// Retain the command's original result and limit.
+export async function workspace(ctx:Context, selected?:string) {
+  const {revisions, html, canonical, ...state} = await appWorkspace(ctx,selected)
+  return {...state, revisions:revisions.slice(0,50).map(({id,slug,title})=>({id,slug,title}))}
+}
 
 // Change detection for agents without permission to read a private report.
 // Agent writes append editorial drafts, observations, revisions, releases or checks, and can move routes.

@@ -7,7 +7,7 @@ import { htmlHeaders } from './public.ts'
 import { propose, revision } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
-import { workspace } from './workspace.ts'
+import { appWorkspace } from './workspace.ts'
 import { view } from './view.ts'
 
 const privateHeaders = { ...htmlHeaders, 'X-Robots-Tag': 'noindex,nofollow' }
@@ -53,7 +53,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
   }
   if (request.method==='GET') {
     if (pathname==='/app/drafts') {
-      return new Response(editorialView(await draftPage(ctx,searchParams),brand),{headers:privateHeaders})
+      return new Response(editorialView(await draftPage(ctx,searchParams),brand,searchParams.get('revision')),{headers:privateHeaders})
     }
     if (pathname==='/app/leads') {
       const releaseId = searchParams.get('release') ?? ''
@@ -69,9 +69,12 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
     }
     if (pathname==='/app') {
       const id=searchParams.get('edit') || searchParams.get('revision') || undefined
-      const state=await workspace(ctx,id)
+      const state=await appWorkspace(ctx,id)
       const mode=searchParams.has('new')?'new':searchParams.has('edit')?'edit':'detail'
-      return new Response(view(state,ctx.origin,brand,mode,owner),{headers:privateHeaders})
+      const nonce=crypto.randomUUID().replaceAll('-','')
+      return new Response(view(state,ctx.origin,brand,mode,owner,nonce),{headers:{
+        ...privateHeaders,'Content-Security-Policy':privateHeaders['Content-Security-Policy']+`; script-src 'nonce-${nonce}'`
+      }})
     }
   }
   if (request.method==='POST') {

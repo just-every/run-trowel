@@ -1,5 +1,9 @@
 # Trowel changelog
 
+## 0.1.3 — 2026-12-14
+
+Draft a sourced page one step at a time. Switch between a recorded report and your own search notes without losing your entries. Compare the saved canonical address with the intended URL in the private preview. Each revision shows its source and ID so you can tell similar copies apart before opening one.
+
 ## 0.1.2 — 2026-12-13
 
 Save a private page draft before you have a source or search report. Your paired agent can revise the copy and reopen any version by ID. Open Editorial drafts to read it in your workspace. Publication still requires a separate revision with evidence.

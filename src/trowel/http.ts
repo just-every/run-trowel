@@ -1,3 +1,4 @@
+import { withRevision } from './links.ts'
 import { workspaceRole } from './access.ts'
 import { type Bindings, operatorAuth } from '../auth.server'
 import { createBusinessSettings } from '../modules/business-settings/index.ts'
@@ -33,7 +34,14 @@ export async function trowel(request:Request,env:Bindings) {
       return await app({...base,actor:session.operator.id},request,displayName ?? branding.name, role)
     }
     if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request)
-    return await agentResponse(request,env,nativeCommands)
+    const response = await agentResponse(request,env,nativeCommands)
+    const id = new URL(request.url).searchParams.get('revision')
+    if (pathname==='/agents' && id && response?.headers.get('Content-Type')?.startsWith('text/html')) {
+      return new HTMLRewriter().on('header a[href="/app"],header a[href="/agents"]', {
+        element(link) { link.setAttribute('href',withRevision(link.getAttribute('href')!,id)) }
+      }).transform(response)
+    }
+    return response
   } catch(error) {
     const known=error instanceof Invalid
     return new Response(known?error.message:'The request could not be completed.',{
