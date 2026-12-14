@@ -1,5 +1,9 @@
 # Trowel changelog
 
+## Unreleased
+
+The public homepage follows a pottery studio from a search report to a private workshop preview. Trace the answer to the class page, see what a click measures and open the Run chooser.
+
 ## 0.1.3 — 2026-12-14
 
 Draft a sourced page one step at a time. Switch between a recorded report and your own search notes without losing your entries. Compare the saved canonical address with the intended URL in the private preview. Each revision shows its source and ID so you can tell similar copies apart before opening one.

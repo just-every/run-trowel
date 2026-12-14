@@ -1,6 +1,7 @@
 // Hosted isolated proof. Never expose the private development entry in logs.
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { openRunSite } from './run-site.mjs'
 import { chromium } from '@playwright/test'
 
 const rer=(...args)=>execFileSync('pnpm',['exec','rer',...args],{encoding:'utf8',stdio:'pipe',timeout:360000})
@@ -11,6 +12,7 @@ try {
   if(!address || !['localhost','127.0.0.1'].includes(new URL(address).hostname)) throw Error('Local owner entry missing')
   const origin=new URL(address).origin
   browser=await chromium.launch()
+  await openRunSite(browser, output.match(/^RER_SITE (\S+)/m)?.[1])
   const page=await browser.newPage()
   await page.goto(address)
   await page.waitForURL(url=>url.pathname==='/app')

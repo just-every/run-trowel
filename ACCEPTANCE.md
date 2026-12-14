@@ -30,6 +30,7 @@ Core · published · **done**
 1. Record a query and its observation window, supply the offer assertion and source URL, and preview the resulting page. Publish it, open the public URL, and confirm the owner sees the served revision as verified.
 2. Submit one consented request through the public form. The owner sees one counted request and can erase the contact details while retaining the count. A visitor opening the receipt URL cannot read the contact details.
 3. Retire the native page. Its public URL returns 404.
+4. On the public run site, trace the workshop question to the beginner guide report and the duration to the Saturday class page. The sample visitor link is inert. The example distinguishes interest from a confirmed booking. Open the Run chooser from the header and find the local command for Trowel.
 
 **Evidence.** `tests/open.mjs`, `tests/lead-publication.test.mjs`
 **Gap.** None.

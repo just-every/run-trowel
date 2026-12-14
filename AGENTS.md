@@ -1,6 +1,6 @@
 # Trowel: agent instructions
 
-Trowel is a Run Edit Run seed at just-every/run-trowel with the run site run-trowel.example: a product its company runs or
+Trowel is a Run Edit Run seed at just-every/run-trowel with the run site run-trowel.com: a product its company runs or
 changes to fit. `rer VERB` means
 `npx -y --cache .rer-home/npm @runeditrun/rer@PIN VERB`, `PIN` being the version in `package.json`.
 
