@@ -80,7 +80,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ae1079fdf6ded53a08a8df8cfaaeea9ae0d302265b6789987a165e2d19b1f17f",
+      "sha256": "71bdc538a9afec460ae8d2c686fed7ba23aa6489864e7054ebfefae7f6852148",
       "executable": false
     },
     "CONTRACT.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "3178689f500452c5912aa57403cfdfe3e071016fc072389d7e7a178d1023fc51",
+      "sha256": "6b5569a2c8dc36737ae4944891762fc7b908536e6ef2746b429aa6ef657c8272",
       "executable": false
     },
     "packaging.json": {
@@ -332,7 +332,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2fb97245493fd3da3403ac6a674133d109c27729447a4e16219fdc3a3632a807",
+      "sha256": "37ffe7204e4a160c807b526f6a47687817eb64ed685807fe411c3b71681891ff",
       "executable": false
     },
     "rer-project.json": {
@@ -512,7 +512,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "22d9b80a92adf57f46125e7a7d9f8b877019040e36dd958c81aef1328acb54d7",
+      "sha256": "eaa6fa22ab82531eb296fd341d9b6ca1ee54ce092c252766d4fe5e564d9f1165",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2072,7 +2072,7 @@
       "executable": false
     },
     "src/trowel/app.ts": {
-      "sha256": "2be247fef1fb904f91f7c4ab179c21a25bf4873b10fdfcb55e8e16dc5b4c6ce8",
+      "sha256": "22a11c41d708be3313800dbe8b7fdc9204ef758ad5aba6775352b452f61c1933",
       "executable": false
     },
     "src/trowel/change/index.ts": {
@@ -2096,11 +2096,11 @@
       "executable": false
     },
     "src/trowel/editor-script.ts": {
-      "sha256": "da56e72f534d71ec840b00a375443fb7eb3165305dcbc7390dbd13b6b7b8a51c",
+      "sha256": "689b8bcb76deecfe045643e3194c692ba4249ba332a551f1cd7c680b57eca317",
       "executable": false
     },
     "src/trowel/editor-style.ts": {
-      "sha256": "503b5960cdc5a60ed5588f0a85810069f6a61fe87b6bca01d8ac90a6e2f5ae56",
+      "sha256": "3b4f07e2ce8af77daa5664c1a10c0058aba330722ee50888b5dcee43ff5ef223",
       "executable": false
     },
     "src/trowel/editor.ts": {
@@ -2276,7 +2276,7 @@
       "executable": false
     },
     "src/trowel/pages/index.ts": {
-      "sha256": "4fe89a40137821e218dab504741417bf2b79f23ce471c113ba059c28b0bf3ac2",
+      "sha256": "05ee259b7aa16d9d05fa85745165dbee3050cc0f248539d0274f30ce3c2aa9cd",
       "executable": false
     },
     "src/trowel/pages/render.ts": {

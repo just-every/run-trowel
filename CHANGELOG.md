@@ -1,6 +1,8 @@
 # Trowel changelog
 
-## Unreleased
+## 0.1.4 — 2026-12-14
+
+If a visitor question is too long, the editor now points to the search query or wording you can change. Your answer and source details stay in place. Correct the question and save once without leaving an extra search record.
 
 The public homepage follows a pottery studio from a search report to a private workshop preview. Trace the answer to the class page, see what a click measures and open the Run chooser.
 

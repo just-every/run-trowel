@@ -4,6 +4,7 @@ import { editorialView } from './editorial-view.ts'
 import { leadView } from './lead-view.ts'
 import { type Context, type Observation, Invalid, field } from './model.ts'
 import { htmlHeaders } from './public.ts'
+import { questionTitle } from './pages/index.ts'
 import { propose, revision } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
@@ -18,23 +19,22 @@ function openRevision(id:string) {
 async function draft(ctx:Context, data:Record<string,string>) {
   let observationId = data.observationId
   let query: string
+  if (observationId) {
+    const [record]=await commands['search.observations'](ctx,{id:observationId}) as Observation[]
+    if (!record) throw new Invalid('Choose a recorded search')
+    query=record.query
+  } else query=field(data,'query')
+  const heading=questionTitle(query,data.framing)
   if (!observationId) {
     const observation = await commands['search.snapshot_import'](ctx,{
-      query:field(data,'query'), url:field(data,'url',2048), source:field(data,'source'),
+      query, url:field(data,'url',2048), source:field(data,'source'),
       start:data.start, end:data.end, capturedAt:ctx.now, coverage:field(data,'coverage'),
       impressions:data.impressions ? Number(data.impressions) : null,
       clicks:data.clicks ? Number(data.clicks) : null
     }) as Observation
     observationId=observation.id
-    query=observation.query
-  } else {
-    const [record]=await commands['search.observations'](ctx,{id:observationId}) as Observation[]
-    if (!record) throw new Invalid('Choose a recorded search')
-    query=record.query
   }
   const {slug,previous,rationale,audience,channel,goal,href,assertion}=data
-  const prefix=data.framing==='looking'?'Looking for ':data.framing==='about'?'What should I know about ':''
-  const heading=prefix + query.replace(/\?+$/, '').trimEnd()+'?'
   const cta=href==='lead'?'Send request':'Learn more'
   const original=previous ? (await revision(ctx,previous)).body.brief.fact : null
   const fact = original && original.source===data.factSource && original.assertion===data.assertion ? original :

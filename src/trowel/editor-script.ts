@@ -1,3 +1,4 @@
+import { framing, titleLimit } from './pages/index.ts'
 import { searchScript } from './search-view.ts'
 
 export const editorScript = searchScript + String.raw`
@@ -6,6 +7,44 @@ const steps=[...form.querySelectorAll('.step')]
 const report=one('#report')
 const recorded=()=>one('[data-record]:not([hidden])')
 const slug=fields.slug
+const prefixes=${JSON.stringify(framing)}
+const limit=${titleLimit}
+const error=document.createElement('span')
+error.id='question-error'
+error.setAttribute('role','alert')
+function clearQuestionError() {
+  const field=one('[aria-describedby=question-error]')
+  if (field) {
+    field.removeAttribute('aria-invalid')
+    field.removeAttribute('aria-describedby')
+    error.remove()
+  }
+}
+function composition() {
+  const record=recorded()
+  const query=(record?record.querySelector('[data-query]').textContent:fields.query.value).trim()
+  const topic=query.replace(/\?+$/,'').trimEnd()
+  const title=query?prefixes[fields.framing.value]+topic+'?':''
+  return {record,query,topic,title}
+}
+function checkQuestion() {
+  const {record,topic,title}=composition()
+  const invalid=!topic || /<\s*[!/?a-z]/i.test(topic)
+  if (!invalid && title.length<=limit) return true
+  const shorter=!invalid && topic.length+1<=limit
+  const target=shorter?fields.framing:record?picker:fields.query
+  const change=shorter?'Choose a shorter visitor question.':record?'Choose another recorded search or add a search.':
+    invalid?'Enter a plain text search query before the question mark.':'Shorten the search query.'
+  clearQuestionError()
+  openStep(shorter?1:0,false)
+  error.textContent=(invalid?'':'The visitor question is '+title.length+' characters. The limit is '+limit+', including the question mark. ')+change
+  target.closest('label').after(error)
+  target.setAttribute('aria-invalid','true')
+  target.setAttribute('aria-describedby',error.id)
+  target.focus()
+  target.scrollIntoView({block:'center'})
+  return false
+}
 let current=0
 function openStep(index, focus=true) {
   current=index
@@ -22,8 +61,7 @@ function openStep(index, focus=true) {
   }
 }
 function update() {
-  const record=recorded()
-  const query=record?record.querySelector('[data-query]').textContent:fields.query.value.trim()
+  const {record,query,title}=composition()
   const chosen=one('#chosen')
   chosen.hidden=!current || !query
   if (!chosen.hidden && (!record || chosen.dataset.id!==record.dataset.record)) {
@@ -38,8 +76,7 @@ function update() {
   one('#step-1 [data-next]').textContent=record || report.open?'Continue to answer & address':'Continue to source report'
   one('#composition').hidden=current===0 && !slug.value
   one('#composition button').hidden=current!==1
-  const prefix={direct:'',looking:'Looking for ',about:'What should I know about '}[fields.framing.value]
-  one('#title').textContent=query?prefix+query.replace(/\?+$/,'').trimEnd()+'?':''
+  one('#title').textContent=title
   one('#answer').textContent=fields.assertion.value.trim()
   one('#proposed').hidden=!slug.value || !slug.validity.valid
   one('#no-address').hidden=!one('#proposed').hidden
@@ -57,7 +94,7 @@ function update() {
 function validate(container) {
   if (fields.end) fields.end.min=fields.start.value
   const invalid=container.querySelector('input:invalid,textarea:invalid,select:invalid')
-  if (!invalid) return true
+  if (!invalid) return !container.contains(fields.framing) || checkQuestion()
   if (invalid.closest('#report')) report.open=true
   openStep(steps.indexOf(invalid.closest('.step')),false)
   if (invalid===slug && !slug.value) {
@@ -86,8 +123,12 @@ form.onsubmit=event=>{
   if (current!==2) { event.preventDefault(); advance() }
   else if (!validate(form)) event.preventDefault()
 }
-form.addEventListener('input',update)
-form.addEventListener('change',update)
+function onEdit(event) {
+  if ([fields.query,picker,fields.framing].includes(event.target)) clearQuestionError()
+  update()
+}
+form.addEventListener('input',onEdit)
+form.addEventListener('change',onEdit)
 report?.addEventListener('toggle',update)
 window.addEventListener('resize',update)
 window.addEventListener('pageshow',()=>{if(picker)choose();update()})

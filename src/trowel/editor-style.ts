@@ -20,7 +20,7 @@ select[name=observationId]{text-overflow:ellipsis}
 #proposed,#composition button{margin-top:10px}
 #chosen{margin-top:0}
 #discovery{background:var(--mint);justify-self:start;padding:3px 10px;border-radius:5px}
-#address-error{color:#932e22}
+#address-error,#question-error{color:#932e22}
 .intent{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 input[readonly],textarea[readonly]{background:#f6f9f5}
 .panel fieldset.actions label{display:flex;min-height:44px;align-items:center;gap:10px;cursor:pointer}

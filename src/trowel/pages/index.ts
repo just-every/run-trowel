@@ -81,8 +81,18 @@ function normalized(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
+export const titleLimit = 250
+export const framing = { direct: '', looking: 'Looking for ', about: 'What should I know about ' }
+
+export function questionTitle(query: string, choice: string): string {
+  const topic = query.trim().replace(/\?+$/, '').trimEnd()
+  if (!topic) throw new Invalid('Enter a search query before the question mark')
+  const prefix = choice === 'looking' || choice === 'about' ? framing[choice] : framing.direct
+  return plain({ title: prefix + topic + '?' }, 'title', titleLimit)
+}
+
 function readCopy(input: Input, observation: Observation, assertion: string): Copy {
-  const title = plain(input, 'title', 250)
+  const title = plain(input, 'title', titleLimit)
   const heading = plain(input, 'heading', 300)
   const answer = plain(input, 'answer', 2000)
   const description = plain(input, 'description', 2000)
