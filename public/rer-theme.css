@@ -12,13 +12,21 @@
 :root {
   --rer-font-body: Outfit, Arial, sans-serif;
   --rer-font-heading: Outfit, Arial, sans-serif;
-  --rer-page: #f4f6f5;
+  --rer-page: #effaf6;
   --rer-surface: #ffffff;
-  --rer-text: #1b2724;
-  --rer-muted: #4a5a55;
-  --rer-border: #6b7c76;
-  --rer-focus: #1b2724;
+  --rer-text: #0b3a2b;
+  --rer-muted: #455460;
+  --rer-border: #627b72;
+  --rer-focus: #0b3a2b;
   --rer-link: #1f5f52;
-  --rer-radius: 12px;
+  --rer-radius: 16px;
+  --rer-wordmark-weight: 900;
+  --rer-wordmark-tracking: -.012em;
   --rer-logo: url('/brand/mark.svg');
 }
+html.rer-themed body,html body:has(.chooser){
+  background:var(--rer-page) url('/brand/band.svg') center -210px/1440px auto repeat;
+}
+html.rer-themed .rer-brand{font-weight:900;font-size:25px;letter-spacing:-.012em;gap:5px}
+html.rer-themed main{border:1px solid #d3e5df;box-shadow:0 14px 44px #0b3a2b12}
+html.rer-themed main h1,body:has(.chooser) .intro h1{font-weight:850;letter-spacing:-.012em}

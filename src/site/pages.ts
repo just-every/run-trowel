@@ -1,3 +1,5 @@
+import { docs } from "./docs"
+import { header } from "./shell"
 // The run site `rer build --site` writes: the homepage with its Run action,
 // /run, /docs/hosting, /contract when the seed has a CONTRACT.md, the not-found
 // page and the public files they use. Every Run page string and command is in
@@ -14,13 +16,14 @@ export function sitePages({ contract, hosting }: Partial<SiteContext> = {}): Sit
   const data: RunData = { ...run, pricing: runPricing }
   return {
     pages: [
-      { path: '/', html: homeHtml(identity, data, Boolean(contract)) },
-      { path: '/run', html: runPageHtml(identity, data, contract) },
+      { path: '/', html: homeHtml(data) },
+      { path: '/run', html: runPageHtml(identity, data, contract, {html:header(true),styles:["/brand/site.css"]}) },
+      ...docs(),
       // rer supplies hosting (null when the seed does not deploy to Workers); a caller without it gets no hosting page.
       ...(hosting !== undefined ? [{ path: '/docs/hosting', html: hostingPageHtml(identity, data, hosting, contract) }] : []),
       ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, data, contract) }] : []),
       { path: '/404', html: siteNotFoundHtml(identity, data, contract) },
     ],
-    assets: ['rer-theme.css', 'fonts', 'brand', 'studio'],
+    assets: ['rer-theme.css', 'fonts', 'brand', 'favicon.ico', 'apple-touch-icon.png'],
   }
 }

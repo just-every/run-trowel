@@ -4,9 +4,9 @@ import { e, input, hidden } from './fields.ts'
 const day = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 const count = (n:number|null)=>n==null?'Unknown':n.toLocaleString('en-US')
 
-export function report(o:Observation) {
+export function report(o:Observation,position?:number|null) {
   const range = day.formatRange(new Date(o.start),new Date(o.end)).replace(/\s*–\s*/g,'–')
-  return `<p>${e(o.source)}</p><p>${range} · ${count(o.impressions)} impressions · ${count(o.clicks)} clicks</p>
+  return `<p>${e(o.source)} · ${range} · ${count(o.impressions)} impressions · ${count(o.clicks)} clicks${position==null?'':' · avg position '+count(position)}</p>
     <p class="sub">${e(o.coverage)}</p>`
 }
 
@@ -29,7 +29,7 @@ export function question(records:Observation[], selected?:Observation) {
   return `${searches.length?`<label>Recorded search<select name="observationId">
       <button type="button"><selectedcontent></selectedcontent></button>
       <option value="">Add a search</option>
-      ${searches.map(v=>`<option value="${e(v.id)}" ${selected?.id===v.id?'selected':''}>${e(v.end)} · ${e(v.id.slice(0,8))} · ${e(v.query)}</option>`).join('')}
+      ${searches.map(v=>`<option value="${e(v.id)}" ${selected?.id===v.id?'selected':''}>${e(v.source)} · ${e(v.end)} · ${e(v.id.slice(0,8))} · ${e(v.query)}</option>`).join('')}
     </select></label>
     ${searches.map(v=>recorded(v,selected?.id===v.id)).join('')}
     <button class="secondary" id="manual-choice" type="button" ${selected?'':'hidden'}>Add a search</button>`:'<b>Add a search</b>'}

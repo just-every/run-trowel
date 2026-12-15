@@ -1,0 +1,78 @@
+import { e } from './fields.ts'
+import { action,date,rows } from './shell.ts'
+import type { Workspace } from './workspace.ts'
+import type { Detail } from './answers.ts'
+
+export function receipt(w:Workspace,d:Detail,owner:boolean){
+ const active=w.current,p=w.page!
+ if(!active)return '<p class="sub">No releases yet. Publish to start measuring this page.</p>'
+ const live=active.release,check=d.checks,off=active.action==='unpublish'
+ const same=live.revision===p.id
+ const verified=active.outcome==='verified'
+ const reason=check?.served&&check.served!==live.revision?'Read back revision '+e(check.served.slice(0,8)):
+   check?.status===null?'Read unavailable':check?'HTTP '+check.status+' · release or digest mismatch':'Awaiting read-back'
+ return `<div class="receipt" data-outcome="${e(active.outcome)}" data-leads="${e(w.totals?.leads)}">
+ <b>${off?'Unpublished':same?'Published':'Another revision published'} · ${e(live.revision.slice(0,8))}</b> · ${date(live.publishedAt)}
+ <div>${verified?off?'Removal verified':`<b>Verified live</b> · live page read back · digest matches`:
+ `<span class="pill amber">Unverified</span> ${reason}`}</div>
+ ${check?`<small>Checked ${date(check.checked_at)}</small>`:''}
+ ${off?'':`<a href="${e(live.url)}" rel="noreferrer">Live address ↗</a>`}
+ ${owner&&((!same||off)&&!verified||same&&!off&&d.report&&!d.experiment?.finished)?action('verify','Check live revision',{releaseId:live.id},true):''}</div>`
+}
+export function primary(w:Workspace,d:Detail,owner:boolean,tab?:string){
+ const live=w.current?.release,p=w.page!
+ if(!owner)return '<small>An owner publishes and checks the live page.</small>'
+ if(d.waiting)return `<div class="goal">Waiting for ${e(d.waiting.pending)} · ${e(d.waiting.step)}</div>`
+ if(d.experiment?.started&&!d.experiment.finished&&d.report)return `<a href="${tab&&tab!=='results'?'/app?revision='+e(p.id)+'&amp;tab=results':''}#test">Review test</a>`
+ if(live?.revision===p.id&&w.current?.action!=='unpublish'){
+   return action('verify','Check live revision',{releaseId:live.id})
+ }
+ return action('publish','Publish and check',{revisionId:p.id,expected:live?.id,operation:crypto.randomUUID()})
+}
+export function totals(w:Workspace){
+ const t=w.totals,active=w.current
+ if(!t||!active)return ''
+ const target=active.release.revision
+ return `<div class="stack"><b>Current release · revision ${e(target.slice(0,8))}${target!==w.page?.id?' (different from selection)':''}</b>
+ <dl class="metrics">${Object.entries({'Page views':t.visits,'CTA clicks':t.clicks,'Form receipts':t.leads,'Confirmed goals':t.goals})
+ .map(([key,val])=>`<div><dt>${key}</dt><dd>${val.toLocaleString('en-US')}</dd></div>`).join('')}</dl>
+ <small>Counts only. Privacy preferences can limit coverage. Clicks alone do not confirm completion.</small>
+ ${active.due_at?`<small>Next comparison · ${date(active.due_at)}</small>`:''}</div>`
+}
+export function testResults(w:Workspace,d:Detail,owner:boolean){
+ const x=d.experiment,r=d.report
+ if(!x)return ''
+ const config=x.config
+ const arm=(id:string,label:string,counts:{exposures:number,completions:number})=>{
+  const rev=w.history.find(h=>h.release.id===id)?.release.revision
+  return `<tr><th>${label} · ${rev?'revision '+e(rev.slice(0,8)):'release '+e(id.slice(0,8))}</th><td>${counts.exposures}</td><td>${counts.completions}</td></tr>`
+ }
+ const finished=x.finished
+ const choice=d.arm
+ return `<section id="test" class="test stack"><h3>${finished?'Finished':x.started?'Counting':'Prepared'} · ${e(config.goal)}</h3>
+ ${r?`<table><thead><tr><th>Test</th><th>Exposures</th><th>Completions</th></tr></thead>
+ <tbody>${arm(config.controlReleaseId,'Control',r.control)}${arm(config.treatmentReleaseId,'Treatment',r.treatment)}</tbody></table>
+ <p>Minimum sample ${r.reasons.includes('minimum_sample')?'not reached':'reached'} · ${r.minimumSamplePerArm} per arm.
+ ${r.decision==='inconclusive'?'Inconclusive.':''} ${r.reasons.includes('interval_includes_parity')?'The interval includes parity.':''}
+ ${r.imbalance.flagged?'Imbalance detected.':''}</p><small>Counts only. No causal claim.</small>
+ <p>Assignment window · ${r.assignmentWindowSeconds} seconds. ${r.interval?'95% interval for the difference in completion rates · '+r.interval.lower.toFixed(3)+' to '+r.interval.upper.toFixed(3):'No interval until both arms have mature assignments.'}</p>
+ <details><summary>Test design and coverage</summary><p>${e(config.hypothesis)}</p><p>${e(r.coverage)}</p></details>`:
+ `<p>${x.started?'Report unavailable.':'Test has not started.'}</p>`}
+ ${finished?`<b>Kept revision ${e(finished.revision.slice(0,8))} · ${date(finished.at)}</b>`:
+ owner&&choice&&r?`<small>Records the test decision. Publishing is separate.</small>${action('finish','Finish test · keep '+e(w.page!.id.slice(0,8)),{id:x.id,releaseId:choice})}`:''}</section>`
+}
+export function history(w:Workspace,owner:boolean){
+ const live=w.current?.release
+ return `<section id="history"><h2>Release history</h2>${w.history.map(({release:r,action:kind,outcome})=>{
+ const current=r.id===live?.id
+ const controls={expected:live?.id,operation:crypto.randomUUID()}
+ return `<div class="item"><b>${date(r.publishedAt)} · ${e(kind)} ${current?'· Current':''}</b>
+ <p>Release ${e(r.id.slice(0,8))} · Revision ${e(r.revision.slice(0,8))} · ${e(outcome??'unchecked')}</p>
+ <details><summary>Artifact and actor</summary>${rows({Release:e(r.id),Address:e(r.url),Digest:'<code>'+e(r.digest)+'</code>',Actor:e(r.actor),
+ 'First verified':r.verifiedAt?date(r.verifiedAt):'No verification'})}</details>
+ <div class="actions"><a href="/app?revision=${e(r.revision)}">View revision</a>
+ ${owner&&kind!=='unpublish'?`<a href="/app/leads?release=${e(r.id)}">Release requests</a>`:''}
+ ${owner&&live&&kind!=='unpublish'?current?action('unpublish','Unpublish',controls,true):
+ r.verifiedAt?action('rollback','Restore and check',{...controls,releaseId:r.id},true):'':''}</div></div>`
+ }).join('')||'<p class="item">No releases yet.</p>'}</section>`
+}

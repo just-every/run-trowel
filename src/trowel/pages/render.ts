@@ -110,12 +110,9 @@ input[type="checkbox"] { width: 1.125rem; height: 1.125rem; margin: .1875rem 0 0
 }
 `
 
-export function renderPage(revision: Revision, origin: string): string {
-  const { copy, brief } = revision
-  const canonical = new URL('/p/' + encodeURIComponent(revision.slug), origin)
-  const id = escape(encodeURIComponent(revision.id))
-  const label = escape(brief.cta) + ' <span aria-hidden="true">→</span>'
-  const action = brief.href === 'lead' ? `
+function visitorAction(id:string,cta:string,form:boolean) {
+  const label = escape(cta) + ' <span aria-hidden="true">→</span>'
+  return form ? `
     <div class="action">
       <form method="post" action="/lead/${id}">
         <label class="email">Email address
@@ -134,6 +131,22 @@ export function renderPage(revision: Revision, origin: string): string {
     <div class="action action--link">
       <a class="cta" href="/go/${id}">${label}</a>
     </div>`
+}
+
+// No user HTML or operative destination enters this scriptless frame.
+// The editor only updates text nodes and which of the two actions is visible.
+export function visitorPreview() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+  <style>${styles}body{min-height:0}[hidden]{display:none!important}</style></head>
+  <body><main inert><div class="message"><h1></h1><p class="answer"></p></div>
+  ${visitorAction('','Send request',true)}${visitorAction('','Learn more',false)}</main></body></html>`
+}
+
+export function renderPage(revision: Revision, origin: string): string {
+  const { copy, brief } = revision
+  const canonical = new URL('/p/' + encodeURIComponent(revision.slug), origin)
+  const id = escape(encodeURIComponent(revision.id))
+  const action = visitorAction(id,brief.cta,brief.href==='lead')
 
   return `<!doctype html>
 <html lang="en">

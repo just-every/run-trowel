@@ -8,7 +8,8 @@ import { questionTitle } from './pages/index.ts'
 import { propose, revision } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
-import { appWorkspace } from './workspace.ts'
+import { checks,moveIn,releases } from './utilities.ts'
+import { commands as tests } from './experiments/index.ts'
 import { view } from './view.ts'
 
 const privateHeaders = { ...htmlHeaders, 'X-Robots-Tag': 'noindex,nofollow' }
@@ -51,9 +52,13 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
   if (!owner && !(['/app','/app/draft','/app/drafts'].includes(pathname) || pathname.startsWith('/app/preview/'))) {
     throw new Invalid('Owner access required', 403)
   }
+  const screen=(html:string)=>new Response(html,{headers:privateHeaders})
   if (request.method==='GET') {
+    if(pathname==='/app/checks')return screen(await checks(ctx,brand))
+    if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads')))
+    if(pathname==='/app/requests'||pathname==='/app/releases')return screen(await releases(ctx,brand,pathname==='/app/requests',searchParams.has('restore'),searchParams))
     if (pathname==='/app/drafts') {
-      return new Response(editorialView(await draftPage(ctx,searchParams),brand,searchParams.get('revision')),{headers:privateHeaders})
+      return new Response(editorialView(await draftPage(ctx,searchParams),brand,searchParams.get('revision'),owner),{headers:privateHeaders})
     }
     if (pathname==='/app/leads') {
       const releaseId = searchParams.get('release') ?? ''
@@ -68,11 +73,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
         'Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'; base-uri 'none'" } })
     }
     if (pathname==='/app') {
-      const id=searchParams.get('edit') || searchParams.get('revision') || undefined
-      const state=await appWorkspace(ctx,id)
-      const mode=searchParams.has('new')?'new':searchParams.has('edit')?'edit':'detail'
       const nonce=crypto.randomUUID().replaceAll('-','')
-      return new Response(view(state,ctx.origin,brand,mode,owner,nonce),{headers:{
+      return new Response(await view(ctx,searchParams,brand,owner,nonce),{headers:{
         ...privateHeaders,'Content-Security-Policy':privateHeaders['Content-Security-Policy']+`; script-src 'nonce-${nonce}'`
       }})
     }
@@ -84,6 +86,11 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
     const text=await request.text()
     if (text.length>65536) throw new Invalid('Form too large',413)
     const args=Object.fromEntries(new URLSearchParams(text))
+    if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads'),args))
+    if(pathname==='/app/finish'){
+      const result=await tests['experiment.finish'](ctx,args) as {revision:string}
+      return openRevision(result.revision)
+    }
     if (pathname==='/app/draft') return draft(ctx,args)
     if (pathname==='/app/leads/erase') {
       const releaseId=await eraseFromInbox(ctx,args)

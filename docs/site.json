@@ -1,0 +1,16 @@
+{
+  "sections": [
+    {"title":"Start here","pages":[
+      {"slug":"getting-started","title":"Run Trowel","file":"getting-started.md","summary":"Start a local copy and open Answers."},
+      {"slug":"recorded-search","title":"Record a search","file":"recorded-search.md","summary":"Read a report and choose a recorded query."},
+      {"slug":"sources","title":"Source a claim","file":"sources.md","summary":"Quote the offer and choose a visitor action."}
+    ]},
+    {"title":"Work on an answer","pages":[
+      {"slug":"drafts","title":"Editorial drafts","file":"drafts.md","summary":"Keep early copy private and inspect versions."},
+      {"slug":"publish","title":"Publish and check","file":"publish.md","summary":"Check the public address, release and digest."},
+      {"slug":"revisions","title":"Revisions and releases","file":"revisions.md","summary":"Edit a copy, restore a release or retire a page."},
+      {"slug":"experiments","title":"Counts and experiments","file":"experiments.md","summary":"Read requests, test coverage and inconclusive results."},
+      {"slug":"move-in","title":"Move in from Unbounce","file":"move-in.md","summary":"Stage a page capture or a mapped lead export."}
+    ]}
+  ]
+}

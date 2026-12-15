@@ -1,80 +1,114 @@
 import { e } from './fields.ts'
-import { arrow, withRevision } from './links.ts'
+import { date,rows } from './shell.ts'
 import { report } from './search-view.ts'
+import { diff } from './pages/index.ts'
+import { history,primary,receipt,testResults,totals } from './release-view.ts'
 import type { Workspace } from './workspace.ts'
+import type { Detail } from './answers.ts'
+import type { Revision } from './model.ts'
 
-export const date = (iso:string) => e(new Date(iso).toISOString().slice(0,16).replace('T',' '))+' UTC'
+const link=(url:string)=>`<a rel="noreferrer" href="${e(url)}">${e(url)} ↗</a>`
+const previewLink=(p:Revision)=>`<a href="/app/preview/${e(p.id)}" target="_blank" rel="noopener">Full preview · new tab ↗</a>`
+export const route=(p:Revision,tab:string)=>'/app?revision='+encodeURIComponent(p.id)+'&amp;tab='+tab
 
-function comparison(intended:string, target:string|null|undefined, indexed:boolean) {
-  const match=target===intended
-  return `<div class="comparison">
-    <dl>
-      <dt>Intended URL</dt><dd>${e(intended)}</dd>
-      <dt>Saved canonical</dt><dd>${target===undefined?'Unable to verify the saved canonical':
-        target===null?'No canonical set':e(target)}</dd>
-    </dl>
-    <div class="status">
-      ${target?`<b class="${match?'match':''}">${match?'Matches intended URL':'Differs from intended URL'}</b>`:''}
-      <span>${indexed?'Indexable':'Noindex'}</span>
-    </div>
-  </div>`
+function citations(d:Detail,url:string){
+ const host=new URL(url).hostname
+ let known=0,cited=0
+ const samples=d.samples.map(s=>{
+  if(s.kind!=='answer')return ''
+  const found=s.metrics.citations?.some(c=>new URL(c.url).hostname===host)
+  if(found!==undefined)known++
+  if(found)cited++
+  return `<p>${e(s.provider)} · ${date(s.capturedAt)} · ${found===undefined?'Citation unknown':found?'Cited':'No citation recorded'} · ${e(s.coverage.state)}</p>`
+ })
+ return samples.length?`<details><summary>AI answer samples · ${e(host)} · ${known?cited+' of '+known+' cited':'Citation unknown'}${samples.length>known?' · '+(samples.length-known)+' unknown':''}</summary>${samples.join('')}</details>`:''
 }
-
-const source = (url:string)=>`<a rel="noreferrer" href="${e(url)}"><span>${e(url)}</span>${arrow}</a>`
-
-export const revisionScript = `
+function evidence(p:Revision,d:Detail){
+ const o=p.observation,f=p.brief.fact
+ return `<section><h3>${o.siteRead?'Company page':'Search evidence'}</h3>
+ ${o.siteRead?`<p>${e(o.source)}</p><p>${e(o.coverage)}</p>`:report(o,d.position)}
+ <details><summary>Observed page</summary>${link(o.url)}</details>
+ ${citations(d,o.url)}</section>
+ <section><h3>Offer evidence</h3><blockquote>“${e(f.assertion)}”</blockquote>
+ <p>${link(f.source)} · Captured ${date(f.capturedAt)}</p>
+ <details><summary>Reason for the change</summary>${e(p.rationale)}</details></section>`
+}
+function pageFields(p:Revision){
+ return rows({Page:'/p/'+e(p.slug),Revision:e(p.id.slice(0,8)),Title:e(p.copy.title),Button:e(p.brief.cta),Discovery:p.copy.indexed?'Allow indexing':'Campaign only · noindex'})
+}
+function customer(p:Revision,w:Workspace){
+ const b=p.brief
+ return `<section><h3>Customer action</h3>${rows({Audience:e(b.audience),Channel:e(b.channel),Goal:e(b.goal),'Visitor action':e(b.cta),'Action destination':b.href==='lead'?'Request form':e(b.href),...(b.href==='lead'&&w.current?.release.revision===p.id&&w.totals?{'Form receipts':String(w.totals.leads)}:{})})}</section>`
+}
+function comparison(p:Revision,origin:string,target:string|null|undefined){
+ const url=origin+'/p/'+p.slug
+ return `<div class="stack">${rows({'Intended URL':e(url),'Saved canonical':target===undefined?'Unable to verify the saved canonical':target===null?'No canonical set':e(target)})}
+ <b>${target?target===url?'Matches intended URL':'Differs from intended URL':''} · ${p.copy.indexed?'Indexable':'Noindex'}</b></div>`
+}
+export const revisionScript=`
 const revision=document.querySelector('select[name=revision]')
 const pending=document.querySelector('#pending')
-function showChoice() {
-  const choice=revision.selectedOptions[0]
-  pending.textContent=choice.defaultSelected?'':'Pending · '+choice.text
+function showChoice(){
+ const choice=revision.selectedOptions[0]
+ pending.textContent=choice.defaultSelected?'':'Pending · '+choice.text
 }
 revision.addEventListener('change',showChoice)
 window.addEventListener('pageshow',showChoice)
 `
+function switcher(w:Workspace){
+ return `<div class="toolbar"><form action="/app"><label>Revision<select name="revision" aria-describedby="pending">
+ <button type="button"><selectedcontent></selectedcontent></button>
+ ${w.revisions.map(r=>`<option value="${e(r.id)}" ${r.id===w.page?.id?'selected':''}>
+ <span>${r.company?'Company':'Search'} · ${e(r.id.slice(0,8))}<span> · ${e(r.title)}</span></span></option>`).join('')}</select></label>
+ <button class="secondary">Open</button></form><output id="pending"></output></div>`
+}
+const edit=(p:Revision)=>`<a class="button secondary" href="/app?edit=${e(p.id)}">Edit a copy</a>`
+const title=(p:Revision)=>e(p.observation.siteRead?p.copy.heading:p.observation.query)
 
-export function review(w:Workspace, origin:string) {
-  const p=w.page!, o=p.observation, b=p.brief
-  const release=w.current?.release
-  const live=release && w.current?.action!=='unpublish'
-  const preview='/app/preview/'+encodeURIComponent(p.id)
-  return `<div class="review">
-    <div class="toolbar">
-      <a class="button" href="${e(withRevision('/app?new',p.id))}">New page</a>
-      <form action="/app">
-        <label><span>Revision</span><select name="revision" aria-describedby="pending">
-          <button type="button"><selectedcontent></selectedcontent></button>
-          ${w.revisions.map(r=>`<option value="${e(r.id)}" ${r.id===p.id?'selected':''}>
-            <span>${r.company?'Company':'Search'} · ${e(r.id.slice(0,8))}<span> · ${e(r.title)}</span></span>
-          </option>`).join('')}
-        </select></label>
-        <button class="secondary">Open</button>
-      </form>
-      <output id="pending"></output>
-      <div class="identity"><b>${o.siteRead?'Company':'Search'} · ${e(p.id.slice(0,8))}</b>
-        <span>Private preview</span>
-        ${live?release.revision===p.id?'Live revision':'Another revision live':w.history.length?'Unpublished':'No releases yet'}
-      </div>
-      <div class="actions"><a href="${preview}" target="_blank" rel="noopener">Full preview · new tab ${arrow}</a>
-        <a class="button secondary" href="/app?edit=${e(p.id)}">Edit a copy</a></div>
-    </div>
-    ${comparison(origin+'/p/'+p.slug,w.canonical,p.copy.indexed)}
-    <iframe sandbox title="Saved page preview" src="${preview}"></iframe>
-    <div id="layout" hidden>${e(w.html)}</div>
-    <details class="evidence"><summary>Offer evidence</summary>
-      <dl>
-        <dt>Observed page</dt><dd>${source(o.url)}</dd>
-        <dt>Quotation source</dt><dd>${source(b.fact.source)}</dd>
-        <dt>Action destination</dt><dd>${b.href==='lead'?'Request form':e(b.href)}</dd>
-        <dt>Visitor action</dt><dd>${e(b.cta)}</dd>
-        <dt>Exact quotation</dt><dd>${e(b.fact.assertion)}<br><small>${date(b.fact.capturedAt)}</small></dd>
-        ${o.siteRead?`<dt>Company page</dt><dd>${e(o.source)}<p>${e(o.coverage)}</p></dd>`:
-          `<dt>Search evidence</dt><dd><b>${e(o.query)}</b><p>${e(o.url)}</p>${report(o)}</dd>`}
-        <dt>Reason for the change</dt><dd>${e(p.rationale)}</dd>
-        <dt>Audience</dt><dd>${e(b.audience)}</dd>
-        <dt>Channel</dt><dd>${e(b.channel)}</dd>
-        <dt>Goal</dt><dd>${e(b.goal)}</dd>
-      </dl>
-    </details>
-  </div>`
+function selected(w:Workspace,d:Detail){
+ const p=w.page!,current=w.current
+ const stage=d.waiting?'Waiting':d.experiment?.started&&!d.experiment.finished?'Counting':
+ current?.release.revision!==p.id?'Previewed':current.action==='unpublish'?'Unpublished':
+ current.outcome==='verified'?'Verified live':current.outcome==='unverified'?'Published · unverified':'Published'
+ return `<small>/p/${e(p.slug)} · Revision ${e(p.id.slice(0,8))} · ${stage}</small>`
+}
+export function drawer(w:Workspace,d:Detail,owner:boolean,origin:string,close:string,trail:string){
+ const p=w.page!
+ return `<aside class="drawer card" id="details"><div class="spread"><h2>${title(p)}</h2><a href="${close}" class="x" aria-label="Close details" data-tip="Close details">×</a></div>
+ ${selected(w,d)}<div class="actions">${primary(w,d,owner)}<a href="${route(p,'changes')}${trail}">Open record</a>${edit(p)}<a href="#history">Release history</a></div>
+ ${evidence(p,d)}
+ <section><div class="spread"><h3>Page revision</h3>${previewLink(p)}</div>
+ <div class="mini"><b>${e(p.copy.heading)}</b><p>${e(p.copy.answer)}</p><span>${e(p.brief.cta)}</span></div>
+ ${receipt(w,d,owner)}
+ ${testResults(w,d,owner)}
+ ${totals(w)}
+ <details><summary>Page details and canonical</summary>${pageFields(p)}${comparison(p,origin,w.canonical)}</details></section>
+ ${customer(p,w)}
+ ${switcher(w)}${history(w,owner)}</aside>`
+}
+const fieldLabels:Record<string,string>={
+ slug:'Page address','observation.id':'Search record','observation.url':'Observed page',
+ 'brief.audience':'Audience','brief.channel':'Channel','brief.offer':'Offer',
+ 'brief.fact.assertion':'Source quote','brief.fact.source':'First-party source URL',
+ 'brief.fact.capturedAt':'Captured','brief.goal':'Goal','brief.cta':'Button','brief.href':'Destination',
+ 'copy.title':'Title','copy.heading':'Heading','copy.answer':'Answer','copy.description':'Description',
+ 'copy.indexed':'Allow indexing',rationale:'Reason for the change'
+}
+export function record(w:Workspace,d:Detail,owner:boolean,origin:string,tab:string,trail:string){
+ const p=w.page!,changes=diff(d.previous,p).changes
+ const labels=['Evidence','Changes','Checks','Results']
+ const tabs=labels.map(label=>`<a href="${route(p,label.toLowerCase())}${trail}" ${tab===label.toLowerCase()?'aria-current="page"':''}>${label}</a>`).join('')
+ const content=tab==='evidence'?evidence(p,d)+customer(p,w):
+ tab==='checks'?comparison(p,origin,w.canonical)+history(w,owner):
+ tab==='results'?customer(p,w)+totals(w)+testResults(w,d,owner)+(w.totals?'':'<p>No current release to measure.</p>'):
+ `<div class="spread"><h2>Page revision</h2>${previewLink(p)}</div>
+ <iframe sandbox title="Saved page preview" src="/app/preview/${e(p.id)}"></iframe><div id="layout" hidden>${e(w.html)}</div>
+ ${pageFields(p)}<h3>Reason for the change</h3><p>${e(p.rationale)}</p>
+ ${d.previous?changes.map(c=>`<div><b>${e(fieldLabels[c.field])}</b><del>${e(c.before)}</del><ins>${e(c.after)}</ins></div>`).join(''):''}`
+ return `<header><div><a href="/app?revision=${e(p.id)}${trail}">← Answers</a><h1>${title(p)}</h1></div>${switcher(w)}</header>
+ <div class="tabs">${tabs}</div><div class="record"><article class="stack">${content}</article>
+ <aside class="card stack"><h2>Checks</h2>${receipt(w,d,owner)}
+ ${selected(w,d)}<div class="actions">${primary(w,d,owner,tab)}${edit(p)}</div>
+ <a href="${route(p,'checks')}${trail}#history">Release history</a>
+ ${tab==='changes'?evidence(p,d):''}</aside></div>`
 }

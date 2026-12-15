@@ -1,5 +1,9 @@
 # Trowel changelog
 
+## 0.1.6 — 2026-12-15
+
+Choose a search in Answers to inspect its source, page preview, live check and counts. Compare revisions, review site checks and stage supplied exports. The new on-site guides walk through each step.
+
 ## 0.1.5 — 2026-12-15
 
 Read the whole query before choosing a recorded search for a private page. Long questions wrap in the menu so you can tell similar searches apart.

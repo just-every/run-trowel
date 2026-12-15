@@ -31,7 +31,9 @@ try {
       await page.locator('[name="'+name+'"]').fill(value)
     }
     await page.locator('form[action="/app/draft"] button[type=submit]').click()
-    await page.waitForSelector('iframe')
+    await page.locator('a[href*="tab=changes"]').click()
+    await page.frameLocator('iframe').locator('h1').waitFor()
+    await page.goBack()
     const detail=page.url()
     await page.locator('form[action="/app/publish"] button').click()
     await page.waitForSelector('form[action="/app/verify"]')

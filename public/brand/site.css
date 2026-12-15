@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+:root{--ink:var(--rer-brand-accent);--gray:#424d5e;--line:#d9e2e2;--shadow:0 16px 34px -13px #09382c30,0 4px 9px #09382c08}
+body{margin:0;color:#0b0c10;font:17px/1.5 Outfit,"Outfit Fallback",sans-serif;background:#effaf6 url(band.svg) center -220px/1440px auto repeat}
+a{color:inherit;text-underline-offset:.34em;text-decoration-thickness:1px}
+a:hover{color:#096e55}
+:focus-visible{outline:3px solid #00745a;outline-offset:4px}
+h1,h2,h3,p,figure,blockquote{margin:0}
+.mast,.mast nav,.word,.launch{display:flex;align-items:center}
+.mast{max-width:1440px;margin:auto;padding:15px 4%;justify-content:space-between;gap:12px;position:relative;z-index:2;color:#17212a}
+.mast nav{gap:clamp(14px,3vw,44px);font-size:19px}
+.mast a{text-decoration:none}
+.mast nav a:not(.launch):hover{text-decoration:underline}
+.word{font-size:37px;font-weight:850;letter-spacing:-.012em;gap:7px;color:#06080a}
+.launch{display:inline-flex;justify-content:center;gap:12px;font-weight:600;padding:13px 36px;background:#0c0e13;color:white;font-size:21px;border-radius:40px;text-decoration:none;box-shadow:0 8px 18px color-mix(in srgb,var(--ink) 9%,transparent)}
+.launch span{font:24px Arial}
+.launch:hover{background:var(--ink);color:white}
+.mast .launch{padding:10px 22px;font-size:16px}
+footer.mast{border-top:1px solid #ccdfdb}
+@media(max-width:720px){
+ body{background-size:750px auto}
+ .mast{padding:13px 16px;flex-wrap:wrap}
+ .word{font-size:25px;gap:4px}
+ .word img{width:28px;height:46px}
+ .mast nav{font-size:15px;gap:13px}
+ .mast:has(.launch) nav{width:100%;justify-content:space-between}
+ .mast .launch{font-size:14px;padding:8px 12px;gap:5px}
+ .mast .launch span{font-size:17px}
+}

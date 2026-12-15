@@ -3,7 +3,7 @@
   "repository": "https://github.com/just-every/run-trowel",
   "clone": "npx -y @runeditrun/rer dev just-every/run-trowel",
   "licence": "MIT",
-  "docs": false,
+  "docs": true,
   "paths": {
     "product": null
   }

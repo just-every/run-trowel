@@ -60,6 +60,23 @@ function openStep(index, focus=true) {
     target?.focus({preventScroll:true})
   }
 }
+const preview=one('.sample-page')
+const frame=preview.querySelector('iframe')
+function paintPreview() {
+  const doc=frame.contentDocument
+  if (!doc?.querySelector('main') || !preview.clientWidth) return
+  const link=fields.actionType.value==='link'
+  doc.querySelector('h1').textContent=composition().title
+  doc.querySelector('.answer').textContent=fields.assertion.value.trim()
+  doc.querySelector('.action').hidden=link
+  doc.querySelector('.action--link').hidden=!link
+  const width=preview.classList.contains('mobile')?390:1000
+  frame.style.width=width+'px'
+  frame.style.zoom=String(Math.min(1,preview.clientWidth/width))
+  frame.style.height=Math.ceil(doc.body.getBoundingClientRect().height)+2+'px'
+}
+frame.addEventListener('load',paintPreview)
+new ResizeObserver(paintPreview).observe(preview)
 function update() {
   const {record,query,title}=composition()
   const chosen=one('#chosen')
@@ -72,12 +89,11 @@ function update() {
       chosen.textContent=[query,fields.url.value,fields.source.value].filter(Boolean).join(' · ')
     }
   }
-  one('#empty-preview').hidden=!!slug.value
+  one('#empty-preview').hidden=!!query
   one('#step-1 [data-next]').textContent=record || report.open?'Continue to answer & address':'Continue to source report'
-  one('#composition').hidden=current===0 && !slug.value
-  one('#composition button').hidden=current!==1
-  one('#title').textContent=title
-  one('#answer').textContent=fields.assertion.value.trim()
+  one('#composition').hidden=!query
+  document.querySelectorAll('.progress li').forEach((li,i)=>li.classList.toggle('selected',i===current))
+  paintPreview()
   one('#proposed').hidden=!slug.value || !slug.validity.valid
   one('#no-address').hidden=!one('#proposed').hidden
   one('#proposed span').textContent=one('#proposed').dataset.base+slug.value
@@ -109,6 +125,12 @@ slug.oninput=()=>{
   one('#address-error').hidden=true
   slug.removeAttribute('aria-invalid')
 }
+const sizes=one('.sizes').querySelectorAll('button')
+sizes.forEach((button,i)=>button.onclick=()=>{
+  preview.classList.toggle('mobile',i===1)
+  paintPreview()
+  sizes.forEach(other=>other.setAttribute('aria-pressed',String(other===button)))
+})
 steps.forEach((step,i)=>step.querySelector('button').onclick=()=>openStep(i))
 function advance() {
   if (!current && !recorded() && !report.open) {
