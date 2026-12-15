@@ -2452,7 +2452,7 @@
       "executable": false
     },
     "tests/incremental-typecheck.test.mjs": {
-      "sha256": "a11d6b89e7219137540c7052683c5f4d9ba7ddf16f66d34c1f56ae34029c0a95",
+      "sha256": "42e94d4f06358db2cc3f9322bc921c7b1b1a8b3c51cd714d46ed74497a755077",
       "executable": false
     },
     "tests/lead-publication.test.mjs": {
