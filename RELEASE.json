@@ -1,7 +1,7 @@
 {
-  "version": "0.1.4",
-  "previousVersion": "0.1.3",
-  "publicReleaseNotes": "If a visitor question is too long, the editor now points to the search query or wording you can change. Your answer and source details stay in place. Correct the question and save once without leaving an extra search record.",
+  "version": "0.1.5",
+  "previousVersion": "0.1.4",
+  "publicReleaseNotes": "Read the whole query before choosing a recorded search for a private page. Long questions wrap in the menu so you can tell similar searches apart.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -36,5 +36,5 @@
     "0031_editorial_drafts.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply the normal update over 0.1.3. Keep existing revisions, editorial drafts, permissions and migration history. No new migrations or grants are required."
+  "agentUpdateInstructions": "Apply the normal update over 0.1.4. Keep existing revisions, editorial drafts, permissions and migration history. No new migrations or grants are required."
 }

@@ -8,7 +8,14 @@ header h1{max-width:100%;font-size:clamp(40px,4.6vw,64px)}
 .step h2 button::after{content:"";width:10px;height:10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:10px}
 .step h2 [aria-expanded=true]::after{transform:rotate(225deg)}
 .step:not(:first-child) [aria-expanded=true],.step h2 button:hover{background:#eff8eb}
-select[name=observationId]{text-overflow:ellipsis}
+select[name=observationId]{text-overflow:ellipsis;align-items:center}
+select[name=observationId]>button{display:contents;color:inherit;font:inherit}
+select[name=observationId] selectedcontent{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+select[name=observationId],select[name=observationId]::picker(select){appearance:base-select}
+select[name=observationId]::picker(select){width:anchor-size(width);max-width:calc(100vw - 32px);border:1px solid var(--edge);border-radius:7px;color:var(--fir)}
+select[name=observationId] option{min-height:44px;padding:8px;white-space:normal;overflow-wrap:anywhere}
+select[name=observationId] option:focus-visible{outline-offset:-3px}
+select[name=observationId] option:checked{background:var(--mint)}
 .panel,.recap{margin:12px 8px 22px calc(var(--indent) + 8px)}
 .panel,.panel .stack{gap:18px}
 .panel button,.recap button{justify-self:start;font-size:17px;min-height:48px}

@@ -1,5 +1,9 @@
 # Trowel changelog
 
+## 0.1.5 — 2026-12-15
+
+Read the whole query before choosing a recorded search for a private page. Long questions wrap in the menu so you can tell similar searches apart.
+
 ## 0.1.4 — 2026-12-14
 
 If a visitor question is too long, the editor now points to the search query or wording you can change. Your answer and source details stay in place. Correct the question and save once without leaving an extra search record.

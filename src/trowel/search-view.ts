@@ -27,6 +27,7 @@ export function question(records:Observation[], selected?:Observation) {
   const searches = records.filter(v=>!v.siteRead && v.query)
   if (selected && !searches.some(v=>v.id===selected.id)) searches.unshift(selected)
   return `${searches.length?`<label>Recorded search<select name="observationId">
+      <button type="button"><selectedcontent></selectedcontent></button>
       <option value="">Add a search</option>
       ${searches.map(v=>`<option value="${e(v.id)}" ${selected?.id===v.id?'selected':''}>${e(v.end)} · ${e(v.id.slice(0,8))} · ${e(v.query)}</option>`).join('')}
     </select></label>
