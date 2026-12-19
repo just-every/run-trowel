@@ -40,18 +40,30 @@ export async function importObservation(ctx: Context, input: Input): Promise<Obs
   return record
 }
 
+// Drafts can reopen a company quotation. Search reads, including exact IDs, cannot.
+export async function draftSource(ctx: Context, id: string): Promise<Observation | null> {
+  const body = await ctx.db.prepare('SELECT body FROM tw_observations WHERE id=?').bind(id).first<string>('body')
+  return body ? JSON.parse(body) : null
+}
+
 export async function observations(ctx: Context, input: Input): Promise<Observation[]> {
-  keys(input, ['query', 'url', 'source', 'id', 'limit', 'after'])
+  keys(input, ['query', 'url', 'source', 'id', 'limit', 'after', 'site', 'provider', 'kind', 'property', 'method', 'country', 'device'])
   const limit = number(input.limit, 'limit', 1, 100) ?? 100
   const after = text(input, 'after', 64)
-  // The editor can reopen a specific draft source. Search reports exclude site reads.
-  const where: string[] = input.id ? [] : ["json_type(body, '$.siteRead') IS NULL"]
+  const where = ["json_type(o.body, '$.siteRead') IS NULL"]
   const values: (string | number)[] = []
   const filters = [
-    ['id', text(input, 'id', 64)],
-    ["json_extract(body, '$.query')", input.query === '' ? '' : text(input, 'query')],
-    ["json_extract(body, '$.url')", maybeUrl(input, 'url')],
-    ["json_extract(body, '$.source')", input.source == null ? null : source(input, 'source')],
+    ['o.id', text(input, 'id', 64)],
+    ["json_extract(o.body, '$.query')", input.query === '' ? '' : text(input, 'query')],
+    ["json_extract(o.body, '$.url')", maybeUrl(input, 'url')],
+    ["json_extract(o.body, '$.source')", input.source == null ? null : source(input, 'source')],
+    ['e.site', text(input, 'site', 160)],
+    ["json_extract(e.body, '$.provider')", text(input, 'provider', 160)],
+    ["json_extract(e.body, '$.kind')", text(input, 'kind', 160)],
+    ["json_extract(e.body, '$.property')", text(input, 'property', 2048)],
+    ["json_extract(e.body, '$.method')", text(input, 'method', 160)],
+    ["json_extract(e.body, '$.scope.country')", text(input, 'country', 3)?.toUpperCase() ?? null],
+    ["json_extract(e.body, '$.scope.device')", text(input, 'device', 160)],
   ]
   for (const [column, value] of filters) {
     if (value !== null) {
@@ -60,11 +72,11 @@ export async function observations(ctx: Context, input: Input): Promise<Observat
     }
   }
   if (after !== null) {
-    where.push('id > ?')
+    where.push('o.id > ?')
     values.push(after)
   }
-  const sql = 'SELECT body FROM tw_observations' + (where.length ? ' WHERE ' + where.join(' AND ') : '')
-  const { results } = await ctx.db.prepare(sql + ' ORDER BY id LIMIT ?').bind(...values, limit).all<{ body: string }>()
+  const sql = 'SELECT o.body FROM tw_observations o LEFT JOIN tw_search_evidence e ON e.id=o.id WHERE ' + where.join(' AND ')
+  const { results } = await ctx.db.prepare(sql + ' ORDER BY o.id LIMIT ?').bind(...values, limit).all<{ body: string }>()
   return results.map(row => JSON.parse(row.body) as Observation)
 }
 

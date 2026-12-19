@@ -21,7 +21,7 @@ interface Essential {
 
 export const essentials: Record<keyof typeof schemas, Essential> = {
   'search.snapshot_import': { description: 'Import a dated search observation with source and coverage.', role: 'editor', readOnly: false, facts: [standard, sensitive('search evidence')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
-  'search.observations': { description: 'Read retained search observations and their coverage.', role: 'reader', readOnly: true, facts: [sensitive('search evidence report')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
+  'search.observations': { description: 'Read search history including corrections. Filter by id, query, url or source. Pass the last item id as after. For provider scope and run coverage use view "evidence" with site.', role: 'reader', readOnly: true, facts: [sensitive('search evidence report')], clauses: ['SEARCH-003', 'SEARCH-004', 'SEARCH-007'] },
   'change.save_draft': {
     description: 'Save private editorial copy before evidence exists. Supply draft.title, draft.body and optional draft.notes as plain text. Use previous null to start or the latest draft ID to revise. This cannot publish or record an observation.',
     role: 'editor', readOnly: false, facts: [standard, sensitive('private draft')], clauses: ['PAGE-002'],
@@ -41,8 +41,8 @@ export const essentials: Record<keyof typeof schemas, Essential> = {
   'release.verify': { description: 'Check the configured public URL against the released artifact and record the result.', role: 'editor', readOnly: false, facts: [standard, external], clauses: ['PAGE-004', 'SEARCH-009'] },
   'release.rollback': { description: 'Restore a retained release with a live-state precondition.', role: 'owner', readOnly: false, facts: [live, external, destructive], clauses: ['PAGE-005', 'SEARCH-009'], exactRelease: true },
   'release.unpublish': { description: 'Unpublish the current release with a live-state precondition.', role: 'owner', readOnly: false, facts: [live, external, destructive], clauses: ['PAGE-005'], exactRelease: true },
-  'campaign.results': { description: 'Read aggregate outcomes for a release.', role: 'reader', readOnly: true, facts: [sensitive('aggregate outcome report')], clauses: ['PAGE-007', 'SEARCH-010'] },
-  'search.compare': { description: 'Compare releaseId with previousReleaseId by revision. Clicks and signed completions (goals) are separate from provider search reports. Omit days for lifetime totals.', role: 'reader', readOnly: true, facts: [sensitive('comparison report')], clauses: ['SEARCH-010'] },
+  'campaign.results': { description: 'Read release receipts and corrected search reports. Supply days for whole search dates after publication. Check search.scope and search.window before using a click-through rate.', role: 'reader', readOnly: true, facts: [sensitive('aggregate outcome report')], clauses: ['PAGE-007', 'SEARCH-010'] },
+  'search.compare': { description: 'Compare releaseId with previousReleaseId by revision. Receipt delta covers page actions and signed goals. searchDelta compares compatible search windows with days supplied. Omit days for lifetime receipts.', role: 'reader', readOnly: true, facts: [sensitive('comparison report')], clauses: ['SEARCH-010'] },
   'workspace.version': { description: 'Check for workspace changes using an opaque version without reading private reports.', role: 'reader', readOnly: true, facts: [standard], clauses: [] },
   'workspace.read': { description: 'Read the sponsoring person’s permitted workspace summary.', role: 'reader', readOnly: true, facts: [sensitive('workspace summary')], clauses: [] },
 }

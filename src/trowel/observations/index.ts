@@ -8,7 +8,7 @@ import type { ResolveConnection, Run } from './providers.ts'
 import { evidenceWrites, identify, importObservation, observations } from './store.ts'
 import { panel, tracked, watch } from './tracking.ts'
 import type { Panel, Watch } from './tracking.ts'
-import { choice, identifier, keys, number, text } from './validate.ts'
+import { choice, identifier, keys, maybeUrl, number, source, text } from './validate.ts'
 
 export { googleOrganic } from './google.ts'
 export { ProviderFailure } from './providers.ts'
@@ -16,7 +16,8 @@ export type { Connection, ProviderReport, ProviderRequest, ResolveConnection } f
 export type { Coverage, Evidence, Snapshot } from './evidence.ts'
 
 async function readEvidence(ctx: Context, input: Input) {
-  keys(input, ['view', 'site', 'watch', 'panel', 'kind', 'provider', 'query', 'limit', 'after'])
+  keys(input, ['view', 'site', 'watch', 'panel', 'kind', 'provider', 'query', 'url', 'source', 'id', 'limit', 'after',
+    'property', 'method', 'country', 'device'])
   const site = identifier(input, 'site')
   const watch = input.watch == null ? null : await tracked<Watch>(ctx, 'tw_search_watches', site, identifier(input, 'watch'))
   const panel = input.panel == null ? null : await tracked<Panel>(ctx, 'tw_answer_panels', site, identifier(input, 'panel'))
@@ -24,27 +25,44 @@ async function readEvidence(ctx: Context, input: Input) {
   const after = input.after == null ? null : identifier(input, 'after')
   const kind = input.kind == null ? null : choice(input.kind, kinds, 'kind')
   const provider = text(input, 'provider', 160)
+  const property = text(input, 'property', 2048)
+  const method = text(input, 'method', 160)
   const query = text(input, 'query')
+  const url = maybeUrl(input, 'url')
+  const country = text(input, 'country', 3)?.toUpperCase() ?? null
+  const device = text(input, 'device', 160)
+  const reportSource = input.source == null ? null : source(input, 'source')
+  const id = text(input, 'id', 64)
+  if (watch && (query && query !== watch.query || url && watch.url && url !== watch.url ||
+      country && country !== watch.country || device && device !== watch.device)) {
+    throw new Invalid('Filters do not match the selected watch')
+  }
   const clauses = ['site = ?']
   const bindings: (string | number)[] = [site]
   const values = [
+    ['id', id],
+    ["json_extract(body, '$.source')", reportSource],
     ["json_extract(body, '$.kind')", kind],
     ["json_extract(body, '$.provider')", provider],
+    ["json_extract(body, '$.property')", property],
+    ["json_extract(body, '$.method')", method],
     ["json_extract(body, '$.scope.query')", watch?.query ?? query],
-    ["json_extract(body, '$.scope.country')", watch?.country ?? null],
-    ["json_extract(body, '$.scope.device')", watch?.device ?? null],
-    ["json_extract(body, '$.scope.url')", watch?.url ?? null],
+    ["json_extract(body, '$.scope.country')", watch?.country ?? country],
+    ["json_extract(body, '$.scope.device')", watch?.device ?? device],
+    ["json_extract(body, '$.scope.url')", url ?? watch?.url ?? null],
     ["json_extract(body, '$.scope.promptRevision')", panel?.id ?? null],
   ]
   for (const [column, value] of values) {
     if (value === null) continue
-    if (watch?.url && column === "json_extract(body, '$.scope.url')") {
+    if (watch?.url && !url && column === "json_extract(body, '$.scope.url')") {
       clauses.push("(json_extract(body, '$.kind') = 'demand' OR " + column + ' = ?)')
     } else {
       clauses.push(column + ' = ?')
     }
     bindings.push(value)
   }
+  const match = clauses.join(' AND ')
+  const matchBindings = [...bindings]
   if (after) {
     const anchor = await ctx.db.prepare('SELECT captured FROM tw_search_evidence WHERE site = ? AND id = ?')
       .bind(site, after).first<{ captured: string }>()
@@ -55,17 +73,28 @@ async function readEvidence(ctx: Context, input: Input) {
   const result = await ctx.db.prepare('SELECT body FROM tw_search_evidence WHERE ' + clauses.join(' AND ') +
     ' ORDER BY captured DESC, id DESC LIMIT ?').bind(...bindings, limit + 1).all<{ body: string }>()
   const runClauses = ['site = ?', 'body IS NOT NULL']
-  const runBindings = [site]
+  const runBindings: (string | number)[] = [site]
   for (const [path, value] of [
-    ['watch.id', watch?.id], ['panel.id', panel?.id], ['kind', kind], ['scope.query', watch ? null : query],
+    ['request.watch.id', watch?.id], ['request.panel.id', panel?.id], ['request.kind', kind],
+    ['provider', provider], ['source', reportSource], ['method', method], ['property', property],
   ]) {
     if (value == null) continue
-    runClauses.push("json_extract(body, '$.request." + path + "') = ?")
+    runClauses.push("json_extract(body, '$." + path + "') = ?")
     runBindings.push(value)
   }
-  if (provider !== null) {
-    runClauses.push("json_extract(body, '$.provider') = ?")
-    runBindings.push(provider)
+  // A dimension can come from the returned rows instead of a request filter.
+  // Also retain empty or failed runs explicitly requested for this scope.
+  const requested = []
+  for (const [key, value] of Object.entries({ query, url, country, device })) {
+    if (value === null || id) continue
+    requested.push("json_extract(body, '$.request.scope." + key + "') = ?")
+    runBindings.push(value)
+  }
+  if (id || requested.length) {
+    const returned = `EXISTS (SELECT 1 FROM json_each(tw_search_runs.body, '$.evidence')
+      WHERE value IN (SELECT id FROM tw_search_evidence WHERE ${match}))`
+    runClauses.push(requested.length ? '(' + requested.join(' AND ') + ' OR ' + returned + ')' : returned)
+    runBindings.push(...matchBindings)
   }
   const runs = await ctx.db.prepare('SELECT body FROM tw_search_runs WHERE ' + runClauses.join(' AND ') +
     ' ORDER BY captured DESC, id DESC LIMIT ?').bind(...runBindings, limit).all<{ body: string }>()

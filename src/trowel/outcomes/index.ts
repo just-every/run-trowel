@@ -33,10 +33,11 @@ const results: Command = async (ctx, input) => {
   const complete = (value: Release) => days === undefined ||
     Date.parse(ctx.now) >= Date.parse(value.publishedAt) + days * 86400000
   const elapsed = complete(release) && (!baseline || complete(baseline))
-  const [current, previous, search] = await Promise.all([
+  const [current, previous, search, previousSearch] = await Promise.all([
     describe(ctx, release, days),
     baseline && describe(ctx, baseline, days),
-    searchSeries(ctx, release),
+    searchSeries(ctx, release, days),
+    baseline && searchSeries(ctx, baseline, days),
   ])
   const scope = previous && (current.url === previous.url ? 'same-url' : 'different-url')
   const delta = elapsed && previous && scope === 'same-url' ? {
@@ -45,19 +46,32 @@ const results: Command = async (ctx, input) => {
     leads: current.counts.leads - previous.counts.leads,
     goals: current.counts.goals - previous.counts.goals,
   } : null
+  const selected = search.window, prior = previousSearch?.window
+  const difference = (value: number | null, before: number | null) =>
+    value === null || before === null ? null : value - before
+  // A baseline ending on the new publication date can include both revisions.
+  const sameSeries = scope === 'same-url' && previousSearch && search.query === previousSearch.query &&
+    JSON.stringify(search.cohort) === JSON.stringify(previousSearch.cohort)
+  const searchDelta = sameSeries && selected?.complete && prior?.complete && prior.end < release.publishedAt.slice(0, 10) ? {
+    clicks: difference(selected.clicks, prior.clicks),
+    impressions: difference(selected.impressions, prior.impressions),
+    ctr: difference(selected.ctr, prior.ctr),
+  } : null
 
   return {
     source: 'trowel-receipts',
     coverage: 'recorded-receipts-only',
     days: days ?? null,
     elapsed,
-    interpretation: days ? 'From publication for the selected number of days. Downtime and reporting delays can affect counts. No causal inference.' :
+    interpretation: days ? 'Receipt counts start at publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :
       'Lifetime totals by release. Exposure periods may differ. No causal inference.',
     current,
     previous,
     scope: scope ?? 'no-baseline',
     delta,
     search,
+    previousSearch,
+    searchDelta,
   }
 }
 

@@ -1,4 +1,5 @@
-import { field, Invalid, type Context, type Input, type Observation, type Revision } from './model.ts'
+import { field, Invalid, type Context, type Input, type Revision } from './model.ts'
+import { draftSource } from './observations/store.ts'
 import { makeRevision, renderPage, diff } from './pages/index.ts'
 
 export async function digest(text: string) {
@@ -15,10 +16,9 @@ export async function revision(ctx: Context, id: string) {
 
 export async function propose(ctx: Context, input: Input) {
   const id = field(input, 'observationId')
-  const data = await ctx.db.prepare('SELECT body FROM tw_observations WHERE id=?').bind(id).first<string>('body')
-  if (!data) throw new Invalid('Choose a recorded observation', 404)
+  const observation = await draftSource(ctx, id)
+  if (!observation) throw new Invalid('Choose a recorded observation', 404)
   const previous = input.previous == null ? null : (await revision(ctx, field(input, 'previous'))).body
-  const observation: Observation = JSON.parse(data)
   const next = makeRevision(input, observation, previous, ctx.actor, ctx.now)
   if (previous && previous.slug !== next.slug) throw new Invalid('Choose the previous revision at this address')
   const html = renderPage(next, ctx.origin)

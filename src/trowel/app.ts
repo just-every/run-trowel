@@ -8,6 +8,7 @@ import { questionTitle } from './pages/index.ts'
 import { propose, revision } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
+import { draftSource } from './observations/store.ts'
 import { checks,moveIn,releases } from './utilities.ts'
 import { commands as tests } from './experiments/index.ts'
 import { view } from './view.ts'
@@ -21,7 +22,7 @@ async function draft(ctx:Context, data:Record<string,string>) {
   let observationId = data.observationId
   let query: string
   if (observationId) {
-    const [record]=await commands['search.observations'](ctx,{id:observationId}) as Observation[]
+    const record=await draftSource(ctx,observationId)
     if (!record) throw new Invalid('Choose a recorded search')
     query=record.query
   } else query=field(data,'query')

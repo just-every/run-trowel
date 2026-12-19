@@ -65,6 +65,7 @@ test('a scoped editor can draft and preview a company page without importing sea
   assert.equal(record.url, siteRead.fact.source)
   assert.equal(record.capturedAt, siteRead.fact.capturedAt)
   assert.equal(done(await tool('search.observations', {}, {scope:'trowel:search:read'})).items.length, 0)
+  assert.deepEqual(done(await tool('search.observations', {id:record.id})).items, [])
   const {fact, question} = siteRead
   const brief = {...proposal.brief, fact, audience:'Café owners', channel:'Company website', goal:'Sample request', offer:fact.assertion}
   const args = {observationId:record.id, previous:null, slug:'samples', rationale:'Make the sample policy easy to find.',

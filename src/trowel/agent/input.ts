@@ -15,6 +15,16 @@ function closed(properties: Record<string, JsonSchema>, optional: string[] = [])
   return { type: 'object', properties, required: Object.keys(properties).filter(key => !optional.includes(key)), additionalProperties: false }
 }
 
+const observationFilters = {
+  id: text(64), query: text(500), url: text(2048), source: text(2048),
+  limit: { type: 'integer', minimum: 1, maximum: 100 }, after: text(64),
+  view: { const: 'evidence' }, site: text(160), provider: text(160), kind: text(160),
+  property: text(2048), method: text(160), country: text(3), device: text(160),
+  watch: text(160), panel: text(160),
+}
+const results = closed({
+  releaseId: token, previousReleaseId: token, days: { type: 'integer', minimum: 1, maximum: 365 },
+}, ['previousReleaseId', 'days'])
 const observation = closed({
   query: text(500), url: text(2048), source: text(2048), capturedAt: datetime,
   start: date, end: date, impressions: count, clicks: count, coverage: text(2000),
@@ -32,7 +42,7 @@ const copy = closed({
 
 export const schemas = {
   'search.snapshot_import': observation,
-  'search.observations': closed({}),
+  'search.observations': closed(observationFilters, Object.keys(observationFilters)),
   'change.save_draft': closed({
     draft: closed({ title:text(300), body:text(12000), notes:text(2000) }, ['notes']),
     previous: nullableToken,
@@ -49,8 +59,8 @@ export const schemas = {
   'release.verify': closed({ releaseId: token }),
   'release.rollback': closed({ releaseId: token, expected: token, operation: token }),
   'release.unpublish': closed({ expected: token, operation: token }),
-  'campaign.results': closed({ releaseId: token }),
-  'search.compare': closed({ releaseId: token, previousReleaseId: token, days:{type:'integer',minimum:1,maximum:365} }, ['previousReleaseId','days']),
+  'campaign.results': results,
+  'search.compare': results,
   'workspace.version': closed({}),
   'workspace.read': closed({}),
 }

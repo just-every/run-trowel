@@ -10,7 +10,7 @@ function fixture(t) {
   t.after(() => sql.close())
   sql.exec('CREATE TABLE tw_releases (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
   sql.exec('CREATE TABLE tw_revisions (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
-  sql.exec('CREATE TABLE tw_observations (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
+  sql.exec(readFileSync(new URL('../migrations/core/0021_observations.sql', import.meta.url), 'utf8'))
   sql.exec(readFileSync(new URL('../migrations/core/0023_outcomes.sql', import.meta.url), 'utf8'))
 
   const db = {
