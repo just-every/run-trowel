@@ -5,6 +5,7 @@ import { createBusinessSettings } from '../modules/business-settings/index.ts'
 import branding from '../branding.json'
 import { nativeCommands } from './agent/native.ts'
 import { agentResponse } from './agent/index.ts'
+import { configuredHandoff } from './outcomes/handoff.ts'
 import { publicPage } from './public.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
@@ -33,7 +34,7 @@ export async function trowel(request:Request,env:Bindings) {
       const {displayName}=await business().publicBrand()
       return await app({...base,actor:session.operator.id},request,displayName ?? branding.name, role)
     }
-    if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request)
+    if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request,configuredHandoff(env))
     const response = await agentResponse(request,env,nativeCommands)
     const id = new URL(request.url).searchParams.get('revision')
     if (pathname==='/agents' && id && response?.headers.get('Content-Type')?.startsWith('text/html')) {

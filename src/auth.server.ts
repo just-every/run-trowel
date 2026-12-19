@@ -14,6 +14,7 @@ const theme = { href: '/rer-theme.css', productName: branding.name, accentColor:
 export interface Bindings {
  DB: D1Database
  TROWEL_GOAL_SECRET?: string
+ TROWEL_GOAL_DESTINATION?: string
  RER_BUSINESS_TRUST?: string
  RER_OWNER_CLAIM_ISSUER?: string
  RER_OWNER_CLAIM_PUBLIC_KEYS?: string

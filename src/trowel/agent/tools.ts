@@ -70,7 +70,7 @@ function publicationUrl(value: string): boolean {
 
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
 
-export function agentTools(commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>): ToolDefinition[] {
+export function agentTools(commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>, goalDestination?: string): ToolDefinition[] {
   const access = agentAccess(commands)
 
   function tool(name: string, role: Role, definition: Omit<ToolDefinition, 'name' | 'title' | 'scope' | 'run'>): ToolDefinition {
@@ -124,7 +124,7 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
       async run(input, ctx) {
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
-          db: current.db, origin: current.origin, actor: current.actor.label, now: new Date(current.now()).toISOString(),
+          db: current.db, origin: current.origin, goalDestination, actor: current.actor.label, now: new Date(current.now()).toISOString(),
         })
         invocations.set(context, current)
         try {

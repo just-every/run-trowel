@@ -1,5 +1,6 @@
 import branding from '../branding.json' with { type: 'json' }
 import { Invalid, type Context, type Release, type Revision } from './model.ts'
+import { attachReference, type Handoff } from './outcomes/handoff.ts'
 import { record } from './outcomes/index.ts'
 import { accept, submittedForm } from './leads/public-capture.ts'
 import { leadPage } from './leads/form.ts'
@@ -10,7 +11,7 @@ export const htmlHeaders = {
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'"
 }
 
-export async function publicPage(ctx: Context, request: Request): Promise<Response | null> {
+export async function publicPage(ctx: Context, request: Request, handoff?: Handoff): Promise<Response | null> {
   const path = new URL(request.url).pathname
   const match = /^\/(p|go|lead)\/([a-z0-9-]+)$/.exec(path)
   if (!match) return null
@@ -39,7 +40,10 @@ export async function publicPage(ctx: Context, request: Request): Promise<Respon
   if (kind === 'go' && page.brief.href !== 'lead') {
     const target = new URL(page.brief.href)
     if (target.protocol !== 'https:' || target.username || target.password) throw new Invalid('Invalid destination')
-    if (measure) await record(ctx, release, 'click', crypto.randomUUID())
+    if (measure) {
+      if (handoff) await attachReference(target, ctx.origin, release.id, handoff)
+      await record(ctx, release, 'click', crypto.randomUUID())
+    }
     return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } })
   }
   if (kind === 'lead' && page.brief.href === 'lead') {

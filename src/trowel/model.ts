@@ -55,6 +55,7 @@ export interface Release {
 }
 export interface Context {
   db: D1Database
+  goalDestination?: string
   origin: string
   actor: string
   now: string

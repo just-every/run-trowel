@@ -93,3 +93,20 @@ routing is preserved by rollback, including revocation. Connecting and exercisin
 destination remains outside the currently exposed workflow.
 
 To accept downstream goals, bind one dedicated high-entropy secret (32 bytes or more) as `TROWEL_GOAL_SECRET` outside Git. It signs goals for any release on this installation, so a new release counts goals without a redeploy. Send JSON to `POST /api/trowel/goal` with the releaseId returned by `release.publish`, an eventId, timestamp and signature. An unknown release answers 404. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.
+
+### Carry the clicked release to a signup server
+
+For an owned, trusted receiver that signs goals, set the optional Worker variable `TROWEL_GOAL_DESTINATION` to its exact HTTPS CTA URL. Use the same URL for `brief.href`, including the path, query and fragment. Reserve `trowel_ref` for Trowel. Use a public URL free of credentials, personal data and visitor identifiers. Keep the installation secret on the two trusted servers. Anyone with this secret can sign goals across the installation.
+
+On a measured click to that destination, Trowel adds one `trowel_ref` query parameter before the fragment. Every visitor to the release gets the same value. Other destinations, an unset or invalid connection, DNT, GPC, prefetch and verification requests get the original link. Unset the destination to turn off the handoff without affecting outstanding receipts.
+
+On the signup server, verify the incoming URL before rewriting it. Use the [server helper](src/trowel/outcomes/handoff.ts) with trusted configuration on that server.
+
+```ts
+const config = configuredHandoff(env)
+const releaseId = config && await readGoalReference(new URL(request.url), trowelOrigin, config)
+```
+
+For other stacks, accept exactly one parameter of the form `releaseId.tag` on the configured endpoint. Verify the tag in constant time as lower-case hex HMAC-SHA256 with the goal secret over UTF-8 `JSON.stringify(["trowel.cta.v1", trowelOrigin, new URL(destination).href, releaseId])`. Use the configured destination before adding the parameter, including any fragment. Browsers omit the fragment from requests.
+
+Keep the verified release ID with the pending signup under the applicable consent and retention policy. Remove the parameter from onward navigation. Leave missing or invalid references unattributed. A reference can be shared and supplies no evidence of a completed action. Only after the actual completion, send the signed goal above with the stored release ID and one stable opaque event ID. Keep both IDs on retry, even after another release takes over the URL.

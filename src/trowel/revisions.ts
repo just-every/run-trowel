@@ -33,6 +33,7 @@ export async function prepare(ctx: Context, input: Input) {
   const previous = body.previous ? (await revision(ctx, body.previous)).body : null
   const current = await ctx.db.prepare('SELECT current_id FROM tw_routes WHERE slug=?')
     .bind(body.slug).first<string>('current_id')
-  return { revision: body, digest, changes: diff(previous, body), expected: current,
+  const handoff = ctx.goalDestination && body.brief.href !== 'lead' && new URL(body.brief.href).href === ctx.goalDestination
+  return { revision: body, digest, goalHandoff: handoff ? 'trowel_ref' : null, changes: diff(previous, body), expected: current,
     url: ctx.origin + '/p/' + body.slug, preview: '/app/preview/' + body.id }
 }
