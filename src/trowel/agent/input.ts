@@ -68,16 +68,16 @@ function webUrl(value: unknown, relative = false): boolean {
 }
 
 export function validateInput(name: string, schema: JsonSchemaObject, input: Input) {
-  if (!validateSchema(schema, input)) throw new ToolRefusal('invalid_arguments')
+  if (!validateSchema(schema, input)) throw new ToolRefusal('invalid_arguments', `The arguments do not match the inputSchema of trowel.${name}.`)
   if (name === 'search.snapshot_import') {
-    if (!webUrl(input.url)) throw new ToolRefusal('invalid_arguments', 'Invalid observation URL', { field: 'url' })
+    if (!webUrl(input.url)) throw new ToolRefusal('invalid_arguments', 'Argument url must be an http or https address without a user name or password.', { field: 'url' })
     if (Date.parse(String(input.start)) > Date.parse(String(input.end))) {
-      throw new ToolRefusal('invalid_arguments', 'Invalid reporting window', { field: 'end' })
+      throw new ToolRefusal('invalid_arguments', 'Argument end is before start; the reporting window must end on or after it starts.', { field: 'end' })
     }
   }
   if (name === 'change.propose') {
     const brief = input.brief as Brief
-    if (brief.href !== 'lead' && !webUrl(brief.href)) throw new ToolRefusal('invalid_arguments', 'Invalid CTA URL', { field: 'brief.href' })
-    if (!webUrl(brief.fact.source)) throw new ToolRefusal('invalid_arguments', 'Invalid fact source', { field: 'brief.fact.source' })
+    if (brief.href !== 'lead' && !webUrl(brief.href)) throw new ToolRefusal('invalid_arguments', 'Argument brief.href must be "lead" or an http or https address without a user name or password.', { field: 'brief.href' })
+    if (!webUrl(brief.fact.source)) throw new ToolRefusal('invalid_arguments', 'Argument brief.fact.source must be the http or https address the fact was read from, without a user name or password.', { field: 'brief.fact.source' })
   }
 }

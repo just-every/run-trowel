@@ -3,6 +3,7 @@ import {
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import { loopbackOrigin } from '../publishing.ts'
+import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
 import { schemas, validateInput } from './input.ts'
 
@@ -50,14 +51,13 @@ export function agentInvocation(ctx: Context): AgentInvocation | undefined {
 
 function refusal(error: unknown): never {
   if (error instanceof Invalid) {
-    // Native messages are fixed product text: return the reason so the agent can correct the call.
-    const answer = { message: error.message }
+    // Native messages are fixed product text naming the record; the door carries them with what to do next.
     switch (error.status) {
       case 400:
-      case 422: throw new ToolRefusal('invalid_arguments', error.message, answer)
-      case 403: throw new ToolRefusal('forbidden', error.message, answer)
-      case 404: throw new ToolRefusal('record_unavailable', error.message, answer)
-      case 409: throw new ToolRefusal('revision_conflict', error.message, answer)
+      case 422: throw new ToolRefusal('invalid_arguments', error.message, { next: nativeNext.invalid })
+      case 403: throw new ToolRefusal('forbidden', error.message, { next: nativeNext.forbidden })
+      case 404: throw new ToolRefusal('record_unavailable', error.message)
+      case 409: throw new ToolRefusal('revision_conflict', error.message, { next: nativeNext.conflict })
     }
   }
   throw error
@@ -82,11 +82,17 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
     async function guard(input: Input, ctx: ToolContext): Promise<AgentInvocation> {
       validateInput(name, definition.inputSchema, input)
       const person = await readPerson(ctx.person.id)
-      if (!person?.active || person.id !== ctx.person.id) throw new ToolRefusal('forbidden')
+      if (!person?.active || person.id !== ctx.person.id) {
+        throw new ToolRefusal('forbidden', 'The person this agent acts for is no longer an active member of this Trowel installation.',
+          { next: 'Stop calling Trowel tools for this person and tell them; an owner restores their membership at /app. Carry on with work in other apps.' })
+      }
       const current = Object.freeze({ ...ctx, person: Object.freeze(person) })
       try {
         const role = await access.authorize(name, input, current)
-        if (!role || !Object.hasOwn(roles, role) || roles[role] < roles[requireRole]) throw new ToolRefusal('forbidden')
+        if (!role || !Object.hasOwn(roles, role) || roles[role] < roles[requireRole]) {
+          throw new ToolRefusal('forbidden', `trowel.${name} needs the ${requireRole} role in this Trowel installation, which the person this agent acts for does not have.`,
+            { role: requireRole, next: `Carry on with tools the ${role ?? 'current'} role allows; a Trowel ${requireRole} does this step at this installation's /app.` })
+        }
         return Object.freeze({ ...current, role })
       } catch (error) { refusal(error) }
     }
@@ -109,7 +115,7 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
           if (effect?.widens) {
             const subject = effect.subject.trim().toLowerCase()
             if (![current.person.id, current.person.email, current.agent.id].some(id => id.toLowerCase() === subject)) {
-              throw new ToolRefusal('authority_widening_forbidden')
+              throw new ToolRefusal('authority_widening_forbidden', `This call would widen access for ${effect.subject}, and a Trowel agent cannot widen anyone else's access. Nothing ran.`)
             }
           }
           return effect
@@ -138,11 +144,11 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
     async function release(input: Input, ctx: ToolContext) {
       try {
         const resolved = await access.describeRelease!(name as ReleaseAction, input, ctx)
-        if (!resolved) throw new ToolRefusal('record_unavailable')
+        if (!resolved) throw new ToolRefusal('record_unavailable', 'No release in this Trowel installation matches the revision or release this call named.')
         if (!publicationUrl(resolved.url)) {
           const message = 'This installation publishes at ' + new URL(resolved.url).origin + ', which is neither HTTPS nor this computer.'
           throw new ToolRefusal('release_destination_unavailable', message,
-            { message, next: 'Set the installation origin to its HTTPS address, or run it on 127.0.0.1 or a localhost name for a local release.' })
+            { next: 'Set the installation origin to its HTTPS address, or run it on 127.0.0.1 or a localhost name for a local release.' })
         }
         return resolved
       } catch (error) { refusal(error) }
