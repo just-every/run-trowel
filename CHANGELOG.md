@@ -1,5 +1,9 @@
 # Trowel changelog
 
+## 0.1.7 — 2026-12-19
+
+An agent can take a dated search observation through the agent door on a loopback installation, publish the page, verify it, count a signed goal for the new release, and read before/after results with search lag. Goals are now signed with one installation TROWEL_GOAL_SECRET for any release the installation published; TROWEL_GOAL_RELEASE is removed and ignored if still set, and the goal test changed on purpose: a signed goal for another existing release now counts.
+
 ## 0.1.6 — 2026-12-15
 
 Choose a search in Answers to inspect its source, page preview, live check and counts. Compare revisions, review site checks and stage supplied exports. The new on-site guides walk through each step.

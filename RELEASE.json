@@ -1,7 +1,7 @@
 {
-  "version": "0.1.6",
-  "previousVersion": "0.1.5",
-  "publicReleaseNotes": "Choose a search in Answers to inspect its source, page preview, live check and counts. Compare revisions, review site checks and stage supplied exports. The new on-site guides walk through each step.",
+  "version": "0.1.7",
+  "previousVersion": "0.1.6",
+  "publicReleaseNotes": "An agent can take a dated search observation through the agent door on a loopback installation, publish the page, verify it, count a signed goal for the new release, and read before/after results with search lag. Goals are now signed with one installation TROWEL_GOAL_SECRET for any release the installation published; TROWEL_GOAL_RELEASE is removed and ignored if still set, and the goal test changed on purpose: a signed goal for another existing release now counts.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -36,5 +36,5 @@
     "0031_editorial_drafts.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply the normal update over 0.1.5. Keep existing revisions, editorial drafts, permissions and migration history. No new migrations or grants are required."
+  "agentUpdateInstructions": "Apply the normal update over 0.1.6. Keep existing revisions, editorial drafts, permissions and migration history. No new migrations or grants are required. To accept signed goals, set one installation secret TROWEL_GOAL_SECRET (at least 32 bytes) in place of TROWEL_GOAL_RELEASE, which is now ignored."
 }
