@@ -2,6 +2,7 @@ import {
   ToolRefusal, type AgentDoorOptions, type Person, type ToolContext, type ToolDefinition,
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
+import { loopbackOrigin } from '../publishing.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
 import { schemas, validateInput } from './input.ts'
 
@@ -49,15 +50,22 @@ export function agentInvocation(ctx: Context): AgentInvocation | undefined {
 
 function refusal(error: unknown): never {
   if (error instanceof Invalid) {
+    // Native messages are fixed product text: return the reason so the agent can correct the call.
+    const answer = { message: error.message }
     switch (error.status) {
       case 400:
-      case 422: throw new ToolRefusal('invalid_arguments')
-      case 403: throw new ToolRefusal('forbidden')
-      case 404: throw new ToolRefusal('record_unavailable')
-      case 409: throw new ToolRefusal('revision_conflict')
+      case 422: throw new ToolRefusal('invalid_arguments', error.message, answer)
+      case 403: throw new ToolRefusal('forbidden', error.message, answer)
+      case 404: throw new ToolRefusal('record_unavailable', error.message, answer)
+      case 409: throw new ToolRefusal('revision_conflict', error.message, answer)
     }
   }
   throw error
+}
+
+function publicationUrl(value: string): boolean {
+  const url = new URL(value)
+  return !url.username && !url.password && (url.protocol === 'https:' || loopbackOrigin(url.origin))
 }
 
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
@@ -131,8 +139,11 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
       try {
         const resolved = await access.describeRelease!(name as ReleaseAction, input, ctx)
         if (!resolved) throw new ToolRefusal('record_unavailable')
-        const url = new URL(resolved.url)
-        if (url.protocol !== 'https:' || url.username || url.password) throw new ToolRefusal('release_destination_unavailable')
+        if (!publicationUrl(resolved.url)) {
+          const message = 'This installation publishes at ' + new URL(resolved.url).origin + ', which is neither HTTPS nor this computer.'
+          throw new ToolRefusal('release_destination_unavailable', message,
+            { message, next: 'Set the installation origin to its HTTPS address, or run it on 127.0.0.1 or a localhost name for a local release.' })
+        }
         return resolved
       } catch (error) { refusal(error) }
     }

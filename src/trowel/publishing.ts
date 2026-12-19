@@ -5,6 +5,12 @@ import { digest, revision } from './revisions.ts'
 
 type Action = 'publish' | 'rollback' | 'unpublish'
 interface Stored { body: string, action: Action, previous: string | null, slug: string }
+// A deployed installation publishes over HTTPS. A local one (rer dev, a disposable proof) publishes on this computer.
+export function loopbackOrigin(value: string): boolean {
+  const url = new URL(value)
+  return url.protocol === 'http:' && (['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.hostname.endsWith('.localhost'))
+}
+
 export async function release(ctx: Context, id: string) {
   const row = await ctx.db.prepare('SELECT body, action, previous, slug FROM tw_releases WHERE id=?')
     .bind(id).first<Stored>()
@@ -83,7 +89,7 @@ export async function verify(ctx: Context, input: Input) {
     // Base adds a deterministic title and label to a local development document.
     // Match the entire labelled artifact, never a subset of its visible text.
     let expected = body.digest
-    if (hash !== expected && status === 200 && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(ctx.origin)) {
+    if (hash !== expected && status === 200 && loopbackOrigin(ctx.origin)) {
       if (!page) throw new Error('Verified artifacts require a revision')
       const source = new Response(page.html, { headers: { 'Content-Type': 'text/html' } })
       expected = await digest(await (await decorateLabel(source, 'Dev')).text())

@@ -1,5 +1,6 @@
 import { field, Invalid, type Command, type Context, type Release } from '../model.ts'
 import { loadRelease, summary } from './receipts.ts'
+import { searchSeries } from './search.ts'
 
 export { record, summary } from './receipts.ts'
 export { recordSignedGoal, type GoalConfig } from './goals.ts'
@@ -32,9 +33,10 @@ const results: Command = async (ctx, input) => {
   const complete = (value: Release) => days === undefined ||
     Date.parse(ctx.now) >= Date.parse(value.publishedAt) + days * 86400000
   const elapsed = complete(release) && (!baseline || complete(baseline))
-  const [current, previous] = await Promise.all([
+  const [current, previous, search] = await Promise.all([
     describe(ctx, release, days),
     baseline && describe(ctx, baseline, days),
+    searchSeries(ctx, release),
   ])
   const scope = previous && (current.url === previous.url ? 'same-url' : 'different-url')
   const delta = elapsed && previous && scope === 'same-url' ? {
@@ -55,6 +57,7 @@ const results: Command = async (ctx, input) => {
     previous,
     scope: scope ?? 'no-baseline',
     delta,
+    search,
   }
 }
 

@@ -183,7 +183,9 @@ test('signed Business access carries an observation through a guarded, replay-sa
   })})
   assert.equal(request.status,200)
   assert.equal(done(await tool('campaign.results',{releaseId})).current.counts.leads,1)
-  assert.equal(done(await tool('search.compare',{releaseId,days:7})).elapsed,false)
+  const compared=done(await tool('search.compare',{releaseId,days:7}))
+  assert.equal(compared.elapsed,false)
+  assert.deepEqual([compared.search.reportedThrough,compared.search.reports.map(item=>item.window)],[observation.end,['before']])
   const retire={expected:releaseId,operation:'retire',idempotency_key:'retire'}
   const policy=autonomousPolicy()
   policy.rules.push({id:'stop-destructive',class:'destructive',do:'blocked'})

@@ -2,19 +2,16 @@ import { Invalid, type Context, type Input } from '../model.ts'
 import { checkEventId, loadRelease, record } from './receipts.ts'
 
 export interface GoalConfig {
-  releaseId: string
   secret: string
 }
 
-// Use a high-entropy secret per release from a Worker secret binding.
+// One high-entropy installation secret from a Worker secret binding signs goals for any release it names.
 // Sign the UTF-8 JSON tuple below with HMAC-SHA256 and send lowercase hex.
 // timestamp is Unix seconds. Retries can re-sign with the same opaque eventId.
 export async function recordSignedGoal(ctx: Context, input: Input, config: GoalConfig): Promise<void> {
   const encoder = new TextEncoder()
   const secret = typeof config?.secret === 'string' ? encoder.encode(config.secret) : null
-  if (typeof config?.releaseId !== 'string' || !config.releaseId || !secret || secret.byteLength < 32) {
-    throw new Invalid('Downstream goals are not configured', 503)
-  }
+  if (!secret || secret.byteLength < 32) throw new Invalid('Downstream goals are not configured', 503)
 
   const { releaseId, eventId, timestamp, signature } = input
   checkEventId(eventId)
@@ -24,7 +21,7 @@ export async function recordSignedGoal(ctx: Context, input: Input, config: GoalC
   }
 
   const now = Math.floor(Date.parse(ctx.now) / 1000)
-  if (releaseId !== config.releaseId || !(Math.abs(now - timestamp) <= 300)) {
+  if (typeof releaseId !== 'string' || !releaseId || releaseId.length > 128 || !(Math.abs(now - timestamp) <= 300)) {
     throw new Invalid('Invalid goal signature', 401)
   }
 

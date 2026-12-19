@@ -9,6 +9,8 @@ function fixture(t) {
   const sql = new DatabaseSync(':memory:')
   t.after(() => sql.close())
   sql.exec('CREATE TABLE tw_releases (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
+  sql.exec('CREATE TABLE tw_revisions (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
+  sql.exec('CREATE TABLE tw_observations (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
   sql.exec(readFileSync(new URL('../migrations/core/0023_outcomes.sql', import.meta.url), 'utf8'))
 
   const db = {
@@ -21,9 +23,12 @@ function fixture(t) {
               statement.run(...args)
               return { success: true }
             },
-            async first() {
+            async first(column) {
               const row = statement.get(...args)
-              return row ? { ...row } : null
+              return row ? (column ? row[column] : { ...row }) : null
+            },
+            async all() {
+              return { results: statement.all(...args) }
             },
           }
         },
@@ -44,7 +49,7 @@ function fixture(t) {
   }
 
   const ctx = { db, origin: 'https://example.test', actor: 'operator', now: '2026-03-01T00:00:00Z' }
-  return { ctx, release, previous, different }
+  return { ctx, release, previous, different, sql }
 }
 
 test('campaign results count distinct actions and stable receipts by release', async t => {
@@ -73,7 +78,7 @@ test('campaign results count distinct actions and stable receipts by release', a
 
 test('signed downstream goals are scoped and counted once across re-signing', async t => {
   const { ctx, release, previous } = fixture(t)
-  const config = { releaseId: release.id, secret: 'synthetic fixture string for HMAC tests only' }
+  const config = { secret: 'synthetic fixture string for HMAC tests only' }
   const timestamp = Date.parse(ctx.now) / 1000
   function sign(eventId, time, releaseId = release.id) {
     const signature = createHmac('sha256', config.secret)
@@ -89,17 +94,19 @@ test('signed downstream goals are scoped and counted once across re-signing', as
   await assert.rejects(recordSignedGoal(ctx, { ...receipt, eventId: 'tampered' }, config), { status: 401 })
   await assert.rejects(recordSignedGoal(ctx, sign('stale', timestamp - 301), config), { status: 401 })
   await assert.rejects(recordSignedGoal(ctx, sign('future', timestamp + 301), config), { status: 401 })
-  await assert.rejects(recordSignedGoal(ctx, sign('wrong-release', timestamp, previous.id), config), { status: 401 })
+  await assert.rejects(recordSignedGoal(ctx, sign('unknown-release', timestamp, 'missing'), config), { status: 404 })
+  // One installation secret signs for any release, so a new release counts goals without a redeploy.
+  await recordSignedGoal(ctx, sign('earlier-release', timestamp, previous.id), config)
   await assert.rejects(recordSignedGoal({ ...ctx, origin: 'https://other.test' }, receipt, config), { status: 401 })
   await assert.rejects(recordSignedGoal(ctx, receipt, { ...config, secret: '' }), { status: 503 })
 
   const report = await commands['campaign.results'](ctx, { releaseId: release.id })
   assert.deepEqual(report.current.counts, { visits: 0, clicks: 0, leads: 0, goals: 1 })
-  assert.equal((await summary(ctx, previous)).goals, 0)
+  assert.equal((await summary(ctx, previous)).goals, 1)
 })
 
 test('search comparison attributes totals to releases and checks URL scope', async t => {
-  const { ctx, release, previous, different } = fixture(t)
+  const { ctx, release, previous, different, sql } = fixture(t)
   await record(ctx, release, 'goal', 'after-goal')
   await record(ctx, previous, 'click', 'before-click')
   const compare = commands['search.compare']
@@ -120,6 +127,22 @@ test('search comparison attributes totals to releases and checks URL scope', asy
   const noBaseline = await compare(ctx, { releaseId: release.id })
   assert.equal(noBaseline.scope, 'no-baseline')
   assert.equal(noBaseline.delta, null)
+
+  // Provider search reports for the release's query and URL stay separate, with their reporting lag.
+  const report1 = { id: 'o1', query: 'trial', url: 'https://example.test/trial', source: 'Search Console', capturedAt: '2026-01-20T00:00:00Z',
+    start: '2026-01-01', end: '2026-01-17', impressions: 100, clicks: 2, coverage: 'One page' }
+  const report2 = { ...report1, id: 'o2', capturedAt: '2026-02-23T00:00:00Z', start: '2026-02-02', end: '2026-02-20', impressions: 90, clicks: 6 }
+  const save = (table, id, body) => sql.prepare(`INSERT INTO ${table} (id, body) VALUES (?, ?)`).run(id, JSON.stringify(body))
+  save('tw_revisions', release.revision, { observation: report1 })
+  save('tw_observations', report1.id, report1)
+  const lagging = (await compare(ctx, { releaseId: release.id, previousReleaseId: previous.id })).search
+  assert.deepEqual(lagging.reports.map(item => item.window), ['before'])
+  assert.equal(lagging.reportedThrough, '2026-01-17')
+  assert.equal(lagging.lagDays, 43)
+  save('tw_observations', report2.id, report2)
+  const reported = (await compare(ctx, { releaseId: release.id, previousReleaseId: previous.id })).search
+  assert.deepEqual(reported.reports.map(item => [item.window, item.clicks]), [['before', 2], ['after', 6]])
+  assert.equal(reported.lagDays, 9)
 
   await assert.rejects(compare(ctx, { releaseId: release.id, previousReleaseId: 'missing' }), { status: 404 })
   await assert.rejects(compare(ctx, { releaseId: release.id, previousReleaseId: null }), { status: 400 })

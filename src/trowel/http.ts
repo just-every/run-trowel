@@ -18,10 +18,10 @@ export async function trowel(request:Request,env:Bindings) {
   const base={db:env.DB,origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
-      if (!env.TROWEL_GOAL_SECRET || !env.TROWEL_GOAL_RELEASE) throw new Invalid('No goal is connected',404)
+      if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)
       if (Number(request.headers.get('Content-Length'))>4096) throw new Invalid('Receipt too large',413)
       const input = await request.json<Record<string,unknown>>()
-      await recordSignedGoal({...base,actor:'downstream'},input,{releaseId:env.TROWEL_GOAL_RELEASE,secret:env.TROWEL_GOAL_SECRET})
+      await recordSignedGoal({...base,actor:'downstream'},input,{secret:env.TROWEL_GOAL_SECRET})
       return new Response(null,{status:204})
     }
     if (pathname==='/api/rer/business-settings') return business().handle(request)
