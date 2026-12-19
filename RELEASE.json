@@ -1,7 +1,7 @@
 {
-  "version": "0.1.7",
-  "previousVersion": "0.1.6",
-  "publicReleaseNotes": "An agent can take a dated search observation through the agent door on a loopback installation, publish the page, verify it, count a signed goal for the new release, and read before/after results with search lag. Goals are now signed with one installation TROWEL_GOAL_SECRET for any release the installation published; TROWEL_GOAL_RELEASE is removed and ignored if still set, and the goal test changed on purpose: a signed goal for another existing release now counts.",
+  "version": "0.1.8",
+  "previousVersion": "0.1.7",
+  "publicReleaseNotes": "A measured click to the configured HTTPS destination carries a signed release reference. The signup server can verify it and credit a delayed completion to the clicked release after the page changes. Opted-out clicks keep the plain destination. Agent refusals explain what happened and what to do next. The agent door honors Business token retirements.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -36,5 +36,5 @@
     "0031_editorial_drafts.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply the normal update over 0.1.6. Keep existing revisions, editorial drafts, permissions and migration history. No new migrations or grants are required. To accept signed goals, set one installation secret TROWEL_GOAL_SECRET (at least 32 bytes) in place of TROWEL_GOAL_RELEASE, which is now ignored."
+  "agentUpdateInstructions": "Update from v0.1.7 to v0.1.8 with pnpm install --frozen-lockfile and retain existing settings and data. No schema change. Configure TROWEL_GOAL_DESTINATION and a trusted receiver as described in OPERATIONS.md. Unset the destination to stop new references or return to v0.1.7 with receipt history intact."
 }

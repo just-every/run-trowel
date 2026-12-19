@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.8 — 2026-12-20
+
+A measured click to the configured HTTPS destination carries a signed release reference. The signup server can verify it and credit a delayed completion to the clicked release after the page changes. Opted-out clicks keep the plain destination. Agent refusals explain what happened and what to do next. The agent door honors Business token retirements.
+
+No schema change. Configure TROWEL_GOAL_DESTINATION and a trusted receiver as described in OPERATIONS.md. Unset the destination to stop new references or return to v0.1.7 with receipt history intact.
+
 ## 0.1.7 — 2026-12-19
 
 An agent can take a dated search observation through the agent door on a loopback installation, publish the page, verify it, count a signed goal for the new release, and read before/after results with search lag. Goals are now signed with one installation TROWEL_GOAL_SECRET for any release the installation published; TROWEL_GOAL_RELEASE is removed and ignored if still set, and the goal test changed on purpose: a signed goal for another existing release now counts.
