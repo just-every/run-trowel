@@ -1,4 +1,4 @@
-import { type Command, field } from './model.ts'
+import { type Command } from './model.ts'
 import { commands as search } from './observations/index.ts'
 import { commands as sites } from './sites/index.ts'
 import { commands as changes } from './change/index.ts'
@@ -10,12 +10,15 @@ import { observeSite } from './observations/site.ts'
 import { readDraft, saveDraft } from './editorial.ts'
 import { prepare, propose } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
-import { workspace, workspaceVersion } from './workspace.ts'
+import { history, workspaceRead } from './agent/history.ts'
+import { workspaceVersion } from './workspace.ts'
 
 export const commands: Record<string,Command> = {
   ...sites, ...search, ...changes, ...outcomes, ...experiments, ...leads, ...move,
   'workspace.version': workspaceVersion,
-  'workspace.read': (ctx,args) => workspace(ctx,args.revisionId ? field(args,'revisionId') : undefined),
+  'workspace.read': workspaceRead,
+  'page.list_drafts': (ctx,args) => history(ctx,args,'drafts'),
+  'experiment.list': (ctx,args) => history(ctx,args,'experiments'),
   'change.save_draft': saveDraft,
   'page.read_draft': readDraft,
   'change.observe_site': observeSite,

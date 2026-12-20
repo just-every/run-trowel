@@ -110,7 +110,7 @@ input[type="checkbox"] { width: 1.125rem; height: 1.125rem; margin: .1875rem 0 0
 }
 `
 
-function visitorAction(id:string,cta:string,form:boolean) {
+function visitorAction(id:string,cta:string,form:boolean,receiver?:string) {
   const label = escape(cta) + ' <span aria-hidden="true">→</span>'
   return form ? `
     <div class="action">
@@ -125,7 +125,10 @@ function visitorAction(id:string,cta:string,form:boolean) {
         <label class="choice"><input type="checkbox" name="marketing" value="on">
           <span>Send me marketing emails.</span>
         </label>
-        <button class="cta" type="submit">${label}</button>
+        ${receiver ? `<label class="choice"><input type="checkbox" name="handoff" value="on">
+          <span>Share my email and marketing choice with ${escape(receiver)} to handle this request. Sharing is optional.</span>
+        </label>
+        ` : ''}<button class="cta" type="submit">${label}</button>
       </form>
     </div>` : `
     <div class="action action--link">
@@ -146,7 +149,7 @@ export function renderPage(revision: Revision, origin: string): string {
   const { copy, brief } = revision
   const canonical = new URL('/p/' + encodeURIComponent(revision.slug), origin)
   const id = escape(encodeURIComponent(revision.id))
-  const action = visitorAction(id,brief.cta,brief.href==='lead')
+  const action = visitorAction(id,brief.cta,brief.href==='lead',revision.requestReceiver)
   const offer = revision.support ? `<p class="offer"><strong>${escape(brief.offer)}</strong></p>\n      ` : ''
 
   return `<!doctype html>
@@ -161,7 +164,7 @@ export function renderPage(revision: Revision, origin: string): string {
   <style>${styles}</style>
 </head>
 <body>
-  <main>
+  <main${revision.omitGoalReference ? ' data-goal-reference="off"' : ''}>
     <div class="message">
       <h1>${escape(copy.heading)}</h1>
       ${offer}<p class="answer">${escape(copy.answer)}</p>

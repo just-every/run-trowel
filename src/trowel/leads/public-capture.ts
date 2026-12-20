@@ -52,6 +52,8 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   if (marketing.length > 1 || (marketing.length === 1 && marketing[0] !== 'on')) {
     throw new Invalid('Check marketing consent')
   }
+  const handoff = answers('handoff')
+  if (handoff.length > 1 || (handoff.length && handoff[0] !== 'on')) throw new Invalid('Check receiver consent')
   const email = emailAddress(form.get('email'))
   const id = await receiptHash(release.id, 'lead', 'capture:' + request)
   const outcome = await receiptHash(release.id, 'lead', request)
@@ -82,9 +84,16 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   }
   const capture = ctx.db.prepare(`INSERT INTO lead_receipts
     (id,release_id,destination_id,delivery_id,email,marketing,synthetic,captured_at)
-    SELECT ?,f.release_id,f.destination_id,?,?,?,0,? ${active}
+    SELECT ?,f.release_id,
+      CASE WHEN EXISTS (SELECT 1 FROM tw_revisions p WHERE p.id=json_extract(r.body,'$.revision')
+          AND json_type(p.body,'$.requestReceiver')='text')
+        THEN (SELECT d.id FROM lead_destinations d JOIN tw_revisions p ON p.id=json_extract(r.body,'$.revision')
+          WHERE ?=1 AND d.release_id=f.release_id AND d.id='request-v1' AND d.enabled=1
+            AND d.endpoint=? AND d.endpoint=json_extract(p.body,'$.requestReceiver'))
+        ELSE f.destination_id END,
+      ?,?,?,0,? ${active}
     ON CONFLICT (id) DO NOTHING`)
-    .bind(id, delivery, email, Number(marketing.length > 0), ctx.now, ...args)
+    .bind(id, handoff.length, ctx.requestReceiver ?? null, delivery, email, Number(marketing.length > 0), ctx.now, ...args)
 
   // Only the insert that won the request key has this delivery ID. A retry
   // cannot add measurement to a previously unmeasured or erased request.

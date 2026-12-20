@@ -38,9 +38,9 @@ async function setup(t, destination = href, publicGoal = goal) {
   const { id:observationId } = done(await write('change.observe_site', { companySite:fact.source, question, fact }))
   const brief = { audience:'Private team segment', channel:'Private site channel', offer:assertion, goal:leads ? 'Native inquiry accepted' : publicGoal,
     cta:leads ? 'Send request' : 'Learn more', href:destination, fact }
-  async function publish(heading, previous, slug='trial') {
+  async function publish(heading, previous, slug='trial', omitGoalReference) {
     const { revision } = done(await write('change.propose', {
-      observationId, slug, previous:previous?.revision ?? null, brief, rationale:'Test the trial question.',
+      observationId, slug, omitGoalReference, previous:previous?.revision ?? null, brief, rationale:'Test the trial question.',
       copy:{ title:heading, heading, answer:assertion, description:assertion, indexed:false },
     }))
     const revisionId = revision.id
@@ -450,4 +450,18 @@ test('an in-flight form cannot cross a guarded finish or a superseding rollback'
   assert.equal(superseded.report.acceptedInquiries,0)
   assert.equal((await results()).report.acceptedInquiries,0)
   assert.equal(done(await tool('campaign.results',{releaseId:end.publishedReleaseId})).current.counts.leads,1)
+})
+
+test('an authorised publisher can omit a configured reference without fabricating trial attribution', async t => {
+  const {b,plan,write,publish,get,tool} = await setup(t)
+  assert.equal(done(await tool('page.preview',{revisionId:b.revision})).goalHandoff,'trowel_ref')
+  const c = await publish('A team trial?',b,'trial',true)
+  assert.equal(done(await tool('page.preview',{revisionId:c.revision})).goalHandoff,null)
+  assert.equal((await get('/go/'+c.revision)).headers.get('Location'),href)
+  const counts = done(await tool('campaign.results',{releaseId:c.id})).current.counts
+  assert.deepEqual([counts.clicks,counts.goals],[1,0])
+  const pair = {...plan,treatmentReleaseId:c.id}
+  assert.equal(code(await write('experiment.prepare',pair)),'revision_conflict')
+  const prepared = done(await write('experiment.prepare',{...pair,metric:'clicks'}))
+  assert.equal(prepared.expected,c.id)
 })

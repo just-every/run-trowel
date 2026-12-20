@@ -37,12 +37,15 @@ export function visitKeys(experimentId: string, visit: Visit): Promise<[string, 
 }
 
 export async function reserveVisit(
-  ctx: Context, experimentId: string, visit: Visit, windowSeconds: number,
+  ctx: Context, experimentId: string, visit: Visit, windowSeconds: number, treatmentPercent = 50,
 ): Promise<Assignment | undefined> {
   const [assignmentId, visitId] = await visitKeys(experimentId, visit)
   const now = Date.parse(ctx.now)
   const expiresAt = now + windowSeconds * 1000
-  const arm = crypto.getRandomValues(new Uint8Array(1))[0]! < 128 ? 'control' : 'treatment'
+  // Reject the incomplete range so every percentile has the same probability.
+  const draw = new Uint8Array(1)
+  do { crypto.getRandomValues(draw) } while (draw[0]! >= 200)
+  const arm = draw[0]! % 100 < treatmentPercent ? 'treatment' : 'control'
   const [, , lookup] = await ctx.db.batch<Assignment>([
     ctx.db.prepare(`
       INSERT INTO tw_experiment_assignments (experiment_id, id, arm, expires_at)

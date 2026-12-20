@@ -19,6 +19,14 @@ export function receiver(endpoint: string): URL | null {
   return url
 }
 
+// The company supplies a public, canonical, credential-free endpoint outside MCP.
+export function requestReceiver(env: object) {
+  if (!('TROWEL_REQUEST_RECEIVER' in env)) return
+  const endpoint = env.TROWEL_REQUEST_RECEIVER
+  return typeof endpoint === 'string' && endpoint.length <= 2048 && receiver(endpoint)?.href === endpoint
+    ? endpoint : undefined
+}
+
 export function expire(ctx: Context, releaseId: string, id: string, now: number): D1PreparedStatement {
   return ctx.db.prepare(`
     UPDATE lead_attempts SET outcome = 'uncertain', failure = 'lease_expired'
@@ -65,29 +73,38 @@ async function send(payload: Payload, expiresAt: number): Promise<Result> {
   }
 }
 
-export async function deliver(ctx: Context, releaseId: string, id: string, eventKey: string): Promise<void> {
+export async function deliver(ctx: Context, releaseId: string, id: string, eventKey: string, approvedReceiver?: string): Promise<void> {
   const now = Date.now()
   const expiresAt = now + leaseTime
+  // Only an explicit opt-in on this exact revision can authorize the MCP path.
+  // Check the captured destination, current binding and retention in the claim.
+  const disclosed = `EXISTS (
+    SELECT 1 FROM tw_releases l JOIN tw_revisions p ON p.id=json_extract(l.body,'$.revision')
+    WHERE l.id=r.release_id AND json_extract(p.body,'$.requestReceiver')=d.endpoint
+  )`
+  const consent = approvedReceiver === undefined ? `AND NOT ${disclosed}` :
+    `AND r.synthetic=0 AND d.id='request-v1' AND d.endpoint=? AND ${disclosed}`
+  const args = approvedReceiver === undefined ? [] : [approvedReceiver]
+  const eligible = `FROM lead_receipts r JOIN lead_destinations d
+    ON d.release_id = r.release_id AND d.id = r.destination_id
+    WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1 AND ${withinRetention}
+      ${consent}`
   const [ , claim, data ] = await ctx.db.batch<{ id: number } | Payload>([
     expire(ctx, releaseId, id, now),
     ctx.db.prepare(`
       INSERT INTO lead_attempts (release_id, lead_id, event_key, actor, started_at, expires_at, outcome)
       SELECT r.release_id, r.id, ?, ?, ?, ?, 'sending'
-      FROM lead_receipts r JOIN lead_destinations d
-        ON d.release_id = r.release_id AND d.id = r.destination_id
-      WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1 AND ${withinRetention}
+      ${eligible}
         AND NOT EXISTS (
           SELECT 1 FROM lead_attempts WHERE lead_id = r.id AND outcome IN ('sending', 'delivered')
         )
       ON CONFLICT (lead_id, event_key) DO NOTHING
       RETURNING id
-    `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now),
+    `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now, ...args),
     ctx.db.prepare(`
       SELECT r.delivery_id AS deliveryId, r.email, r.marketing, r.synthetic, d.endpoint
-      FROM lead_receipts r JOIN lead_destinations d
-        ON d.release_id = r.release_id AND d.id = r.destination_id
-      WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1 AND ${withinRetention}
-    `).bind(releaseId, id, ctx.now)
+      ${eligible}
+    `).bind(releaseId, id, ctx.now, ...args)
   ])
   const attempt = claim?.results[0]
   const payload = data?.results[0]

@@ -45,9 +45,10 @@ function armReport(counts: ArmCounts) {
   return { ...counts, matureCompletionRate: rate, interval }
 }
 
-function splitStatistic(control: number, treatment: number): number | null {
+function splitStatistic(control: number, treatment: number, share: number): number | null {
   const total = control + treatment
-  return total >= 20 ? (control - treatment) ** 2 / total : null
+  if (total < 20 || total * Math.min(share, 1 - share) < 5) return null
+  return (treatment - total * share) ** 2 / (total * share * (1 - share))
 }
 
 function coverageStatistic(control: ArmCounts, treatment: ArmCounts): number | null {
@@ -60,7 +61,7 @@ function coverageStatistic(control: ArmCounts, treatment: ArmCounts): number | n
   return gap ** 2 / (pooled * (1 - pooled) * (1 / a + 1 / b))
 }
 
-function summarize(controlCounts: ArmCounts, treatmentCounts: ArmCounts, minimumSamplePerArm: number) {
+function summarize(controlCounts: ArmCounts, treatmentCounts: ArmCounts, minimumSamplePerArm: number, share: number) {
   const control = armReport(controlCounts)
   const treatment = armReport(treatmentCounts)
   const interval = control.interval && treatment.interval ? {
@@ -68,16 +69,17 @@ function summarize(controlCounts: ArmCounts, treatmentCounts: ArmCounts, minimum
     upper: treatment.interval.upper - control.interval.lower,
   } : null
   const diagnostics = {
-    assignments: splitStatistic(control.assignments, treatment.assignments),
-    exposedAssignments: splitStatistic(control.exposedAssignments, treatment.exposedAssignments),
-    matureAssignments: splitStatistic(control.matureAssignments, treatment.matureAssignments),
-    matureExposed: splitStatistic(control.matureExposed, treatment.matureExposed),
+    assignments: splitStatistic(control.assignments, treatment.assignments, share),
+    exposedAssignments: splitStatistic(control.exposedAssignments, treatment.exposedAssignments, share),
+    matureAssignments: splitStatistic(control.matureAssignments, treatment.matureAssignments, share),
+    matureExposed: splitStatistic(control.matureExposed, treatment.matureExposed, share),
     matureExposureRates: coverageStatistic(control, treatment),
   }
   const flagged = Object.values(diagnostics).some(value => value !== null && value >= imbalanceThreshold)
   const reasons: string[] = []
   if (Math.min(control.matureExposed, treatment.matureExposed) < minimumSamplePerArm) reasons.push('minimum_sample')
   if (flagged) reasons.push('imbalance')
+  if (share !== 0.5 && diagnostics.matureExposed === null) reasons.push('allocation_unchecked')
   if (!interval) reasons.push('interval_unavailable')
   else if (interval.lower <= 0 && interval.upper >= 0) reasons.push('interval_includes_parity')
   const decision = reasons.length || !interval ? 'inconclusive' :
@@ -91,6 +93,7 @@ function summarize(controlCounts: ArmCounts, treatmentCounts: ArmCounts, minimum
 
 export async function localReport(
   ctx: Context, experimentId: string, assignmentWindowSeconds: number, minimumSamplePerArm: number, metric: Config['metric'] = 'confirmed',
+  treatmentPercent = 50,
 ) {
   // Use assignment windows as units. Visit-level rates would treat repeat visits as independent.
   const converted = metric === 'clicks' ? 'clicks' : 'completions'
@@ -137,7 +140,7 @@ export async function localReport(
     const { arm: _, ...values } = row
     return values
   }
-  const summary = summarize(counts('control'), counts('treatment'), minimumSamplePerArm)
+  const summary = summarize(counts('control'), counts('treatment'), minimumSamplePerArm, treatmentPercent / 100)
   const measured = (name: Arm, arm: typeof summary.control) => totals ? {
     ...arm, releaseId: totals[`${name}Release`], revisionId: totals[`${name}Revision`],
     acceptedInquiries: arm.completions,
@@ -150,7 +153,7 @@ export async function localReport(
       acceptedInquiries: totals.acceptedInquiries,
       unattributedInquiries: totals.acceptedInquiries - summary.control.completions - summary.treatment.completions,
     }),
-    split: { control: 0.5, treatment: 0.5 },
+    split: { control: (100 - treatmentPercent) / 100, treatment: treatmentPercent / 100 },
     unit: 'assignment_window',
     confidenceLevel: 1 - alpha,
     method: `Simultaneous anytime Hoeffding bounds on mature assignment ${metric === 'clicks' ? 'click' : totals ? 'accepted inquiry' : 'confirmed goal'} rates. The difference is treatment minus control.`,

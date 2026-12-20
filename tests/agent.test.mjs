@@ -141,6 +141,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['workspace.version', {}, ['standard']],
     ['workspace.read', {}, ['sensitive']],
     ['change.save_draft', {draft:{title:'Trial options',body:'Could we explain how to ask for a trial?'},previous:null}, ['standard', 'sensitive']],
+    ['page.list_drafts', {}, ['sensitive']],
     ['page.read_draft', {draftId:from('change.save_draft')}, ['sensitive']],
     ['change.observe_site', siteRead, ['standard', 'sensitive']],
     ['search.snapshot_import', observation, ['standard', 'sensitive']],
@@ -150,6 +151,8 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['release.prepare', revision, ['standard', 'sensitive']],
     ['release.publish', { ...revision, expected:from('release.prepare','/expected'), operation:revision.revisionId }, ['live', 'external']],
     ['release.verify', release, ['standard', 'external']],
+    ['lead.requests', release, ['sensitive']],
+    ['lead.handoff', {...release,id:from('lead.requests','/items/0/id'),receiver:'https://receiver.example.invalid/request'}, ['sensitive','external']],
     ['campaign.results', release, ['sensitive']],
     ['search.compare', release, ['sensitive']],
     ['release.rollback', { ...release, expected:release.releaseId, operation:release.releaseId }, ['live', 'external', 'destructive']],
@@ -172,6 +175,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
       hypothesis:'Leading with the calendar increases clicks.', controlReleaseId:control, treatmentReleaseId:treatment,
       source:'local', metric:'clicks', consentMode:'explicit', assignmentWindowSeconds:60, minimumSamplePerArm:10}, ['standard','sensitive']],
     ['experiment.start', split, ['live','external']],
+    ['experiment.list', {}, ['sensitive']],
     ['experiment.results', {id:control}, ['sensitive']],
     ['experiment.finish', {...split,releaseId:control}, ['live','external','destructive']],
     ['release.unpublish', {expected:from('experiment.finish','/publishedReleaseId'),operation:from('experiment.finish','/publishedReleaseId')},
@@ -210,6 +214,10 @@ test('signed Business access carries an observation through a guarded, replay-sa
   // tool grant elevates that editor to owner. Revoking the native role applies immediately.
   const editor = installEditor(sql)
   const edit={...args,previous:revisionId, idempotency_key:'editor-draft'}
+  assert.deepEqual(done(await tool('lead.requests',{}, {...editor,scope:'trowel:lead:read'})),{requestReceiver:null})
+  assert.equal(code(await tool('lead.handoff',{id:'request',releaseId:'release',
+    receiver:'https://receiver.example.invalid/request',idempotency_key:'editor-handoff'},
+    {...editor,scope:'trowel:lead:manage'})),'forbidden')
   const draftDenied=await tool('change.propose',edit,{...editor,scope:'trowel:workspace:read'})
   assert.equal(draftDenied.status,403)
   assert.notEqual(done(await tool('change.propose',edit,editor)).revision.id,revisionId)
@@ -238,6 +246,8 @@ test('signed Business access carries an observation through a guarded, replay-sa
   })})
   assert.equal(request.status,200)
   assert.equal(done(await tool('campaign.results',{releaseId})).current.counts.leads,1)
+  const reader = {...editor, scope:'trowel:lead:read'}
+  assert.equal(code(await tool('lead.requests',{releaseId},reader)),'forbidden')
   const compared=done(await tool('search.compare',{releaseId,days:7}))
   assert.equal(compared.elapsed,false)
   assert.deepEqual([compared.search.reportedThrough,compared.search.reports.map(item=>item.window)],[observation.end,['before']])

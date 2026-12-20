@@ -43,8 +43,10 @@ Read the company’s public site. Save one complete quotation and its actual rea
 read ID for `support.siteReadId`, the exact fact and per-field `support.citations`. Without a search,
 use the site read ID for both and describe the question as a hypothesis. Keep all terms and conditions.
 Both writes need `trowel:change:write`. Open `trowel.page.preview` with `trowel:page:read`. Review each
-claim against its source and return the private preview link. Leave publication alone unless separately
-authorised. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
+claim against its source. Stop at the private preview for a draft. Under separate standing authority,
+prepare, publish and verify the exact revision, run a consented experiment and check the results.
+Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
+and the selected receipt’s current receiver. Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 
 Pinned reference: https://github.com/runeditrun/base/blob/95ba3ad68ef2100d558c61c47c2bfdd699c00327/TANSTACK-START-MIGRATION.md

@@ -8,7 +8,7 @@ import { essentials, optional, roles, type Role } from './catalogue.ts'
 import { schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
-type ReleaseTarget = { id: string; revisionId: string; url: string }
+type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
 type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'outputSchema' | 'classes' | 'classify' | 'authority' | 'summary' | 'target'>
 type NativeAdapters = Pick<AgentDoorOptions, 'nativeProof' | 'companyPolicy' | 'currentScopes' | 'localCredentials'>
 
@@ -70,7 +70,7 @@ function publicationUrl(value: string): boolean {
 
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
 
-export function agentTools(commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>, goalDestination?: string): ToolDefinition[] {
+export function agentTools(commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>, goalDestination?: string, requestReceiver?: string): ToolDefinition[] {
   const access = agentAccess(commands)
 
   function tool(name: string, role: Role, definition: Omit<ToolDefinition, 'name' | 'title' | 'scope' | 'run'>): ToolDefinition {
@@ -91,7 +91,7 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
         const role = await access.authorize(name, input, current)
         if (!role || !Object.hasOwn(roles, role) || roles[role] < roles[requireRole]) {
           throw new ToolRefusal('forbidden', `trowel.${name} needs the ${requireRole} role in this Trowel installation, which the person this agent acts for does not have.`,
-            { role: requireRole, next: `Carry on with tools the ${role ?? 'current'} role allows; a Trowel ${requireRole} does this step at this installation's /app.` })
+            { role: requireRole, next: `Carry on with tools the ${role ?? 'current'} role allows; resume with a separately authorised ${requireRole} sponsor.` })
         }
         return Object.freeze({ ...current, role })
       } catch (error) { refusal(error) }
@@ -124,11 +124,12 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
       async run(input, ctx) {
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
-          db: current.db, origin: current.origin, goalDestination, actor: current.actor.label, now: new Date(current.now()).toISOString(),
+          db: current.db, origin: current.origin, goalDestination, requestReceiver, actor: current.actor.label, now: new Date(current.now()).toISOString(),
         })
         invocations.set(context, current)
         try {
-          const result = await command(context, input)
+          const result = await command(context, name === 'lead.handoff'
+            ? { ...input, key: current.idempotencyKey } : input)
           return { result: Array.isArray(result) ? { items: result } : result && typeof result === 'object' ? result : { value: result ?? null } }
         } catch (error) { refusal(error) }
         finally { invocations.delete(context) }
@@ -155,7 +156,14 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
     }
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema, outputSchema: { type: 'object' },
-      classes: facts.map(item => item.class), classify: () => structuredClone(facts),
+      classes: facts.map(item => item.class), classify: input => {
+        const classes = structuredClone(facts)
+        if (['experiment.list','page.list_drafts'].includes(name) ||
+            name === 'lead.requests' && input.releaseId || name === 'workspace.read' && input.view) {
+          classes[0]!.facts.measure = Number(input.limit ?? 50)
+        }
+        return classes
+      },
       ...(exactRelease ? {
         async target(input, ctx) { return { kind: 'release', id: (await release(input, ctx)).id } },
         async summary(input, ctx) {
@@ -164,11 +172,16 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
             items: [
               ...(name.startsWith('experiment.') ? ['Experiment ' + input.id] : []),
               (name === 'experiment.start' ? 'Split revisions ' : 'Revision ') + resolved.revisionId,
+              ...(resolved.details ?? []),
               'Expected live release ' + (input.expected ?? '(none)'),
             ] }
         },
       } : !readOnly ? {
         summary(input) {
+          if (name === 'lead.handoff') return {
+            target: { id: String(input.id), name: String(input.receiver) },
+            items: ['Release ' + input.releaseId, 'Share email and marketing choice for this request only'],
+          }
           const id = input.revisionId ?? input.releaseId ?? input.observationId ?? input.previous ?? input.id
           return {
             ...(typeof id === 'string' ? { target: { id } } : {}),

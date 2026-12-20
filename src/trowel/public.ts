@@ -64,7 +64,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     const target = new URL(page.brief.href)
     if (target.protocol !== 'https:' || target.username || target.password) throw new Invalid('Invalid destination')
     if (measure) {
-      if (handoff) await attachReference(target, ctx.origin, release.id, handoff)
+      if (handoff && !page.omitGoalReference) await attachReference(target, ctx.origin, release.id, handoff)
       await record(ctx, release, 'click', crypto.randomUUID())
     }
     return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } })

@@ -3,6 +3,7 @@ import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../
 import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
 import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
 import type { Command } from '../model.ts'
+import { requestReceiver } from '../leads/delivery.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
 import { answers } from './answers.ts'
 import { agentAccess, agentTools } from './tools.ts'
@@ -37,7 +38,7 @@ const paths = new Set([
   '/api/rer/agent-policy', '/api/rer/agent-decisions', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, '/agents',
 ])
 const prompts = [
-  ['launch_campaign', 'Launch a campaign', 'Find a search observation. Record a complete first-party quotation with change.observe_site. Write the headline, offer, answer, metadata and action in change.propose with support.siteReadId and field citations. Check meaning, terms and destination in page.preview. Prepare and publish only under company authority. Verify the served artifact and compare verified variants with search.compare or an explicit-consent experiment.'],
+  ['launch_campaign', 'Launch a campaign', 'Find a search observation. Record a complete first-party quotation with change.observe_site. Write the headline, offer, answer, metadata and action in change.propose with support.siteReadId and field citations. Check meaning, terms and destination in page.preview. Prepare and publish only under company authority. Verify the served artifact and compare verified variants with search.compare or an explicit-consent experiment. Read lead.requests and hand off only eligible requests with separate authority. Use results to propose the next sourced revision.'],
   ['fix_crawl_issue', 'Fix a crawl issue', 'Start with a retained observation on the owned site. Link the smallest proposed fix to that observation, preview the revision, and verify the published evidence. Record the exact prerequisite if publication is held.'],
   ['investigate_answer_gap', 'Investigate an answer-discovery gap', 'Start from an owned property and dated answer evidence. Check source scope and coverage, propose a grounded buyer answer and compare the verified release with a comparable outcome window.'],
 ].map(([name, title, text]) => ({
@@ -58,8 +59,8 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   })
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
-    people, tools: agentTools(commands, people.person, configuredHandoff(bindings)?.destination), capabilities, prompts, answers,
-    instructions: 'Before evidence exists, save private copy with trowel.change.save_draft and read its id with trowel.page.read_draft. For a search observation, record a complete dated quotation with trowel.change.observe_site. Use its id as support.siteReadId in trowel.change.propose alongside the search observationId. Review each field against the source in trowel.page.preview. Keep the draft private unless separately authorised to publish. See /agents for policy and approvals.',
+    people, tools: agentTools(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings)), capabilities, prompts, answers,
+    instructions: 'Before evidence exists, save private copy with trowel.change.save_draft and read its id with trowel.page.read_draft. For a search observation, record a complete dated quotation with trowel.change.observe_site. Use its id as support.siteReadId in trowel.change.propose alongside the search observationId. Review each field against the source in trowel.page.preview. Keep drafts private. When delegated, prepare, publish and verify, run a consented experiment, compare results and iterate. Use trowel.lead.requests for intake and trowel.lead.handoff only for a selected opted-in request under separate authority. Follow /agents decisions and resume held calls with their original keys.',
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),
     ...(access.currentScopes ? { currentScopes: access.currentScopes } : {}),

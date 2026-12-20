@@ -48,6 +48,8 @@ export interface Revision {
   observation: Observation
   brief: Brief
   copy: Copy
+  requestReceiver?: string
+  omitGoalReference?: true
   support?: CopySupport
   rationale: string
   createdAt: string
@@ -65,6 +67,7 @@ export interface Release {
 export interface Context {
   db: D1Database
   goalDestination?: string
+  requestReceiver?: string
   origin: string
   actor: string
   now: string

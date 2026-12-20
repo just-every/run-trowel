@@ -9,8 +9,16 @@ export async function afterStep({step,request,origin,result,fixtures}) {
     assert.equal(response.status,200)
     const release=response.headers.get('X-Trowel-Release')
     assert.equal(release,result.id)
-    fixtures.set(origin,{url:result.url,html:await response.text(),release})
+    const html=await response.text()
+    fixtures.set(origin,{url:result.url,html,release})
+    if (step.id==='release.publish') {
+      const key=html.match(/name="request" value="([^"]+)"/)[1]
+      const receipt=await request(origin+'/lead/'+result.revision,{method:'POST',headers:{origin},
+        body:new URLSearchParams({release,request:key,email:'visitor@example.invalid',consent:'on'})})
+      assert.equal(receipt.status,200)
+    }
   }
+  if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.release.verify') assert.equal(result.outcome,'verified')
   if (step.tool==='trowel.release.unpublish') assert.equal((await request(result.url)).status,404)
 }

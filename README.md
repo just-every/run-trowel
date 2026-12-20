@@ -42,6 +42,6 @@ For a quotation page in the signed-in composer, follow these steps.
 
 An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. General campaign or leads CSV move-in remains a contract target.
 
-The agent works under the company’s existing role, policy and Pause settings. It can prepare an edit and verify a published page without a manual queue. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.
+The agent works under the company’s existing role, policy and Pause settings. With delegated authority it can publish and verify, run a consented split and use [request counts and approved handoffs](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request) to inform the next edit. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.
 
 [Product contract](CONTRACT.md) · [Acceptance](ACCEPTANCE.md) · [Claims](docs/CLAIMS.md) · [Base duties](BASELINE.md)

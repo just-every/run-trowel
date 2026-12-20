@@ -8,7 +8,7 @@ Open **Results** on a revision in a recorded test. Compare the two releases, exp
 
 ## Run a trial test
 
-An editor can prepare two verified revisions of one URL through the agent door. Both need the same action destination and goal. Headings, offers, answers, metadata and button labels can differ. For confirmed trials, connect the signup receiver and check that it returns the signed click reference with each confirmed trial. An owner starts the test against the current release. A separate clicks-only test can compare link use without a receiver.
+An editor can prepare two verified revisions of one URL through the agent door. Both need the same action destination and goal. Headings, offers, answers, metadata and button labels can differ. For confirmed trials, connect the signup receiver and check that it returns the signed click reference with each confirmed trial. An agent acting for an owner can start the test against the current release. Set `treatmentPercent` from 1 to 99 when preparing a local test. The default is 50. Imbalance is measured against the planned allocation. A separate clicks-only test can compare link use without a receiver.
 
 Visitors see the control and can use its link without taking part. Choosing **Allow measurement and view version** assigns one version at random. This tab remembers the assignment for the stated window when tab storage is available. A return visit requires another affirmative choice. **Leave test and clear this assignment** stops further attribution. Privacy signals, prefetches and verification requests are excluded.
 

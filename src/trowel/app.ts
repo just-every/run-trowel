@@ -24,6 +24,7 @@ async function draft(ctx:Context, data:Record<string,string>) {
     const {id,observation,slug,copy,brief,support}=originalPage
     const {heading,answer,title,description,offer,cta,rationale}=data
     const result=await propose(ctx,{observationId:observation.id,previous:id,slug,rationale,
+      requestReceiver:originalPage.requestReceiver,omitGoalReference:originalPage.omitGoalReference,
       copy:{...copy,heading,answer,title,description},brief:{...brief,offer,cta},
       support:{siteReadId:support.siteReadId,topic:support.topic,citations:support.citations}})
     return openRevision(result.revision.id)
@@ -51,6 +52,8 @@ async function draft(ctx:Context, data:Record<string,string>) {
   const fact = original && original.source===data.factSource && original.assertion===data.assertion ? original :
     { source:data.factSource, assertion:data.assertion, capturedAt:ctx.now }
   const result=await propose(ctx,{observationId,slug,previous:previous||null,rationale,
+    requestReceiver:href==='lead'?originalPage?.requestReceiver:undefined,
+    omitGoalReference:href!=='lead'?originalPage?.omitGoalReference:undefined,
     brief:{audience,channel,offer:assertion,goal,cta,href,fact},
     copy:{title:heading,heading,answer:assertion,description:assertion,indexed:data.indexed==='yes'}})
   return openRevision(result.revision.id)

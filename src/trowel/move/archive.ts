@@ -64,6 +64,8 @@ function revision(value: unknown): Revision {
   return {
     id: field(input, 'id', 500),
     slug: field(input, 'slug', 500),
+    ...(input.requestReceiver !== undefined && { requestReceiver: https(input, 'requestReceiver') }),
+    ...(input.omitGoalReference === true && { omitGoalReference: true as const }),
     previous: input.previous === null ? null : field(input, 'previous', 500),
     observation: {
       ...(read && { siteRead: { companySite: https(read, 'companySite'), assertion: field(read, 'assertion', 2000) } }),

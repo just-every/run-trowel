@@ -18,6 +18,6 @@ export const answers: Record<string, AnswerEntry> = {
 /** What an agent does about a native Trowel refusal, by its HTTP status. */
 export const nativeNext = {
   invalid: `Correct what the message names to match the tool's inputSchema (tools/list shows it) and send the corrected call ${sameKey}.`,
-  forbidden: "If a Trowel tool does the step the message names, do that first; otherwise a person with that access does it at this installation's /app. Carry on with other work.",
+  forbidden: 'Check the required scope and current sponsor. Resume only under company authority. Carry on with independent work.',
   conflict: `The record changed or is in a state that does not allow this. Read its current state with a Trowel read tool (for a draft, trowel.page.read_draft names the newer version in next), then send a call that fits it ${sameKey}.`,
 } as const
