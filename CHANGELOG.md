@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.9 — 2026-12-20
+
+Agents can compare corrected search clicks, impressions and click-through rates for the same URL and reporting scope over complete UTC days after publication. A full set of daily observations takes precedence over overlapping summaries, including in a 100-day window. Agents can still read the original observations.
+
+No new migration is required. Keep all observations, sync runs, releases, signed goals and migrations. Returning to v0.1.8 restores the prior reporting logic and can count corrections twice.
+
 ## 0.1.8 — 2026-12-20
 
 A measured click to the configured HTTPS destination carries a signed release reference. The signup server can verify it and credit a delayed completion to the clicked release after the page changes. Opted-out clicks keep the plain destination. Agent refusals explain what happened and what to do next. The agent door honors Business token retirements.
