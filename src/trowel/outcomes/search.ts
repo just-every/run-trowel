@@ -104,21 +104,21 @@ export async function searchSeries(ctx: Context, release: Release, days?: number
         AND (runFresh IS NULL OR lastDay<=runFresh)
     )
     SELECT body, state, freshThrough, confirmedAt FROM ranked
-    WHERE version=1 ORDER BY lastDay DESC, firstDay DESC LIMIT ?
+    WHERE version=1
+      -- Prefer complete daily coverage before overlapping summaries can displace days at the limit.
+      AND (firstDay=lastDay OR ? IS NOT (SELECT count(*) FROM ranked WHERE version=1 AND firstDay=lastDay))
+    ORDER BY lastDay DESC, firstDay DESC LIMIT ?
   `).bind(cohort.site, bounds.start, bounds.end, source.query, source.url, cohort.source,
     cohort.site, cohort.provider, cohort.property, cohort.method, cohort.country, cohort.device, cohort.manualCoverage,
-    bounds.start, bounds.end, today, ctx.now, limit + 1).all<Row>()
+    bounds.start, bounds.end, today, ctx.now, range ? days : null, limit + 1).all<Row>()
 
   const truncated = results.length > limit
-  const intervals = results.slice(0, limit).reverse().map(({ body, state, freshThrough, confirmedAt }) => {
+  const reports = results.slice(0, limit).reverse().map(({ body, state, freshThrough, confirmedAt }) => {
     const { id, start, end, capturedAt, source, impressions, clicks, coverage }: Observation = JSON.parse(body)
     return { id, window: end < published ? 'before' : start > published ? 'after' : 'spans-release',
       start, end, capturedAt, confirmedAt, source, impressions, clicks, ctr: ctr(clicks, impressions),
       coverage, state, freshThrough }
   })
-  // Prefer a full daily breakdown to a second, overlapping summary of the same dates.
-  const daily = intervals.filter(report => report.start === report.end)
-  const reports = range && daily.length === days ? daily : intervals
   const reportedThrough = reports.at(-1)?.end ?? null
   const lagDays = reportedThrough === null ? null : (Date.parse(today) - Date.parse(reportedThrough)) / day
   return {
