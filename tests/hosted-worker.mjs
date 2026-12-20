@@ -1,0 +1,122 @@
+// Run after build. Use the same disposable workerd and migrated D1 as agent conformance.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { serveHosted } from '../node_modules/@runeditrun/rer/cli/hosted-output.mjs'
+import { bootstrapOwner, hostedRequest, ownerBindings, ownerKeys, ownerSession } from '../node_modules/@runeditrun/rer/cli/hosted-owner.mjs'
+import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
+import surface from '../agent-surface.json' with {type:'json'}
+
+export const receiver = 'https://receiver.example.invalid/request'
+export async function worker(t, deliveries, reply, wrangler) {
+  const person = {email:'owner@example.invalid', sub:'owner'}
+  const keys = await ownerKeys(process.cwd(), {}, person)
+  const hosted = await serveHosted(process.cwd(), {
+    wrangler, fixturePreparation:!!reply,
+    bindings: {...ownerBindings(keys, {native:{}, email:person.email}), MAIL_PROVIDER:'none',
+      ...(deliveries && {TROWEL_REQUEST_RECEIVER:receiver})},
+    async outboundService(request) {
+      if (deliveries && request.method === 'POST') {
+        deliveries.push({id:request.headers.get('Idempotency-Key'), body:await request.json()})
+        if (request.url !== receiver) return new Response(null,{status:403})
+        return reply ? reply(deliveries.at(-1)) : new Response(null,{status:204})
+      }
+      // Only the live page readback may cross this boundary. Dispatch to this Worker.
+      if (request.method !== 'GET' || !request.url.startsWith(hosted.origin + '/p/')) return new Response(null, {status:403})
+      return hostedRequest(hosted)(request.url, {headers:request.headers})
+    },
+  })
+  t.after(() => hosted.close())
+  const {origin} = hosted
+  const request = hostedRequest(hosted)
+  const {cookie, failure} = await ownerSession(await bootstrapOwner({hosted, request, native:{},
+    path:'/auth/bootstrap', claimToken:keys.token}))
+  assert.equal(failure, undefined)
+  const post = (path, body, headers) => request(origin + path, {method:'POST', body:JSON.stringify(body),
+    headers:{origin, 'Content-Type':'application/json', ...headers}})
+  const {issuer, installationId, kid, pair, business} = keys
+  const iat = seconds()
+  const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
+    v:1, iss:issuer, aud:origin, sub:installationId, business, email:person.email, owner_id:person.sub,
+    jti:randomUUID(), iat, exp:iat+300, rev:1, values:{}, logo:null, team:null,
+  })
+  assert.equal((await post('/api/rer/business-settings', {settings})).status, 200)
+  const context = {origin, person, business, surface, signer:{issuer, installationId, kid, privateKey:pair.privateKey},
+    agentId:'writer', consent:'trial', seq:0, revision:0}
+  async function adopt(document, options) {
+    const {policy,payload} = await policyEnvelope(context, document, options)
+    assert.equal((await post('/api/rer/agent-policy', {policy})).status, 200)
+    Object.assign(context,{revision:payload.revision,seq:payload.seq})
+  }
+  await adopt(autonomousPolicy())
+  async function call(name, args, refusal, overrides) {
+    const tool = surface.tools.find(tool => tool.name === 'trowel.' + name)
+    const input = tool.readOnly ? args : {idempotency_key:randomUUID(), ...args}
+    const response = await post('/mcp', {jsonrpc:'2.0', id:1, method:'tools/call', params:{name:tool.name, arguments:input}},
+      {authorization:'Bearer ' + await accessToken(context,overrides)})
+    const {result, error} = await response.json()
+    if (typeof refusal === 'number') return assert.equal(response.status,refusal)
+    if (refusal === 'approval_required') {
+      const meta = result._meta
+      const pending = meta['com.runeditrun/approval'] ?? meta['com.runeditrun/error']?.approval
+      assert.ok(pending?.id)
+      return pending.id
+    }
+    const problem = result?.isError ? JSON.parse(result.content[0].text) : error?.data
+    assert.equal(problem?.code, refusal, name + ' ' + (problem?.message ?? response.status))
+    return refusal ? problem.message : result.structuredContent
+  }
+  const database = async () => (await hosted.preparation()).database('DB')
+  return {call, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+}
+
+export const step = id => surface.journey.find(s => s.id === id).args
+
+// One published form with real visitor submissions on disposable D1.
+export async function requestFixture(t, wrangler) {
+  const posts = [], commits = new Set()
+  let mode = 'lost'
+  const site = await worker(t, posts, ({id}) => {
+    if (mode === 'reject') return new Response(null,{status:422})
+    if (mode === 'unavailable') return new Response(null,{status:503})
+    commits.add(id)
+    if (typeof mode === 'function') return mode()
+    // The processor committed, but the gateway never got the acknowledgement.
+    return new Response(null,{status:mode === 'lost' ? 504 : 204})
+  }, wrangler)
+  const {call,request,origin,cookie} = site
+  const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
+  const {revision} = await call('change.propose',{...step('change.propose'),observationId,requestReceiver:receiver})
+  const page = await call('release.publish',{revisionId:revision.id,expected:null,operation:revision.id})
+  assert.equal((await call('release.verify',{releaseId:page.id})).outcome,'verified')
+  const list = () => call('lead.requests',{releaseId:page.id})
+  async function capture() {
+    const html = await (await request(page.url)).text()
+    const body = new URLSearchParams({release:page.id,request:html.match(/name="request" value="([^"]+)"/)[1],
+      email:'buyer@example.invalid',consent:'on',handoff:'on'})
+    const response = await request(origin+'/lead/'+page.revision,{method:'POST',headers:{origin},body})
+    assert.equal(response.status,200)
+    assert.doesNotMatch(await response.text(),/buyer|marketing|deliveryId/)
+    const {items:[item]} = await list()
+    assert.equal(item.receiver,receiver)
+    return {id:item.id,releaseId:page.id,receiver}
+  }
+  const send = args => call('lead.handoff',args)
+  const read = async args => (await list()).items.find(row=>row.id===args.id)
+  const view = async path => {
+    const response = await request(origin+path,{headers:{cookie}})
+    assert.equal(response.status,200)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+    return response.text()
+  }
+  async function form(args) {
+    const html = await view((await read(args)).ownerPath)
+    const fields = html.match(/<form action="\/app\/leads\/reconcile"[^>]*>([\s\S]*?)<\/form>/)?.[1]
+    assert.ok(fields)
+    const body = Object.fromEntries([...fields.matchAll(/name="(\w+)" value="([^"]+)"/g)].map(m=>[m[1],m[2]]))
+    assert.equal(body.id,args.id)
+    return body
+  }
+  const decide = async (fields,outcome,headers={origin,cookie}) => (await request(origin+'/app/leads/reconcile',
+    {method:'POST',headers,body:new URLSearchParams({...fields,outcome})})).status
+  return {...site,page,posts,commits,mode:value=>{mode=value},list,capture,send,read,view,form,decide}
+}

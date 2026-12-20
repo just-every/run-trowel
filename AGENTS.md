@@ -46,7 +46,10 @@ Both writes need `trowel:change:write`. Open `trowel.page.preview` with `trowel:
 claim against its source. Stop at the private preview for a draft. Under separate standing authority,
 prepare, publish and verify the exact revision, run a consented experiment and check the results.
 Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
-and the selected receipt’s current receiver. Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
+and the selected receipt’s current receiver. Wait for an active send. For an uncertain delivery,
+give the owner the private `ownerPath` and wait for processor confirmation. Read `trowel.lead.requests`
+again before any separately authorised retry. Keep delivery IDs out of MCP.
+Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 
 Pinned reference: https://github.com/runeditrun/base/blob/95ba3ad68ef2100d558c61c47c2bfdd699c00327/TANSTACK-START-MIGRATION.md

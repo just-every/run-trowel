@@ -1,3 +1,4 @@
+import { blockingAttempt, disclosed, optedIn } from './state.ts'
 import { withinRetention } from './retention.ts'
 import type { Context } from '../model.ts'
 
@@ -78,12 +79,7 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
   const expiresAt = now + leaseTime
   // Only an explicit opt-in on this exact revision can authorize the MCP path.
   // Check the captured destination, current binding and retention in the claim.
-  const disclosed = `EXISTS (
-    SELECT 1 FROM tw_releases l JOIN tw_revisions p ON p.id=json_extract(l.body,'$.revision')
-    WHERE l.id=r.release_id AND json_extract(p.body,'$.requestReceiver')=d.endpoint
-  )`
-  const consent = approvedReceiver === undefined ? `AND NOT ${disclosed}` :
-    `AND r.synthetic=0 AND d.id='request-v1' AND d.endpoint=? AND ${disclosed}`
+  const consent = approvedReceiver === undefined ? `AND NOT ${disclosed}` : `AND ${optedIn}`
   const args = approvedReceiver === undefined ? [] : [approvedReceiver]
   const eligible = `FROM lead_receipts r JOIN lead_destinations d
     ON d.release_id = r.release_id AND d.id = r.destination_id
@@ -95,9 +91,7 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
       INSERT INTO lead_attempts (release_id, lead_id, event_key, actor, started_at, expires_at, outcome)
       SELECT r.release_id, r.id, ?, ?, ?, ?, 'sending'
       ${eligible}
-        AND NOT EXISTS (
-          SELECT 1 FROM lead_attempts WHERE lead_id = r.id AND outcome IN ('sending', 'delivered')
-        )
+        AND (${blockingAttempt}) IS NULL
       ON CONFLICT (lead_id, event_key) DO NOTHING
       RETURNING id
     `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now, ...args),
@@ -113,6 +107,6 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
   const result = await send(payload, expiresAt)
   await ctx.db.prepare(`
     UPDATE lead_attempts SET outcome = ?, failure = ?, http_status = ?
-    WHERE id = ? AND outcome = 'sending'
-  `).bind(result.outcome, result.failure, result.httpStatus, attempt.id).run()
+    WHERE id = ? AND outcome = 'sending' AND expires_at > ?
+  `).bind(result.outcome, result.failure, result.httpStatus, attempt.id, Date.now()).run()
 }

@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.15 — 2026-12-20
+
+When a processor may have accepted a request but its reply was lost, a new call key no longer sends a second copy. In Requests, the owner can check the original delivery ID with the processor and record the outcome. Agents see when to wait, stop or seek separate authority to retry. Contact details and delivery IDs stay out of the agent response.
+
+Read lead.requests again after confirmation. Only retry a confirmed miss with current authority, the same receipt and receiver, and a fresh call key. Leave unknowns on hold. No migration is needed. Before returning to v0.1.14, suspend sharing and handoffs, remove TROWEL_REQUEST_RECEIVER and disable saved request destinations as described in OPERATIONS.md. Keep the installation and its history intact.
+
 ## 0.1.14 — 2026-12-20
 
 Agents can page through older evidence and run experiments with a chosen traffic split. A page can suppress signed goal references. On native forms, visitors can separately opt in to sharing a request with the named company receiver. An agent with handoff authority can send that request without seeing the contact details.

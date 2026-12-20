@@ -150,7 +150,7 @@ test('never follows a redirect or changes a captured receipt’s destination', a
   assert.equal(network.mock.callCount(), 1)
 })
 
-test('an uncertain send recovers with the same receiver operation', async t => {
+test('an uncertain send blocks redelivery even with a fresh operation', async t => {
   const { ctx, call } = setup(t)
   await call('configure', { destinationId: 'crm', notice })
   const { id } = await accept(ctx, release, form(), true)
@@ -169,7 +169,8 @@ test('an uncertain send recovers with the same receiver operation', async t => {
   const uncertain = await call('redeliver', { id, key: 'lost-response' })
   assert.equal(uncertain.status, 'uncertain')
   assert.equal(uncertain.failure, 'network')
-  assert.equal((await call('redeliver', { id, key: 'recover' })).status, 'delivered')
+  assert.equal((await call('redeliver', { id, key: 'recover' })).status, 'uncertain')
+  assert.equal((await call('delivery_status')).counts.uncertain, 1)
   assert.deepEqual([...accepted], [uncertain.deliveryId])
-  assert.equal(network.mock.callCount(), 2)
+  assert.equal(network.mock.callCount(), 1)
 })
