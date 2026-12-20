@@ -6,7 +6,7 @@ import type { Command } from '../model.ts'
 import { requestReceiver } from '../leads/delivery.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
 import { answers } from './answers.ts'
-import { agentAccess, agentTools } from './tools.ts'
+import { agentAccess, agentRegistry } from './tools.ts'
 import { capabilities, seed, specialist } from './surface.ts'
 
 export { agentInvocation, bindAgentCommands, type AgentAccess, type AgentInvocation } from './tools.ts'
@@ -59,7 +59,7 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   })
   return createAgentDoor({
     seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
-    people, tools: agentTools(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings)), capabilities, prompts, answers,
+    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings)), capabilities, prompts, answers,
     instructions: 'Before evidence exists, save private copy with trowel.change.save_draft and read its id with trowel.page.read_draft. For a search observation, record a complete dated quotation with trowel.change.observe_site. Use its id as support.siteReadId in trowel.change.propose alongside the search observationId. Review each field against the source in trowel.page.preview. Keep drafts private. When delegated, prepare, publish and verify, run a consented experiment, compare results and iterate. Use trowel.lead.requests for intake and trowel.lead.handoff only for a selected opted-in request under separate authority. For uncertain delivery, direct the owner to ownerPath. Wait for confirmation in trowel.lead.requests before any authorised retry. Follow /agents decisions and resume held calls with their original keys.',
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),

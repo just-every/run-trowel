@@ -48,8 +48,12 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     Object.assign(context,{revision:payload.revision,seq:payload.seq})
   }
   await adopt(autonomousPolicy())
-  const rpc = async (method, params, overrides) => post('/mcp', {jsonrpc:'2.0', id:1, method, params},
-    {authorization:'Bearer ' + await accessToken(context,overrides)})
+  // Keep one synthetic bearer across role changes and Worker restarts.
+  async function connect(overrides) {
+    const authorization = 'Bearer ' + await accessToken(context,overrides)
+    return (method, params = {}) => post('/mcp', {jsonrpc:'2.0', id:1, method, params}, {authorization})
+  }
+  const rpc = async (method, params, overrides) => (await connect(overrides))(method,params)
   async function call(name, args, refusal, overrides) {
     const tool = surface.tools.find(tool => tool.name === 'trowel.' + name)
     const input = tool.readOnly ? args : {idempotency_key:randomUUID(), ...args}
@@ -67,7 +71,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     return refusal ? problem.message : result.structuredContent
   }
   const database = async () => (await hosted.preparation()).database('DB')
-  return {call, rpc, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {call, rpc, connect, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args

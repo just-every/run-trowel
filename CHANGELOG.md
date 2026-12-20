@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.16 — 2026-12-20
+
+Reviewers can reach older approvals and reviews even when two or more pages contain only other people’s work. Each queue keeps its own place. Agents see tools that match their current scopes and sponsor’s workspace role. Calls and decisions still check authority.
+
+Refresh tools/list after access changes. Trowel offers no list-change subscription. Follow each queue’s Link header through empty results. Keep original keys for held calls. No migration is required. Before returning to v0.1.15, pause jobs, drain calls, check both queues and reconcile open deliveries as described in OPERATIONS.md. Keep all current data and holds.
+
 ## 0.1.15 — 2026-12-20
 
 When a processor may have accepted a request but its reply was lost, a new call key no longer sends a second copy. In Requests, the owner can check the original delivery ID with the processor and record the outcome. Agents see when to wait, stop or seek separate authority to retry. Contact details and delivery IDs stay out of the agent response.

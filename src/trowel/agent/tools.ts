@@ -13,6 +13,8 @@ type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'output
 type NativeAdapters = Pick<AgentDoorOptions, 'nativeProof' | 'companyPolicy' | 'currentScopes' | 'localCredentials'>
 
 export interface AgentAccess extends NativeAdapters {
+  /** Only for installations with a workspace-wide role independent of tool arguments. */
+  discoveryRole?: (person: Person) => Role | null
   authorize(name: string, input: Input, caller: ToolContext): Promise<Role | null>
   describeRelease?: (name: ReleaseAction, input: Input, caller: ToolContext) => Promise<ReleaseTarget | null>
   optionalTools?: Partial<Record<keyof typeof optional, OptionalTool>>
@@ -70,12 +72,22 @@ function publicationUrl(value: string): boolean {
 
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
 
-export function agentTools(commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>, goalDestination?: string, requestReceiver?: string): ToolDefinition[] {
+function allows(role: Role | null, required: Role): role is Role {
+  return role !== null && Object.hasOwn(roles, role) && roles[role] >= roles[required]
+}
+
+export function agentRegistry(
+  commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>,
+  goalDestination?: string, requestReceiver?: string,
+): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const access = agentAccess(commands)
+  const requiredRoles = new Map<string, Role>()
 
   function tool(name: string, role: Role, definition: Omit<ToolDefinition, 'name' | 'title' | 'scope' | 'run'>): ToolDefinition {
     const command = commands[name]!
     const requireRole = definition.classes.some(risk => ownerEffects.has(risk)) ? 'owner' : role
+    const fullName = 'trowel.' + name
+    requiredRoles.set(fullName, requireRole)
     const [area] = name.split('.')
     const scope = definition.readOnly ? 'read' : requireRole === 'owner' ? 'manage' : 'write'
     const { classify, target, summary, authority } = definition
@@ -89,7 +101,7 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
       const current = Object.freeze({ ...ctx, person: Object.freeze(person) })
       try {
         const role = await access.authorize(name, input, current)
-        if (!role || !Object.hasOwn(roles, role) || roles[role] < roles[requireRole]) {
+        if (!allows(role, requireRole)) {
           throw new ToolRefusal('forbidden', `trowel.${name} needs the ${requireRole} role in this Trowel installation, which the person this agent acts for does not have.`,
             { role: requireRole, next: `Carry on with tools the ${role ?? 'current'} role allows; resume with a separately authorised ${requireRole} sponsor.` })
         }
@@ -99,7 +111,7 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
 
     return {
       ...definition,
-      name: 'trowel.' + name,
+      name: fullName,
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
       scope: 'trowel:' + area + ':' + scope,
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
@@ -205,5 +217,19 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
     }
     tools.push(tool(name, role, { ...definition, readOnly, clauses: [...clauses] }))
   }
-  return tools.sort((a, b) => a.name.localeCompare(b.name))
+  tools.sort((a, b) => a.name.localeCompare(b.name))
+  const { discoveryRole } = access
+  if (!discoveryRole) return { tools }
+  return {
+    tools,
+    filterTools({ person }, names) {
+      // The door already resolved this sponsor and checked scopes and policy.
+      const role = discoveryRole(person)
+      return names.filter(name => {
+        const required = requiredRoles.get(name)
+        // Eligible door built-ins have no Trowel command.
+        return required === undefined || allows(role, required)
+      })
+    },
+  }
 }
