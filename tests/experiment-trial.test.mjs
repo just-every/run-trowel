@@ -12,7 +12,13 @@ const href = 'https://signup.example.org/start?plan=team#trial'
 const goal = 'Trial signup'
 const id = 'split'
 
-async function setup(t, destination = href) {
+function participation(html) {
+  const form = html.match(/<form [^>]*id="participate"[^>]*>\s*<p[^>]*>(.*?)<\/p>/s)
+  assert.ok(form)
+  return form[1].replace(/<[^>]*>/g, '')
+}
+
+async function setup(t, destination = href, publicGoal = goal) {
   const leads = destination === 'lead'
   const { adopt, tool, get, sql, env, cookie } = await installation(t, () => nativeCommands)
   await adopt(autonomousPolicy())
@@ -30,7 +36,7 @@ async function setup(t, destination = href) {
   const question = 'A team trial?', assertion = 'Try the team plan for 14 days.'
   const fact = { source:'https://studio.example.org/plans', capturedAt:'2026-01-01T00:00:00Z', assertion }
   const { id:observationId } = done(await write('change.observe_site', { companySite:fact.source, question, fact }))
-  const brief = { audience:'Teams', channel:'Site', offer:assertion, goal:leads ? 'Request' : goal,
+  const brief = { audience:'Private team segment', channel:'Private site channel', offer:assertion, goal:leads ? 'Native inquiry accepted' : publicGoal,
     cta:leads ? 'Send request' : 'Learn more', href:destination, fact }
   async function publish(heading, previous, slug='trial') {
     const { revision } = done(await write('change.propose', {
@@ -70,7 +76,9 @@ test('a consented experiment attributes a delayed trial to the exposed arm, incl
   const pending = await get('/p/trial')
   assert.equal(pending.headers.get('X-Trowel-Release'),a.id)
   assert.ok(!pending.headers.has('set-cookie'))
-  assert.ok((await pending.text()).includes('name="start" value="' + started.id + '"'))
+  const pendingPage = await pending.text()
+  assert.ok(participation(pendingPage).includes(goal))
+  assert.ok(pendingPage.includes('name="start" value="' + started.id + '"'))
   const consent = { start:started.id, consent:'granted', assignmentId:randomUUID(), visitId:randomUUID() }
   const show = (fields=consent, headers) => post('/p/trial?utm_source=search',fields,headers)
   for (const headers of [{ DNT:'1' }, { 'Sec-GPC':'1' }, { 'Sec-Purpose':'prefetch' }]) {
@@ -174,10 +182,12 @@ test('another publication on the experiment URL supersedes the split and blocks 
 })
 
 test('withdrawal stops attribution and an explicit click test never reports a confirmed trial', async t => {
-  const { a,b,plan,results,write,post,send,env,tool } = await setup(t)
+  const { a,b,plan,results,write,post,send,env,tool,get } = await setup(t)
   const join = async args => {
     const { expected } = done(await write('experiment.prepare',args))
     const { id:start } = done(await write('experiment.start',{id:args.id,expected}))
+    const notice = participation(await (await get('/p/trial')).text())
+    assert.equal(notice.includes(args.goal),args.metric !== 'clicks')
     const consent = { start,consent:'granted',assignmentId:randomUUID(),visitId:randomUUID() }
     const shown = await post('/p/trial',consent)
     const html = await shown.text()
@@ -209,10 +219,29 @@ test('withdrawal stops attribution and an explicit click test never reports a co
   assert.deepEqual([arm.exposures,arm.clicks,arm.completions],[1,1,null])
 })
 
-test('a late release-only trial cannot be credited again on the other arm', async t => {
-  const { a,b,plan,results,write,post,send,tool,sql } = await setup(t)
+test('signed goal punctuation and entity text survive as text before consent', async t => {
+  const label = `R&D <3 "$&" — 東京?! &lt;img&gt; '>`
+  const { b,plan,write,get } = await setup(t,href,label)
+  assert.equal(code(await write('experiment.prepare',{...plan,goal:'</p><img src=x>'})),'revision_conflict')
+  done(await write('experiment.prepare',plan))
+  done(await write('experiment.start',{id,expected:b.id}))
+  const html = await (await get('/p/trial')).text()
+  assert.ok(participation(html).includes('R&amp;D &lt;3 &quot;$&amp;&quot; — 東京?! &amp;lt;img&amp;gt; &#39;&gt;'))
+  assert.ok(!html.includes(plan.hypothesis))
+  assert.doesNotMatch(html,/Private team segment|Private site channel|Test the trial question|clickId|trowel_ref/)
+})
+
+async function clickBothArms(t, name) {
+  const { a,b,plan,results,write,get,post,send,tool,sql,env } = await setup(t,href,name)
   const { expected } = done(await write('experiment.prepare',plan))
   const { id:start } = done(await write('experiment.start',{id,expected}))
+  const pending = await (await get('/p/trial')).text()
+  assert.ok(participation(pending).includes(name))
+  assert.ok(pending.includes('href="' + href + '"'))
+  assert.doesNotMatch(pending,/clickId|trowel_ref/)
+  assert.equal((await post('/p/trial',{start,consent:'denied',assignmentId:randomUUID()})).status,303)
+  const { report } = await results()
+  assert.equal(report.control.assignments + report.treatment.assignments,0)
   async function clicked(arm,release) {
     // Seed both arms deterministically, then expose and click through the public forms.
     const assignmentId = randomUUID()
@@ -222,11 +251,33 @@ test('a late release-only trial cannot be credited again on the other arm', asyn
     assert.equal(shown.headers.get('X-Trowel-Release'),release.id)
     const clickId = (await shown.text()).match(/name="clickId" value="([0-9a-f]+)"/)[1]
     const fields = { releaseId:release.id,clickId }
-    assert.equal((await post('/go/'+release.revision,fields)).status,303)
+    const response = await post('/go/'+release.revision,fields)
+    assert.equal(response.status,303)
+    const target = new URL(response.headers.get('Location'))
+    assert.deepEqual(await readHandoff(target,origin,configuredHandoff(env)),fields)
     return fields
   }
   const control = await clicked('control',a)
   const treatment = await clicked('treatment',b)
+  return { a,b,control,treatment,results,send,tool,sql }
+}
+
+test('both arms link only the disclosed paid start to their own click', async t => {
+  const paid = 'First paid start'
+  const { control,treatment,send,results } = await clickBothArms(t,paid)
+  for (const fields of [control,treatment]) {
+    const event = { ...fields,eventId:randomUUID(),occurredAt:new Date().toISOString(),timestamp:Math.floor(Date.now()/1000) }
+    assert.equal(await send({...event,goal}),409)
+    assert.equal(await send({...event,goal:paid}),204)
+  }
+  const { report } = await results()
+  for (const arm of [report.control,report.treatment]) {
+    assert.deepEqual([arm.exposures,arm.clicks,arm.completions],[1,1,1])
+  }
+})
+
+test('a late release-only trial cannot be credited again on the other arm', async t => {
+  const { a,b,control,treatment,results,send,tool,sql } = await clickBothArms(t,goal)
   const event = { goal,eventId:randomUUID(),occurredAt:new Date().toISOString(),timestamp:Math.floor(Date.now()/1000) }
   sql.prepare("UPDATE tw_experiment_assignments SET expires_at=? WHERE experiment_id=? AND arm='control'")
     .run(Date.now(),id)
@@ -272,6 +323,7 @@ test('native forms count accepted inquiries once and attribute only consented ex
   assert.equal((await submit(stale)).status,409)
   const pending = await read(await get(page))
   assert.match(pending.html,/Allow measurement/)
+  assert.ok(!participation(pending.html).includes(plan.goal))
   assert.equal(pending.fields.release,a.id)
   assert.equal((await submit(pending)).status,200)
   assert.equal((await submit(pending)).status,200)

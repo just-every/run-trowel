@@ -292,7 +292,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "32116b63fd46d717ef777721a3146d587441a3c2fba69871a921d8ba42d56fd3",
+      "sha256": "b020a5cf063b1cd1255bb073ea93b3618743cb059ced2b4277ec92024e6bffb7",
       "executable": false
     },
     "package.json": {
@@ -2192,7 +2192,7 @@
       "executable": false
     },
     "src/trowel/experiments/public.ts": {
-      "sha256": "745903d50d06b4897feabdeac0bdde3d14a9ee7e8e6539b744eea8ddf3c8c53c",
+      "sha256": "83cd360d0a1039e3e505bfcc075283f82eb4d659299360c5748662173590a4f2",
       "executable": false
     },
     "src/trowel/experiments/receipts.ts": {
@@ -2492,7 +2492,7 @@
       "executable": false
     },
     "tests/experiment-trial.test.mjs": {
-      "sha256": "7e88ffab7610c3803cb0f2a6205866219c2a172bca3ffeef8b160858abac2a7c",
+      "sha256": "5d62262c03caa58dca91cdf58d4244d5699ce2568c0106c2028f1aa4afe9213f",
       "executable": false
     },
     "tests/experiments.test.mjs": {
