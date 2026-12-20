@@ -1,3 +1,4 @@
+import { confirm } from '../experiments/attribution.ts'
 import { Invalid, type Context, type Input } from '../model.ts'
 import { checkEventId, loadRelease, record } from './receipts.ts'
 
@@ -28,10 +29,23 @@ export async function recordSignedGoal(ctx: Context, input: Input, config: GoalC
   const mac = new Uint8Array(32)
   for (let i = 0; i < mac.length; i++) mac[i] = Number.parseInt(signature.slice(i * 2, i * 2 + 2), 16)
 
-  const payload = encoder.encode(JSON.stringify(['trowel.goal.v1', ctx.origin, releaseId, eventId, timestamp]))
+  const { clickId, goal, occurredAt } = input
+  let experiment
+  if (clickId !== undefined || goal !== undefined || occurredAt !== undefined) {
+    if (typeof clickId !== 'string' || !/^[0-9a-f]{64}$/.test(clickId) ||
+      typeof goal !== 'string' || !goal || goal.length > 160 || typeof occurredAt !== 'string' ||
+      !(Date.parse(occurredAt) <= Date.parse(ctx.now)) || new Date(occurredAt).toISOString() !== occurredAt) {
+      throw new Invalid('Check clickId, goal and occurredAt')
+    }
+    experiment = { clickId, goal, occurredAt }
+  }
+  const payload = encoder.encode(JSON.stringify(experiment
+    ? ['trowel.goal.v2', ctx.origin, releaseId, clickId, goal, occurredAt, eventId, timestamp]
+    : ['trowel.goal.v1', ctx.origin, releaseId, eventId, timestamp]))
   const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
   if (!await crypto.subtle.verify('HMAC', key, mac, payload)) throw new Invalid('Invalid goal signature', 401)
 
+  if (experiment) return confirm(ctx, releaseId, experiment.clickId, experiment.goal, eventId, Date.parse(experiment.occurredAt))
   const release = await loadRelease(ctx, releaseId)
   await record(ctx, release, 'goal', eventId)
 }

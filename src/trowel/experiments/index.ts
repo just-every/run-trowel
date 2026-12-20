@@ -17,7 +17,7 @@ export type { VaneExperiments, VaneMapping, VaneReport } from './vane.ts'
  * take vaneSiteId, vaneExperimentId, vaneGoalId, vaneControlVariantId and
  * vaneTreatmentVariantId.
  */
-async function prepare(ctx: Context, input: Input) {
+export async function prepare(ctx: Context, input: Input) {
   const id = identifier(input, 'id')
   const config = readConfig(input)
   const body = JSON.stringify(config)
@@ -91,7 +91,7 @@ async function results(ctx: Context, input: Input, vane?: VaneExperiments) {
   const summary = { experiment, source: measurement.source }
   if (!experiment.started) return { ...summary, status: 'not_started', report: null }
   if (measurement.source === 'local') {
-    const report = await localReport(ctx, experiment.id, measurement.assignmentWindowSeconds, measurement.minimumSamplePerArm)
+    const report = await localReport(ctx, experiment.id, measurement.assignmentWindowSeconds, measurement.minimumSamplePerArm, experiment.config.metric)
     return { ...summary, status: 'reported', report }
   }
   if (!vane) return { ...summary, status: 'unavailable', reason: 'vane_connector_unavailable', report: null }

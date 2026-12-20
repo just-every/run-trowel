@@ -10,7 +10,7 @@ import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
 import { draftSource } from './observations/store.ts'
 import { checks,moveIn,releases } from './utilities.ts'
-import { commands as tests } from './experiments/index.ts'
+import { finish } from './experiments/native.ts'
 import { view } from './view.ts'
 
 const privateHeaders = { ...htmlHeaders, 'X-Robots-Tag': 'noindex,nofollow' }
@@ -89,7 +89,9 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
     const args=Object.fromEntries(new URLSearchParams(text))
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads'),args))
     if(pathname==='/app/finish'){
-      const result=await tests['experiment.finish'](ctx,args) as {revision:string}
+      const result=await finish(ctx,args)
+      if (!result?.publishedReleaseId) throw new Invalid('Check the experiment decision',409)
+      await verify(ctx,{releaseId:result.publishedReleaseId})
       return openRevision(result.revision)
     }
     if (pathname==='/app/draft') return draft(ctx,args)

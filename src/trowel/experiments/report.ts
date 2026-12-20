@@ -5,6 +5,7 @@ interface ArmCounts {
   assignments: number
   exposedAssignments: number
   convertedAssignments: number
+  clicks: number
   exposures: number
   completions: number
   matureAssignments: number
@@ -18,7 +19,7 @@ interface CountRow extends ArmCounts {
 
 const zero: ArmCounts = {
   assignments: 0, exposedAssignments: 0, convertedAssignments: 0,
-  exposures: 0, completions: 0, matureAssignments: 0, matureExposed: 0, matureConverted: 0,
+  clicks: 0, exposures: 0, completions: 0, matureAssignments: 0, matureExposed: 0, matureConverted: 0,
 }
 const alpha = 0.05
 const imbalanceThreshold = 6.635
@@ -81,23 +82,24 @@ function summarize(controlCounts: ArmCounts, treatmentCounts: ArmCounts, minimum
 }
 
 export async function localReport(
-  ctx: Context, experimentId: string, assignmentWindowSeconds: number, minimumSamplePerArm: number,
+  ctx: Context, experimentId: string, assignmentWindowSeconds: number, minimumSamplePerArm: number, metric: 'confirmed' | 'clicks' = 'confirmed',
 ) {
   // Use assignment windows as units. Visit-level rates would treat repeat visits as independent.
+  const converted = metric === 'clicks' ? 'clicks' : 'completions'
   const { results } = await ctx.db.prepare(`
     WITH units AS (
-      SELECT a.arm, a.expires_at, COUNT(v.exposed_at) AS exposures, COUNT(v.goal_receipt) AS completions
+      SELECT a.arm, a.expires_at, COUNT(v.exposed_at) AS exposures, COUNT(v.clicked_at) AS clicks, COUNT(v.goal_receipt) AS completions
       FROM tw_experiment_assignments a
       LEFT JOIN tw_experiment_visits v ON v.experiment_id = a.experiment_id AND v.assignment_id = a.id
       WHERE a.experiment_id = ?1
       GROUP BY a.id
     )
     SELECT arm, COUNT(*) AS assignments,
-      SUM(exposures > 0) AS exposedAssignments, SUM(completions > 0) AS convertedAssignments,
-      SUM(exposures) AS exposures, SUM(completions) AS completions,
+      SUM(exposures > 0) AS exposedAssignments, SUM(${converted} > 0) AS convertedAssignments,
+      SUM(exposures) AS exposures, SUM(clicks) AS clicks, SUM(completions) AS completions,
       SUM(expires_at <= ?2) AS matureAssignments,
       SUM(expires_at <= ?2 AND exposures > 0) AS matureExposed,
-      SUM(expires_at <= ?2 AND completions > 0) AS matureConverted
+      SUM(expires_at <= ?2 AND ${converted} > 0) AS matureConverted
     FROM units GROUP BY arm
   `).bind(experimentId, Date.parse(ctx.now)).all<CountRow>()
 
@@ -107,13 +109,17 @@ export async function localReport(
     const { arm: _, ...values } = row
     return values
   }
+  const summary = summarize(counts('control'), counts('treatment'), minimumSamplePerArm)
+  const measured = (arm: typeof summary.control) => metric === 'clicks' ? {
+    ...arm, completions: null, matureCompletionRate: null, matureClickRate: arm.matureCompletionRate,
+  } : arm
   return {
-    assignmentWindowSeconds,
+    metric, assignmentWindowSeconds,
     split: { control: 0.5, treatment: 0.5 },
     unit: 'assignment_window',
     confidenceLevel: 1 - alpha,
-    method: 'Simultaneous anytime Hoeffding bounds on mature assignment completion rates. The difference is treatment minus control.',
+    method: `Simultaneous anytime Hoeffding bounds on mature assignment ${metric === 'clicks' ? 'click' : 'confirmed goal'} rates. The difference is treatment minus control.`,
     coverage: 'Eligible first-party assignments only. An assignment matures at expiry. The rate includes all mature assignments, including those with no recorded exposure. Repeat visitors across windows may limit independence.',
-    ...summarize(counts('control'), counts('treatment'), minimumSamplePerArm),
+    ...summary, control: measured(summary.control), treatment: measured(summary.treatment),
   }
 }

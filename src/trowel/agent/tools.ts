@@ -7,7 +7,7 @@ import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
 import { schemas, validateInput } from './input.ts'
 
-type ReleaseAction = 'release.publish' | 'release.rollback' | 'release.unpublish'
+type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string }
 type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'outputSchema' | 'classes' | 'classify' | 'authority' | 'summary' | 'target'>
 type NativeAdapters = Pick<AgentDoorOptions, 'nativeProof' | 'companyPolicy' | 'currentScopes' | 'localCredentials'>
@@ -31,7 +31,7 @@ export function bindAgentCommands(commands: Record<string, Command>, access: Age
       throw new TypeError('A step-up tool must have a registered native command and proof adapter')
     }
   }
-  for (const key of ['release.publish', 'release.rollback', 'release.unpublish']) {
+  for (const key of ['release.publish', 'release.rollback', 'release.unpublish', 'experiment.start', 'experiment.finish']) {
     if (Object.hasOwn(registry, key) && !access.describeRelease) throw new TypeError('Live release tools require a native release description')
   }
   accessByRegistry.set(registry, access)
@@ -161,11 +161,15 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
         async summary(input, ctx) {
           const resolved = await release(input, ctx)
           return { target: { id: resolved.id, name: resolved.url },
-            items: ['Revision ' + resolved.revisionId, 'Expected live release ' + (input.expected ?? '(none)')] }
+            items: [
+              ...(name.startsWith('experiment.') ? ['Experiment ' + input.id] : []),
+              (name === 'experiment.start' ? 'Split revisions ' : 'Revision ') + resolved.revisionId,
+              'Expected live release ' + (input.expected ?? '(none)'),
+            ] }
         },
       } : !readOnly ? {
         summary(input) {
-          const id = input.revisionId ?? input.releaseId ?? input.observationId ?? input.previous
+          const id = input.revisionId ?? input.releaseId ?? input.observationId ?? input.previous ?? input.id
           return {
             ...(typeof id === 'string' ? { target: { id } } : {}),
             ...(name === 'change.save_draft' ? { items: [id ? 'Revise private editorial copy' : 'Save new private editorial copy'] } : {}),
