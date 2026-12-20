@@ -1,3 +1,4 @@
+import { searchPages } from '../outcomes/search.ts'
 import { Invalid } from '../model.ts'
 import type { Command, Context, Input } from '../model.ts'
 import { definitions, kinds, snapshot } from './evidence.ts'
@@ -124,7 +125,10 @@ async function recordAnswer(ctx: Context, input: Input) {
 export function createObservationCommands(resolve?: ResolveConnection): Record<string, Command> {
   return {
     'search.snapshot_import': importObservation,
-    'search.observations': async (ctx, input) => input.view === 'evidence' ? readEvidence(ctx, input) : observations(ctx, input),
+    'search.observations': async (ctx, input) => {
+      if (input.view === 'pages') return searchPages(ctx, input)
+      return input.view === 'evidence' ? readEvidence(ctx, input) : observations(ctx, input)
+    },
     'search.sync': collector('search', resolve),
     'search.import_plan': importPlan,
     'search.import_apply': importApply,

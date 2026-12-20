@@ -73,6 +73,8 @@ export function googleOrganic(options: GoogleOrganicOptions): Connection {
         if (values.length !== dimensions.length) throw new ProviderFailure('unavailable')
         const scope = Object.fromEntries(request.dimensions.filter(key => key !== 'date').map(key =>
           [key, values[request.dimensions.indexOf(key)]]))
+        // Search Analytics returns device keys such as MOBILE and DESKTOP.
+        if (typeof scope.device === 'string') scope.device = scope.device.toLowerCase()
         const date = byDate ? day(values[request.dimensions.indexOf('date')], 'Google row date') : undefined
         return {
           scope, start: date, end: date,

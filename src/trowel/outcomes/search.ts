@@ -1,5 +1,6 @@
-import type { Context, Observation, Release } from '../model.ts'
-import type { Coverage, Evidence } from '../observations/evidence.ts'
+import { field, Invalid, type Context, type Input, type Observation, type Release } from '../model.ts'
+import { provenance, scope, type Coverage, type Evidence } from '../observations/evidence.ts'
+import { identifier, keys, number, text, window } from '../observations/validate.ts'
 
 const day = 86400000
 const date = (time: number) => new Date(time).toISOString().slice(0, 10)
@@ -67,9 +68,34 @@ export async function searchSeries(ctx: Context, release: Release, days?: number
   } : null
   const bounds = range ?? (sameUrl ? { start: '', end: today } : source)
   const limit = Math.max(days ?? 0, 100)
+  const { sql, values } = correctedReports(ctx, source.query, cohort, bounds, range ? days ?? null : null,
+    { url: source.url, sameUrl })
+  const { results } = await ctx.db.prepare(sql + `
+    SELECT body, state, freshThrough, confirmedAt FROM selected
+    ORDER BY lastDay DESC, firstDay DESC LIMIT ?
+  `).bind(...values, limit + 1).all<Row>()
+  const summary = summarize(results, limit, published, today, range)
+  const { reportedThrough, lagDays } = summary
+  return {
+    query: source.query, url: source.url, releaseUrl, observationId: source.id, cohort,
+    scope: sameUrl ? 'same-url' : 'different-url', ...summary,
+    note: (sameUrl ? '' : 'The observation describes a different URL. Its source dates are context only. ') +
+      (reportedThrough ? `Latest reported day in this selection is ${reportedThrough}, ${lagDays} days before this reading.` :
+        'No completed search dates in this selection.') +
+      ' Provider search clicks are separate from page clicks. Coverage limits still apply.',
+  }
+}
+
+type Cohort = {
+  source: string, site: string | null, provider: string | null, property: string | null, method: string | null,
+  country: string | null, device: string | null, manualCoverage: string | null,
+}
+
+function correctedReports(ctx: Context, query: string, cohort: Cohort, bounds: Range, days: number | null,
+  target?: { url: string, sameUrl: boolean }) {
   // Sync stores identical evidence just once. A later run may confirm the original
   // value again after a correction. Replaying an operation creates no new run.
-  const { results } = await ctx.db.prepare(`
+  const sql = `
     WITH confirmations AS (
       SELECT item.value id, r.captured, r.rowid sequence,
         json_extract(r.body,'$.coverage.freshThrough') fresh,
@@ -78,7 +104,7 @@ export async function searchSeries(ctx: Context, release: Release, days?: number
       WHERE r.site=? AND json_extract(r.body,'$.request.kind')='organic'
         AND json_extract(r.body,'$.request.end')>=? AND json_extract(r.body,'$.request.start')<=?
     ), candidates AS (
-      SELECT o.body, o.rowid ordinal, c.sequence,
+      SELECT o.body, o.rowid ordinal, c.sequence, json_extract(o.body,'$.url') url,
         json_extract(o.body,'$.start') firstDay, json_extract(o.body,'$.end') lastDay,
         coalesce(c.captured,json_extract(o.body,'$.capturedAt')) confirmedAt,
         json_extract(e.body,'$.coverage.state') state, json_extract(e.body,'$.coverage.freshThrough') freshThrough,
@@ -86,32 +112,36 @@ export async function searchSeries(ctx: Context, release: Release, days?: number
       FROM tw_observations o LEFT JOIN tw_search_evidence e ON o.id=e.id
       LEFT JOIN confirmations c ON c.id=o.id
       WHERE json_type(o.body,'$.siteRead') IS NULL
-        AND json_extract(o.body,'$.query')=? AND json_extract(o.body,'$.url')=? AND json_extract(o.body,'$.source')=?
+        AND json_extract(o.body,'$.query')=? AND json_extract(o.body,'$.source')=?
+        ${target ? "AND json_extract(o.body,'$.url')=?" : ""}
         AND e.site IS ? AND json_extract(e.body,'$.provider') IS ? AND json_extract(e.body,'$.property') IS ?
         AND json_extract(e.body,'$.method') IS ? AND json_extract(e.body,'$.scope.country') IS ?
         AND json_extract(e.body,'$.scope.device') IS ?
         AND (e.id IS NOT NULL OR json_extract(o.body,'$.coverage')=?)
     ), ranked AS (
-      SELECT *, row_number() OVER (PARTITION BY firstDay,lastDay
+      SELECT *, row_number() OVER (PARTITION BY url,firstDay,lastDay
         ORDER BY julianday(confirmedAt) DESC, sequence DESC, ordinal DESC) version
       FROM candidates
-      WHERE ${sameUrl ? 'firstDay>=? AND lastDay<=?' : 'firstDay=? AND lastDay=?'}
+      WHERE ${target && !target.sameUrl ? 'firstDay=? AND lastDay=?' : 'firstDay>=? AND lastDay<=?'}
         AND lastDay<? AND julianday(confirmedAt)<=julianday(?)
         AND lastDay<=date(confirmedAt)
         AND (state IS NULL OR state IN ('reported','partial') OR state='late' AND freshThrough IS NOT NULL)
         AND (freshThrough IS NULL OR lastDay<=freshThrough)
         AND (runState IS NOT 'late' OR runFresh IS NOT NULL)
         AND (runFresh IS NULL OR lastDay<=runFresh)
-    )
-    SELECT body, state, freshThrough, confirmedAt FROM ranked
-    WHERE version=1
-      -- Prefer complete daily coverage before overlapping summaries can displace days at the limit.
-      AND (firstDay=lastDay OR ? IS NOT (SELECT count(*) FROM ranked WHERE version=1 AND firstDay=lastDay))
-    ORDER BY lastDay DESC, firstDay DESC LIMIT ?
-  `).bind(cohort.site, bounds.start, bounds.end, source.query, source.url, cohort.source,
+    ), latest AS (
+      SELECT *, sum(firstDay=lastDay) OVER (PARTITION BY url) daily FROM ranked WHERE version=1
+    ), selected AS (
+      -- Prefer complete daily coverage for each URL before applying any report limit.
+      SELECT * FROM latest WHERE firstDay=lastDay OR daily IS NOT ?
+    )`
+  const values = [cohort.site, bounds.start, bounds.end, query, cohort.source, ...(target ? [target.url] : []),
     cohort.site, cohort.provider, cohort.property, cohort.method, cohort.country, cohort.device, cohort.manualCoverage,
-    bounds.start, bounds.end, today, ctx.now, range ? days : null, limit + 1).all<Row>()
+    bounds.start, bounds.end, date(Date.parse(ctx.now)), ctx.now, days]
+  return { sql, values }
+}
 
+function summarize(results: Row[], limit: number, published: string, today: string, range: Range | null) {
   const truncated = results.length > limit
   const reports = results.slice(0, limit).reverse().map(({ body, state, freshThrough, confirmedAt }) => {
     const { id, start, end, capturedAt, source, impressions, clicks, coverage }: Observation = JSON.parse(body)
@@ -121,13 +151,51 @@ export async function searchSeries(ctx: Context, release: Release, days?: number
   })
   const reportedThrough = reports.at(-1)?.end ?? null
   const lagDays = reportedThrough === null ? null : (Date.parse(today) - Date.parse(reportedThrough)) / day
-  return {
-    query: source.query, url: source.url, releaseUrl, observationId: source.id, cohort,
-    scope: sameUrl ? 'same-url' : 'different-url', reports, truncated, reportedThrough, lagDays,
-    window: range ? totals(range, reports, today, truncated) : null,
-    note: (sameUrl ? '' : 'The observation describes a different URL. Its source dates are context only. ') +
-      (reportedThrough ? `Latest reported day in this selection is ${reportedThrough}, ${lagDays} days before this reading.` :
-        'No completed search dates in this selection.') +
-      ' Provider search clicks are separate from page clicks. Coverage limits still apply.',
+  return { reports, truncated, reportedThrough, lagDays, window: range ? totals(range, reports, today, truncated) : null }
+}
+
+// Search demand belongs to the observed URL. The current route identifies the
+// revision to edit, even if it was originally written for a different query.
+export async function searchPages(ctx: Context, input: Input) {
+  keys(input, ['view', 'site', 'query', 'provider', 'property', 'method', 'source', 'country', 'device',
+    'kind', 'start', 'end', 'limit', 'after'])
+  if (input.kind !== undefined && input.kind !== 'organic') throw new Invalid('Choose organic search for page comparisons')
+  const site = identifier(input, 'site')
+  const query = field(input, 'query')
+  const { provider, property, method, source } = provenance(input, 'organic')
+  const { country, device } = scope({ country: input.country, device: input.device }, 'organic')
+  const cohort = { site, provider, property, method, source, country, device, manualCoverage: null }
+  const range = window(input)
+  const days = (Date.parse(range.end) - Date.parse(range.start)) / day + 1
+  if (days > 365) throw new Invalid('Compare at most 365 days')
+  const limit = number(input.limit, 'limit', 1, 10) ?? 10
+  const after = text(input, 'after', 80) ?? ''
+  const reportLimit = Math.max(days, 100)
+  const { sql, values } = correctedReports(ctx, query, cohort, range, days)
+  type PageRow = Row & { slug: string, releaseId: string, revisionId: string, publishedAt: string, url: string }
+  const { results } = await ctx.db.prepare(sql + `, routed AS (
+    SELECT s.body, s.state, s.freshThrough, s.confirmedAt, s.url, t.slug, r.id releaseId,
+      json_extract(r.body,'$.revision') revisionId, json_extract(r.body,'$.publishedAt') publishedAt,
+      dense_rank() OVER (ORDER BY t.slug) page,
+      row_number() OVER (PARTITION BY t.slug ORDER BY s.lastDay DESC, s.firstDay DESC) position
+    FROM selected s JOIN tw_releases r ON json_extract(r.body,'$.url')=s.url
+    JOIN tw_routes t ON t.current_id=r.id
+    WHERE r.action!='unpublish' AND s.url=? || '/p/' || t.slug AND t.slug>?
+  )
+  SELECT * FROM routed WHERE (page<=? AND position<=?) OR (page=? AND position=1)
+  ORDER BY page, position`).bind(...values, ctx.origin, after, limit, reportLimit + 1, limit + 1).all<PageRow>()
+  const groups = new Map<string, PageRow[]>()
+  for (const row of results) {
+    const group = groups.get(row.slug)
+    if (group) group.push(row)
+    else groups.set(row.slug, [row])
   }
+  const today = date(Date.parse(ctx.now))
+  const pages = [...groups.values()].slice(0, limit).map(rows => {
+    const { slug, releaseId, revisionId, publishedAt, url } = rows[0]
+    return { slug, releaseId, revisionId, publishedAt, url,
+      ...summarize(rows, reportLimit, date(Date.parse(publishedAt)), today, range) }
+  })
+  return { query, cohort, ...range, pages, next: groups.size > limit ? pages.at(-1)!.slug : null,
+    note: 'These are URL observations, including dates before the current release. Page impressions can overlap. Do not sum them as property totals.' }
 }
