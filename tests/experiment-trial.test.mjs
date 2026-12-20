@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { installation, installEditor, origin, code, done } from './agent-installation.mjs'
 import { nativeCommands } from '../src/trowel/agent/native.ts'
+import { digest } from '../src/trowel/experiments/receipts.ts'
 import { configuredHandoff, readHandoff } from '../src/trowel/outcomes/handoff.ts'
 
 const { trowel } = await import('../src/trowel/http.ts')
@@ -202,4 +203,34 @@ test('withdrawal stops attribution and an explicit click test never reports a co
   assert.equal(links.metric,'clicks')
   const arm = clicked.releaseId===a.id ? links.control : links.treatment
   assert.deepEqual([arm.exposures,arm.clicks,arm.completions],[1,1,null])
+})
+
+test('a late release-only trial cannot be credited again on the other arm', async t => {
+  const { a,b,plan,results,write,post,send,tool,sql } = await setup(t)
+  const { expected } = done(await write('experiment.prepare',plan))
+  const { id:start } = done(await write('experiment.start',{id,expected}))
+  async function clicked(arm,release) {
+    // Seed both arms deterministically, then expose and click through the public forms.
+    const assignmentId = randomUUID()
+    sql.prepare('INSERT INTO tw_experiment_assignments(experiment_id,id,arm,expires_at) VALUES(?,?,?,?)')
+      .run(id,await digest(id,'assignment',assignmentId),arm,Date.now()+60000)
+    const shown = await post('/p/trial',{start,consent:'granted',assignmentId,visitId:randomUUID()})
+    assert.equal(shown.headers.get('X-Trowel-Release'),release.id)
+    const clickId = (await shown.text()).match(/name="clickId" value="([0-9a-f]+)"/)[1]
+    const fields = { releaseId:release.id,clickId }
+    assert.equal((await post('/go/'+release.revision,fields)).status,303)
+    return fields
+  }
+  const control = await clicked('control',a)
+  const treatment = await clicked('treatment',b)
+  const event = { goal,eventId:randomUUID(),occurredAt:new Date().toISOString(),timestamp:Math.floor(Date.now()/1000) }
+  sql.prepare("UPDATE tw_experiment_assignments SET expires_at=? WHERE experiment_id=? AND arm='control'")
+    .run(Date.now(),id)
+  const goals = async releaseId => done(await tool('campaign.results',{releaseId})).current.counts.goals
+  assert.equal(await send({...event,...control}),204)
+  assert.equal(await goals(a.id),1)
+  assert.equal(await send({...event,...treatment}),204)
+  assert.equal(await goals(b.id),0)
+  const { report } = await results()
+  assert.equal(report.control.completions + report.treatment.completions,0)
 })

@@ -47,13 +47,25 @@ export async function click(ctx: Context, releaseId: string, clickId: string) {
 // the currently routed experiment. Late trials still count for the release.
 export async function confirm(ctx: Context, releaseId: string, clickId: string, goal: string, eventId: string, occurredAt: number) {
   const hash = await receiptHash(releaseId, 'click', clickId)
-  const row = await ctx.db.prepare(`SELECT e.id FROM tw_experiment_visits v
+  const row = await ctx.db.prepare(`SELECT e.id,
+      json_extract(e.config,'$.controlReleaseId') AS control,
+      json_extract(e.config,'$.treatmentReleaseId') AS treatment
+    FROM tw_experiment_visits v
     JOIN tw_experiments e ON e.id=v.experiment_id
     WHERE v.click_hash=? AND v.exposed_at<=v.clicked_at AND v.clicked_at<=?
       AND json_extract(e.config,'$.metric') IS NOT 'clicks' AND json_extract(e.config,'$.goal')=?`)
-    .bind(hash, occurredAt, goal).first<{ id:string }>()
+    .bind(hash, occurredAt, goal).first<{ id:string, control:string, treatment:string }>()
   if (!row) throw new Invalid('No matching experiment click', 409)
   const receipt = await receiptHash(releaseId, 'goal', eventId)
+  const otherRelease = releaseId === row.control ? row.treatment : row.control
+  const otherReceipt = await receiptHash(otherRelease, 'goal', eventId)
+  // Late trials have no visit goal_receipt. Check both release ledgers inside
+  // the same transaction so a retry cannot move the event to the other arm.
+  const uncounted = `NOT EXISTS (
+    SELECT 1 FROM tw_outcome_receipts WHERE kind='goal' AND
+      ((release_id=? AND receipt_hash=?) OR (release_id=? AND receipt_hash=?))
+  )`
+  const receipts = [releaseId, receipt, otherRelease, otherReceipt]
   const experimentReceipt = await digest(row.id, 'goal', eventId)
   const now = Date.parse(ctx.now)
   await ctx.db.batch([
@@ -61,15 +73,13 @@ export async function confirm(ctx: Context, releaseId: string, clickId: string, 
       WHERE click_hash=? AND goal_receipt IS NULL AND EXISTS (
         SELECT 1 FROM tw_experiment_assignments a
         WHERE a.experiment_id=? AND a.id=tw_experiment_visits.assignment_id AND a.expires_at>? AND a.withdrawn=0
-      ) AND NOT EXISTS (
-        SELECT 1 FROM tw_outcome_receipts WHERE release_id=? AND kind='goal' AND receipt_hash=?
-      )`).bind(experimentReceipt, hash, row.id, now, releaseId, receipt),
+      ) AND ${uncounted}`).bind(experimentReceipt, hash, row.id, now, ...receipts),
     ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
       SELECT ?, 'goal', ?, ? FROM tw_experiment_visits v JOIN tw_experiment_assignments a
         ON a.experiment_id=v.experiment_id AND a.id=v.assignment_id
-      WHERE v.click_hash=? AND a.withdrawn=0 AND NOT EXISTS (
+      WHERE v.click_hash=? AND a.withdrawn=0 AND ${uncounted} AND NOT EXISTS (
         SELECT 1 FROM tw_experiment_visits other WHERE other.experiment_id=v.experiment_id
           AND other.goal_receipt=? AND other.id<>v.id
-      )`).bind(releaseId, receipt, now, hash, experimentReceipt),
+      )`).bind(releaseId, receipt, now, hash, ...receipts, experimentReceipt),
   ])
 }
