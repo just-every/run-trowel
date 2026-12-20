@@ -1,6 +1,6 @@
 import { CORE_CAPABILITIES, type ClassFacts, type ClassId } from '../../modules/agent-door/index.ts'
 import type { Command, Input } from '../model.ts'
-import { agentTools } from './tools.ts'
+import { agentRegistry } from './tools.ts'
 
 export const seed = 'trowel'
 export const specialist = 'acquisition'
@@ -18,7 +18,7 @@ type SurfaceEvidence = { witness: Pick<Step, 'tool' | 'args'>; journey: Step[]; 
 
 /** Generate the Base agent-surface.json declaration from the mounted registry. */
 export function agentSurface(commands: Record<string, Command>, evidence: SurfaceEvidence) {
-  const tools = agentTools(commands, async () => null).map(({ name, scope, readOnly, classes, clauses, inputSchema, outputSchema, proof, proofKind }) => ({
+  const tools = agentRegistry(commands, async () => null).tools.map(({ name, scope, readOnly, classes, clauses, inputSchema, outputSchema, proof, proofKind }) => ({
     name, scope, readOnly, classes, clauses, inputSchema, outputSchema,
     ...(classes.some(risk => risk === 'access' || risk === 'security') ? { sponsorEscalation: false } : {}),
     ...(proof ? { proof, proofKind } : {}),

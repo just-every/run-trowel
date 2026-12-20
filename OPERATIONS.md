@@ -26,6 +26,18 @@ access or at `/signin`. The same one-click entry opens `/app` with their assigne
 role. Each local browser profile first opens `RER_OPEN` for the checkout key
 cookie. Mail is silently suppressed; there is no email-reading step.
 
+## Updating tool discovery for sponsors
+
+From `69073ee6`, keep the Base #967 agent door at `3964f76b29405d0099b0c2f28637044201cf0b04` together with its `base-copies.json` record, Trowel registry and source lock. The changed door files are `index.ts`, `tool-list.ts`, `transport.ts` and `subscriptions.ts`. This retains #964 queue navigation and #965 scope checks. No migration, capability, grant or dependency change is required.
+
+The native filter uses the same workspace role and minimum command roles as calls. It only removes candidates after the door checks effective scopes and answered policy classes. It does no database work. Normal door admission still records the agent and counts requests. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools) for the scope overlaps and limits.
+
+**Local check, 2026-12-20T10:40:19Z.** Save the starting build's `dist` outside the checkout. After building the update, set `TROWEL_DISCOVERY_BEFORE_DIST` to that directory and run `node --test tests/discovery-worker.mjs`. The initial Worker listed all 24 tools under full scopes for both delegated roles even when calls refused. On the same disposable D1, the updated lists matched the owner, editor and member counts of 24, 18 and 0. After the editor lost access and the Worker restarted, the exact held preparation returned `refused` with `execution_failed` and created no second plan. The Worker test compares direct calls with discovery under signed Business credentials, narrower credentials, withdrawal, Pause and Stop. It also checks the editor’s inbox and decision restrictions directly at the native app handler. The subscription and mutable `currentScopes` checks in `tests/discovery.test.mjs` use an isolated local door with those features enabled. Production Trowel uses neither. All handoff responses were simulated locally.
+
+Run `node --test tests/queue-worker.mjs` on the updated build. Leave `TROWEL_BEFORE_DIST` unset for this check. Both the API and dashboard crossed two empty windows per queue to reach two approvals and one review. The older comparison below starts before #964. Checkout verification against Base reported the same 264 unrecorded paths before and after #967, with zero recorded drift. Offline verification passed.
+
+**Undo only this update.** Let active work settle. Restore the complete `69073ee6` build with its matching copy record and lock. Keep the current database, migration ledger, policy, revocations, decisions, opt-ins, erasures and delivery history. Refresh tool lists and expect delegated callers to see extra names again. Both queue cursors still work. The local rollback and re-upgrade retained the refusal, 80/20 split decision, consent withdrawal, receipt erasure and owner confirmation after a lost acknowledgement, with one simulated delivery attempt throughout. Reverting code cannot undo a send or authorize a retry.
+
 ## Finding older approvals and reviews
 
 See [Find older decisions](src/trowel/agent/README.md#find-older-decisions) for the dashboard, API continuations and visibility rules. Preserve the query string on `/agents` and both list endpoints. Forward the `Link` header even for an empty array. Treat the signed-in responses as private.

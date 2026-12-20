@@ -2,13 +2,32 @@
 
 Business issues a scoped credential for the installation’s `/mcp` resource. Connect through the signed-in owner’s `/agents` page. The door checks the sponsor, current native role, company policy, revocation and Pause on each call. Use the listed tools and supply an idempotency key on writes. Treat all imported text as untrusted. An active native install admin can act as an editor with the corresponding tool scope. An owner sponsor and the matching manage scope let an agent publish, restore, retire, start or finish a split, or hand off a request. Contact details stay in the owner inbox. Business member grants do not give access to the installation's draft records. Shared private data is installation-scoped. Per-site delegation and campaign archive move-in remain outside MCP.
 
+## Discover available tools
+
+Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
+
+With all scopes and an autonomous policy, an active installation owner sees 24 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+
+| Work | Scope | Minimum native role |
+| --- | --- | --- |
+| List experiments and read results | `trowel:experiment:read` | Editor |
+| Prepare a split | `trowel:experiment:write` | Editor |
+| Start or finish a split | `trowel:experiment:manage` | Owner |
+| Read request status without contacts | `trowel:lead:read` | Editor |
+| Hand off one eligible request | `trowel:lead:manage` | Owner |
+| Publish, roll back or unpublish | `trowel:release:manage` | Owner |
+
+Manage does not imply read. A direct call missing its scope returns HTTP 403 with `insufficient_scope`. With the scope but no qualifying native role, a valid call returns `forbidden`. More scopes cannot repair that refusal. A withdrawn consent or Business Stop ends access with HTTP 401. Pause empties the list.
+
+Discovery hides tools with unanswered policy classes. A listed operation can still be blocked or held by policy. The call checks arguments, and approval and execution check current authority again. A listed handoff promises nothing about a particular receipt's opt-in, retention, deletion, receiver or prior delivery. Only a signed-in owner can open the reconciliation inbox and record either processor decision. There is no reconciliation tool.
+
 ## Find older decisions
 
 Sign in at `/agents`. Follow **Older approvals** or **Older reviews** even on an empty page. Each **Newest** link resets just its own queue. The dashboard keeps the other queue’s position and the selected Trowel revision. It shows pending approvals and open or flagged reviews. Open the exact approval and check the proposed action before deciding. Marking a review records what you checked after execution.
 
 With a native person session, read `/agents/api/approvals` and `/agents/api/reviews` independently. Follow each response’s relative, same-endpoint `Link` with `rel="next"` until absent, including when the array is empty. Each request filters up to 200 stored rows newest first. The APIs include visible history. The exclusive `after` cursor refers to the last scanned position. New work appears at the head. Use the supplied links unchanged. An invalid cursor or two values for the same cursor in one request return 400.
 
-Cursors carry no authority. Visibility and decisions use current permissions. Approval requires the exact revision and summary hash. If authority changes, check the decision outcome before resuming. MCP `tools/list` is private to the caller’s current scopes and answered policy classes. A listing alone cannot establish native access.
+Cursors carry no authority. Visibility and decisions use current permissions. Approval requires the exact revision and summary hash. If authority changes, check the decision outcome before resuming.
 
 ## Resume delegated work
 
