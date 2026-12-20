@@ -1,7 +1,7 @@
 {
-  "version": "0.1.11",
-  "previousVersion": "0.1.10",
-  "publicReleaseNotes": "Agents can run a split between verified revisions and compare clicks, signed trial completions or accepted native inquiries. A signed trial counts once across both arms. Only consented, eligible exposures receive inquiry credit. The report separates unattributed requests. Finishing publishes the chosen revision under the existing owner controls.",
+  "version": "0.1.12",
+  "previousVersion": "0.1.11",
+  "publicReleaseNotes": "Visitors can see the exact goal of a signed experiment before choosing whether to link their page view and click to a confirmed outcome. A test for a first paid start now names that event. Visitors can continue without joining or leave to stop further linking.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -38,5 +38,5 @@
     "0033_experiment_leads.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply 0032_experiment_clicks.sql and 0033_experiment_leads.sql before the Worker. Upgrade the receiver to readHandoff before enabling v2 trials. Before returning to v0.1.10, finish active splits including lead tests and verify each publishedReleaseId. Queue v2 receipts while downgraded and re-sign them after upgrading with the original event ID, click, release, goal and completion time. Keep the same stores, publications, inquiries, receipts, grants, retirements, both migrations and the full migration ledger."
+  "agentUpdateInstructions": "Use a public goal label on both verified releases. End any test that named the wrong goal and verify its publishedReleaseId before starting a new experiment with fresh participation. Require separate receiver consent before retaining a reference or reporting an outcome. Discard unapproved references and never backfill earlier visits or clicks. Handle withdrawal at the receiver separately. No migration is required. Before restoring v0.1.11, finish active tests and verify the chosen releases. Keep non-signup signed tests off on v0.1.11. Preserve all stores, bindings, assignments, receipts, grants, retirements and the migration ledger."
 }

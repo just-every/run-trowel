@@ -114,7 +114,10 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
       </script>`
   } else if (eligible && (!signed || target?.href === handoff?.destination)) {
     const measurement = leads ? 'this view and whether your request is accepted' :
-      signed ? 'this view, click and confirmed signup' : 'this view and click'
+      signed ? `this view and click. If the destination confirms the goal “<bdi>${e(config.goal)}</bdi>”,
+        we may link that outcome to both. This choice covers only this test.
+        You can leave the test to stop further linking` :
+      'this view and click'
     participation = consentForm(started.id, seconds, nonce, measurement)
   }
 

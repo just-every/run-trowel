@@ -129,11 +129,17 @@ migration and records. Use the updated Worker to read lead experiment reports.
 
 ### Confirm an experiment trial
 
-Apply migration `0032_experiment_clicks.sql` after the earlier migrations. Upgrade the trusted signup receiver before starting a trial test. Use `readHandoff` from the [server helper](src/trowel/outcomes/handoff.ts) in place of `readGoalReference`. It returns null or a verified `{releaseId, clickId}`. A missing click ID on a verified reference identifies the ordinary release protocol above.
+Apply migration `0032_experiment_clicks.sql` after the earlier migrations. Upgrade the trusted receiver before starting a signed experiment. Use `readHandoff` from the [server helper](src/trowel/outcomes/handoff.ts) in place of `readGoalReference`. It returns null or a verified `{releaseId, clickId}`. A missing click ID on a verified reference identifies the ordinary release protocol above.
 
-For experiment traffic the reference has the form `releaseId.clickId.tag`. Verify the same destination and the HMAC over UTF-8 `JSON.stringify(["trowel.cta.v2", trowelOrigin, new URL(destination).href, releaseId, clickId])`. Strip the reference from onward navigation. Keep the two verified IDs with the pending signup under the applicable consent and retention policy. Never log the reference or use it as proof of completion.
+For a signed experiment, use a visitor-facing goal such as `First paid start` on both verified releases. The participation notice shows this exact label. Keep private instructions and personal information out of it. Confirm the named event only when it happens. A signup alone does not establish a paid start.
 
-Once the trial actually starts, send `releaseId`, `clickId`, `goal`, `occurredAt`, `eventId`, `timestamp` and `signature` to `POST /api/trowel/goal`. Use the exact configured goal, a UTC completion time from `toISOString()` and a stable opaque event ID. Sign the following UTF-8 JSON with the same HMAC and hex encoding as ordinary goals.
+Participation covers measurement for this test only. The receiver must obtain any separate consent it needs before retaining a reference or reporting an outcome. Without permission, discard the reference. If the old notice named the wrong goal, finish that experiment and start a new one with a fresh choice. Never backfill earlier visits or clicks after a later opt-in or a corrected notice. Leaving the test stops further attribution for that assignment and preserves existing counts. Handle withdrawal at the receiver separately.
+
+To reverse the change for a running test, finish it on a verified arm and verify the resulting `publishedReleaseId` before restoring an older Worker. Keep non-signup signed tests off while the old notice is in use. Preserve receipts and assignment history.
+
+For experiment traffic the reference has the form `releaseId.clickId.tag`. Verify the same destination and the HMAC over UTF-8 `JSON.stringify(["trowel.cta.v2", trowelOrigin, new URL(destination).href, releaseId, clickId])`. Strip the reference from onward navigation. Keep the two verified IDs with the pending action under the applicable consent and retention policy. Never log the reference or use it as proof of completion.
+
+Once the configured goal occurs, send `releaseId`, `clickId`, `goal`, `occurredAt`, `eventId`, `timestamp` and `signature` to `POST /api/trowel/goal`. Use the exact configured goal, a UTC completion time from `toISOString()` and a stable opaque event ID. Sign the following UTF-8 JSON with the same HMAC and hex encoding as ordinary goals.
 
 ```js
 JSON.stringify(["trowel.goal.v2", trowelOrigin, releaseId, clickId, goal, occurredAt, eventId, timestamp])

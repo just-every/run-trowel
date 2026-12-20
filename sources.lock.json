@@ -80,7 +80,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7c0de4e3f1a9a7691b921c17c98eaaee7196dd73058ca163d76ce3ae488f31f8",
+      "sha256": "a0d515d0a4e71ad74c8200f53fead4e26cef09b0375410f1c00f80b28080a6d7",
       "executable": false
     },
     "CONTRACT.md": {
@@ -292,11 +292,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "32116b63fd46d717ef777721a3146d587441a3c2fba69871a921d8ba42d56fd3",
+      "sha256": "b020a5cf063b1cd1255bb073ea93b3618743cb059ced2b4277ec92024e6bffb7",
       "executable": false
     },
     "package.json": {
-      "sha256": "53184200a43f3c06848b5f5f74dcec74736925434139d5722d35c7ef5e5f4287",
+      "sha256": "f07d3e76155fc2e0e16d117062e5105af2f49e545bef653dff6d052d5108ab4c",
       "executable": false
     },
     "packaging.json": {
@@ -368,7 +368,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "fd7243e4e86116295db3d2ac17befbec21ffe3c57e3ad6ac40525a46672dc381",
+      "sha256": "8cda8d75f49c6133c922c21f7b8dc15da08de5d3af96d8c1557038b0b6e61771",
       "executable": false
     },
     "rer-project.json": {
@@ -548,7 +548,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "bf45e9aed5a5b39593ce9446ac76b46a13317c8ad6b4cdfe41cb2f96ce80976c",
+      "sha256": "2dbe829f0a7fcf93f31d1eea95f9b5f1f9d8cdc35ad96b730812ddd29d0d7f5c",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2192,7 +2192,7 @@
       "executable": false
     },
     "src/trowel/experiments/public.ts": {
-      "sha256": "745903d50d06b4897feabdeac0bdde3d14a9ee7e8e6539b744eea8ddf3c8c53c",
+      "sha256": "83cd360d0a1039e3e505bfcc075283f82eb4d659299360c5748662173590a4f2",
       "executable": false
     },
     "src/trowel/experiments/receipts.ts": {
@@ -2492,7 +2492,7 @@
       "executable": false
     },
     "tests/experiment-trial.test.mjs": {
-      "sha256": "7e88ffab7610c3803cb0f2a6205866219c2a172bca3ffeef8b160858abac2a7c",
+      "sha256": "5d62262c03caa58dca91cdf58d4244d5699ce2568c0106c2028f1aa4afe9213f",
       "executable": false
     },
     "tests/experiments.test.mjs": {
