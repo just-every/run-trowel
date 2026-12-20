@@ -110,6 +110,26 @@ Require the processor to deduplicate POSTs by the opaque `Idempotency-Key`, acce
 
 Use a new revision with the exact `requestReceiver` to offer optional sharing. Only an affirmative choice on that form can bind a receipt. Removing or changing the variable stops new handoffs to the previous endpoint. To withdraw an individual request, erase it in **Requests**. Restoring the same endpoint can resume still-consented, retained receipts. Changing endpoints cannot retarget them. Before reverting to older software, finish weighted splits, restore or retire pages that rely on suppressed references or optional sharing, verify the public result and remove the receiver binding. Keep the records. No migration is required.
 
+### Reconcile an uncertain delivery
+
+A gateway timeout can follow a successful POST. A send in progress holds a one-minute lease. An expired lease, network failure, HTTP 408 or 5xx leaves delivery uncertain. Trowel holds fresh calls too. A later rejection on an older installation cannot settle a preceding unknown result.
+
+1. As the signed-in owner, open **Requests** and select the release, including a historical release, or use the private link supplied by the agent. Match the request, attempt number, UTC time and original processor. Check the **Delivery ID** against that processor’s durable idempotency record across **all** attempts. Use the company’s approved private channel. Keep any notes there.
+2. If the processor confirms the request was accepted, select **Received**. Choose **Never received** only if the processor confirms no copy was accepted and no operation is pending. A missing log entry, late reply or expired deduplication window alone proves neither outcome. Leave unresolved cases open. A disabled or changed receiver stays on hold. Never retarget a stored request.
+3. **Record confirmation** saves the owner, time and decision without sending anything. Reopen Requests after a conflict. Check the current attempt again before acting. Received closes delivery. Nonreceipt enters the rejected count and permits a separately authorised retry with a fresh call key and the original processor ID. Delivery gives no evidence of a sale.
+4. Keep withdrawals and expiry in force. Erasure removes the delivery ID and unlinks attempts and confirmations. Coordinate any remote erasure before losing the identifier where possible, without delaying local erasure. A local decision cannot recall a POST.
+
+The existing `lead_attempts` history retains the original outcome and failure. A lease-free `confirm:<attempt number>` event records the decision with the existing delivered or rejected status. Exclude these events when counting outbound attempts. No migration, processor key copy, free text or new agent grant is involved.
+
+### Returning to v0.1.14
+
+1. Stop handoffs and new sharing, settle active sends and clear held calls before switching Workers. Check **all releases**, including superseded and retired pages. Use the new reader to identify uncertainty. v0.1.14 only displays the latest result and can dispatch again with a fresh key. Leave unconfirmed cases unresolved.
+2. Remove `TROWEL_REQUEST_RECEIVER` and record which saved request destinations were enabled while writes are held. Run `UPDATE lead_destinations SET enabled=0 WHERE id='request-v1'` on the installation database. Verify zero matching enabled rows and a null `requestReceiver` from `lead.requests({})`. Keep **both** protections throughout reversal, even for historical releases. Check for outstanding older deployments before resuming intake.
+3. Return to v0.1.14 at the same origin with the same stores, history, grants, revocations, retention and erasure journal. Keep handoffs suspended. Preserve all attempts and confirmation events. Avoid restoring an older snapshot. Check request counts and continue erasure.
+4. Upgrade again before resuming. Recheck withdrawals, consent, destination authority and processor records. With dispatch still held, restore only expressly authorised destinations and their exact binding. Review uncertainties again in Requests. Leave revoked destinations disabled. Never infer consent from a past handoff or backfill sharing.
+
+Local reversal check (2026-12-20T09:34:13Z). Save the unmodified v0.1.14 `dist` from `2a32690f` outside the checkout. Build the new Worker and set `TROWEL_V014_DIST` to that saved directory. Run `node --test tests/reconcile-worker.mjs tests/reconcile-reversal.mjs`. The disposable receiver saw two POSTs for one commit on v0.1.14 and one POST for one commit with reconciliation. A separate unresolved receipt had zero extra POSTs across reversal.
+
 ### Returning to v0.1.13
 
 1. Hold new campaigns and handoffs. Resolve or deny pending approvals and close any outstanding reviews. Inspect each release with `lead.requests`. Let active sends settle. Reconcile uncertain attempts with the processor using the saved delivery ID before deciding whether to retry. A timeout can follow a successful delivery. Erase withdrawn contacts and coordinate any remote erasure. Neither Stop nor a local erase recalls a POST already sent.

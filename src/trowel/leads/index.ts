@@ -1,5 +1,6 @@
 import { field, Invalid } from '../model.ts'
 import type { Command, Context, Input, Release } from '../model.ts'
+import { confirmation, currentAttempt, status } from './state.ts'
 import { deliver, receiver } from './delivery.ts'
 import { eraseLead, withinRetention } from './retention.ts'
 
@@ -49,32 +50,19 @@ async function configure(ctx: Context, input: Input) {
   return saved
 }
 
-const latestAttempt = `
-  LEFT JOIN lead_attempts a ON a.id = (
-    SELECT MAX(id) FROM lead_attempts WHERE lead_id = r.id
-  )
-`
-const status = `
-  CASE
-    WHEN r.erased_at IS NOT NULL THEN 'erased'
-    WHEN a.outcome = 'sending' AND a.expires_at <= ? THEN 'uncertain'
-    ELSE COALESCE(a.outcome, 'captured')
-  END
-`
-
 async function receiptStatus(ctx: Context, releaseId: string, id: string) {
   const now = Date.now()
   const receipt = await ctx.db.prepare(`
     SELECT r.id, r.delivery_id AS deliveryId, r.captured_at AS capturedAt, r.erased_at AS erasedAt,
-      r.synthetic, ${status} AS status, a.http_status AS httpStatus,
+      r.synthetic, (${withinRetention}) AS retained, ${status} AS status, ${confirmation} AS confirmation, a.http_status AS httpStatus,
       CASE WHEN a.outcome = 'sending' AND a.expires_at <= ? THEN 'lease_expired' ELSE a.failure END AS failure,
       EXISTS (
         SELECT 1 FROM lead_destinations d
         WHERE d.release_id = r.release_id AND d.id = r.destination_id AND d.enabled = 1
       ) AS destinationEnabled
-    FROM lead_receipts r ${latestAttempt}
+    FROM lead_receipts r ${currentAttempt}
     WHERE r.release_id = ? AND r.id = ?
-  `).bind(now, now, releaseId, id).first()
+  `).bind(ctx.now, now, now, releaseId, id).first()
   if (!receipt) throw new Invalid('Lead receipt unavailable', 404)
   return receipt
 }
@@ -85,7 +73,7 @@ async function deliveryStatus(ctx: Context, input: Input) {
   const counts = { captured: 0, sending: 0, delivered: 0, rejected: 0, uncertain: 0, erased: 0 }
   const { results } = await ctx.db.prepare(`
     SELECT ${status} AS status, COUNT(*) AS count
-    FROM lead_receipts r ${latestAttempt}
+    FROM lead_receipts r ${currentAttempt}
     WHERE r.release_id = ? AND r.synthetic = 0 GROUP BY status
   `).bind(Date.now(), releaseId).all<{ status: keyof typeof counts; count: number }>()
   for (const row of results) counts[row.status] = row.count
@@ -120,6 +108,12 @@ async function erase(ctx: Context, input: Input) {
   return receiptStatus(ctx, releaseId, id)
 }
 
+function recovery(status: unknown, releaseId: string, id: string) {
+  return status === 'uncertain'
+    ? { next: 'owner_reconciliation', ownerPath: '/app/leads?release=' + encodeURIComponent(releaseId) + '&receipt=' + encodeURIComponent(id) }
+    : {}
+}
+
 // Keep the contact, marketing choice and delivery identifier out of agent results.
 async function requests(ctx: Context, input: Input) {
   if (input.releaseId === undefined) {
@@ -134,17 +128,17 @@ async function requests(ctx: Context, input: Input) {
     JOIN tw_revisions p ON p.id=json_extract(l.body,'$.revision') WHERE f.release_id=?`)
     .bind(releaseId).first<{receiver:string|null}>()
   if (!form) throw new Invalid('Request form unavailable', 404)
-  const { results } = await ctx.db.prepare(`SELECT r.id, ${status} AS status,
+  const { results } = await ctx.db.prepare(`SELECT r.id, ${status} AS status, ${confirmation} AS confirmation,
       CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
-    FROM lead_receipts r ${latestAttempt}
+    FROM lead_receipts r ${currentAttempt}
     LEFT JOIN lead_destinations d ON d.release_id=r.release_id AND d.id=r.destination_id
     WHERE r.release_id=? AND r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention}
       AND (? IS NULL OR r.rowid < (SELECT rowid FROM lead_receipts WHERE release_id=? AND id=?))
     ORDER BY r.rowid DESC LIMIT ?`)
     .bind(Date.now(), form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<{id:string,status:string,consented:number}>()
-  const items = results.slice(0,limit).map(({id,status,consented}) => ({
-    id, status, receiver: consented ? form.receiver : null,
+    .all<{id:string,status:string,confirmation:string|null,consented:number}>()
+  const items = results.slice(0,limit).map(({id,status,confirmation,consented}) => ({
+    id, status, confirmation, ...recovery(status, releaseId, id), receiver: consented ? form.receiver : null,
   }))
   return { ...await deliveryStatus(ctx, {releaseId}), items, next: results.length > limit ? items.at(-1)!.id : null }
 }
@@ -155,8 +149,9 @@ async function handoff(ctx: Context, input: Input) {
   const endpoint = field(input, 'receiver', 2048)
   if (!ctx.requestReceiver || ctx.requestReceiver !== endpoint) return { id, status:'receiver_unavailable' }
   await deliver(ctx, releaseId, id, await eventKey(input, releaseId), endpoint)
-  const { status } = await receiptStatus(ctx, releaseId, id)
-  return { id, status: status === 'captured' ? 'not_authorized' : status }
+  const { status, confirmation, retained } = await receiptStatus(ctx, releaseId, id)
+  if (!retained && status !== 'erased') return { id, status:'expired' }
+  return { id, status: status === 'captured' ? 'not_authorized' : status, confirmation, ...recovery(status, releaseId, id) }
 }
 
 export const commands: Record<string, Command> = {

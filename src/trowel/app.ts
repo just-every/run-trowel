@@ -1,4 +1,4 @@
-import { inbox, eraseFromInbox } from './leads/inbox.ts'
+import { inbox, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
 import { editorialView } from './editorial-view.ts'
 import { leadView } from './lead-view.ts'
@@ -78,7 +78,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       const rawPage = searchParams.get('page') ?? '1'
       if (!/^\d{1,6}$/.test(rawPage) || Number(rawPage)<1) throw new Invalid('Invalid page')
       const page = Number(rawPage)
-      return new Response(leadView(await inbox(ctx, releaseId, page), brand, page), {headers:privateHeaders})
+      return new Response(leadView(await inbox(ctx, releaseId, page, searchParams.get('receipt')), brand, page), {headers:privateHeaders})
     }
     if (pathname.startsWith('/app/preview/')) {
       const page=await revision(ctx,pathname.slice('/app/preview/'.length))
@@ -98,7 +98,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
         !request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) throw new Invalid('Check form format')
     const text=await request.text()
     if (text.length>65536) throw new Invalid('Form too large',413)
-    const args=Object.fromEntries(new URLSearchParams(text))
+    const form=new URLSearchParams(text)
+    const args=Object.fromEntries(form)
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads'),args))
     if(pathname==='/app/finish'){
       const result=await finish(ctx,args)
@@ -107,9 +108,11 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       return openRevision(result.revision)
     }
     if (pathname==='/app/draft') return draft(ctx,args)
-    if (pathname==='/app/leads/erase') {
-      const releaseId=await eraseFromInbox(ctx,args)
-      return new Response(null,{status:303,headers:{...privateHeaders, Location:'/app/leads?release='+encodeURIComponent(releaseId)}})
+    if (pathname==='/app/leads/erase' || pathname==='/app/leads/reconcile') {
+      const confirmation=pathname==='/app/leads/reconcile'
+      const releaseId=confirmation ? await reconcile(ctx,form) : await eraseFromInbox(ctx,args)
+      const receipt=confirmation ? '&receipt='+encodeURIComponent(args.id) : ''
+      return new Response(null,{status:303,headers:{...privateHeaders, Location:'/app/leads?release='+encodeURIComponent(releaseId)+receipt}})
     }
     if (pathname==='/app/verify') return openRevision((await verify(ctx,args)).release.revision)
     const action=pathname.slice(5)
