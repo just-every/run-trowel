@@ -1,6 +1,6 @@
 import { Invalid, type Context, type Release } from '../model.ts'
 import { receiptHash } from '../outcomes/receipts.ts'
-import { requestKey } from './form.ts'
+import { measuredRequest, requestKey } from './form.ts'
 import { emailAddress } from './email.ts'
 
 export async function submittedForm(request: Request) {
@@ -27,16 +27,22 @@ export async function submittedForm(request: Request) {
   return new URLSearchParams(text)
 }
 
-// Repeatable, release-bound visitor submission. The two inserts share the
-// transaction and the same current-release predicate. Retiring or replacing
-// the route before this transaction prevents both writes.
+// The split can serve a historical release. Resolve its authority at capture
+// time, in the same transaction as the lead and its optional attribution.
 export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean) {
   const request = form.get('request')
   const answers = (name: string) => form.getAll(name)
   if (form.get('release') !== release.id || answers('release').length !== 1) {
     throw new Invalid('This form has changed. Open the current page.', 409)
   }
-  if (!request || !requestKey.test(request) || answers('request').length !== 1) {
+  const start = form.get('start')
+  if (start !== null && (!requestKey.test(start) || answers('start').length !== 1)) {
+    throw new Invalid('Check experiment form', 409)
+  }
+  // Unassigned control forms keep the ordinary UUID. A measured form must
+  // resolve its full, release-bound reference to a presented visit below.
+  const assigned = start !== null && !!request && measuredRequest.test(request)
+  if (!request || (!assigned && !requestKey.test(request)) || answers('request').length !== 1) {
     throw new Invalid('Open the current page to send a request')
   }
   if (answers('email').length !== 1 || answers('consent').join(',') !== 'on' || answers('consent').length !== 1) {
@@ -49,21 +55,63 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   const email = emailAddress(form.get('email'))
   const id = await receiptHash(release.id, 'lead', 'capture:' + request)
   const outcome = await receiptHash(release.id, 'lead', request)
-  const active = `FROM lead_forms f JOIN tw_routes route ON route.current_id=f.release_id
-    JOIN tw_releases r ON r.id=route.current_id WHERE f.release_id=? AND r.action!='unpublish'`
-  const count = ctx.db.prepare(`INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
-    SELECT f.release_id,'lead',?,? ${active} AND NOT EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)
-    ON CONFLICT (release_id,kind,receipt_hash) DO NOTHING`).bind(outcome, Date.parse(ctx.now), release.id, id)
+  const delivery = crypto.randomUUID()
+  const now = Date.parse(ctx.now)
+  let active = `FROM lead_forms f JOIN tw_releases r ON r.id=f.release_id
+    JOIN tw_routes route ON route.slug=r.slug
+    LEFT JOIN tw_experiments e ON e.url=json_extract(r.body,'$.url')
+      AND e.started IS NOT NULL AND e.finished IS NULL AND json_extract(e.started,'$.expected')=route.current_id
+    WHERE f.release_id=? AND r.action!='unpublish'`
+  const args = [release.id]
+  if (!start) {
+    active += ' AND route.current_id=r.id AND e.id IS NULL'
+  } else {
+    active += ` AND json_extract(e.started,'$.id')=? AND json_extract(e.config,'$.metric')='leads'`
+    args.push(start)
+    if (assigned) {
+      active += ` AND EXISTS (
+        SELECT 1 FROM tw_experiment_visits v JOIN tw_experiment_assignments a
+          ON a.experiment_id=v.experiment_id AND a.id=v.assignment_id
+        WHERE v.experiment_id=e.id AND v.form_hash=? AND v.exposed_at IS NOT NULL
+          AND json_extract(e.config,'$.' || a.arm || 'ReleaseId')=r.id
+      )`
+      args.push(outcome)
+    } else {
+      active += ` AND json_extract(e.config,'$.controlReleaseId')=r.id`
+    }
+  }
   const capture = ctx.db.prepare(`INSERT INTO lead_receipts
     (id,release_id,destination_id,delivery_id,email,marketing,synthetic,captured_at)
     SELECT ?,f.release_id,f.destination_id,?,?,?,0,? ${active}
     ON CONFLICT (id) DO NOTHING`)
-    .bind(id, crypto.randomUUID(), email, Number(marketing.length > 0), ctx.now, release.id)
-  // A redacted lead still has its deduplication key. After retirement even a
-  // retry cannot report success for an obsolete form.
-  const accepted=ctx.db.prepare(`SELECT 1 ${active} AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`)
-    .bind(release.id, id)
-  const result = await ctx.db.batch(measure ? [count,capture,accepted] : [capture,accepted])
+    .bind(id, delivery, email, Number(marketing.length > 0), ctx.now, ...args)
+
+  // Only the insert that won the request key has this delivery ID. A retry
+  // cannot add measurement to a previously unmeasured or erased request.
+  const fresh = 'EXISTS (SELECT 1 FROM lead_receipts WHERE id=? AND delivery_id=?)'
+  const steps = [capture]
+  if (start) {
+    steps.push(ctx.db.prepare(`UPDATE tw_experiments SET accepted_inquiries=accepted_inquiries+1
+      WHERE url=? AND started IS NOT NULL AND finished IS NULL
+        AND json_extract(started,'$.id')=? AND ${fresh}`).bind(release.url, start, id, delivery))
+    if (measure && assigned) {
+      steps.push(ctx.db.prepare(`UPDATE tw_experiment_visits SET goal_receipt=?
+        WHERE form_hash=? AND goal_receipt IS NULL AND exposed_at<=? AND ${fresh}
+          AND EXISTS (SELECT 1 FROM tw_experiment_assignments a
+            WHERE a.experiment_id=tw_experiment_visits.experiment_id AND a.id=tw_experiment_visits.assignment_id
+              AND a.withdrawn=0 AND a.expires_at>unixepoch('subsec')*1000)`)
+        .bind(outcome, outcome, now, id, delivery))
+    }
+  }
+  if (measure && (!start || assigned)) {
+    steps.push(ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
+      SELECT ?,'lead',?,? WHERE ${fresh}
+      ${assigned ? 'AND EXISTS (SELECT 1 FROM tw_experiment_visits WHERE form_hash=? AND goal_receipt=form_hash)' : ''}`)
+      .bind(release.id, outcome, now, id, delivery, ...(assigned ? [outcome] : [])))
+  }
+  const accepted = ctx.db.prepare(`SELECT 1 ${active} AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`)
+    .bind(...args, id)
+  const result = await ctx.db.batch([...steps, accepted])
   if (!result.at(-1)?.results.length) throw new Invalid('This form has changed. Open the current page.', 409)
   return { id }
 }

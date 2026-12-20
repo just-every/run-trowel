@@ -64,7 +64,7 @@ export const schemas = {
   'experiment.prepare': closed({
     id: token, url: text(2048), hypothesis: text(2000), goal: text(160),
     controlReleaseId: token, treatmentReleaseId: token, source: { enum: ['local'] },
-    consentMode: { enum: ['explicit'] }, metric: { enum: ['confirmed', 'clicks'] },
+    consentMode: { enum: ['explicit'] }, metric: { enum: ['confirmed', 'clicks', 'leads'] },
     assignmentWindowSeconds: { type: 'integer', minimum: 1, maximum: 604800 },
     minimumSamplePerArm: { type: 'integer', minimum: 1, maximum: 1000000 },
   }, ['metric']),

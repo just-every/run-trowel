@@ -1,6 +1,7 @@
 import { e, hidden } from '../fields.ts'
 import { Invalid, type Context, type Release } from '../model.ts'
 import { attachReference, type Handoff } from '../outcomes/handoff.ts'
+import { leadPage } from '../leads/form.ts'
 import { release } from '../publishing.ts'
 import { revision } from '../revisions.ts'
 import { click, present } from './attribution.ts'
@@ -13,7 +14,9 @@ async function submission(ctx: Context, request: Request) {
       Number(request.headers.get('Content-Length')) > 1024) throw new Invalid('Check experiment form')
   const text = await request.text()
   if (text.length > 1024) throw new Invalid('Check experiment form')
-  return Object.fromEntries(new URLSearchParams(text))
+  const params = new URLSearchParams(text)
+  if (params.getAll('consent').length > 1) throw new Invalid('Check experiment consent')
+  return Object.fromEntries(params)
 }
 
 export async function experimentClick(ctx: Context, request: Request, revisionId: string, measure: boolean, handoff?: Handoff) {
@@ -29,6 +32,7 @@ export async function experimentClick(ctx: Context, request: Request, revisionId
     throw new Invalid('Experiment changed. Reload the page.', 409)
   }
   const { body } = await revision(ctx, revisionId)
+  if (body.brief.href === 'lead') throw new Invalid('This page has no outbound action', 409)
   const target = new URL(body.brief.href)
   const signed = test.config.metric !== 'clicks'
   if (measure && (!signed || target.href === handoff?.destination)) {
@@ -42,9 +46,9 @@ export async function experimentClick(ctx: Context, request: Request, revisionId
 
 // Only read tab storage on an affirmative interaction. A fresh visit gets its
 // own ID even when this tab already has an unexpired assignment.
-function consentForm(start: string, seconds: number, nonce: string, signed: boolean) {
+function consentForm(start: string, seconds: number, nonce: string, measurement: string) {
   return `<form method="post" id="participate">
-    <p class="notice">Optional page test. Allow this tab to remember a version for ${seconds} seconds and measure ${signed ? 'this view, click and confirmed signup' : 'this view and click'}.</p>
+    <p class="notice">Optional page test. Allow this tab to remember a version for ${seconds} seconds and measure ${measurement}.</p>
     ${hidden('start', start)}${hidden('assignmentId', '')}${hidden('visitId', '')}
     <button type="submit" name="consent" value="granted" disabled>Allow measurement and view version</button>
     </form><script nonce="${nonce}">
@@ -78,7 +82,8 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
     throw new Invalid('The experiment changed. Reload the page.', 409)
   }
   if (form && (form.start !== started.id || form.consent !== 'granted')) throw new Invalid('Check experiment consent', 409)
-  const signed = config.metric !== 'clicks'
+  const leads = config.metric === 'leads'
+  const signed = !leads && config.metric !== 'clicks'
   const eligible = measure && (!signed || !!handoff)
   const visit = eligible && form ? visitFrom(form) : null
   const seconds = config.measurement.assignmentWindowSeconds
@@ -87,19 +92,18 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
   const releaseId = releaseFor(config, assignment?.arm ?? 'control')
   const saved = await release(ctx, releaseId)
   const { body, html } = await revision(ctx, saved.body.revision)
-  const target = new URL(body.brief.href)
+  const target = body.brief.href === 'lead' ? null : new URL(body.brief.href)
   const link = `<a class="cta" href="/go/${body.id}">`
-  if (!html.includes(link) || saved.body.url !== live.url || saved.action === 'unpublish' ||
-      (visit && signed && target.href !== handoff?.destination)) throw new Invalid('Experiment page unavailable', 409)
+  if (leads !== (target === null) || (target && !html.includes(link)) || saved.body.url !== live.url ||
+      saved.action === 'unpublish' || (visit && signed && target?.href !== handoff?.destination)) {
+    throw new Invalid('Experiment page unavailable', 409)
+  }
 
   const nonce = crypto.randomUUID().replaceAll('-', '')
-  let action: string
+  let participation = '', reference: string | undefined
   if (visit && assignment) {
-    const clickId = await present(ctx, id, assignment.arm, visit, releaseId)
-    action = `<form action="/go/${body.id}" method="post">
-      ${hidden('releaseId', releaseId)}${hidden('clickId', clickId)}
-      <button class="cta">${e(body.brief.cta)} <span aria-hidden="true">→</span></button>
-      </form><form method="post">
+    reference = await present(ctx, id, assignment.arm, visit, releaseId, leads)
+    participation = `<form method="post">
         ${hidden('start', started.id)}${hidden('assignmentId', visit.assignmentId)}
         <button id="leave" name="consent" value="denied">Leave test and clear this assignment</button>
       </form>
@@ -108,12 +112,28 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
         try { sessionStorage.setItem(key, JSON.stringify({id:'${visit.assignmentId}',expires:${assignment.expires_at}})) } catch {}
         document.getElementById('leave').onclick = () => { try { sessionStorage.removeItem(key) } catch {} }
       </script>`
-  } else {
-    action = (eligible && (!signed || target.href === handoff?.destination) ? consentForm(started.id, seconds, nonce, signed) : '') +
-      `<a class="cta" rel="noreferrer" href="${e(target.href)}">${e(body.brief.cta)} <span aria-hidden="true">→</span></a>`
+  } else if (eligible && (!signed || target?.href === handoff?.destination)) {
+    const measurement = leads ? 'this view and whether your request is accepted' :
+      signed ? 'this view, click and confirmed signup' : 'this view and click'
+    participation = consentForm(started.id, seconds, nonce, measurement)
   }
-  const policy = headers['Content-Security-Policy'].replace("form-action 'self'", "form-action 'self' " + target.origin)
-  return new Response(html.replace(/<a class="cta" href="\/go\/[^"]+">.*?<\/a>/s, () => action), { headers: {
+
+  let page: string
+  let policy = headers['Content-Security-Policy']
+  if (!target) {
+    const rendered = leadPage(html, releaseId, reference)
+    if (!rendered) throw new Invalid('Lead form unavailable', 503)
+    page = rendered.replace('</form>', () => hidden('start', started.id) + '</form>' + participation)
+  } else {
+    const label = `${e(body.brief.cta)} <span aria-hidden="true">→</span>`
+    const action = reference ? `<form action="/go/${body.id}" method="post">
+      ${hidden('releaseId', releaseId)}${hidden('clickId', reference)}
+      <button class="cta">${label}</button></form>${participation}` :
+      `${participation}<a class="cta" rel="noreferrer" href="${e(target.href)}">${label}</a>`
+    page = html.replace(/<a class="cta" href="\/go\/[^"]+">.*?<\/a>/s, () => action)
+    policy = policy.replace("form-action 'self'", "form-action 'self' " + target.origin)
+  }
+  return new Response(page, { headers: {
     ...headers, 'X-Trowel-Release': releaseId, 'Cache-Control': 'private, no-store, no-transform',
     'Content-Security-Policy': policy + "; script-src 'nonce-" + nonce + "'",
   } })

@@ -5,25 +5,26 @@ import type { Arm } from './store.ts'
 
 // A replay of the same presentation must generate the same handoff. Neither
 // raw identifier goes in a URL or in the outcome ledger.
-export async function present(ctx: Context, id: string, arm: Arm, visit: Visit, releaseId: string) {
+export async function present(ctx: Context, id: string, arm: Arm, visit: Visit, releaseId: string, leads = false) {
   const [assignment, key] = await visitKeys(id, visit)
-  const clickId = await digest(id, 'handoff', visit.visitId)
-  const clickHash = await receiptHash(releaseId, 'click', clickId)
-  const visitHash = await receiptHash(releaseId, 'visit', clickId)
+  const reference = await digest(id, leads ? 'form' : 'handoff', visit.visitId)
+  const column = leads ? 'form_hash' : 'click_hash'
+  const hash = await receiptHash(releaseId, leads ? 'lead' : 'click', reference)
+  const visitHash = await receiptHash(releaseId, 'visit', reference)
   const now = Date.parse(ctx.now)
   const [shown] = await ctx.db.batch([
     ctx.db.prepare(`UPDATE tw_experiment_visits
-      SET exposed_at=COALESCE(exposed_at, ?), click_hash=?
+      SET exposed_at=COALESCE(exposed_at, ?), ${column}=?
       WHERE experiment_id=? AND id=? AND assignment_id=? AND EXISTS (
         SELECT 1 FROM tw_experiment_assignments a JOIN tw_experiments e ON e.id=a.experiment_id
         WHERE e.id=? AND a.id=? AND a.arm=? AND a.expires_at>? AND a.withdrawn=0 AND e.finished IS NULL
-      )`).bind(now, clickHash, id, key, assignment, id, assignment, arm, now),
+      )`).bind(now, hash, id, key, assignment, id, assignment, arm, now),
     ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
-      SELECT ?, 'visit', ?, ? FROM tw_experiment_visits WHERE click_hash=?`)
-      .bind(releaseId, visitHash, now, clickHash),
+      SELECT ?, 'visit', ?, ? FROM tw_experiment_visits WHERE ${column}=?`)
+      .bind(releaseId, visitHash, now, hash),
   ])
   if (!shown.meta.changes) throw new Invalid('The experiment changed. Reload the page.', 409)
-  return clickId
+  return reference
 }
 
 export async function click(ctx: Context, releaseId: string, clickId: string) {
@@ -53,7 +54,7 @@ export async function confirm(ctx: Context, releaseId: string, clickId: string, 
     FROM tw_experiment_visits v
     JOIN tw_experiments e ON e.id=v.experiment_id
     WHERE v.click_hash=? AND v.exposed_at<=v.clicked_at AND v.clicked_at<=?
-      AND json_extract(e.config,'$.metric') IS NOT 'clicks' AND json_extract(e.config,'$.goal')=?`)
+      AND COALESCE(json_extract(e.config,'$.metric'),'confirmed')='confirmed' AND json_extract(e.config,'$.goal')=?`)
     .bind(hash, occurredAt, goal).first<{ id:string, control:string, treatment:string }>()
   if (!row) throw new Invalid('No matching experiment click', 409)
   const receipt = await receiptHash(releaseId, 'goal', eventId)

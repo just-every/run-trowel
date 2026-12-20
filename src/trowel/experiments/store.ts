@@ -17,7 +17,7 @@ export interface Config {
   controlReleaseId: string
   treatmentReleaseId: string
   consentMode: ConsentMode
-  metric?: 'confirmed' | 'clicks'
+  metric?: 'confirmed' | 'clicks' | 'leads'
   measurement: Measurement
 }
 
@@ -107,9 +107,12 @@ function measurementConfig(input: Input): Measurement {
 
 export function readConfig(input: Input): Config {
   const metric = input.metric ?? 'confirmed'
-  if (metric !== 'confirmed' && metric !== 'clicks') throw new Invalid('Check metric')
+  if (metric !== 'confirmed' && metric !== 'clicks' && metric !== 'leads') throw new Invalid('Check metric')
   const consentMode = input.consentMode
   if (consentMode !== 'explicit' && consentMode !== 'interaction') throw new Invalid('Check consentMode')
+  if (metric === 'leads' && (consentMode !== 'explicit' || input.source !== 'local')) {
+    throw new Invalid('Choose local measurement with explicit consent')
+  }
   return {
     url: publicUrl(field(input, 'url', 2048)),
     hypothesis: field(input, 'hypothesis', 2000),
@@ -118,7 +121,7 @@ export function readConfig(input: Input): Config {
     treatmentReleaseId: identifier(input, 'treatmentReleaseId'),
     consentMode,
     // Existing confirmed plans omit the default from their immutable config.
-    ...(metric === 'clicks' ? { metric } : {}),
+    ...(metric !== 'confirmed' ? { metric } : {}),
     measurement: measurementConfig(input),
   }
 }

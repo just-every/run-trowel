@@ -112,6 +112,21 @@ For other stacks handling ordinary releases, accept exactly one parameter of the
 Keep the verified release ID with the pending signup under the applicable consent and retention policy. Remove the parameter from onward navigation. Leave missing or invalid references unattributed. A reference can be shared and supplies no evidence of a completed action. Only after the actual completion, send the signed goal above with the stored release ID and one stable opaque event ID. Keep both IDs on retry, even after another release takes over the URL.
 
 
+### Compare native forms
+
+Apply the numbered migrations through `0033_experiment_leads.sql` before updating
+the Worker. This adds an intake counter and an indexed form digest. Existing forms
+and trial reports need no backfill. Follow the [agent procedure](src/trowel/agent/README.md#compare-accepted-inquiries)
+to start a split. During the split, the two verified releases retain their original
+forms, inboxes and destinations. A valid unmeasured request increases only the
+experiment intake total and enters its release inbox. Leaving stops future attribution
+and preserves prior counts. Forms open across a publication change return 409.
+
+Before reverting to a Worker without lead experiments, finish each active lead split
+and verify the new publication. To reverse the selection, restore the other verified
+release against the current publication ID and verify again. Keep the additive
+migration and records. Use the updated Worker to read lead experiment reports.
+
 ### Confirm an experiment trial
 
 Apply migration `0032_experiment_clicks.sql` after the earlier migrations. Upgrade the trusted signup receiver before starting a trial test. Use `readHandoff` from the [server helper](src/trowel/outcomes/handoff.ts) in place of `readGoalReference`. It returns null or a verified `{releaseId, clickId}`. A missing click ID on a verified reference identifies the ordinary release protocol above.

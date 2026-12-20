@@ -95,3 +95,41 @@ trowel.release.verify({releaseId: end.publishedReleaseId, idempotency_key: "chec
 ```
 
 Read results and compare the original pair again. Late receipts can change the counts until assignment expiry. A competing publication on this URL supersedes the split. On conflict, read the experiment and current release before acting. To undo the selection, use `trowel.release.rollback({releaseId: B.id, expected: end.publishedReleaseId, operation: "restore-1", idempotency_key: "undo-1"})` and verify the returned release ID. This restores the revision without restarting the split.
+
+## Compare accepted inquiries
+
+Publish and verify A and B in sequence on the same slug. Use distinct revisions with
+`brief.href: "lead"` and the same goal. Prepare with `trowel:experiment:write` and
+check that the returned `expected` still matches the current publication. No goal
+receiver is needed. Only the owner with `trowel:experiment:manage` can start or finish.
+
+```js
+const plan = await trowel.experiment.prepare({
+  id: "request-question", url: A.url, controlReleaseId: A.id, treatmentReleaseId: B.id,
+  hypothesis: "A shorter question increases inquiries.", goal: "Request",
+  source: "local", consentMode: "explicit", metric: "leads",
+  assignmentWindowSeconds: 86400, minimumSamplePerArm: 100, idempotency_key: "request-plan"
+})
+// After checking plan.expected against B.id
+await trowel.experiment.start({id: plan.id, expected: B.id, idempotency_key: "request-start"})
+const {report} = await trowel.experiment.results({id: plan.id})
+```
+
+Read with `trowel:experiment:read`. Match each arm’s `releaseId` and `revisionId` to the
+verified pair. Each arm’s `acceptedInquiries` equals its `completions`. Two separately
+accepted visits in one assignment contribute two completions and one converted
+assignment. The interval uses mature assignments. An inconclusive result establishes
+no winner.
+
+The overall `acceptedInquiries` includes `unattributedInquiries`. Visitors can submit
+control without joining. Withdrawal, expiry or a privacy signal at submission also
+leaves a valid request unattributed. Processing consent is required, marketing is
+optional and neither grants measurement permission. A retry keeps the first outcome.
+Only attributed inquiries add to campaign lead measurement during the split.
+Check `trowel.search.compare({releaseId: B.id, previousReleaseId: A.id})` for release
+totals, which can include other periods.
+
+Use the finish, verification and rollback calls above with the lead experiment’s ID,
+the original expected release and fresh operation and idempotency keys. A form left
+open across finish or a competing publication must be reloaded. Previously accepted
+requests stay with the original revision.

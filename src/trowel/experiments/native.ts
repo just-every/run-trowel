@@ -15,20 +15,24 @@ async function checkPlan(ctx: Context, config: Config) {
     throw new Invalid('Choose local measurement with explicit consent')
   }
   await verifyPair(ctx, config)
-  if (config.metric !== 'clicks' && !ctx.goalDestination) throw new Invalid('Connect a goal receiver first', 409)
-  let destination = config.metric === 'clicks' ? undefined : ctx.goalDestination
+  const leads = config.metric === 'leads'
+  if (!leads && config.metric !== 'clicks' && !ctx.goalDestination) throw new Invalid('Connect a goal receiver first', 409)
+  let destination = leads || config.metric === 'clicks' ? undefined : ctx.goalDestination
   const route = new URL(config.url).pathname.slice('/p/'.length)
   for (const id of [config.controlReleaseId, config.treatmentReleaseId]) {
     const stored = await release(ctx, id)
     const page = await revision(ctx, stored.body.revision)
     const { brief, slug } = page.body
-    if (brief.href === 'lead') throw new Invalid('Choose two HTTPS calls to action', 409)
-    const target = new URL(brief.href).href
+    if (leads !== (brief.href === 'lead')) throw new Invalid('Match the experiment metric to both actions', 409)
+    if (leads && !await ctx.db.prepare('SELECT 1 FROM lead_forms WHERE release_id=?').bind(id).first()) {
+      throw new Invalid('Lead form unavailable', 409)
+    }
+    const target = leads ? 'lead' : new URL(brief.href).href
     destination ??= target
     if (stored.action === 'unpublish' || stored.slug !== slug || stored.body.digest !== page.digest ||
         config.url !== ctx.origin + '/p/' + slug || brief.goal !== config.goal ||
         target !== destination) {
-      throw new Invalid('Choose published revisions with the same connected CTA, goal and installation URL', 409)
+      throw new Invalid('Choose published revisions with the same action destination, goal and installation URL', 409)
     }
   }
   return route

@@ -12,12 +12,15 @@ const href = 'https://signup.example.org/start?plan=team#trial'
 const goal = 'Trial signup'
 const id = 'split'
 
-async function setup(t) {
-  const { adopt, tool, get, sql, env } = await installation(t, () => nativeCommands)
+async function setup(t, destination = href) {
+  const leads = destination === 'lead'
+  const { adopt, tool, get, sql, env, cookie } = await installation(t, () => nativeCommands)
   await adopt(autonomousPolicy())
   const editor = installEditor(sql)
-  env.TROWEL_GOAL_SECRET = randomUUID()
-  env.TROWEL_GOAL_DESTINATION = href
+  if (!leads) {
+    env.TROWEL_GOAL_SECRET = randomUUID()
+    env.TROWEL_GOAL_DESTINATION = href
+  }
   // Only verification fetches cross the network boundary.
   t.mock.method(globalThis, 'fetch', (url, init) => {
     assert.equal(new URL(url).origin, origin)
@@ -27,7 +30,8 @@ async function setup(t) {
   const question = 'A team trial?', assertion = 'Try the team plan for 14 days.'
   const fact = { source:'https://studio.example.org/plans', capturedAt:'2026-01-01T00:00:00Z', assertion }
   const { id:observationId } = done(await write('change.observe_site', { companySite:fact.source, question, fact }))
-  const brief = { audience:'Teams', channel:'Site', offer:assertion, goal, cta:'Learn more', href, fact }
+  const brief = { audience:'Teams', channel:'Site', offer:assertion, goal:leads ? 'Request' : goal,
+    cta:leads ? 'Send request' : 'Learn more', href:destination, fact }
   async function publish(heading, previous, slug='trial') {
     const { revision } = done(await write('change.propose', {
       observationId, slug, previous:previous?.revision ?? null, brief, rationale:'Test the trial question.',
@@ -39,7 +43,7 @@ async function setup(t) {
     return release
   }
   const a = await publish(question), b = await publish('Looking for a team trial?', a)
-  const plan = { id, url:a.url, controlReleaseId:a.id, treatmentReleaseId:b.id, goal,
+  const plan = { id, url:a.url, controlReleaseId:a.id, treatmentReleaseId:b.id, goal:brief.goal,
     hypothesis:'A shorter question helps teams start a trial.', source:'local', consentMode:'explicit',
     assignmentWindowSeconds:60, minimumSamplePerArm:10 }
   const results = async () => done(await tool('experiment.results', { id }, editor))
@@ -52,7 +56,7 @@ async function setup(t) {
     return (await trowel(new Request(origin + '/api/trowel/goal', { method:'POST',
       body:JSON.stringify({ ...fields, signature, ...changes }) }), env)).status
   }
-  return { a,b,plan,results,write,publish,get,post,send,env,tool,editor,sql }
+  return { a,b,plan,results,write,publish,get,post,send,env,tool,editor,sql,cookie }
 }
 
 test('a consented experiment attributes a delayed trial to the exposed arm, including after a guarded finish', async t => {
@@ -233,4 +237,165 @@ test('a late release-only trial cannot be credited again on the other arm', asyn
   assert.equal(await goals(b.id),0)
   const { report } = await results()
   assert.equal(report.control.completions + report.treatment.completions,0)
+})
+
+async function leadSplit(t) {
+  const installation = await setup(t,'lead')
+  const { post } = installation
+  const metric = 'leads'
+  const page = '/p/trial'
+  const read = async response => {
+    assert.equal(response.status,200)
+    const html = await response.text()
+    const [,path,body] = html.match(/<form method="post" action="(\/lead\/[^"]+)">([\s\S]*?)<\/form>/)
+    const fields = Object.fromEntries([...body.matchAll(/type="hidden" name="([^"]+)" value="([^"]+)"/g)]
+      .map(([,key,value]) => [key,value]))
+    assert.equal(fields.release,response.headers.get('X-Trowel-Release'))
+    assert.doesNotMatch(body,/assignmentId|visitId|clickId|participate/)
+    return { path, fields, html }
+  }
+  const submit = ({path,fields}, changes={}, headers) => post(path,{
+    ...fields,email:'visitor@example.invalid',consent:'on',...changes,
+  },headers)
+  return { ...installation, metric, page, read, submit }
+}
+
+test('native forms count accepted inquiries once and attribute only consented exposures', async t => {
+  const { a,b,plan,results,write,get,post,tool,editor,metric,page,read,submit,cookie } = await leadSplit(t)
+  const stale = await read(await get(page))
+  assert.equal(code(await write('experiment.prepare',{...plan,metric:'clicks'})),'revision_conflict')
+  const { expected } = done(await write('experiment.prepare',{...plan,metric},editor))
+  assert.equal(expected,b.id)
+  assert.equal(code(await write('experiment.start',{id,expected:a.id})),'revision_conflict')
+  assert.equal(code(await write('experiment.start',{id,expected},editor)),'forbidden')
+  const { id:start } = done(await write('experiment.start',{id,expected}))
+  assert.equal((await submit(stale)).status,409)
+  const pending = await read(await get(page))
+  assert.match(pending.html,/Allow measurement/)
+  assert.equal(pending.fields.release,a.id)
+  assert.equal((await submit(pending)).status,200)
+  assert.equal((await submit(pending)).status,200)
+  const join = () => ({ start,consent:'granted',assignmentId:randomUUID(),visitId:randomUUID() })
+  const blocked = await read(await post(page,join(),{'Sec-GPC':'1'}))
+  assert.doesNotMatch(blocked.html,/participate|assignmentId/)
+  assert.equal((await submit(blocked)).status,200)
+  const check = async (accepted,unattributed,assignments,exposures) => {
+    const result = await results()
+    assert.doesNotMatch(JSON.stringify(result),/visitor@example|marketing|delivery_id|form_hash/)
+    const {report} = result
+    assert.equal(report.metric,metric)
+    assert.equal(report.decision,'inconclusive')
+    assert.deepEqual([report.acceptedInquiries,report.unattributedInquiries],[accepted,unattributed])
+    assert.equal(report.control.assignments+report.treatment.assignments,assignments)
+    assert.equal(report.control.exposures+report.treatment.exposures,exposures)
+    assert.equal(report.control.completions+report.treatment.completions,accepted-unattributed)
+    return report
+  }
+  await check(2,2,0,0)
+
+  const arms = new Map()
+  let assignments = 0
+  while (arms.size < 2 && assignments < 64) {
+    const consent = join()
+    const shown = await read(await post(page,consent))
+    arms.set(shown.fields.release,{shown,consent})
+    assignments++
+  }
+  assert.equal(arms.size,2)
+  const {shown:control,consent} = arms.get(a.id)
+  const {shown:treatment} = arms.get(b.id)
+  assert.equal(control.path,'/lead/'+a.revision)
+  assert.equal(treatment.path,'/lead/'+b.revision)
+  assert.deepEqual((await read(await post(page,consent))).fields,control.fields)
+  assert.equal((await submit(control,{consent:'off'})).status,400)
+  assert.equal((await submit(control,{email:'broken'})).status,400)
+  assert.equal((await submit(treatment,{request:control.fields.request})).status,409)
+  assert.equal((await submit(control,{start:randomUUID()})).status,409)
+  assert.equal((await submit(control,{}, {origin:'https://other.test'})).status,403)
+  await check(2,2,assignments,assignments)
+  for (const form of [control,treatment]) {
+    assert.equal((await submit(form)).status,200)
+    assert.equal((await submit(form)).status,200)
+  }
+  const repeat = async () => read(await post(page,{...consent,visitId:randomUUID()}))
+  assert.equal((await submit(await repeat())).status,200)
+  const privateForm = await repeat()
+  assert.equal((await submit(privateForm,{}, {DNT:'1'})).status,200)
+  assert.equal((await submit(privateForm)).status,200)
+  const withdrawn = await repeat()
+  assert.equal((await post(page,{...consent,consent:'denied'})).status,303)
+  assert.equal((await submit(withdrawn)).status,200)
+  const report = await check(7,4,assignments,assignments+3)
+  for (const [arm,release,leads] of [[report.control,a,2],[report.treatment,b,1]]) {
+    assert.deepEqual([arm.releaseId,arm.revisionId],[release.id,release.revision])
+    assert.deepEqual([arm.acceptedInquiries,arm.convertedAssignments,arm.clicks],[leads,1,0])
+    const counts = done(await tool('campaign.results',{releaseId:release.id})).current.counts
+    assert.deepEqual([counts.leads,counts.goals,counts.clicks],[leads,0,0])
+  }
+  const compared = done(await tool('search.compare',{releaseId:b.id,previousReleaseId:a.id}))
+  assert.equal(compared.delta.leads,-1)
+  const view = await get('/app?revision='+a.revision+'&tab=results',{cookie})
+  const table = (await view.text()).match(/<section id="test"[\s\S]*?<\/section>/)[0]
+  assert.match(table,/Assignments/)
+  assert.match(table,/Accepted inquiries/)
+  assert.match(table,/7 accepted in total, including 4 unattributed/)
+  assert.doesNotMatch(table,/visitor@example|Confirmed goals/)
+})
+
+test('an in-flight form cannot cross a guarded finish or a superseding rollback', async t => {
+  const { a,b,plan,results,write,get,post,tool,editor,env,metric,page,read,submit } = await leadSplit(t)
+  const { expected } = done(await write('experiment.prepare',{...plan,metric}))
+  const join = async (id,expected) => {
+    const { id:start } = done(await write('experiment.start',{id,expected}))
+    return read(await post(page,{start,consent:'granted',assignmentId:randomUUID(),visitId:randomUUID()}))
+  }
+  const exposed = await join(id,expected)
+  const finish = {id,expected,releaseId:a.id}
+  assert.equal(code(await write('experiment.finish',{...finish,expected:a.id})),'revision_conflict')
+  assert.equal(code(await write('experiment.finish',finish,editor)),'forbidden')
+  // Pause the body before acceptance, then change publication under the request.
+  const hold = async form => {
+    const waiting = Promise.withResolvers(), resume = Promise.withResolvers()
+    const body = new ReadableStream({ async pull(controller) {
+      waiting.resolve()
+      await resume.promise
+      const fields = new URLSearchParams({...form.fields,email:'late@example.invalid',consent:'on'})
+      controller.enqueue(new TextEncoder().encode(fields.toString()))
+      controller.close()
+    } },{highWaterMark:0})
+    const response = trowel(new Request(origin+form.path,{ method:'POST',body,duplex:'half',
+      headers:{origin,'Content-Type':'application/x-www-form-urlencoded'} }),env)
+    await waiting.promise
+    return async () => {
+      resume.resolve()
+      assert.equal((await response).status,409)
+    }
+  }
+  const crossingFinish = await hold(exposed)
+  const end = done(await write('experiment.finish',finish))
+  assert.equal(end.revision,a.revision)
+  const verify = async releaseId => assert.equal(done(await write('release.verify',{releaseId})).outcome,'verified')
+  await verify(end.publishedReleaseId)
+  await crossingFinish()
+  assert.equal((await submit(exposed)).status,409)
+  assert.equal((await results()).report.acceptedInquiries,0)
+  const chosen = await read(await get(page))
+  assert.equal(chosen.fields.release,end.publishedReleaseId)
+  assert.equal((await submit(chosen)).status,200)
+  const reverse = expected => write('release.rollback',{expected,releaseId:b.id,operation:randomUUID()})
+  assert.equal(code(await reverse(b.id)),'revision_conflict')
+  const next = done(await write('experiment.prepare',{
+    ...plan,metric,id:'again',controlReleaseId:end.publishedReleaseId,
+  }))
+  const crossingRollback = await hold(await join(next.id,next.expected))
+  const restored = done(await reverse(end.publishedReleaseId))
+  await verify(restored.id)
+  await crossingRollback()
+  assert.equal((await submit(chosen)).status,409)
+  assert.equal((await read(await get(page))).path,'/lead/'+b.revision)
+  const superseded = done(await tool('experiment.results',{id:next.id}))
+  assert.equal(superseded.experiment.finished.superseded,true)
+  assert.equal(superseded.report.acceptedInquiries,0)
+  assert.equal((await results()).report.acceptedInquiries,0)
+  assert.equal(done(await tool('campaign.results',{releaseId:end.publishedReleaseId})).current.counts.leads,1)
 })
