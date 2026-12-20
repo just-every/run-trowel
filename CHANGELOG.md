@@ -2,9 +2,9 @@
 
 ## 0.1.18 — 2026-12-20
 
-Owners can mark each request as qualified or ruled out and correct a decision in Requests. Compare both releases under one definition, with unknowns shown separately. Erasure and expiry return a request to unknown. Qualification does not confirm delivery or a sale.
+Owners can mark each request as qualified or ruled out and correct a decision in Requests. Compare both releases under one definition, with unknowns shown separately. Erasure and expiry return a request to unknown. Qualification does not confirm delivery or a sale. Owners can also choose 1, 4 or 24 hours for an authorised agent to record a newly verified processor answer. One hour remains the default. Retention can end the window sooner. Existing deadlines stay fixed.
 
-Apply 0035_lead_qualifications.sql before switching Workers. Refresh tools/list. Only an owner-sponsored agent with trowel:lead:quality can use lead.qualification. Compare original release totals separately from split attribution. Before returning to v0.1.17, drain qualification work and remove access as described in OPERATIONS.md. Retain all migrations and data.
+Apply 0035_lead_qualifications.sql and 0036_lead_check_windows.sql in order before switching Workers. Refresh tools/list. Only an owner-sponsored agent with trowel:lead:quality can use lead.qualification. Compare original release totals separately from split attribution. Use lead.confirm only with explicit authority and a current attemptRef before confirmBefore. Before returning to v0.1.17, drain checks and qualification work as described in OPERATIONS.md. Older Workers honour longer saved deadlines. Retain all migrations and data.
 
 ## 0.1.17 — 2026-12-20
 

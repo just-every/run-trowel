@@ -216,6 +216,12 @@
       "name": "0035_lead_qualifications.sql",
       "sha256": "425acf7f361c3490455d84d6c77848d111439508906aba5c1bc99fe943f1729a",
       "sql": "-- Owner decisions and corrections belong to the original receipt. No backfill.\nCREATE TABLE lead_qualifications (\n  lead_id TEXT NOT NULL REFERENCES lead_receipts(id) ON DELETE CASCADE,\n  version INTEGER NOT NULL CHECK (version > 0),\n  criterion TEXT NOT NULL CHECK (criterion = 'fit-v1'),\n  decision TEXT NOT NULL CHECK (decision IN ('qualified','ruled_out','unknown')),\n  recorded_at INTEGER NOT NULL,\n  PRIMARY KEY (lead_id, version)\n) STRICT;\n\n-- Also runs when an older Worker performs erasure or retention cleanup.\nCREATE TRIGGER lead_qualifications_erase\nBEFORE UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL\nBEGIN\n  DELETE FROM lead_qualifications WHERE lead_id=OLD.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0036_lead_check_windows.sql",
+      "sha256": "0528cf862e3f0424e2fb3215df87a5950bfe8ce4942dd409de92c073fa74b842",
+      "sql": "-- One installation, one owner-selected window for future checks. No row\n-- means one hour. Existing checks keep their original absolute expiry.\nCREATE TABLE lead_check_windows (\n  version INTEGER PRIMARY KEY CHECK (version > 0),\n  hours INTEGER NOT NULL CHECK (hours IN (1,4,24)),\n  actor TEXT NOT NULL,\n  changed_at TEXT NOT NULL\n) STRICT;\n\n-- Withdrawal removes the check without advancing the delivery history.\n-- Invalidate open forms even when the deletion came from a v0.1.17 Worker.\nCREATE TABLE lead_check_generations (\n  lead_id TEXT PRIMARY KEY REFERENCES lead_receipts(id) ON DELETE CASCADE,\n  generation INTEGER NOT NULL CHECK (generation > 0)\n) STRICT;\n\nCREATE TRIGGER lead_check_withdrawn\nAFTER DELETE ON lead_checks\nBEGIN\n  INSERT INTO lead_check_generations (lead_id,generation)\n    SELECT lead_id,1 FROM lead_attempts WHERE id=OLD.attempt AND lead_id IS NOT NULL\n    ON CONFLICT(lead_id) DO UPDATE SET generation=generation+1;\nEND;\n\n-- 0034 deletes checks before erasure. Remove the counter afterwards.\nCREATE TRIGGER lead_check_generation_erase\nAFTER UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL\nBEGIN\n  DELETE FROM lead_check_generations WHERE lead_id=OLD.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

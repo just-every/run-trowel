@@ -48,7 +48,8 @@ prepare, publish and verify the exact revision, run a consented experiment and c
 Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
 and the selected receipt’s current receiver. Wait for an active send. For an uncertain delivery,
 give the owner the private `ownerPath` for verification. Only with `trowel:lead:confirm` and a delegated
-`attemptRef` from `trowel.lead.requests`, call `trowel.lead.confirm` with that reference and a stable key.
+`attemptRef` from `trowel.lead.requests`, call `trowel.lead.confirm` before the returned UTC
+`confirmBefore` deadline with that reference and a stable key. Never calculate or renew a window.
 Keep unknowns held. Read `trowel.lead.requests`
 again before any separately authorised retry. Keep delivery IDs out of MCP.
 For native forms, compare the original release IDs from `trowel.experiment.results` with

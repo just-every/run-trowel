@@ -7,6 +7,11 @@ export const withinRetention = `julianday(r.captured_at) >
   julianday(?) - MIN(30, COALESCE((SELECT d.retention_days FROM lead_destinations d
   WHERE d.release_id=r.release_id AND d.id=r.destination_id),30))`
 
+// For checks joined to the captured destination. Round Julian date conversion
+// to the nearest millisecond before imposing the same retention limit.
+export const retentionDeadline = `(CAST(ROUND((julianday(r.captured_at)-2440587.5)*86400000) AS INTEGER)
+  + MIN(30,d.retention_days)*86400000)`
+
 const redact = `UPDATE lead_receipts AS r SET
   email=NULL, marketing=NULL, destination_id=NULL, delivery_id=NULL, captured_at=NULL,
   erased_at=?, erased_by=?`

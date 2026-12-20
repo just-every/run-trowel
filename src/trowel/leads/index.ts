@@ -2,7 +2,7 @@ import { qualification } from './qualification.ts'
 import { field, Invalid } from '../model.ts'
 import type { Command, Context, Input, Release } from '../model.ts'
 import { confirmation, currentAttempt, status } from './state.ts'
-import { confirm, usableCheck } from './checks.ts'
+import { checkDeadline, confirm, usableCheck } from './checks.ts'
 import { deliver, receiver } from './delivery.ts'
 import { eraseLead, withinRetention } from './retention.ts'
 
@@ -130,8 +130,10 @@ async function requests(ctx: Context, input: Input) {
     JOIN tw_revisions p ON p.id=json_extract(l.body,'$.revision') WHERE f.release_id=?`)
     .bind(releaseId).first<{receiver:string|null}>()
   if (!form) throw new Invalid('Request form unavailable', 404)
+  const now = Date.parse(ctx.now)
   const { results } = await ctx.db.prepare(`SELECT r.id, ${status} AS status, ${confirmation} AS confirmation,
       CASE WHEN ${usableCheck} THEN c.reference END AS attemptRef,
+      ${checkDeadline} AS deadline,
       CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
     FROM lead_receipts r ${currentAttempt}
     LEFT JOIN lead_checks c ON c.attempt=a.id
@@ -139,11 +141,13 @@ async function requests(ctx: Context, input: Input) {
     WHERE r.release_id=? AND r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention}
       AND (? IS NULL OR r.rowid < (SELECT rowid FROM lead_receipts WHERE release_id=? AND id=?))
     ORDER BY r.rowid DESC LIMIT ?`)
-    .bind(Date.now(), Date.parse(ctx.now), ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<{id:string,status:string,confirmation:string|null,consented:number,attemptRef:string|null}>()
-  const items = results.slice(0,limit).map(({id,status,confirmation,consented,attemptRef}) => ({
+    .bind(now, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
+    .all<{id:string,status:string,confirmation:string|null,consented:number,attemptRef:string|null,deadline:number|null}>()
+  const items = results.slice(0,limit).map(({id,status,confirmation,consented,attemptRef,deadline}) => ({
     id, status, confirmation, ...recovery(status, releaseId, id),
-    ...(consented && attemptRef ? {attemptRef,next:'record_confirmation'} : {}), receiver: consented ? form.receiver : null,
+    ...(consented && attemptRef && deadline
+      ? {attemptRef,confirmBefore:new Date(deadline).toISOString(),next:'record_confirmation'} : {}),
+    receiver: consented ? form.receiver : null,
   }))
   return { ...await deliveryStatus(ctx, {releaseId}), items, next: results.length > limit ? items.at(-1)!.id : null }
 }

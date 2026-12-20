@@ -40,6 +40,12 @@ For a quotation page in the signed-in composer, follow these steps.
 5. An owner can open **Requests** in release history to read or erase contacts. The form is first-party and sends no mail. Contact details expire after 30 days or sooner under the configured destination policy. The anonymous count remains after erasure. For uncertain handoffs, [check with the original processor](OPERATIONS.md#reconcile-an-uncertain-delivery). Record the answer directly or delegate recording for that attempt.
 6. Edit a copy to preserve the previous version. Restore a verified revision from its release history or unpublish the route. Each change keeps its own measurements.
 
+### How long can an agent record a verified answer?
+
+In **Requests**, open any release and expand **Agent recording window**. An owner can save 1 hour (default), 4 hours or 24 hours for new processor checks across the installation. Use the shortest window that covers the usual delay and for which the processor's evidence remains reliable. Existing deadlines stay fixed, even when you shorten the setting. Use **Withdraw delegation** to stop a pending check.
+
+[Verify the exact attempt privately](OPERATIONS.md#delegate-one-verified-answer) before delegating. Read the UTC deadline on the request. Contact retention may shorten it. If the answer changes, expires or conflicts, withdraw it and check again with the processor. Leave any uncertainty on hold. This setting grants no permission to record, send or retry.
+
 ### Which inquiries fit the offer?
 
 In **Requests**, open the original release, including an older one if needed. Match the exact request ID and capture time. Two inquiries from one address can have different answers. Under **fit-v1**, choose **Qualified** only when the business has verified both that the stated need fits this offer and that the requester wants follow-up. Choose **Ruled out** if either is known to be false. Leave incomplete evidence **Unknown**. Submission, marketing permission and delivery alone establish neither condition.

@@ -1,14 +1,19 @@
 import { field, type Context, type Input } from '../model.ts'
 import { confirmationPrefix, currentAttempt, latestEvent, optedIn } from './state.ts'
-import { withinRetention } from './retention.ts'
+import { retentionDeadline, withinRetention } from './retention.ts'
+import { activeOwner } from './window.ts'
+
+// A v0.1.17 check can have an expiry later than retention. Never derive
+// availability from today's company setting or return that later timestamp.
+export const checkDeadline = `MIN(c.expires_at,${retentionDeadline})`
+export const currentCheck = `c.latest=${latestEvent} AND ${checkDeadline}>?
+  AND EXISTS (SELECT 1 FROM oa_operators WHERE id=c.verifier AND role='owner' AND status='active')
+  AND c.outcome IN ('received','not_received') AND a.outcome='uncertain'
+  AND a.release_id=r.release_id AND r.delivery_id IS NOT NULL`
 
 // Only an independently staged check can supply the outcome. Resolve the
 // opaque reference and compare both history positions in the write itself.
-export const usableCheck = `c.latest=${latestEvent} AND c.expires_at>?
-  AND EXISTS (SELECT 1 FROM oa_operators WHERE id=c.verifier AND role='owner' AND status='active')
-  AND EXISTS (SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')
-  AND c.outcome IN ('received','not_received') AND a.outcome='uncertain'
-  AND a.release_id=r.release_id AND r.delivery_id IS NOT NULL`
+export const usableCheck = `${currentCheck} AND ${activeOwner}`
 
 export async function confirm(ctx: Context, input: Input) {
   const reference = field(input,'attemptRef',64)

@@ -38,7 +38,9 @@ Refresh `tools/list` on connection and after role, credential or policy changes.
 
 ## Updating to v0.1.18
 
-Apply additive migration `0035_lead_qualifications.sql` after 0034 and before switching Workers. Confirm both ledger entries are applied and check `/health`. No binding change is needed. Older requests start unknown. Follow the [owner procedure](README.md#which-inquiries-fit-the-offer) for retained native requests only. Preserve the meaning of `fit-v1` across releases. A different definition requires a new version and separate reporting.
+Apply additive migrations `0035_lead_qualifications.sql` and `0036_lead_check_windows.sql` in order after 0034 and before switching Workers. Confirm all three ledger entries are applied and check `/health`. No binding change is needed. Reload Requests and discard old forms. Existing checks keep their stored expiry. Review the [recording window](#delegate-one-verified-answer) with the owner before changing the default.
+
+Older requests start unknown. Follow the [owner procedure](README.md#which-inquiries-fit-the-offer) for retained native requests only. Preserve the meaning of `fit-v1` across releases. A different definition requires a new version and separate reporting.
 
 Qualification history is private. It contains the opaque receipt ID, version, criterion, decision and time. Only the latest version counts. The shorter of 30 days and the original destination limit applies even if that receiver is disabled. Reads exclude expired evidence immediately. Normal retention cleanup removes the history with the contact, including on opening Requests after any active delivery settles. Continue scheduled retention and use the latest erasure journal for recovery. Never reconstruct decisions from archived contacts, intake or processor history.
 
@@ -46,9 +48,10 @@ Refresh discovery. Only a current owner sponsor with literal `trowel:lead:qualit
 
 ## Returning to v0.1.17
 
-1. Suspend qualification edits and agent jobs. Preserve Stop, Pause and withdrawals. Drain running calls. Check both [decision queues](#finding-older-approvals-and-reviews) through empty windows, reject pending qualification reads and complete their reviews with authorised reviewers. Preserve unrelated holds and original call keys. Remove qualification access and refresh discovery. If work cannot be accounted for, stay on v0.1.18.
-2. Restore the complete v0.1.17 Worker at the same origin with the same bindings and stores. Keep 0035 and its erasure trigger, 0034, all migration ledgers, journals, release and decision histories, grants and revocations. Never reverse SQL or overwrite the database with a snapshot. Continue erasure and retention.
-3. Verify qualification is absent, Requests and both queues remain accessible to authorised people and pending processor checks still refer to the same attempts. Reconcile uncertain outcomes independently before any authorised retry. On re-upgrade check retained decisions and intervening erasures before restoring access. Follow the separate [v0.1.16 procedure](#returning-to-v0116) before going further back.
+1. Suspend qualification edits, new checks, handoffs, retries and agent jobs. Preserve Stop, Pause, withdrawals and erasure. Drain running calls. Check both [decision queues](#finding-older-approvals-and-reviews) through empty windows. Reject pending qualification reads and confirmation approvals and complete reviews with authorised reviewers. Preserve unrelated holds and original call keys. Remove qualification access and refresh discovery. If work cannot be accounted for, stay on v0.1.18.
+2. **A v0.1.17 Worker still honours a longer saved expiry.** Reset the window to one hour for future checks. That leaves existing checks untouched. In Requests inspect every release, including retired ones. Independently reconcile or withdraw all outstanding checks, including expired and conflicting ones. Keep unknowns uncertain. Confirm no check remains without a corresponding `confirm:<attempt>` event. Resolve lost replies against history. Discard open forms and cached references.
+3. Restore the complete v0.1.17 Worker at the same origin with the same bindings and stores. Keep 0034 through 0036, their triggers, all migration ledgers, journals, release and decision histories, grants and revocations. Never reverse SQL or overwrite the database with a snapshot. Continue erasure and retention.
+4. Verify Requests and both queues remain accessible to authorised people, withdrawals hold and qualification and the window control are absent. v0.1.17 stages new checks for one hour, lacks the new stale-form protection and omits `confirmBefore`. Its displayed expiry may exceed retention. Reconcile uncertain outcomes independently before any authorised retry. On re-upgrade check the saved setting, retained decisions, deadlines and intervening erasures before restoring access. Follow the separate [v0.1.16 procedure](#returning-to-v0116) before going further back.
 
 ## Returning to v0.1.16
 
@@ -163,14 +166,29 @@ The existing `lead_attempts` history retains the original outcome and failure. A
 
 ### Delegate one verified answer
 
-Apply additive migration `0034_lead_checks.sql` before switching Workers. Keep evidence in the approved private channel. Trowel relies on the signed-in owner's independent processor check in steps 1 and 2 above. It has no processor lookup or signature verification. Never stage an agent's assertion, timeout, absence from a log or inconclusive answer.
+Keep `0034_lead_checks.sql` and apply the [v0.1.18 migrations](#updating-to-v0118). Keep evidence in the approved private channel. Trowel relies on the signed-in owner's independent processor check in steps 1 and 2 above. It has no processor lookup or signature verification. Never stage an agent's assertion, timeout, absence from a log or inconclusive answer.
 
-* Select the verified answer and **Delegate recording of verified outcome** instead of **Record confirmation**. Delivery stays uncertain. The check lasts one hour at most. The owner can withdraw it from Requests, including while the receiver is disabled. If checks conflict, withdraw and verify afresh. A new check gets a new reference.
+* As owner, open a release in **Requests** and expand **Agent recording window**. Choose 1 hour (default), 4 hours or 24 hours and **Save recording window**. This applies across all releases to checks staged afterwards. Allow for typical approval delays only while the processor can stand behind the answer. Reopen Requests after a concurrent change. Settings history records the owner, version, time and hours.
+* Select the independently verified answer and **Delegate recording of verified outcome**. Delivery stays uncertain. Check the displayed UTC deadline. Recording must complete strictly before the earlier of the window from staging and contact expiry (30 days from capture or the shorter destination limit). Refreshes, setting changes in either direction, approvals and replay never move that deadline. For example, a four-hour check staged at 09:00 with retention ending at 11:30 closes at 11:30.
+* To stop an existing check, use **Withdraw delegation**, even with the receiver disabled. For disputed, corrected or expired evidence, withdraw, reopen the exact attempt and verify afresh before recording or delegating. A fresh check gets a new reference. A withdrawal counter invalidates older forms for that receipt and is erased with it. Never use an old approval for a correction. Leave uncertain answers open.
 * Separately grant an owner-sponsored agent the literal `trowel:lead:confirm` scope and intake read access. Existing read, manage and wildcard scope strings confer no confirmation power. Company policy still decides how sensitive operations run. A wildcard policy alone supplies neither the grant nor the check. See the [MCP procedure](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request).
 * Only the opaque reference crosses into the confirmation call. Recording checks the original attempt and history head, current owner roles, consent, receiver and retention in the write. The private check keeps the verifier, time and answer. The confirmation records the acting agent and sponsor. Erasure deletes checks and unlinks history. Prior agent decisions can retain opaque references and historical statuses. A replay can return a historical result. Read current state before acting.
 * Neither path sends a request, credits a sale or grants retry authority. If evidence is disputed after recording, suspend handoffs and disable the affected destination pending investigation. There is no automatic undo of a processor decision or remote delivery. Never delete history to re-enable dispatch.
 
-For reversal, [drain checks and holds before returning to v0.1.16](#returning-to-v0116).
+Follow the [v0.1.17 reversal precautions](#returning-to-v0117) first, even if planning to return to v0.1.16.
+
+### Local verification of recording windows and qualification
+
+Synthetic check at 2026-12-20T14:09:48Z. Save the untouched `dist` built at v0.1.17 (`e9ff7129f33f624aebc8a84295b7cb2a1000602e`) outside the checkout. Build the v0.1.18 candidate and run with the pinned Node version.
+
+```sh
+TROWEL_V017_DIST=/path/to/saved/dist node --experimental-strip-types --test --test-concurrency=2 \
+  tests/window-worker.mjs tests/window-reversal.mjs tests/confirm-worker.mjs \
+  tests/reconcile-worker.mjs tests/qualification-worker.mjs tests/qualification-reversal.mjs \
+  tests/discovery-worker.mjs tests/queue-worker.mjs
+```
+
+On populated disposable storage, checks were usable one millisecond before the 1, 4 and 24 hour deadlines and held at equality. A four-hour check was still recordable at one hour. Earlier retention prevailed. Replaying a lost result did not add a confirmation or a POST. Worker reversal and return preserved longer deadlines and withdrawals. The boundary tests control the host clock and use a synthetic receiver. They provide no evidence about a live processor or its retention policy.
 
 ### Local verification of delegated recording
 
