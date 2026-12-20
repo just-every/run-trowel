@@ -187,9 +187,19 @@ test('signed Business access carries an observation through a guarded, replay-sa
   } })
   if (process.env.WRITE_SURFACE) writeFileSync('agent-surface.json', JSON.stringify(surface,null,2)+'\n')
   assert.deepEqual(JSON.parse(readFileSync(new URL('../agent-surface.json', import.meta.url))),surface)
-  const listed = (await call('tools/list')).tools
-  assert.deepEqual(listed.map(item => [item.name,item._meta['com.runeditrun/scope']]),
-    surface.tools.map(item => [item.name,item.scope]))
+  // The journey credential omits both lead scopes. Check discovery against
+  // the complete registry in each scope, including an empty scope set.
+  const discover = async (auth, expected) => {
+    const {tools, cacheScope} = await call('tools/list', {}, auth)
+    assert.equal(cacheScope, 'private')
+    assert.deepEqual(tools.map(item => [item.name,item._meta['com.runeditrun/scope']]),
+      expected.map(item => [item.name,item.scope]))
+    return tools
+  }
+  const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:')))
+  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:page:read','']) {
+    await discover({scope}, surface.tools.filter(tool => tool.scope === scope))
+  }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')
   assert.deepEqual(propose.inputSchema.properties.support.required, ['siteReadId', 'citations'])
   assert.match(propose.description, /support.citations/)

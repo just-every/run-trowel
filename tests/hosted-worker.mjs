@@ -7,11 +7,11 @@ import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from 
 import surface from '../agent-surface.json' with {type:'json'}
 
 export const receiver = 'https://receiver.example.invalid/request'
-export async function worker(t, deliveries, reply, wrangler) {
+export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply} = {}) {
   const person = {email:'owner@example.invalid', sub:'owner'}
   const keys = await ownerKeys(process.cwd(), {}, person)
   const hosted = await serveHosted(process.cwd(), {
-    wrangler, fixturePreparation:!!reply,
+    wrangler, fixturePreparation,
     bindings: {...ownerBindings(keys, {native:{}, email:person.email}), MAIL_PROVIDER:'none',
       ...(deliveries && {TROWEL_REQUEST_RECEIVER:receiver})},
     async outboundService(request) {
@@ -48,11 +48,12 @@ export async function worker(t, deliveries, reply, wrangler) {
     Object.assign(context,{revision:payload.revision,seq:payload.seq})
   }
   await adopt(autonomousPolicy())
+  const rpc = async (method, params, overrides) => post('/mcp', {jsonrpc:'2.0', id:1, method, params},
+    {authorization:'Bearer ' + await accessToken(context,overrides)})
   async function call(name, args, refusal, overrides) {
     const tool = surface.tools.find(tool => tool.name === 'trowel.' + name)
     const input = tool.readOnly ? args : {idempotency_key:randomUUID(), ...args}
-    const response = await post('/mcp', {jsonrpc:'2.0', id:1, method:'tools/call', params:{name:tool.name, arguments:input}},
-      {authorization:'Bearer ' + await accessToken(context,overrides)})
+    const response = await rpc('tools/call', {name:tool.name, arguments:input}, overrides)
     const {result, error} = await response.json()
     if (typeof refusal === 'number') return assert.equal(response.status,refusal)
     if (refusal === 'approval_required') {
@@ -66,7 +67,7 @@ export async function worker(t, deliveries, reply, wrangler) {
     return refusal ? problem.message : result.structuredContent
   }
   const database = async () => (await hosted.preparation()).database('DB')
-  return {call, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {call, rpc, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args
@@ -82,7 +83,7 @@ export async function requestFixture(t, wrangler) {
     if (typeof mode === 'function') return mode()
     // The processor committed, but the gateway never got the acknowledgement.
     return new Response(null,{status:mode === 'lost' ? 504 : 204})
-  }, wrangler)
+  }, {wrangler})
   const {call,request,origin,cookie} = site
   const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
   const {revision} = await call('change.propose',{...step('change.propose'),observationId,requestReceiver:receiver})

@@ -3,5 +3,8 @@ export const arrow = '<svg aria-hidden="true" width="16" height="16" viewBox="0 
 
 // Only an internal revision id travels through a detour, never a return URL.
 export function withRevision(path:string, id?:string|null) {
-  return id ? path + (path.includes('?')?'&':'?') + 'revision=' + encodeURIComponent(id) : path
+  if (!id) return path
+  const hash = path.indexOf('#')
+  const route = hash < 0 ? path : path.slice(0,hash)
+  return route + (route.includes('?')?'&':'?') + 'revision=' + encodeURIComponent(id) + path.slice(route.length)
 }
