@@ -271,6 +271,70 @@
       ]
     },
     {
+      "id": "lead.assessment",
+      "tool": "trowel.lead.assessment",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "assessmentRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/assessmentRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.qualify",
+      "tool": "trowel.lead.qualify",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "assessmentRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/assessmentRef"
+        },
+        "version": {
+          "$from": "lead.assessment",
+          "pointer": "/version"
+        },
+        "criterion": "fit-v1",
+        "decision": "qualified",
+        "evidence": {
+          "fit": "yes",
+          "followUp": "yes",
+          "basis": "company_record"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.verified",
+      "tool": "trowel.lead.qualification",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "lead.handoff",
       "tool": "trowel.lead.handoff",
       "args": {
@@ -1465,6 +1529,80 @@
       }
     },
     {
+      "name": "trowel.lead.assessment",
+      "scope": "trowel:lead:qualify",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006",
+        "PAGE-007"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "assessmentRef": {
+            "type": "string",
+            "pattern": "^fit-[0-9a-f]{32}$"
+          }
+        },
+        "required": [
+          "releaseId",
+          "assessmentRef"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "criterion": {
+            "const": "fit-v1"
+          },
+          "definition": {
+            "const": "The business verified that the stated need fits the offer and the requester wants follow-up. Rule out only if either condition is known to be false. Otherwise leave unknown."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999999
+          },
+          "decision": {
+            "enum": [
+              "qualified",
+              "ruled_out",
+              "unknown"
+            ]
+          },
+          "recordedBy": {
+            "enum": [
+              "none",
+              "owner",
+              "agent"
+            ]
+          }
+        },
+        "required": [
+          "releaseId",
+          "criterion",
+          "definition",
+          "version",
+          "decision",
+          "recordedBy"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "trowel.lead.confirm",
       "scope": "trowel:lead:confirm",
       "readOnly": false,
@@ -1618,6 +1756,105 @@
           "definition",
           "coverage",
           "releases"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trowel.lead.qualify",
+      "scope": "trowel:lead:qualify",
+      "readOnly": false,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006",
+        "PAGE-007"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "assessmentRef": {
+            "type": "string",
+            "pattern": "^fit-[0-9a-f]{32}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999999
+          },
+          "criterion": {
+            "const": "fit-v1"
+          },
+          "decision": {
+            "enum": [
+              "qualified",
+              "ruled_out",
+              "unknown"
+            ]
+          },
+          "evidence": {
+            "type": "object",
+            "properties": {
+              "fit": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "unknown"
+                ]
+              },
+              "followUp": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "unknown"
+                ]
+              },
+              "basis": {
+                "enum": [
+                  "requester_reply",
+                  "company_record",
+                  "unverified"
+                ]
+              }
+            },
+            "required": [
+              "fit",
+              "followUp",
+              "basis"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "releaseId",
+          "assessmentRef",
+          "version",
+          "criterion",
+          "decision",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "const": "recorded"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "status",
+          "version"
         ],
         "additionalProperties": false
       }

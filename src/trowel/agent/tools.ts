@@ -2,10 +2,11 @@ import {
   ToolRefusal, type AgentDoorOptions, type Person, type ToolContext, type ToolDefinition,
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
+import { assessmentHead } from '../leads/qualification.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
-import { qualificationOutput, schemas, validateInput } from './input.ts'
+import { assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -70,6 +71,7 @@ function publicationUrl(value: string): boolean {
   return !url.username && !url.password && (url.protocol === 'https:' || loopbackOrigin(url.origin))
 }
 
+const qualificationScope = 'trowel:lead:qualify'
 const confirmationScope = 'trowel:lead:confirm'
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
 
@@ -115,6 +117,7 @@ export function agentRegistry(
       name: fullName,
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
       scope: name === 'lead.confirm' ? confirmationScope :
+        name === 'lead.assessment' || name === 'lead.qualify' ? qualificationScope :
         name === 'lead.qualification' ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope,
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
       untrusted: true,
@@ -138,6 +141,8 @@ export function agentRegistry(
       async run(input, ctx) {
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
+          ...(current.role === 'owner' && current.scopes.includes(qualificationScope)
+            ? { qualificationAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(confirmationScope)
             ? { confirmationSponsor: current.person.id } : {}),
           db: current.db, origin: current.origin, goalDestination, requestReceiver, actor: current.actor.label, now: new Date(current.now()).toISOString(),
@@ -172,7 +177,8 @@ export function agentRegistry(
     }
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema,
-      outputSchema: name === 'lead.qualification' ? qualificationOutput : { type: 'object' },
+      outputSchema: name === 'lead.qualification' ? qualificationOutput :
+        name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {
         const classes = structuredClone(facts)
         if (['experiment.list','page.list_drafts'].includes(name) ||
@@ -195,7 +201,23 @@ export function agentRegistry(
             ] }
         },
       } : !readOnly ? {
-        summary(input) {
+        async summary(input, ctx) {
+          if (name === 'lead.qualify') {
+            // Resolve the selection before creating a hold and again on approval.
+            // The native insert still guards the final race with an owner edit.
+            const head = await assessmentHead(ctx.db,input,new Date(ctx.now()).toISOString(),ctx.person.id)
+            if (!head || head.version !== input.version || head.decision === input.decision) {
+              throw new ToolRefusal('revision_conflict', 'Assessment unavailable, unchanged or superseded.',
+                { next:'Refresh lead.requests and lead.assessment. Recheck the evidence before any new decision.' })
+            }
+            const { fit, followUp, basis } = input.evidence as Input
+            return {
+              target: { id: String(input.assessmentRef) },
+              items: ['Original release ' + input.releaseId, 'fit-v1 version ' + input.version + ' → ' + input.decision,
+                'Offer fit ' + fit + ' · Follow-up wanted ' + followUp + ' · Source ' + basis,
+                'Record this assessment only. No contact, delivery or sale.'],
+            }
+          }
           if (name === 'lead.confirm') return {
             target: { id: String(input.attemptRef) },
             items: ['Record the verified processor outcome for this attempt only. No dispatch or sale.'],

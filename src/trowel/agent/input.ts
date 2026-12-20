@@ -1,7 +1,7 @@
 import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
-import { criterion, definition, coverage } from '../leads/qualification.ts'
+import { bases, criterion, decisions, definition, coverage, findings, supportsDecision } from '../leads/qualification.ts'
 import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
 
@@ -68,7 +68,22 @@ export const qualificationOutput = closed({
   })},
 })
 
+const selection = { releaseId:releaseKey, assessmentRef:{type:'string', pattern:'^fit-[0-9a-f]{32}$'} }
+const version = { type:'integer', minimum:0, maximum:999999999999999 }
+const finding = { enum:findings }
+const decision = { enum:decisions }
+export const assessmentOutput = closed({
+  releaseId:releaseKey, criterion:{const:criterion}, definition:{const:definition},
+  version, decision, recordedBy:{enum:['none','owner','agent']},
+})
+export const qualifyOutput = closed({ status:{const:'recorded'}, version:{type:'integer',minimum:1} })
+
 export const schemas = {
+  'lead.assessment': closed(selection),
+  'lead.qualify': closed({
+    ...selection, version, criterion:{const:criterion}, decision,
+    evidence:closed({ fit:finding, followUp:finding, basis:{enum:bases} }),
+  }),
   'page.list_drafts': list,
   'experiment.list': list,
   'lead.qualification': closed({releaseId:releaseKey, compareReleaseId:releaseKey}, ['compareReleaseId']),
@@ -127,6 +142,9 @@ function webUrl(value: unknown, relative = false): boolean {
 
 export function validateInput(name: string, schema: JsonSchemaObject, input: Input) {
   if (!validateSchema(schema, input)) throw new ToolRefusal('invalid_arguments', `The arguments do not match the inputSchema of trowel.${name}.`)
+  if (name === 'lead.qualify' && !supportsDecision(input)) {
+    throw new ToolRefusal('invalid_arguments', 'The decision must match both fit-v1 findings. Unverified evidence requires two unknowns.')
+  }
   if (name === 'search.snapshot_import') {
     if (!webUrl(input.url)) throw new ToolRefusal('invalid_arguments', 'Argument url must be an http or https address without a user name or password.', { field: 'url' })
     if (Date.parse(String(input.start)) > Date.parse(String(input.end))) {

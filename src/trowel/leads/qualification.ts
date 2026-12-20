@@ -1,5 +1,6 @@
 import { Invalid, type Context, type Input } from '../model.ts'
 import { requestKey } from './form.ts'
+import { activeOwner, validVersion } from './window.ts'
 import { withinRetention } from './retention.ts'
 
 export const criterion = 'fit-v1'
@@ -10,27 +11,81 @@ export const coverage = 'All native inquiries by original release, including out
 export const latestQualification = `LEFT JOIN lead_qualifications q ON q.lead_id=r.id
   AND q.version=(SELECT MAX(version) FROM lead_qualifications WHERE lead_id=r.id)`
 
+export const decisions = ['qualified','ruled_out','unknown'] as const
+export const findings = ['yes','no','unknown'] as const
+export const bases = ['requester_reply','company_record','unverified'] as const
+
+type Evidence = {
+  fit: typeof findings[number]
+  followUp: typeof findings[number]
+  basis: typeof bases[number]
+}
+
+// The manager must make an explicit decision and attest to both findings.
+// Neither the presence of a request nor anything in delivery is evidence.
+export function supportsDecision(input: Input) {
+  const { fit, followUp, basis } = input.evidence as Evidence
+  if (basis === 'unverified' && (fit !== 'unknown' || followUp !== 'unknown')) return false
+  if (fit === 'no' || followUp === 'no') return input.decision === 'ruled_out'
+  if (fit === 'yes' && followUp === 'yes') return input.decision === 'qualified'
+  return input.decision === 'unknown'
+}
+
+export function assessmentHead(db: D1Database, input: Input, now: string, sponsor: string) {
+  return db.prepare(`SELECT r.release_id AS releaseId,
+      COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
+      CASE WHEN q.version IS NULL THEN 'none' WHEN q.agent_id IS NULL THEN 'owner' ELSE 'agent' END AS recordedBy
+    FROM lead_receipts r ${latestQualification}
+    WHERE r.release_id=? AND r.assessment_ref=? AND r.synthetic=0 AND r.erased_at IS NULL
+      AND ${withinRetention} AND ${activeOwner}`)
+    .bind(input.releaseId,input.assessmentRef,now,sponsor)
+    .first<{releaseId:string,version:number,decision:string,recordedBy:string}>()
+}
+
+export async function assessment(ctx: Context, input: Input) {
+  if (!ctx.qualificationAgent) throw new Invalid('Qualification authority required',403)
+  const row = await assessmentHead(ctx.db,input,ctx.now,ctx.qualificationAgent.sponsor)
+  if (!row) throw new Invalid('Assessment unavailable. Refresh the exact request before reviewing.',404)
+  return { criterion, definition, ...row }
+}
+
+// One compare-and-append for the signed-in owner and delegated decisions.
+// Even clearing to unknown advances the head. Never rebase an approval.
+async function record(ctx: Context, releaseId: string, reference: string, version: number, decision: string, evidence?: Evidence) {
+  const agent = evidence ? ctx.qualificationAgent : undefined
+  if (evidence && !agent) throw new Invalid('Qualification authority required',403)
+  const saved = await ctx.db.prepare(`INSERT INTO lead_qualifications
+      (lead_id,version,criterion,decision,recorded_at,sponsor,agent_id,operation_id,fit,follow_up,basis)
+    SELECT r.id,?,?,?,?,?,?,?,?,?,?
+    FROM lead_receipts r ${latestQualification}
+    WHERE r.release_id=? AND ${agent ? 'r.assessment_ref' : 'r.id'}=? AND r.synthetic=0 AND r.erased_at IS NULL
+      AND ${withinRetention} AND COALESCE(q.version,0)=?
+      AND COALESCE(q.decision,'unknown')<>? AND ${activeOwner}
+    RETURNING version`)
+    .bind(version+1,criterion,decision,Date.parse(ctx.now),agent?.sponsor ?? ctx.actor,
+      agent?.agentId ?? null,agent?.operationId ?? null,evidence?.fit ?? null,evidence?.followUp ?? null,evidence?.basis ?? null,
+      releaseId,reference,ctx.now,version,decision,agent?.sponsor ?? ctx.actor).first<{version:number}>()
+  if (!saved) throw new Invalid('Request unavailable or decision unchanged. Reopen Requests before correcting.',409)
+  return saved.version
+}
+
+export async function qualifyByAgent(ctx: Context, input: Input) {
+  if (input.criterion !== criterion || !supportsDecision(input)) throw new Invalid('Check fit-v1 evidence')
+  const version = await record(ctx,input.releaseId as string,input.assessmentRef as string,
+    input.version as number,input.decision as string,input.evidence as Evidence)
+  // A replay is a historical acknowledgement. Only a fresh read shows current state.
+  return { status:'recorded', version }
+}
+
 export async function qualify(ctx: Context, form: URLSearchParams) {
   const fields = ['releaseId','id','version','criterion','decision']
   const { releaseId, id, version, decision } = Object.fromEntries(form)
   if (form.size !== fields.length || fields.some(key => !form.get(key)) ||
       !requestKey.test(releaseId) || !/^[a-f0-9]{64}$/.test(id) ||
-      !/^(0|[1-9]\d{0,14})$/.test(version) || form.get('criterion') !== criterion ||
-      !['qualified','ruled_out','unknown'].includes(decision)) throw new Invalid('Check qualification')
+      !validVersion(version) || form.get('criterion') !== criterion ||
+      !decisions.some(value=>value===decision)) throw new Invalid('Check qualification')
 
-  // Compare the observed head and retention in the insert itself. Clearing a
-  // decision advances the version too, so an old unreviewed form stays stale.
-  const saved = await ctx.db.prepare(`INSERT INTO lead_qualifications
-      (lead_id,version,criterion,decision,recorded_at)
-    SELECT r.id,?,?,?,?
-    FROM lead_receipts r ${latestQualification}
-    WHERE r.release_id=? AND r.id=? AND r.synthetic=0 AND r.erased_at IS NULL
-      AND ${withinRetention} AND COALESCE(q.version,0)=?
-      AND COALESCE(q.decision,'unknown')<>?
-      AND EXISTS (SELECT 1 FROM oa_operators WHERE id=? AND role='owner' AND status='active')
-    RETURNING version`)
-    .bind(Number(version)+1,criterion,decision,Date.parse(ctx.now),releaseId,id,ctx.now,Number(version),decision,ctx.actor).first()
-  if (!saved) throw new Invalid('Request unavailable or decision unchanged. Reopen Requests before correcting.',409)
+  await record(ctx,releaseId,id,Number(version),decision)
   return releaseId
 }
 

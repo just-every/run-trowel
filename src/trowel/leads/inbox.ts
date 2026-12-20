@@ -13,6 +13,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const now = Date.parse(ctx.now)
   const pageQuery = ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.marketing,
       q.version,q.decision,q.recorded_at AS recordedAt,
+      r.assessment_ref AS assessmentRef,q.agent_id AS agentId,q.sponsor,q.fit,q.follow_up AS followUp,q.basis,
       ${status} AS delivery, ${confirmation} AS confirmation, CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
         THEN substr(a.event_key, length('${confirmationPrefix}')+1) ELSE a.id END AS attempt,
       a.started_at AS started, c.reference, c.outcome AS checked, ${checkDeadline} AS expires,
@@ -28,6 +29,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
     ORDER BY r.captured_at DESC,r.id LIMIT 51 OFFSET ?`)
     .bind(now, now, ctx.requestReceiver ?? null, releaseId, ctx.now, receipt, receipt, (page-1)*50)
   type Row = {id:string,email:string,capturedAt:string,marketing:number,delivery:string,
+      assessmentRef:string|null,agentId:string|null,sponsor:string|null,fit:string|null,followUp:string|null,basis:string|null,
       version:number|null,decision:'qualified'|'ruled_out'|'unknown'|null,recordedAt:number|null,
       confirmation:string|null,attempt:number|string|null,latest:number|null,started:string|null,actor:string|null,
       generation:number,currentCheck:number|null,reference:string|null,checked:string|null,expires:number|null,verifier:string|null,checkedAt:string|null,

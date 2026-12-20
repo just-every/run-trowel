@@ -36,6 +36,32 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.19
+
+Keep 0034–0036 and apply `0037_delegated_qualification.sql` in order before switching Workers. Check all four ledger entries and `/health`. No new binding is required. Existing decisions keep their versions and have no invented evidence. The migration adds a random assessment reference to unerased native requests. The reference changes on each qualification edit, including edits from v0.1.18. A reference alone grants no access.
+
+Refresh private `tools/list`. To reserve decisions to owners, leave `trowel:lead:qualify` ungranted. To delegate across this installation, authorise a specific agent for an active owner and select a policy for sensitive work. The new grant permits a single assessment read or change with a current reference. Finding references through intake also needs `trowel:lead:read`. Aggregate reads still need `trowel:lead:quality`. See the [manager procedure](src/trowel/agent/README.md#qualify-a-request-or-correct-a-decision). Neither delegation nor an approval permits contacting a lead. A processor confirmation window has no bearing on qualification.
+
+Each delegated version keeps the sponsor, agent, operation, source category and two findings in private request history. The owner can inspect the current findings and correct the decision in Requests. The original retention limit applies. Erasure and expiry cleanup remove the reference and all versions. Continue scheduled cleanup and use the latest erasure journal when recovering. Do not reconstruct deleted decisions. Keep queues, receipts and prior results private. Base can retain opaque references, structured proposals and historical acknowledgements. It cannot recall an earlier read. After a correction, check the current row and then refresh release totals.
+
+### Returning to v0.1.18
+
+1. Suspend manager jobs and new qualification edits. Keep Pause, Stop, erasure, retention and withdrawals effective. Drain calls. Resolve lost replies by original key and current state. Follow [both queues](#finding-older-approvals-and-reviews) through empty windows. Reject outstanding assessment and qualification writes and reads, including intake reads with assessment references. Complete reviews with authorised reviewers. Leave unrelated holds, decisions and delivery checks intact. Stay on v0.1.19 if you cannot account for work.
+2. Withdraw qualification delegation and revoke affected consents so earlier credentials cannot resume on return. Refresh discovery. Discard cached references and open forms. To undo an incorrect decision use **Correct qualification** against the latest version. Returning to an older Worker leaves recorded decisions in force.
+3. Switch the complete Worker back at the same origin with the same stores and bindings. Preserve 0034–0037 and triggers, ledgers, journals, versions, queues, call keys, checks, windows, attempts, releases, grants, revocations and retirements. Never run down migrations or overwrite newer data with an old snapshot.
+4. Verify both queues and the owner inbox. v0.1.18 shows the decision and totals but lacks the manager tools, findings and attribution display. Owner edits and erasure still apply. On return check the migration ledger, intervening edits, anonymous counts and authority before any fresh delegation. Verify a fresh reference and version. Follow the separate [v0.1.17 cautions](#returning-to-v0117) before going further back, including the longer recorded deadlines, then each earlier reversal procedure in order.
+
+### Local verification of delegated qualification
+
+Synthetic check at 2026-12-20T15:23:10Z. Build the unchanged v0.1.18 parent `050784e17726939f348be4fc5a28c26399ff7154` and save its `dist` outside the checkout. Build this candidate with the pinned toolchain, then run on disposable local storage.
+
+```sh
+TROWEL_V018_DIST=/path/to/saved/dist node --experimental-strip-types --test --test-concurrency=1 \
+  tests/delegated-worker.mjs tests/delegated-reversal.mjs tests/qualification-worker.mjs
+```
+
+The tests cover independent authority, private discovery, corrections, held decisions, duplicate replies, retention, the original two release totals and reversal with newer owner edits. The separate migration check starts with populated 0036 storage. The Worker test keeps all migrations applied during each switch. These tests establish no live processor or case-system behaviour.
+
 ## Updating to v0.1.18
 
 Apply additive migrations `0035_lead_qualifications.sql` and `0036_lead_check_windows.sql` in order after 0034 and before switching Workers. Confirm all three ledger entries are applied and check `/health`. No binding change is needed. Reload Requests and discard old forms. Existing checks keep their stored expiry. Review the [recording window](#delegate-one-verified-answer) with the owner before changing the default.

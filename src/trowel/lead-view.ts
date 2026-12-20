@@ -17,6 +17,11 @@ function qualificationForm(row: RequestRow, releaseId: string) {
   return `<p>Request <code>${e(row.id)}</code></p>
     <p>Qualification · <b>${e(labels[current])}</b>
       ${row.recordedAt ? ' · Decision '+row.version+' · '+new Date(row.recordedAt).toISOString() : ''}</p>
+    ${row.assessmentRef ? `<details><summary>Match a pending qualification approval</summary>
+      <p>Current reference <code>${e(row.assessmentRef)}</code> · Version ${row.version ?? 0}</p>
+      <p>Check both against the approval and verify the evidence privately. Editing invalidates this reference.</p></details>` : ''}
+    ${row.agentId ? `<p>Agent ${e(row.agentId)} for ${e(row.sponsor)} · ${e(row.basis?.replace('_',' '))}<br>
+      Need fits offer · ${e(row.fit)} · Wants follow-up · ${e(row.followUp)}</p>` : ''}
     <form action="/app/leads/qualify" method="post" class="actions">
       ${hidden('releaseId',releaseId)}${hidden('id',row.id)}${hidden('version',row.version ?? 0)}${hidden('criterion',criterion)}
       <label>Business assessment<select name="decision" required>

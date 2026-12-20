@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
+import { manager, no, clear } from './delegated-qualification.mjs'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { assessment, checks, receiver, requestFixture, step } from './hosted-worker.mjs'
 
@@ -116,6 +117,14 @@ test('compare actual split variants independently of attribution and current pub
   assert.deepEqual(after,before)
   const {publishedReleaseId} = await call('experiment.finish',{id,expected,releaseId:a})
   assert.deepEqual(await report(a,b),comparison)
+  const {prepare,submit:qualify} = manager(site)
+  await qualify(await prepare(old,no))
+  await qualify(await prepare({releaseId:b,id:item.id},clear))
+  assert.deepEqual((await report(a,b)).releases,[
+    {releaseId:a,total:2,qualified:0,ruledOut:1,unknown:1},
+    {releaseId:b,total:1,qualified:0,ruledOut:0,unknown:1},
+  ])
+  assert.deepEqual((await call('experiment.results',{id})).report,before)
   assert.equal((await report(publishedReleaseId)).releases[0].total,0)
   assert.equal(posts.length,0)
 })
@@ -146,7 +155,9 @@ test('separate owner-sponsored read, fresh approval results, policy, Stop and re
   await call('lead.qualification',args,'forbidden',editor)
   const rpc = await connect({scope})
   const params = {name,arguments:args}
-  assert.equal((await rpc('tools/call',{name:'trowel.lead.qualify',arguments:args})).status,400)
+  const denied = await rpc('tools/call',{name:'trowel.lead.qualify',arguments:args})
+  assert.equal(denied.status,403)
+  assert.equal((await denied.json()).error.data.scope,'trowel:lead:qualify')
   const attempt = await call('lead.qualification',{...args,decision:'qualified',notes:'private-marker'},undefined,{scope})
   assert.equal(attempt.releases[0].unknown,1)
   assert.equal(await save(await fields(item),'qualified'),303)

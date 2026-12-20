@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.19 — 2026-12-20
+
+Owners can keep qualification in Requests or let a manager record and correct decisions using verified offer fit and follow-up interest. Each edit checks the exact inquiry and version. Uncertain cases stay unknown. Qualification sends nothing and proves neither delivery nor a sale.
+
+Apply 0037_delegated_qualification.sql after 0034–0036 before switching Workers. Refresh tools/list. Leave trowel:lead:qualify ungranted for owner-only decisions. With an owner sponsor and explicit authority, use lead.requests under separate intake access, then lead.assessment and lead.qualify. Verify the original release under separate quality access. Before returning to v0.1.18, drain work and withdraw delegation as described in OPERATIONS.md. Keep all migrations, queues and histories.
+
 ## 0.1.18 — 2026-12-20
 
 Owners can mark each request as qualified or ruled out and correct a decision in Requests. Compare both releases under one definition, with unknowns shown separately. Erasure and expiry return a request to unknown. Qualification does not confirm delivery or a sale. Owners can also choose 1, 4 or 24 hours for an authorised agent to record a newly verified processor answer. One hour remains the default. Retention can end the window sooner. Existing deadlines stay fixed.

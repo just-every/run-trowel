@@ -5,6 +5,7 @@ import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/in
 import type { Command } from '../model.ts'
 import { requestReceiver } from '../leads/delivery.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
+import { maxBodyBytes, privateQualificationCalls } from './qualification-wire.ts'
 import { answers } from './answers.ts'
 import { agentAccess, agentRegistry } from './tools.ts'
 import { capabilities, seed, specialist } from './surface.ts'
@@ -58,12 +59,12 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
     session: request => operatorAuth(bindings).getSession(request),
   })
   return createAgentDoor({
-    seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
+    limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: trust(bindings), db: bindings.DB,
     people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings)), capabilities, prompts, answers,
-    instructions: 'Before evidence exists, save private copy with trowel.change.save_draft and read its id with trowel.page.read_draft. For a search observation, record a complete dated quotation with trowel.change.observe_site. Use its id as support.siteReadId in trowel.change.propose alongside the search observationId. Review each field against the source in trowel.page.preview. Keep drafts private. When delegated, prepare, publish and verify, run a consented experiment, compare results and iterate. Use trowel.lead.qualification only with separate quality access to compare owner decisions by original release. Keep unknowns separate and never infer sales. Use trowel.lead.requests for intake and trowel.lead.handoff only for a selected opted-in request under separate authority. For uncertain delivery, use trowel.lead.confirm only with explicit confirmation authority and a delegated attemptRef from trowel.lead.requests before its confirmBefore deadline. Otherwise direct the owner to ownerPath. Wait for confirmation in trowel.lead.requests before any authorised retry. Follow /agents decisions and resume held calls with their original keys.',
+    instructions: 'Before evidence exists, save private copy with trowel.change.save_draft and read its id with trowel.page.read_draft. For a search observation, record a complete dated quotation with trowel.change.observe_site. Use its id as support.siteReadId in trowel.change.propose alongside the search observationId. Review each field against the source in trowel.page.preview. Keep drafts private. When delegated, prepare, publish and verify, run a consented experiment, compare results and iterate. Leave owner-only decisions in Requests. With explicit trowel:lead:qualify and intake read access, match the exact receipt in trowel.lead.requests, read trowel.lead.assessment and use trowel.lead.qualify only with separately authorised evidence. Check the current version again after every edit. Use trowel.lead.qualification only with separate quality access to compare decisions by original release. Keep unknowns separate and never infer sales. Use trowel.lead.requests for intake and trowel.lead.handoff only for a selected opted-in request under separate authority. For uncertain delivery, use trowel.lead.confirm only with explicit confirmation authority and a delegated attemptRef from trowel.lead.requests before its confirmBefore deadline. Otherwise direct the owner to ownerPath. Wait for confirmation in trowel.lead.requests before any authorised retry. Follow /agents decisions and resume held calls with their original keys.',
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),
     ...(access.currentScopes ? { currentScopes: access.currentScopes } : {}),
     ...(access.localCredentials ? { localCredentials: access.localCredentials } : {}),
-  }).handle(request)
+  }).handle(url.pathname === '/mcp' ? privateQualificationCalls(request) : request)
 }

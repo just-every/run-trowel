@@ -153,6 +153,11 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['release.verify', release, ['standard', 'external']],
     ['lead.qualification', release, ['sensitive']],
     ['lead.requests', release, ['sensitive']],
+    ['lead.assessment', {...release,assessmentRef:from('lead.requests','/items/0/assessmentRef')}, ['sensitive']],
+    ['lead.qualify', {...release,assessmentRef:from('lead.requests','/items/0/assessmentRef'),
+      version:from('lead.assessment','/version'),criterion:'fit-v1',decision:'qualified',
+      evidence:{fit:'yes',followUp:'yes',basis:'company_record'}}, ['sensitive']],
+    ['lead.qualification', release, ['sensitive'], 'lead.verified'],
     ['lead.handoff', {...release,id:from('lead.requests','/items/0/id'),receiver:'https://receiver.example.invalid/request'}, ['sensitive','external']],
     ['lead.confirm', {attemptRef:'check-00000000-0000-4000-8000-000000000000'}, ['sensitive']],
     ['campaign.results', release, ['sensitive']],
@@ -199,7 +204,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     return tools
   }
   const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:')))
-  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:page:read','']) {
+  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:page:read','']) {
     await discover({scope}, surface.tools.filter(tool => tool.scope === scope))
   }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')

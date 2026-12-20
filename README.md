@@ -52,7 +52,11 @@ In **Requests**, open the original release, including an older one if needed. Ma
 
 Use **Record qualification**, then reopen the request to check the decision. Use **Correct qualification** to change it or return it to **Unknown**. If another decision won, refresh and review before acting. No notes, handoffs or messages are involved. Contact erasure and expiry remove all decisions for that inquiry.
 
-Owners can compare release totals in the results of a native form split. They include requests outside the experiment. See the [worked comparison](src/trowel/agent/README.md#compare-owner-qualification) and [upgrade and reversal steps](OPERATIONS.md#updating-to-v0118).
+To keep decisions owner-only, leave `trowel:lead:qualify` ungranted. To delegate, give an owner-sponsored manager this explicit scope and separate intake read access. Decide whether sensitive work runs autonomously, needs prior approval or gets reviewed afterwards. The manager must already have authorised evidence for the exact request. Trowel checks consistency with the decision and cannot establish the truth of the evidence.
+
+In **Requests**, check the latest agent, sponsor and findings. For a pending approval, expand **Match a pending qualification approval**. Compare the reference, original release and version against the proposal in `/agents`. Check both facts privately before approving. Reject doubtful proposals. Each edit invalidates the prior reference. See the [manager workflow](src/trowel/agent/README.md#qualify-a-request-or-correct-a-decision).
+
+Owners can compare release totals in the results of a native form split. They include requests outside the experiment. See the [worked comparison](src/trowel/agent/README.md#compare-owner-qualification) and [upgrade and reversal steps](OPERATIONS.md#updating-to-v0119).
 
 An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. General campaign or leads CSV move-in remains a contract target.
 

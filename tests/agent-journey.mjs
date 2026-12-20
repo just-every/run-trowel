@@ -18,9 +18,15 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
       assert.equal(receipt.status,200)
     }
   }
+  if (step.tool==='trowel.lead.assessment') {
+    assert.equal(result.decision,'unknown')
+    assert.equal(result.version,0)
+  }
+  if (step.tool==='trowel.lead.qualify') assert.deepEqual(result,{status:'recorded',version:1})
   if (step.tool==='trowel.lead.qualification') {
+    const qualified = Number(step.id==='lead.verified')
     assert.equal(result.criterion,'fit-v1')
-    assert.deepEqual(result.releases,[{releaseId:args.releaseId,total:1,qualified:0,ruledOut:0,unknown:1}])
+    assert.deepEqual(result.releases,[{releaseId:args.releaseId,total:1,qualified,ruledOut:0,unknown:1-qualified}])
   }
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')

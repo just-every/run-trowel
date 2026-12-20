@@ -6,7 +6,7 @@ Business issues a scoped credential for the installation’s `/mcp` resource. Co
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 26 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 28 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 | Work | Scope | Minimum native role |
 | --- | --- | --- |
@@ -14,7 +14,8 @@ With all scopes and an autonomous policy, an active installation owner sees 26 t
 | Prepare a split | `trowel:experiment:write` | Editor |
 | Start or finish a split | `trowel:experiment:manage` | Owner |
 | Read request status without contacts | `trowel:lead:read` | Editor |
-| Read owner qualification totals | `trowel:lead:quality` | Owner |
+| Assess or correct one retained inquiry | `trowel:lead:qualify` | Owner |
+| Read qualification totals | `trowel:lead:quality` | Owner |
 | Record a privately verified outcome | `trowel:lead:confirm` | Owner |
 | Hand off one eligible request | `trowel:lead:manage` | Owner |
 | Publish, roll back or unpublish | `trowel:release:manage` | Owner |
@@ -40,6 +41,45 @@ After restart use these reads. Pass `next` as `after` until null. Each page acce
 - `trowel.page.list_drafts({})` under `trowel:page:read` lists private titles and IDs. Open a version with `page.read_draft`.
 - `trowel.workspace.read({view:"sources"})` under `trowel:workspace:read` finds prior site reads, including their exact quotations. Use `view:"revisions"` and `view:"releases"` to locate artifacts and the current route. Without a view the summary shows up to 50 recent revisions and 25 releases for one slug. Select a revision with `{revisionId}`.
 - `trowel.experiment.list({})` under `trowel:experiment:read` finds IDs. Read `experiment.results({id})` for the original configuration, receipts and evidence. Use a fresh ID for a changed plan.
+
+## Qualify a request or correct a decision
+
+First check the company mandate. If owners reserve decisions, leave them in **Requests**. With intake access, point the authorised owner privately to `/app/leads?release=<releaseId>&receipt=<item.id>`. Without intake access give only the original release you are authorised to identify. Continue unrelated work. Do not seek a broader credential or treat a processor check as qualification.
+
+For standing delegation the sponsor must be an active native owner. The company grants literal `trowel:lead:qualify` and chooses how sensitive work runs. Under autonomous policy, process each independently supported inquiry without a person staging or approving each decision. Follow elected review or prior approval if required. No wildcard, intake, aggregate quality, handoff or confirmation grant includes this power. The grant alone lists only `lead.assessment` and `lead.qualify`.
+
+### Match the evidence privately
+
+Use only an independently authorised source already tied to the **original release ID and exact request ID**. For example, a company case opened from an intake receipt can carry those two IDs and the result of an existing requester conversation. With separate case access, check the verified need against the original offer and check whether the requester explicitly wants follow-up. A second inquiry from the same address may have a different answer. Never match on order, date, address or release alone.
+
+Trowel has no case connector and cannot verify those facts for you. The form, marketing choice, experiment arm, click, handoff and processor response establish neither finding. There is no contact permission here. If you cannot establish an exact match, stop for that inquiry. Keep the original evidence, case identifiers, correspondence, private links, contacts, delivery identifiers and notes outside MCP and its logs.
+
+1. With both `trowel:lead:read` and `trowel:lead:qualify`, page through `trowel.lead.requests({releaseId,limit:10})` using `next` as `after`. Select only the item whose `id` matches the private case. Stop if it or its `assessmentRef` is absent.
+2. With qualification access alone, read and check the current version. Version zero means unassessed. Check `recordedBy` before correcting, especially for an owner decision. A stale reference or missing receipt requires a fresh read and a new evidence review.
+3. Supply the explicit decision and both findings. Each finding is `yes`, `no` or `unknown`. Use `qualified` for two yes answers, `ruled_out` for either known no, and `unknown` otherwise. A missing fact is unknown. Use `company_record` for a verified case or `requester_reply` for an independently verified response. Use `unverified` only to clear unreliable evidence with both findings unknown. Leave an unchanged decision alone.
+
+For example, a verified case confirms the requested service is offered and the requester wants a follow-up. After checking authority, match and current state, the calls look like this.
+
+```js
+const target = {releaseId, assessmentRef: item.assessmentRef}
+const current = await trowel.lead.assessment(target)
+if (current.criterion === 'fit-v1' && current.version === 0) {
+  const action = {
+    ...target, version: current.version, criterion: current.criterion,
+    decision: 'qualified',
+    evidence: {fit: 'yes', followUp: 'yes', basis: 'company_record'},
+    idempotency_key: crypto.randomUUID()
+  }
+  // Retain the exact call privately before submission to recover a lost reply.
+  await trowel.lead.qualify(action)
+}
+```
+
+A later verified refusal of follow-up can support `ruled_out` with `{fit:'yes',followUp:'no',basis:'requester_reply'}`. Reopen the same receipt, obtain the new reference and version, review intervening edits and use a new random lowercase UUIDv4 call key. Never derive a key from a person, receipt, evidence or delivery. Do not overwrite an owner correction on an automatic retry.
+
+### Verify or recover
+
+For a lost reply or approval, repeat the **identical** call with its original key. For held reads also retain `requestState`. Check actual execution after approval. A replay may acknowledge an earlier version after a correction or erasure. Reopen intake and read the new assessment to verify the exact decision and version. For lost authority, Pause or Stop, cease work. On conflict, refresh and reassess before a new action. Only with separate quality access verify the [original release totals](#compare-owner-qualification). Totals alone cannot prove which inquiry changed. No action here sends, retries, confirms delivery, resolves a split or credits a sale.
 
 ## Compare owner qualification
 

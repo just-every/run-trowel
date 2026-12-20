@@ -54,8 +54,14 @@ Keep unknowns held. Read `trowel.lead.requests`
 again before any separately authorised retry. Keep delivery IDs out of MCP.
 For native forms, compare the original release IDs from `trowel.experiment.results` with
 `trowel.lead.qualification` only under separate `trowel:lead:quality` authority and an owner sponsor.
-Keep unknowns separate. Only owners classify inquiries in Requests. Release totals include inquiries
-outside the split and cannot establish sales or choose a winner.
+Keep unknowns separate. Release totals include inquiries outside the split and cannot establish sales or choose a winner.
+Leave owner-only decisions in Requests. With an active owner sponsor and explicit `trowel:lead:qualify`,
+match a separately authorised private case to the exact original release and receipt. With additional
+`trowel:lead:read`, take its `assessmentRef` from `trowel.lead.requests`. Check `trowel.lead.assessment`.
+Under standing authority use `trowel.lead.qualify` at that version. Supply only structured `fit-v1` evidence.
+Qualify only for verified fit and wanted follow-up, rule out on either known negative and otherwise keep unknown.
+Use a random UUIDv4 key. Replay unchanged for a lost reply. Refresh intake and assessment to verify.
+Recheck edits and evidence before correcting. Never infer from delivery, consent or submission.
 Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 
