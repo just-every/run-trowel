@@ -27,6 +27,24 @@ Read history with `trowel.search.observations`. Filter by `query`, `url`, `sourc
 Only import a real dated search record with separate `trowel:search:write` authority via `trowel.search.snapshot_import`. Include its source, URL, dates and coverage limits. Use null for missing counts. Keep source and coverage labels consistent within a manual series.
 
 For a separately authorised release, inspect `trowel.release.prepare`. Publish only the intended revision at its configured HTTPS destination, or at this computer's 127.0.0.1 or localhost address for a local installation. Use the prepared expected release and a stable operation ID. Reuse the same keys on uncertain outcomes. Verify the returned ID with `trowel.release.verify`. Reconcile failed reads before claiming success. Roll back to a verified release or unpublish with the current release as the precondition.
+
+## Find published pages for one organic query
+
+Use `trowel.search.observations` with `view: "evidence"`, `site`, `kind: "organic"` and `query` to identify the provider scope. This example compares one mobile query across published pages for three days.
+
+```json
+{
+  "view": "pages", "site": "studio", "query": "team trial",
+  "provider": "google", "property": "https://studio.example/", "method": "api",
+  "source": "Search Console", "device": "mobile",
+  "start": "2026-03-03", "end": "2026-03-05"
+}
+```
+
+Select up to 365 days, including both endpoints. Omit `device` or `country` only for reports without that dimension. Read up to 10 pages at a time in slug order and pass `next` as `after` until null. Each URL needs an eligible report inside the window and a current published route. Missing pages have unknown traffic.
+
+Compare each page's `window` and `reports` using the coverage checks below. The dates describe the URL, even before its current revision. Two pages can appear in the same search, so their impressions cannot establish a property total. Read the chosen report by `id` and check the live copy with `trowel.page.preview` using the page’s `revisionId`. For a private proposal use that ID as `previous`, the page’s `slug` and the selected report ID as `observationId`. Check the new preview’s `expected` against the page’s `releaseId`.
+
 ## Choose the next private edit
 
 1. Read `trowel.campaign.results` for each release with the same `days` (1–365). Receipt counts start at the publication instant. Provider windows start on the next UTC date because the publication date can contain traffic from both revisions. Without `days`, receipts cover the release lifetime and `search.reports` shows the latest 100 applicable intervals, including before and across publication. Check `truncated`, `reportedThrough` and `lagDays`.

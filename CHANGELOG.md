@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.10 — 2026-12-20
+
+Agents can use the pages view of trowel.search.observations to compare published URLs for one organic query over the same dates and provider scope. Each URL shows corrected reports and coverage. Missing days leave totals unknown. Impressions can overlap across pages.
+
+No new migration is required. Stop using the pages view before returning to v0.1.9. Retain observations, corrections, sync history, revisions, routes and releases. Keep the same stores, migrations and migration ledger.
+
 ## 0.1.9 — 2026-12-20
 
 Agents can compare corrected search clicks, impressions and click-through rates for the same URL and reporting scope over complete UTC days after publication. A full set of daily observations takes precedence over overlapping summaries, including in a 100-day window. Agents can still read the original observations.

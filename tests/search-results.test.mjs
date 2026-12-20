@@ -175,3 +175,43 @@ test('manual windows stay whole and a late import of an older capture cannot und
   await add(2, 2, 40, at(6), 'Mobile')
   assert.equal((await read()).window.ctr, 5/200)
 })
+
+test('one query finds current pages on common dates outside their original release cohorts', async t => {
+  const { call, tool, release, sync, context, get } = await setup(t)
+  const a = await release('a'), b = await release('b', 1)
+  const connection = googleOrganic({ site, property: origin, source, accessToken: async () => 'synthetic',
+    fetch: async (_, request) => Response.json({ rows: JSON.parse(request.body).dimensions.includes('date') ? [
+      { keys: [query, a.url, 'MOBILE', date(2)], clicks: 30, impressions: 100 },
+      { keys: [query, a.url, 'MOBILE', date(3)], clicks: 1, impressions: 200 },
+      { keys: [query, b.url, 'MOBILE', date(2)], clicks: 4, impressions: 100 },
+      { keys: [query, b.url, 'DESKTOP', date(3)], clicks: 20, impressions: 200 },
+    ] : [{ keys: [query, a.url, 'MOBILE'], clicks: 31, impressions: 300 }] }) })
+  const collect = createObservationCommands(async () => connection)['search.sync']
+  const request = { site, connection: 'gsc', kind: 'organic', start: date(2), end: date(3) }
+  const dimensions = ['query', 'url', 'device']
+  await collect(context(4), { ...request, operation: 'mixed', dimensions: [...dimensions, 'date'] })
+  assert.equal((await collect(context(4), { ...request, operation: 'summary', dimensions })).rows, 1)
+  const scope = { device: 'mobile' }
+  const fixed = await sync('a', 2, [{ clicks: 2, impressions: 100 }], 'fix', { scope })
+  await sync('a', 2, [99], 'other', { scope, property: 'sc-domain:trowel.test' })
+  const filters = { view: 'pages', site, query, source, provider: 'google', property: origin, method: 'api',
+    ...scope, start: date(2), end: date(3) }
+  const read = args => call('search.observations', { ...filters, ...args })
+  const { pages: [left, right] } = await read()
+  assert.deepEqual([left.url, left.window.clicks, left.window.impressions, left.window.ctr], [a.url, 3, 300, .01])
+  assert.deepEqual([right.url, right.window.complete, right.window.clicks, right.window.ctr], [b.url, false, null, null])
+  const first = await read({ limit: 1 })
+  assert.deepEqual(first.pages, [left])
+  assert.deepEqual((await read({ after: first.next })).pages, [right])
+  assert.equal(code(await tool('search.observations', { ...filters, property: undefined })), 'invalid_arguments')
+  await sync('b', 3, [{ clicks: 2, impressions: null }], 'fill', { scope })
+  const { window } = (await read()).pages[1]
+  assert.deepEqual([window.complete, window.clicks, window.impressions, window.ctr], [true, 6, null, null])
+
+  const id = left.reports[0].id
+  assert.equal(id, fixed.evidence[0])
+  const edit = await call('change.propose', { ...proposal(left.slug, id, left.revisionId), idempotency_key: 'clarify' })
+  const preview = await call('page.preview', { revisionId: edit.revision.id })
+  assert.deepEqual([preview.expected, preview.revision.observation.id, preview.url], [a.id, id, a.url])
+  assert.equal((await get('/p/a')).headers.get('X-Trowel-Release'), left.releaseId)
+})
