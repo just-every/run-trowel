@@ -37,11 +37,15 @@ Before you have evidence, save editorial copy privately with `trowel.change.save
 for a first save. Read the returned ID with `trowel.page.read_draft` under `trowel:page:read`.
 Return the signed-in path. Keep unverified copy out of observations and releases.
 
-For a sourced revision, read the company’s public site. Save one exact quotation and its actual read time
-with `trowel.change.observe_site`. Use the returned ID for `trowel.change.propose` and open `trowel.page.preview`.
-Request `trowel:change:write` for the first two calls and `trowel:page:read` for the last. Return the private
-preview link and the source. Leave publication alone. Follow the [MCP guide](src/trowel/agent/README.md)
-for fields, access decisions and replay. See `README.md` for the operator workflow.
+For a sourced revision, find the search with `trowel.search.observations` under `trowel:search:read`.
+Read the company’s public site. Save one complete quotation and its actual read time with
+`trowel.change.observe_site`. In `trowel.change.propose`, use the search ID for `observationId`, the site
+read ID for `support.siteReadId`, the exact fact and per-field `support.citations`. Without a search,
+use the site read ID for both and describe the question as a hypothesis. Keep all terms and conditions.
+Both writes need `trowel:change:write`. Open `trowel.page.preview` with `trowel:page:read`. Review each
+claim against its source and return the private preview link. Leave publication alone unless separately
+authorised. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
+artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 
 Pinned reference: https://github.com/runeditrun/base/blob/95ba3ad68ef2100d558c61c47c2bfdd699c00327/TANSTACK-START-MIGRATION.md
 Native-session/runtime evidence: https://github.com/runeditrun/base/tree/95ba3ad68ef2100d558c61c47c2bfdd699c00327/default-seed

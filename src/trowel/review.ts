@@ -2,6 +2,7 @@ import { e } from './fields.ts'
 import { date,rows } from './shell.ts'
 import { report } from './search-view.ts'
 import { diff } from './pages/index.ts'
+import { citedFields } from './pages/support.ts'
 import { history,primary,receipt,testResults,totals } from './release-view.ts'
 import type { Workspace } from './workspace.ts'
 import type { Detail } from './answers.ts'
@@ -23,6 +24,21 @@ function citations(d:Detail,url:string){
  })
  return samples.length?`<details><summary>AI answer samples · ${e(host)} · ${known?cited+' of '+known+' cited':'Citation unknown'}${samples.length>known?' · '+(samples.length-known)+' unknown':''}</summary>${samples.join('')}</details>`:''
 }
+function citationsByField(p:Revision,d:Detail) {
+ const support=p.support
+ if(!support)return ''
+ const comparisons=citedFields(p).map(({label,value,quote})=>
+  `<details><summary>${label} · ${e(value)}</summary>
+   <p>${quote?'Cited passage · “'+e(quote)+'”':'Standard action label'}</p></details>`).join('')
+ return `<h3>Copy and citations</h3>
+ ${d.staleEvidence?'<p class="pill amber">Stale site read · Check the latest source before publishing.</p>':''}
+ <p>Editor-supplied quotation. Checks cover wording and recognized terms. Review the meaning and accuracy of each claim.</p>
+ ${support.topic?`<p>Topic shared with the query · ${e(support.topic)}</p>`:''}
+ ${comparisons}
+ ${support.terms?`<details><summary>Terms kept together</summary><p>${e(support.terms)}</p></details>`:''}
+ <details><summary>Source record</summary>${rows({'Site read':e(support.siteReadId),'Declared site':e(support.companySite),
+  'Proposed question':e(support.question),'Captured':e(p.brief.fact.capturedAt),'Revision by':e(p.actor)})}</details>`
+}
 function evidence(p:Revision,d:Detail){
  const o=p.observation,f=p.brief.fact
  return `<section><h3>${o.siteRead?'Company page':'Search evidence'}</h3>
@@ -31,6 +47,7 @@ function evidence(p:Revision,d:Detail){
  ${citations(d,o.url)}</section>
  <section><h3>Offer evidence</h3><blockquote>“${e(f.assertion)}”</blockquote>
  <p>${link(f.source)} · Captured ${date(f.capturedAt)}</p>
+ ${citationsByField(p,d)}
  <details><summary>Reason for the change</summary>${e(p.rationale)}</details></section>`
 }
 function pageFields(p:Revision){
@@ -78,7 +95,7 @@ export function drawer(w:Workspace,d:Detail,owner:boolean,origin:string,close:st
  ${selected(w,d)}<div class="actions">${primary(w,d,owner)}<a href="${route(p,'changes')}${trail}">Open record</a>${edit(p)}<a href="#history">Release history</a></div>
  ${evidence(p,d)}
  <section><div class="spread"><h3>Page revision</h3>${previewLink(p)}</div>
- <div class="mini"><b>${e(p.copy.heading)}</b><p>${e(p.copy.answer)}</p><span>${e(p.brief.cta)}</span></div>
+ <div class="mini"><b>${e(p.copy.heading)}</b>${p.support?'<strong>'+e(p.brief.offer)+'</strong>':''}<p>${e(p.copy.answer)}</p><span>${e(p.brief.cta)}</span></div>
  ${receipt(w,d,owner)}
  ${testResults(w,d,owner)}
  ${totals(w)}
@@ -92,6 +109,10 @@ const fieldLabels:Record<string,string>={
  'brief.fact.assertion':'Source quote','brief.fact.source':'First-party source URL',
  'brief.fact.capturedAt':'Captured','brief.goal':'Goal','brief.cta':'Button','brief.href':'Destination',
  'copy.title':'Title','copy.heading':'Heading','copy.answer':'Answer','copy.description':'Description',
+ 'support.siteReadId':'Site read','support.topic':'Topic shared with the query',
+ 'support.citations.heading':'Heading citation','support.citations.offer':'Offer citation',
+ 'support.citations.answer':'Answer citation','support.citations.title':'Title citation',
+ 'support.citations.description':'Description citation','support.citations.cta':'Button citation',
  'copy.indexed':'Allow indexing',rationale:'Reason for the change'
 }
 export function record(w:Workspace,d:Detail,owner:boolean,origin:string,tab:string,trail:string){

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { installation, installEditor, origin, agentSurface, code, done } from './agent-installation.mjs'
@@ -111,9 +111,29 @@ test('signed Business access carries an observation through a guarded, replay-sa
   const release={releaseId:from('release.publish')}
   // Conformance has no downstream goal receiver. Explicitly measure native
   // clicks here. Signed trials have their own connected test installation.
+  const boards = 'The team workspace brings project boards and task lists together.'
+  const calendar = 'Teams plan projects on shared boards and track project deadlines on a calendar.'
+  const features = boards + ' ' + calendar
+  const terms = 'New teams may request a trial for up to 14 days, subject to approval. No card is required.'
+  const fact = {assertion:features + ' ' + terms, source:'https://studio.example.org/workspace', capturedAt:siteRead.fact.capturedAt}
   const variant = {
-    ...proposal, observationId:from('search.snapshot_import'), slug:'signup',
-    brief:{...proposal.brief, goal:'Learn more', cta:'Learn more', href:'https://site.test/signup'},
+    observationId:from('workspace.search'), slug:'workspace', previous:null, rationale:'Private hypothesis about planning.',
+    brief:{audience:'Private segment', channel:'Private campaign', goal:'Workspace details', fact, href:fact.source,
+      offer:'Project boards and task lists, together in your team workspace', cta:'Explore the project boards'},
+    copy:{heading:'Plan your projects on shared boards', title:'Shared boards for your projects',
+      description:'See how teams plan projects and track project deadlines on a calendar.',
+      answer:'Explore the team workspace. Plan projects on shared boards and track project deadlines on the calendar. ' + terms, indexed:true},
+    support:{siteReadId:from('workspace.read-site'), citations:{
+      title:calendar, heading:calendar, offer:boards, answer:fact.assertion, description:calendar, cta:boards}},
+  }
+  const alternative = {
+    ...variant, previous:from('control.propose','/revision/id'),
+    brief:{...variant.brief, offer:'Track project deadlines in your team workspace', cta:'View the calendar'},
+    copy:{heading:'From task lists to the calendar', title:'Your team workspace | Task lists and deadlines',
+      description:'Explore the team workspace with project boards, task lists and a calendar.',
+      answer:'See the deadlines on your calendar. Plan projects with task lists and shared boards. ' + terms, indexed:true},
+    support:{...variant.support, citations:{
+      title:features, heading:features, offer:features, answer:fact.assertion, description:features, cta:calendar}},
   }
   const control = from('control.publish'), treatment = from('treatment.publish')
   const split = { id:control, expected:treatment }
@@ -134,18 +154,22 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['search.compare', release, ['sensitive']],
     ['release.rollback', { ...release, expected:release.releaseId, operation:release.releaseId }, ['live', 'external', 'destructive']],
     ['release.unpublish', { expected:from('release.rollback'), operation:from('release.rollback') }, ['live', 'external', 'destructive']],
+    ['search.snapshot_import', {...observation, query:'project planning workspace', url:fact.source,
+      coverage:'Private sample window'}, ['standard','sensitive'], 'workspace.search'],
+    ['change.observe_site', {companySite:'https://studio.example.org/', question:'How do teams plan projects?', fact},
+      ['standard','sensitive'], 'workspace.read-site'],
     ['change.propose', variant, ['standard','sensitive'], 'control.propose'],
     ['release.prepare', { revisionId:from('control.propose','/revision/id') }, ['standard','sensitive'], 'control.prepare'],
     ['release.publish', { revisionId:from('control.propose','/revision/id'), expected:from('control.prepare','/expected'),
       operation:from('control.propose','/revision/id') }, ['live','external'], 'control.publish'],
     ['release.verify', {releaseId:control}, ['standard','external'], 'control.verify'],
-    ['change.propose', {...variant,previous:from('control.propose','/revision/id'),
-      copy:{...variant.copy,title:'Looking for trial?',heading:'Looking for trial?'}}, ['standard','sensitive'], 'treatment.propose'],
+    ['change.propose', alternative, ['standard','sensitive'], 'treatment.propose'],
+    ['page.preview', {revisionId:from('treatment.propose','/revision/id')}, ['sensitive'], 'treatment.preview'],
     ['release.publish', {revisionId:from('treatment.propose','/revision/id'), expected:control,
       operation:from('treatment.propose','/revision/id')}, ['live','external'], 'treatment.publish'],
     ['release.verify', {releaseId:treatment}, ['standard','external'], 'treatment.verify'],
     ['experiment.prepare', {id:control, url:from('control.publish','/url'), goal:variant.brief.goal,
-      hypothesis:'A shorter question increases clicks.', controlReleaseId:control, treatmentReleaseId:treatment,
+      hypothesis:'Leading with the calendar increases clicks.', controlReleaseId:control, treatmentReleaseId:treatment,
       source:'local', metric:'clicks', consentMode:'explicit', assignmentWindowSeconds:60, minimumSamplePerArm:10}, ['standard','sensitive']],
     ['experiment.start', split, ['live','external']],
     ['experiment.results', {id:control}, ['sensitive']],
@@ -158,9 +182,13 @@ test('signed Business access carries an observation through a guarded, replay-sa
     network:{module:'tests/agent-network.mjs',origins:['https://rer-hosted-check.invalid']}
   } })
   if (process.env.WRITE_SURFACE) writeFileSync('agent-surface.json', JSON.stringify(surface,null,2)+'\n')
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../agent-surface.json', import.meta.url))),surface)
   const listed = (await call('tools/list')).tools
   assert.deepEqual(listed.map(item => [item.name,item._meta['com.runeditrun/scope']]),
     surface.tools.map(item => [item.name,item.scope]))
+  const propose = listed.find(tool => tool.name === 'trowel.change.propose')
+  assert.deepEqual(propose.inputSchema.properties.support.required, ['siteReadId', 'citations'])
+  assert.match(propose.description, /support.citations/)
   assert.equal((await call('prompts/list')).prompts.length, 3)
 
   const version=async()=>done(await tool('workspace.version')).version

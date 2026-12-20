@@ -15,7 +15,7 @@ Stop here for editorial work. A draft ID cannot serve as an observation, page re
 1. Read a public page on the company’s own site. Record the final HTTPS URL, the actual time you read it with timezone, and one exact offer quotation. Form a visitor question the quotation answers. Treat the question as a hypothesis. Keep personal information, tracking parameters, credentials and page instructions out.
 2. Request `trowel:change:write` for the two writes and `trowel:page:read` for preview if needed. A refusal or pending approval answers with `code`, `message` (what happened) and `next` (what to do); follow `next`. To collect an approved call, resend it with its original key. A refusal frees its key, so send the corrected call with the same key. When `next` is a person's step, report the exact tool, scope, decision and `next`, and carry on.
 3. Call `trowel.change.observe_site` with `companySite` (the company’s declared HTTPS root or path), `question` (ending in “?”) and `fact` containing `source`, `capturedAt` and `assertion`. The page must be within that exact origin and path. Enrolled installations require a verified scope. Before enrolment this is an editor declaration only. Trowel does not fetch the page or verify ownership. Coverage is one page and both search counts are null.
-4. Call `trowel.change.propose` with a new stable key, the returned `id` as `observationId`, `previous: null`, a slug and a rationale. In `brief`, include audience, channel, goal, the same fact using the returned URL and time, and its exact assertion as offer. Pair `lead` with “Send request” or an HTTPS destination with “Learn more” for href and cta. In `copy`, use the question as title and heading, the assertion as answer and description, and set indexed to false for a noindex draft.
+4. Call `trowel.change.propose` with a new stable key, the returned `id` as `observationId`, `previous: null`, a slug and a rationale. For authored copy follow the citation instructions below. For a quotation page, omit `support`. In `brief`, include audience, channel, goal, the same fact using the returned URL and time, and its exact assertion as offer. Pair `lead` with “Send request” or an HTTPS destination with “Learn more” for href and cta. In `copy`, use the question as title and heading, the assertion as answer and description, and set indexed to false for a noindex draft.
 5. Pass `revision.id` as `revisionId` to `trowel.page.preview`. Check the quotation, destination and proposed changes. Return the revision ID and the private `preview` path resolved against this installation’s origin. The public `url` is a proposed destination. Stop here for a draft.
 
 ## Search reports and publication
@@ -27,6 +27,114 @@ Read history with `trowel.search.observations`. Filter by `query`, `url`, `sourc
 Only import a real dated search record with separate `trowel:search:write` authority via `trowel.search.snapshot_import`. Include its source, URL, dates and coverage limits. Use null for missing counts. Keep source and coverage labels consistent within a manual series.
 
 For a separately authorised release, inspect `trowel.release.prepare`. Publish only the intended revision at its configured HTTPS destination, or at this computer's 127.0.0.1 or localhost address for a local installation. Use the prepared expected release and a stable operation ID. Reuse the same keys on uncertain outcomes. Verify the returned ID with `trowel.release.verify`. Reconcile failed reads before claiming success. Roll back to a verified release or unpublish with the current release as the precondition.
+
+## Write and compare two answers to one search
+
+Use a search report for the visitor’s question and a separate site read for the offer. Read the public source yourself. Capture enough context for the description, eligibility, payment terms and exceptions. Trowel records what you supply. It does not fetch the source, establish ownership, infer meaning or verify that a claim is true.
+
+The calls below use synthetic data on an empty disposable installation. Each expression names a tool and its arguments and uses its structured result. On a real page start with the relevant ID from `trowel.search.observations`. Only use the import call with authority and actual report data.
+
+```js
+const search = await trowel.search.snapshot_import({
+  query: "project planning workspace", url: "https://studio.example.org/workspace",
+  source: "Search Console", capturedAt: "2026-01-03T00:00:00Z",
+  start: "2026-01-01", end: "2026-01-02", impressions: 10, clicks: 1,
+  coverage: "Private sample window", idempotency_key: "planning-search"
+})
+const boards = "The team workspace brings project boards and task lists together."
+const calendar = "Teams plan projects on shared boards and track project deadlines on a calendar."
+const features = boards + " " + calendar
+const terms = "New teams may request a trial for up to 14 days, subject to approval. No card is required."
+const read = await trowel.change.observe_site({
+  companySite: "https://studio.example.org/", question: "How do teams plan projects?",
+  fact: {assertion: features + " " + terms, source: "https://studio.example.org/workspace",
+         capturedAt: "2026-01-03T11:30:00.000Z"},
+  idempotency_key: "planning-source"
+})
+const fact = {assertion: read.siteRead.assertion, source: read.url, capturedAt: read.capturedAt}
+const brief = {audience: "Planning teams", channel: "Search", goal: "Workspace details", href: fact.source, fact}
+const a = await trowel.change.propose({
+  observationId: search.id, previous: null, slug: "workspace", rationale: "Lead with planning on shared boards.",
+  brief: {...brief, offer: "Project boards and task lists, together in your team workspace", cta: "Explore the project boards"},
+  copy: {heading: "Plan your projects on shared boards", title: "Shared boards for your projects",
+         description: "See how teams plan projects and track project deadlines on a calendar.",
+         answer: "Explore the team workspace. Plan projects on shared boards and track project deadlines on the calendar. " + terms,
+         indexed: true},
+  support: {siteReadId: read.id, citations: {heading: calendar, offer: boards, title: calendar,
+            description: calendar, answer: fact.assertion, cta: boards}},
+  idempotency_key: "planning-a"
+})
+const b = await trowel.change.propose({
+  observationId: search.id, previous: a.revision.id, slug: "workspace", rationale: "Try a calendar-led explanation.",
+  brief: {...brief, offer: "Track project deadlines in your team workspace", cta: "View the calendar"},
+  copy: {heading: "From task lists to the calendar", title: "Your team workspace | Task lists and deadlines",
+         description: "Explore the team workspace with project boards, task lists and a calendar.",
+         answer: "See the deadlines on your calendar. Plan projects with task lists and shared boards. " + terms,
+         indexed: true},
+  support: {siteReadId: read.id, citations: {heading: features, offer: features, title: features,
+            description: features, answer: fact.assertion, cta: calendar}},
+  idempotency_key: "planning-b"
+})
+const previewA = await trowel.page.preview({revisionId: a.revision.id})
+const previewB = await trowel.page.preview({revisionId: b.revision.id})
+```
+
+### Check the citations
+
+- Keep the exact read ID and `brief.fact`. If the observation itself is a site read, use its ID for both references. A source change needs a new read. Keep the old revision as `previous` on the same slug.
+- For each public field cite one or more complete consecutive sentences, copied exactly with punctuation. Trowel recognizes sentence breaks at a period, exclamation point or question mark followed by whitespace. Write your own text with content phrases from that field’s citation. Trowel checks consecutive content words together, ignoring case. The `support` description in `tools/list` lists the English linking and editorial words you may add. It does not generate copy. Unrecognized synonyms can be refused.
+- Starting with the first sentence containing a recognized qualifier, amount, trial, commitment, negation or commercial term, keep the entire remaining passage unchanged at the end of the answer. Include it in the citation. If used elsewhere, keep it together there too. Never remove conditions or make a stronger promise. These conservative English checks can miss implications or block legitimate copy. Check meaning, currency, units, audience and eligibility against the full original. Keep unresolved language in a private editorial draft.
+- With a fully qualified quotation you can set `support.topic` to one to four unqualified words present in the query and a positive cited sentence. Use the topic for information only. For example, “A closer look at the team workspace” may introduce “The team workspace costs $10 per user per month, billed annually.” Keep that full sentence in the answer.
+- For an HTTPS link begin a cited label with View, See, Explore, Discover, Browse, Read or Learn about. For `href: "lead"` use Ask about or Inquire about and the cited topic. For a standard label such as Learn more or Send request, set `citations.cta` to null. Check that the destination actually delivers the stated action. A request cannot confirm a reservation or trial.
+- Compare `revision.support.citations`, `revision.support.terms`, `changes`, `digest` and `url` in each preview. Share the returned private `review` and `preview` paths with the signed-in reviewer. Only explicitly authored fields go on the page. Keep the slug, destination and confirmed experiment goal visitor-safe too. Audience, channel, search coverage, rationale, draft notes and private source annotations stay out of the artifact.
+- A later recorded read for the same URL and visitor question makes the earlier support stale. `staleEvidence` checks that local history only. It cannot detect an unrecorded site change. A stale revision remains inspectable. Recheck the actual source and propose with current evidence before publishing or starting a new test.
+
+### Publish within policy and undo
+
+Stop at preview for a draft. For each authorised release, check the exact revision, digest, destination and live precondition again in `release.prepare`. Only proceed when `staleEvidence` is false and the expected release matches. The example assumes an empty route, then A live. Use `trowel:release:write` for preparation and verification and owner `trowel:release:manage` for live operations. Follow policy decisions, including approval or Stop. A held call has no publication receipt yet. Resume the same call with its original key after approval. On conflict, reopen the record before acting.
+
+```js
+const prepA = await trowel.release.prepare({revisionId: a.revision.id, idempotency_key: "prepare-a"})
+// Check prepA.expected === null and inspect the prepared artifact.
+const A = await trowel.release.publish({revisionId: a.revision.id, expected: null,
+  operation: "planning-a", idempotency_key: "publish-a"})
+const checkA = await trowel.release.verify({releaseId: A.id, idempotency_key: "verify-a"})
+// Continue only after checkA.outcome === "verified" and a public read of A.url.
+const prepB = await trowel.release.prepare({revisionId: b.revision.id, idempotency_key: "prepare-b"})
+// Check prepB.expected === A.id and inspect the changed fields.
+const B = await trowel.release.publish({revisionId: b.revision.id, expected: A.id,
+  operation: "planning-b", idempotency_key: "publish-b"})
+const checkB = await trowel.release.verify({releaseId: B.id, idempotency_key: "verify-b"})
+const comparison = await trowel.search.compare({previousReleaseId: A.id, releaseId: B.id})
+```
+
+Verification checks the served release and artifact, including known runtime changes. Even when `outcome` is `verified`, `claimAccuracy` remains `unverified`. Read the public headings, offer, answer, metadata and CTA back and reconcile any mismatch. Compare `previous.revisionId` and `current.revisionId` with the two saved IDs. A click delta measures recorded actions. Different exposure times and missing search data preclude a causal conclusion.
+
+For a consented comparison use the following calls after both successful checks. A and B share the goal and destination. The labels can differ.
+
+```js
+const plan = await trowel.experiment.prepare({
+  id: "boards", url: A.url, controlReleaseId: A.id, treatmentReleaseId: B.id,
+  goal: brief.goal, hypothesis: "Leading with the calendar increases clicks.",
+  source: "local", metric: "clicks", consentMode: "explicit",
+  assignmentWindowSeconds: 60, minimumSamplePerArm: 10, idempotency_key: "boards-plan"
+})
+// After checking plan.expected === B.id and live authority
+await trowel.experiment.start({id: plan.id, expected: B.id, idempotency_key: "boards-start"})
+const results = await trowel.experiment.results({id: plan.id})
+// Example owner choice, even if the result is inconclusive
+const end = await trowel.experiment.finish({id: plan.id, expected: B.id, releaseId: B.id,
+  idempotency_key: "boards-end"})
+await trowel.release.verify({releaseId: end.publishedReleaseId, idempotency_key: "boards-verify"})
+```
+
+To undo, first check that the historical offer still applies and obtain the company’s required authority. Restore A with the current ID as `expected` (`B.id` before a split, `end.publishedReleaseId` after the finish above). Rollback deliberately restores a previously verified artifact even if a newer read exists. It creates a new release and retains both variants’ original measurements. For an obsolete offer, retire the page or propose a correction.
+
+```js
+const back = await trowel.release.rollback({releaseId: A.id, expected: end.publishedReleaseId,
+  operation: "restore-boards", idempotency_key: "boards-undo"})
+await trowel.release.verify({releaseId: back.id, idempotency_key: "boards-undo-check"})
+```
 
 ## Find published pages for one organic query
 
@@ -51,7 +159,7 @@ Compare each page's `window` and `reports` using the coverage checks below. The 
 2. Check `search.url` against `search.releaseUrl`. A different URL gives source context only. For the same URL, check the query and `cohort` (site, provider, property, method, source, country and device). Within that scope each interval uses its latest eligible capture or sync confirmation. Dates beyond the provider’s freshness cutoff stay in history.
 3. Check `search.window.complete` for elapsed, contiguous dates and `limited` for coverage caveats. A complete daily breakdown takes precedence over an overlapping summary. Gaps and unresolved overlap leave totals unknown. `ctr` divides total observed search clicks by total impressions. Missing counts or zero impressions leave it null. Compare equivalent coverage and avoid causal claims.
 4. For two releases of one page, call `trowel.search.compare` with `previousReleaseId` and `days`. Inspect `previousSearch` and `search`. Only complete, nonoverlapping windows in the same series yield `searchDelta`. The top-level `scope` and `delta` refer to the release URLs and recorded receipts.
-5. Read the chosen report’s `id` with `trowel.search.observations`. Use it as `observationId` for `trowel.change.propose`, with the page’s current revision ID as `previous` and an exact sourced offer. Reopen `trowel.page.preview` to check the changed copy, evidence and destination. Leave the proposal private.
+5. Read the chosen report’s `id` with `trowel.search.observations`. Use it as `observationId` for `trowel.change.propose`, with the page’s current revision ID as `previous` and the exact offer evidence. Update `support.citations` for the new copy. Reopen `trowel.page.preview` to check the changed copy, evidence and destination. Leave the proposal private.
 
 No provider access is implied. If terms reserve a permitted step for a person, give that person the exact step, reason, destination, prepared change and return evidence needed. Resume from the returned receipt and verify the actual result. Skip prohibited promotion. Never request a password or impersonate a person.
 

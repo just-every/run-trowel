@@ -3,7 +3,7 @@ import { drawer,record,revisionScript } from './review.ts'
 import { reviewStyle } from './review-style.ts'
 import { fitProof } from './proof.ts'
 import { e } from './fields.ts'
-import { editor } from './editor.ts'
+import { editAuthored,editor } from './editor.ts'
 import { editorScript } from './editor-script.ts'
 import { editorStyle } from './editor-style.ts'
 import { head,nav } from './shell.ts'
@@ -56,7 +56,9 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
  let body='',script=''
  const current=w.current
  const requests=selected&&current&&current.action!=='unpublish'?'/app/leads?release='+e(current.release.id):undefined
- if(editing){
+ if(editing&&!params.has('new')&&w.page?.support){
+  body=editAuthored(w.page)
+ }else if(editing){
   if(params.has('source')){
    const saved=await ctx.db.prepare('SELECT body FROM tw_observations WHERE id=?').bind(params.get('source')).first<string>('body')
    if(!saved)throw new Invalid('Unknown search',404)

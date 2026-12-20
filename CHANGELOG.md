@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.13 — 2026-12-20
+
+Agents can write two different pages for the same search. Each heading, offer, answer, title, description and custom action links to a passage from a saved company page quotation. Reviewers can inspect the wording, terms and capture time before publication. Live checks verify the served artifact. Claim accuracy remains unverified.
+
+Supply the exact site read and field citations with the proposal. Check the meaning and current terms before publishing or restoring a release. No migration is required. Before returning to v0.1.12, finish or supersede active splits, verify each route and retain the full installation and original archives. Suspend edits, publication, experiments and archive transfers for cited pages until upgraded. See OPERATIONS.md for the downgrade procedure.
+
 ## 0.1.12 — 2026-12-20
 
 Visitors can see the exact goal of a signed experiment before choosing whether to link their page view and click to a confirmed outcome. A test for a first paid start now names that event. Visitors can continue without joining or leave to stop further linking.

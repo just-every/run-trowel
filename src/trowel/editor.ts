@@ -1,8 +1,35 @@
 import { area, e, hidden, input } from './fields.ts'
 import { withRevision } from './links.ts'
 import { visitorPreview } from './pages/render.ts'
+import { citedFields } from './pages/support.ts'
 import { question } from './search-view.ts'
 import type { Workspace } from './workspace.ts'
+import type { Revision } from './model.ts'
+
+// Editing a cited revision must not silently project it back into the
+// quotation composer. Reuse its evidence, destination and measurement setup.
+export function editAuthored(page:Revision) {
+  const {brief,copy}=page
+  const inputs=citedFields(page).map(({name,label,value,limit,quote})=>
+    `<div><label>${label}<textarea required name="${name}" maxlength="${limit}">${e(value)}</textarea></label>
+    <details><summary>Citation</summary>${e(quote??'Standard action label')}</details></div>`).join('')
+  return `<header><h1>Edit a copy</h1><a href="/app?revision=${e(page.id)}">Back to revision</a></header>
+    <form class="editor" action="/app/draft" method="post">
+      ${hidden('previous',page.id)}
+      <div class="card stack">${inputs}
+        ${area('rationale','Why change this page?',page.rationale)}
+        <button>Save and preview</button>
+      </div>
+      <aside class="card stack recap"><h2>${e(page.observation.query)}</h2>
+        <p>/p/${e(page.slug)} · ${copy.indexed?'Indexable':'Noindex'} · ${e(brief.href)}</p>
+        <blockquote>${e(brief.fact.assertion)}</blockquote>
+        <p>${e(brief.fact.source)} · ${e(brief.fact.capturedAt)}</p>
+        <p>Use phrases from each field’s citation. Keep terms together at the end of the answer.
+        Ask your agent for a new proposal to change citations or campaign settings.</p>
+        <p>Saving keeps the public page unchanged.</p>
+      </aside>
+    </form>`
+}
 
 function step(n:number, title:string, panel:string, summary='') {
   return `<section class="step">

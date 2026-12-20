@@ -26,6 +26,17 @@ access or at `/signin`. The same one-click entry opens `/app` with their assigne
 role. Each local browser profile first opens `RER_OPEN` for the checkout key
 cookie. Mail is silently suppressed; there is no email-reading step.
 
+## Returning to v0.1.12 after using cited copy
+
+No schema change is required. To undo one publication, keep the current software. Check the historical offer against the current source, use `trowel.release.rollback` with the verified release ID and expected live ID, then verify the new release. Rollback can restore superseded terms. Unpublish an invalid offer if no accurate version is available.
+
+For a software downgrade, use the same installation and origin.
+
+1. Pause publishing and scheduled changes. Review active experiments and their sources. Finish each with a current arm and verify its `publishedReleaseId`. If both reads are stale, supersede the split with an accurate replacement or unpublish. Verify the new release or removal and check the experiment ended.
+2. Retain a full backup and the original archives. Preserve stores, bindings, grants, retirements, migration records, source reads, drafts, releases, assignments and outcome history. Keep processing withdrawal and respect receiver consent. Never restore an older snapshot over newer history.
+3. Return to v0.1.12 and check each public URL against its saved HTML and release ID. The prior reader serves saved pages and reads private drafts, but its editor and review screens lack field citations and its publisher lacks the stale-read check. Leave cited revisions and splits unchanged. Do not re-export, import or apply campaign archives through that reader. It can discard citation and site-read details.
+4. Upgrade again before editing or publishing cited pages, starting splits or transferring archives. Reopen Evidence, check the latest source and terms, verify live routes and make fresh import plans from the original archives. An archive alone cannot recreate a site observation.
+
 ## Deployment checks
 
 Before a deploy, run the tests for files you touched and `rer build`.

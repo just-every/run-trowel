@@ -1,5 +1,6 @@
 import { field, Invalid, type Context, type Input, type Revision } from './model.ts'
 import { draftSource } from './observations/store.ts'
+import { object } from './observations/validate.ts'
 import { makeRevision, renderPage, diff } from './pages/index.ts'
 
 export async function digest(text: string) {
@@ -14,17 +15,48 @@ export async function revision(ctx: Context, id: string) {
   return { ...row, body: JSON.parse(row.body) as Revision }
 }
 
+// A later capture for the same page and question supersedes this citation.
+// Read times are canonical UTC instants from observe_site. Keep the predicate
+// in the write itself, including after a live call waits for policy approval.
+export function evidenceGuard(page: Revision) {
+  if (!page.support) return { sql: '1', args: [] }
+  const { source, assertion } = page.brief.fact
+  return {
+    sql: `EXISTS (SELECT 1 FROM tw_observations r WHERE r.id=?
+      AND json_extract(r.body,'$.url')=? AND json_extract(r.body,'$.siteRead.assertion')=?
+      AND json_extract(r.body,'$.capturedAt')=? AND json_extract(r.body,'$.siteRead.companySite')=?
+      AND json_extract(r.body,'$.query')=?
+      AND NOT EXISTS (SELECT 1 FROM tw_observations newer
+        WHERE json_type(newer.body,'$.siteRead') IS NOT NULL
+          AND json_extract(newer.body,'$.url')=json_extract(r.body,'$.url')
+          AND json_extract(newer.body,'$.query')=json_extract(r.body,'$.query')
+          AND json_extract(newer.body,'$.capturedAt')>json_extract(r.body,'$.capturedAt')))`,
+    args: [page.support.siteReadId, source, assertion, new Date(page.brief.fact.capturedAt).toISOString(),
+      page.support.companySite, page.support.question],
+  }
+}
+
+export async function staleEvidence(ctx: Context, page: Revision) {
+  if (!page.support) return false
+  const guard = evidenceGuard(page)
+  return !await ctx.db.prepare('SELECT 1 WHERE ' + guard.sql).bind(...guard.args).first()
+}
+
 export async function propose(ctx: Context, input: Input) {
   const id = field(input, 'observationId')
   const observation = await draftSource(ctx, id)
   if (!observation) throw new Invalid('Choose a recorded observation', 404)
   const previous = input.previous == null ? null : (await revision(ctx, field(input, 'previous'))).body
-  const next = makeRevision(input, observation, previous, ctx.actor, ctx.now)
+  const read = input.support === undefined ? null :
+    await draftSource(ctx, field(object(input.support, 'support'), 'siteReadId', 64))
+  const next = makeRevision(input, observation, previous, ctx.actor, ctx.now, read)
   if (previous && previous.slug !== next.slug) throw new Invalid('Choose the previous revision at this address')
   const html = renderPage(next, ctx.origin)
   const hash = await digest(html)
-  await ctx.db.prepare('INSERT INTO tw_revisions(id,slug,body,html,digest) VALUES(?,?,?,?,?)')
-    .bind(next.id, next.slug, JSON.stringify(next), html, hash).run()
+  const guard = evidenceGuard(next)
+  const saved = await ctx.db.prepare('INSERT INTO tw_revisions(id,slug,body,html,digest) SELECT ?,?,?,?,? WHERE ' + guard.sql)
+    .bind(next.id, next.slug, JSON.stringify(next), html, hash, ...guard.args).run()
+  if (!saved.meta.changes) throw new Invalid('Site read is stale. Check the latest quotation and update the citations.', 409)
   return { revision: next, digest: hash, changes: diff(previous, next) }
 }
 
@@ -35,5 +67,7 @@ export async function prepare(ctx: Context, input: Input) {
     .bind(body.slug).first<string>('current_id')
   const handoff = ctx.goalDestination && body.brief.href !== 'lead' && new URL(body.brief.href).href === ctx.goalDestination
   return { revision: body, digest, goalHandoff: handoff ? 'trowel_ref' : null, changes: diff(previous, body), expected: current,
-    url: ctx.origin + '/p/' + body.slug, preview: '/app/preview/' + body.id }
+    ...(body.support && { staleEvidence: await staleEvidence(ctx, body), claimCheck: 'Source wording and terms only. Review meaning and accuracy.' }),
+    url: ctx.origin + '/p/' + body.slug, preview: '/app/preview/' + body.id,
+    review: '/app?revision=' + encodeURIComponent(body.id) + '&tab=evidence' }
 }

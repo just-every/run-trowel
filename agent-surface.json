@@ -315,35 +315,93 @@
       ]
     },
     {
+      "id": "workspace.search",
+      "tool": "trowel.search.snapshot_import",
+      "args": {
+        "query": "project planning workspace",
+        "url": "https://studio.example.org/workspace",
+        "source": "Search Console",
+        "capturedAt": "2026-01-03T00:00:00Z",
+        "start": "2026-01-01",
+        "end": "2026-01-02",
+        "impressions": 10,
+        "clicks": 1,
+        "coverage": "Private sample window"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "workspace.read-site",
+      "tool": "trowel.change.observe_site",
+      "args": {
+        "companySite": "https://studio.example.org/",
+        "question": "How do teams plan projects?",
+        "fact": {
+          "assertion": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar. New teams may request a trial for up to 14 days, subject to approval. No card is required.",
+          "source": "https://studio.example.org/workspace",
+          "capturedAt": "2026-01-03T11:30:00.000Z"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "control.propose",
       "tool": "trowel.change.propose",
       "args": {
         "observationId": {
-          "$from": "search.snapshot_import",
+          "$from": "workspace.search",
           "pointer": "/id"
         },
-        "slug": "signup",
+        "slug": "workspace",
         "previous": null,
-        "rationale": "Answer the trial query.",
+        "rationale": "Private hypothesis about planning.",
         "brief": {
-          "audience": "Buyers",
-          "channel": "search",
-          "offer": "Trials are available",
-          "goal": "Learn more",
-          "cta": "Learn more",
-          "href": "https://site.test/signup",
+          "audience": "Private segment",
+          "channel": "Private campaign",
+          "goal": "Workspace details",
           "fact": {
-            "assertion": "Trials are available",
-            "source": "https://site.test/trial",
-            "capturedAt": "2026-01-03T00:00:00Z"
-          }
+            "assertion": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar. New teams may request a trial for up to 14 days, subject to approval. No card is required.",
+            "source": "https://studio.example.org/workspace",
+            "capturedAt": "2026-01-03T11:30:00.000Z"
+          },
+          "href": "https://studio.example.org/workspace",
+          "offer": "Project boards and task lists, together in your team workspace",
+          "cta": "Explore the project boards"
         },
         "copy": {
-          "title": "Trial?",
-          "heading": "Trial?",
-          "description": "Trials are available",
-          "answer": "Trials are available",
+          "heading": "Plan your projects on shared boards",
+          "title": "Shared boards for your projects",
+          "description": "See how teams plan projects and track project deadlines on a calendar.",
+          "answer": "Explore the team workspace. Plan projects on shared boards and track project deadlines on the calendar. New teams may request a trial for up to 14 days, subject to approval. No card is required.",
           "indexed": true
+        },
+        "support": {
+          "siteReadId": {
+            "$from": "workspace.read-site",
+            "pointer": "/id"
+          },
+          "citations": {
+            "title": "Teams plan projects on shared boards and track project deadlines on a calendar.",
+            "heading": "Teams plan projects on shared boards and track project deadlines on a calendar.",
+            "offer": "The team workspace brings project boards and task lists together.",
+            "answer": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar. New teams may request a trial for up to 14 days, subject to approval. No card is required.",
+            "description": "Teams plan projects on shared boards and track project deadlines on a calendar.",
+            "cta": "The team workspace brings project boards and task lists together."
+          }
         }
       },
       "expect": [
@@ -422,40 +480,69 @@
       "tool": "trowel.change.propose",
       "args": {
         "observationId": {
-          "$from": "search.snapshot_import",
+          "$from": "workspace.search",
           "pointer": "/id"
         },
-        "slug": "signup",
+        "slug": "workspace",
         "previous": {
           "$from": "control.propose",
           "pointer": "/revision/id"
         },
-        "rationale": "Answer the trial query.",
+        "rationale": "Private hypothesis about planning.",
         "brief": {
-          "audience": "Buyers",
-          "channel": "search",
-          "offer": "Trials are available",
-          "goal": "Learn more",
-          "cta": "Learn more",
-          "href": "https://site.test/signup",
+          "audience": "Private segment",
+          "channel": "Private campaign",
+          "goal": "Workspace details",
           "fact": {
-            "assertion": "Trials are available",
-            "source": "https://site.test/trial",
-            "capturedAt": "2026-01-03T00:00:00Z"
-          }
+            "assertion": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar. New teams may request a trial for up to 14 days, subject to approval. No card is required.",
+            "source": "https://studio.example.org/workspace",
+            "capturedAt": "2026-01-03T11:30:00.000Z"
+          },
+          "href": "https://studio.example.org/workspace",
+          "offer": "Track project deadlines in your team workspace",
+          "cta": "View the calendar"
         },
         "copy": {
-          "title": "Looking for trial?",
-          "heading": "Looking for trial?",
-          "description": "Trials are available",
-          "answer": "Trials are available",
+          "heading": "From task lists to the calendar",
+          "title": "Your team workspace | Task lists and deadlines",
+          "description": "Explore the team workspace with project boards, task lists and a calendar.",
+          "answer": "See the deadlines on your calendar. Plan projects with task lists and shared boards. New teams may request a trial for up to 14 days, subject to approval. No card is required.",
           "indexed": true
+        },
+        "support": {
+          "siteReadId": {
+            "$from": "workspace.read-site",
+            "pointer": "/id"
+          },
+          "citations": {
+            "title": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar.",
+            "heading": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar.",
+            "offer": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar.",
+            "answer": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar. New teams may request a trial for up to 14 days, subject to approval. No card is required.",
+            "description": "The team workspace brings project boards and task lists together. Teams plan projects on shared boards and track project deadlines on a calendar.",
+            "cta": "Teams plan projects on shared boards and track project deadlines on a calendar."
+          }
         }
       },
       "expect": [
         {
           "class": "standard"
         },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "treatment.preview",
+      "tool": "trowel.page.preview",
+      "args": {
+        "revisionId": {
+          "$from": "treatment.propose",
+          "pointer": "/revision/id"
+        }
+      },
+      "expect": [
         {
           "class": "sensitive"
         }
@@ -517,8 +604,8 @@
           "$from": "control.publish",
           "pointer": "/url"
         },
-        "goal": "Learn more",
-        "hypothesis": "A shorter question increases clicks.",
+        "goal": "Workspace details",
+        "hypothesis": "Leading with the calendar increases clicks.",
         "controlReleaseId": {
           "$from": "control.publish",
           "pointer": "/id"
@@ -781,7 +868,7 @@
           },
           "slug": {
             "type": "string",
-            "maxLength": 100,
+            "maxLength": 80,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
           },
           "previous": {
@@ -846,7 +933,7 @@
               },
               "cta": {
                 "type": "string",
-                "maxLength": 300,
+                "maxLength": 100,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
               },
               "href": {
@@ -871,12 +958,12 @@
             "properties": {
               "title": {
                 "type": "string",
-                "maxLength": 300,
+                "maxLength": 250,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
               },
               "heading": {
                 "type": "string",
-                "maxLength": 500,
+                "maxLength": 300,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
               },
               "answer": {
@@ -902,9 +989,80 @@
             ],
             "additionalProperties": false
           },
+          "support": {
+            "type": "object",
+            "properties": {
+              "siteReadId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+              },
+              "topic": {
+                "type": "string",
+                "maxLength": 80,
+                "description": "Optional informational subject of one to four words present in the query and citation. Use this to introduce a qualified quotation without asserting its terms separately."
+              },
+              "citations": {
+                "type": "object",
+                "properties": {
+                  "heading": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                  },
+                  "offer": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                  },
+                  "answer": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                  },
+                  "cta": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "heading",
+                  "offer",
+                  "answer",
+                  "title",
+                  "description",
+                  "cta"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "siteReadId",
+              "citations"
+            ],
+            "additionalProperties": false,
+            "description": "For authored copy, cite complete consecutive sentences of the site read for each field. Use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: a an the and or in on at for by with of to into from around across through as your you our we my its it this that these those is are do does how what which where when why who see view explore discover browse read learn find meet look inside take closer details information ask about inquire"
+          },
           "rationale": {
             "type": "string",
-            "maxLength": 4000,
+            "maxLength": 2000,
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
           }
         },
@@ -1079,7 +1237,8 @@
           "metric": {
             "enum": [
               "confirmed",
-              "clicks"
+              "clicks",
+              "leads"
             ]
           },
           "assignmentWindowSeconds": {

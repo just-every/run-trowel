@@ -1,4 +1,4 @@
-import { field, Invalid, type Context, type Input, type Release, type Revision } from '../model.ts'
+import { field, Invalid, type Context, type CopySupport, type Input, type Release, type Revision } from '../model.ts'
 import { https, json, list, object, sha256, string } from './input.ts'
 import { readSource, sourceLimit, type Source } from './source.ts'
 import { planId, type PlanRow } from './store.ts'
@@ -31,9 +31,28 @@ export interface Archive {
   releases: Release[]
 }
 
+// Preserve historical annotations alongside the saved HTML. Importing a
+// record does not create an observation or establish a new site read.
+function support(value: unknown): CopySupport {
+  const record = object(value, 'copy support')
+  const citations = object(record.citations, 'field citations')
+  const quote = (name: string) => field(citations, name, 2000)
+  return {
+    siteReadId: field(record, 'siteReadId', 64), companySite: https(record, 'companySite'),
+    question: field(record, 'question', 250),
+    ...(record.topic !== undefined && { topic: field(record, 'topic', 80) }),
+    terms: record.terms === null ? null : field(record, 'terms', 2000),
+    citations: {
+      heading: quote('heading'), offer: quote('offer'), answer: quote('answer'),
+      title: quote('title'), description: quote('description'), cta: citations.cta === null ? null : quote('cta'),
+    },
+  }
+}
+
 function revision(value: unknown): Revision {
   const input = object(value, 'revision')
   const observation = object(input.observation, 'revision observation')
+  const read = observation.siteRead === undefined ? null : object(observation.siteRead, 'site read')
   const brief = object(input.brief, 'revision brief')
   const fact = object(brief.fact, 'revision fact')
   const copy = object(input.copy, 'revision copy')
@@ -47,6 +66,7 @@ function revision(value: unknown): Revision {
     slug: field(input, 'slug', 500),
     previous: input.previous === null ? null : field(input, 'previous', 500),
     observation: {
+      ...(read && { siteRead: { companySite: https(read, 'companySite'), assertion: field(read, 'assertion', 2000) } }),
       id: string(observation.id, 'observation ID', 500),
       query: string(observation.query, 'query', 4096),
       url: string(observation.url, 'observation URL', 4096),
@@ -58,6 +78,7 @@ function revision(value: unknown): Revision {
       clicks: counter(observation.clicks),
       coverage: string(observation.coverage, 'coverage', 4096),
     },
+    ...(input.support !== undefined && { support: support(input.support) }),
     brief: {
       audience: string(brief.audience, 'audience', 4096),
       channel: string(brief.channel, 'channel', 4096),

@@ -2,7 +2,7 @@ import { Invalid,type Context,type Observation } from './model.ts'
 import type { Evidence } from './observations/evidence.ts'
 import { findExperiment } from './experiments/store.ts'
 import { localReport } from './experiments/report.ts'
-import { revision } from './revisions.ts'
+import { revision, staleEvidence } from './revisions.ts'
 import type { Workspace } from './workspace.ts'
 
 type Match={body:string,revision:string|null,slug:string|null,position:number|null,live:string|null,action:string|null,outcome:string|null,counting:number,waiting:string|null}
@@ -61,6 +61,7 @@ export async function details(ctx:Context,w:Workspace,owner:boolean){
   FROM tw_changes c JOIN tw_change_events x ON x.change_id=c.id AND x.seq=c.seq
   WHERE json_extract(c.plan,'$.after.revision')=? AND json_extract(x.state,'$.phase')='reserved' AND c.active=1 LIMIT 1`)
   .bind(page.id).first<{pending:string,step:string}>():null
- return {previous,position,checks,experiment,arm:test?.arm,report,waiting,samples:samples.results.map(s=>JSON.parse(s.body) as Evidence)}
+ return {previous,position,checks,experiment,arm:test?.arm,report,waiting,staleEvidence:await staleEvidence(ctx,page),
+  samples:samples.results.map(s=>JSON.parse(s.body) as Evidence)}
 }
 export type Detail=Awaited<ReturnType<typeof details>>

@@ -1,7 +1,7 @@
 {
-  "version": "0.1.12",
-  "previousVersion": "0.1.11",
-  "publicReleaseNotes": "Visitors can see the exact goal of a signed experiment before choosing whether to link their page view and click to a confirmed outcome. A test for a first paid start now names that event. Visitors can continue without joining or leave to stop further linking.",
+  "version": "0.1.13",
+  "previousVersion": "0.1.12",
+  "publicReleaseNotes": "Agents can write two different pages for the same search. Each heading, offer, answer, title, description and custom action links to a passage from a saved company page quotation. Reviewers can inspect the wording, terms and capture time before publication. Live checks verify the served artifact. Claim accuracy remains unverified.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -38,5 +38,5 @@
     "0033_experiment_leads.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Use a public goal label on both verified releases. End any test that named the wrong goal and verify its publishedReleaseId before starting a new experiment with fresh participation. Require separate receiver consent before retaining a reference or reporting an outcome. Discard unapproved references and never backfill earlier visits or clicks. Handle withdrawal at the receiver separately. No migration is required. Before restoring v0.1.11, finish active tests and verify the chosen releases. Keep non-signup signed tests off on v0.1.11. Preserve all stores, bindings, assignments, receipts, grants, retirements and the migration ledger."
+  "agentUpdateInstructions": "Supply the exact site read and field citations with the proposal. Check the meaning and current terms before publishing or restoring a release. No migration is required. Before returning to v0.1.12, finish or supersede active splits, verify each route and retain the full installation and original archives. Suspend edits, publication, experiments and archive transfers for cited pages until upgraded. See OPERATIONS.md for the downgrade procedure."
 }

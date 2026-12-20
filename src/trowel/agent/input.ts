@@ -1,6 +1,7 @@
 import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
+import { editorial } from '../pages/support.ts'
 
 const text = (maxLength: number): JsonSchema => ({
   type: 'string', maxLength, pattern: '^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$',
@@ -36,11 +37,22 @@ const fact = closed({
 } satisfies Record<keyof Fact, JsonSchema>)
 const brief = closed({
   audience: text(500), channel: text(500), offer: text(2000), fact,
-  goal: text(500), cta: text(300), href: text(2048),
+  goal: text(500), cta: text(100), href: text(2048),
 } satisfies Record<keyof Brief, JsonSchema>)
 const copy = closed({
-  title: text(300), heading: text(500), answer: text(2000), description: text(2000), indexed: { type: 'boolean' },
+  title: text(250), heading: text(300), answer: text(2000), description: text(2000), indexed: { type: 'boolean' },
 } satisfies Record<keyof Copy, JsonSchema>)
+const support = {
+  ...closed({
+    siteReadId: token,
+    topic: { type:'string', maxLength:80, description:'Optional informational subject of one to four words present in the query and citation. Use this to introduce a qualified quotation without asserting its terms separately.' },
+    citations: closed({
+      heading: text(2000), offer: text(2000), answer: text(2000), title: text(2000), description: text(2000),
+      cta: { anyOf: [text(2000), { type: 'null' }] },
+    }),
+  }, ['topic']),
+  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. Use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: ' + editorial,
+}
 
 export const schemas = {
   'search.snapshot_import': observation,
@@ -52,9 +64,9 @@ export const schemas = {
   'page.read_draft': closed({ draftId:token }),
   'change.observe_site': closed({ companySite: text(1000), question: text(250), fact }),
   'change.propose': closed({
-    observationId: token, slug: { type: 'string', maxLength: 100, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
-    previous: nullableToken, brief, copy, rationale: text(4000),
-  }),
+    observationId: token, slug: { type: 'string', maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+    previous: nullableToken, brief, copy, support, rationale: text(2000),
+  }, ['support']),
   'page.preview': closed({ revisionId: token }),
   'release.prepare': closed({ revisionId: token }),
   'release.publish': closed({ revisionId: token, expected: nullableToken, operation: token }),
@@ -99,7 +111,7 @@ export function validateInput(name: string, schema: JsonSchemaObject, input: Inp
   }
   if (name === 'change.propose') {
     const brief = input.brief as Brief
-    if (brief.href !== 'lead' && !webUrl(brief.href)) throw new ToolRefusal('invalid_arguments', 'Argument brief.href must be "lead" or an http or https address without a user name or password.', { field: 'brief.href' })
-    if (!webUrl(brief.fact.source)) throw new ToolRefusal('invalid_arguments', 'Argument brief.fact.source must be the http or https address the fact was read from, without a user name or password.', { field: 'brief.fact.source' })
+    if (brief.href !== 'lead' && (!webUrl(brief.href) || !/^https:/i.test(brief.href))) throw new ToolRefusal('invalid_arguments', 'Argument brief.href must be "lead" or an HTTPS address without a user name or password.', { field: 'brief.href' })
+    if (!webUrl(brief.fact.source) || !/^https:/i.test(brief.fact.source)) throw new ToolRefusal('invalid_arguments', 'Argument brief.fact.source must be the HTTPS address the fact was read from, without a user name or password.', { field: 'brief.fact.source' })
   }
 }

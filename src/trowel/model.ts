@@ -33,6 +33,14 @@ export interface Copy {
   description: string
   indexed: boolean
 }
+export interface CopySupport {
+  siteReadId: string
+  companySite: string
+  question: string
+  topic?: string
+  terms: string | null
+  citations: Record<'heading' | 'offer' | 'answer' | 'title' | 'description', string> & { cta: string | null }
+}
 export interface Revision {
   id: string
   slug: string
@@ -40,6 +48,7 @@ export interface Revision {
   observation: Observation
   brief: Brief
   copy: Copy
+  support?: CopySupport
   rationale: string
   createdAt: string
   actor: string

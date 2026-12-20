@@ -1,6 +1,6 @@
 import { field, Invalid, type Command, type Context, type Input } from '../model.ts'
 import { publish, release } from '../publishing.ts'
-import { revision } from '../revisions.ts'
+import { evidenceGuard, revision, staleEvidence } from '../revisions.ts'
 import { commands, prepare as savePlan } from './index.ts'
 import { readConfig, receipt, requireExperiment, verifyPair, type Config } from './store.ts'
 
@@ -19,10 +19,13 @@ async function checkPlan(ctx: Context, config: Config) {
   if (!leads && config.metric !== 'clicks' && !ctx.goalDestination) throw new Invalid('Connect a goal receiver first', 409)
   let destination = leads || config.metric === 'clicks' ? undefined : ctx.goalDestination
   const route = new URL(config.url).pathname.slice('/p/'.length)
+  const guards = []
   for (const id of [config.controlReleaseId, config.treatmentReleaseId]) {
     const stored = await release(ctx, id)
     const page = await revision(ctx, stored.body.revision)
     const { brief, slug } = page.body
+    if (await staleEvidence(ctx, page.body)) throw new Invalid('An experiment arm uses a stale site read', 409)
+    guards.push(evidenceGuard(page.body))
     if (leads !== (brief.href === 'lead')) throw new Invalid('Match the experiment metric to both actions', 409)
     if (leads && !await ctx.db.prepare('SELECT 1 FROM lead_forms WHERE release_id=?').bind(id).first()) {
       throw new Invalid('Lead form unavailable', 409)
@@ -35,12 +38,12 @@ async function checkPlan(ctx: Context, config: Config) {
       throw new Invalid('Choose published revisions with the same action destination, goal and installation URL', 409)
     }
   }
-  return route
+  return { slug: route, guards }
 }
 
 async function prepare(ctx: Context, input: Input) {
   const config = readConfig(input)
-  const slug = await checkPlan(ctx, config)
+  const { slug } = await checkPlan(ctx, config)
   const expected = await ctx.db.prepare('SELECT current_id FROM tw_routes WHERE slug=?')
     .bind(slug).first<string>('current_id')
   if (!expected || !arm(config, expected)) throw new Invalid('One of the two releases must be live', 409)
@@ -51,12 +54,13 @@ async function start(ctx: Context, input: Input) {
   const expected = field(input, 'expected')
   const { id, config } = await requireExperiment(ctx, field(input, 'id'))
   if (!arm(config, expected)) throw new Invalid('Expected release must be an arm', 409)
-  const slug = await checkPlan(ctx, config)
+  const { slug, guards } = await checkPlan(ctx, config)
   await ctx.db.prepare(`
     UPDATE tw_experiments SET started=?
     WHERE id=? AND started IS NULL AND EXISTS (SELECT 1 FROM tw_routes WHERE slug=? AND current_id=?)
       AND NOT EXISTS (SELECT 1 FROM tw_experiments WHERE url=? AND started IS NOT NULL AND finished IS NULL)
-  `).bind(JSON.stringify({ ...receipt(ctx), expected }), id, slug, expected, config.url).run()
+      AND ${guards.map(g => g.sql).join(' AND ')}
+  `).bind(JSON.stringify({ ...receipt(ctx), expected }), id, slug, expected, config.url, ...guards.flatMap(g => g.args)).run()
   const current = await requireExperiment(ctx, id)
   if (current.finished || current.started?.expected !== expected) {
     throw new Invalid('Review the current live release and experiment before starting', 409)

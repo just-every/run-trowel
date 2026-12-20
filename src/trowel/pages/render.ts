@@ -147,6 +147,7 @@ export function renderPage(revision: Revision, origin: string): string {
   const canonical = new URL('/p/' + encodeURIComponent(revision.slug), origin)
   const id = escape(encodeURIComponent(revision.id))
   const action = visitorAction(id,brief.cta,brief.href==='lead')
+  const offer = revision.support ? `<p class="offer"><strong>${escape(brief.offer)}</strong></p>\n      ` : ''
 
   return `<!doctype html>
 <html lang="en">
@@ -163,7 +164,7 @@ export function renderPage(revision: Revision, origin: string): string {
   <main>
     <div class="message">
       <h1>${escape(copy.heading)}</h1>
-      <p class="answer">${escape(copy.answer)}</p>
+      ${offer}<p class="answer">${escape(copy.answer)}</p>
     </div>${action}
   </main>
 </body>
