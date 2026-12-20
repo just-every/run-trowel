@@ -24,15 +24,17 @@ export async function split({page,call,request,origin}) {
     async function capture(releaseId=page.id, headers={}) {
       const intake = async () => (await call('lead.requests',{releaseId})).items.map(row=>row.id)
       const before = await intake()
+      const notice = await (await request(page.url)).text()
+      const qualityConsent = notice.match(/name="qualityConsent" value="([^"]+)"/)?.[1]
       for (let i=0;i<64;i++) {
-        const consent = {start:key,consent:'granted',assignmentId:randomUUID(),visitId:randomUUID()}
+        const consent = {...(qualityConsent && {qualityConsent}),start:key,consent:'granted',assignmentId:randomUUID(),visitId:randomUUID()}
         const response = await post(page.url,consent)
         assert.equal(response.status,200)
         const [,path,body] = (await response.text()).match(/<form method="post" action="(\/lead\/[^"]+)">([\s\S]*?)<\/form>/)
         const args = Object.fromEntries([...body.matchAll(/type="hidden" name="([^"]+)" value="([^"]+)"/g)].map(m=>[m[1],m[2]]))
         if (args.release!==releaseId) continue
         const retry = async h => assert.equal((await post(origin+path,{...args,consent:'on',email:'buyer@example.invalid'},h)).status,200)
-        await retry(headers)
+        await Promise.all([retry(headers),retry(headers)])
         await retry()
         const fresh = (await intake()).filter(value=>!before.includes(value))
         assert.equal(fresh.length,1)

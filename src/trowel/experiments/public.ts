@@ -15,7 +15,7 @@ async function submission(ctx: Context, request: Request) {
   const text = await request.text()
   if (text.length > 1024) throw new Invalid('Check experiment form')
   const params = new URLSearchParams(text)
-  if (params.getAll('consent').length > 1) throw new Invalid('Check experiment consent')
+  if (params.getAll('consent').length > 1 || params.getAll('qualityConsent').length > 1) throw new Invalid('Check experiment consent')
   return Object.fromEntries(params)
 }
 
@@ -46,10 +46,10 @@ export async function experimentClick(ctx: Context, request: Request, revisionId
 
 // Only read tab storage on an affirmative interaction. A fresh visit gets its
 // own ID even when this tab already has an unexpired assignment.
-function consentForm(start: string, seconds: number, nonce: string, measurement: string) {
+function consentForm(start: string, seconds: number, nonce: string, measurement: string, leads: boolean) {
   return `<form method="post" id="participate">
     <p class="notice">Optional page test. Allow this tab to remember a version for ${seconds} seconds and measure ${measurement}.</p>
-    ${hidden('start', start)}${hidden('assignmentId', '')}${hidden('visitId', '')}
+    ${leads ? hidden('qualityConsent', 'fit-v1') : ''}${hidden('start', start)}${hidden('assignmentId', '')}${hidden('visitId', '')}
     <button type="submit" name="consent" value="granted" disabled>Allow measurement and view version</button>
     </form><script nonce="${nonce}">
       const form = document.getElementById('participate')
@@ -118,7 +118,7 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
         we may link that outcome to both. This choice covers only this test.
         You can leave the test to stop further linking` :
       'this view and click'
-    participation = consentForm(started.id, seconds, nonce, measurement)
+    participation = consentForm(started.id, seconds, nonce, measurement, leads)
   }
 
   let page: string
@@ -126,7 +126,10 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
   if (!target) {
     const rendered = leadPage(html, releaseId, reference)
     if (!rendered) throw new Invalid('Lead form unavailable', 503)
-    page = rendered.replace('</form>', () => hidden('start', started.id) + '</form>' + participation)
+    // A tab may still have the acceptance-only notice from before the update.
+    // Carry the additional opt-in only on the resulting measured form.
+    const quality = reference && form?.qualityConsent === 'fit-v1' ? hidden('qualityConsent', 'fit-v1') : ''
+    page = rendered.replace('</form>', () => hidden('start', started.id) + quality + '</form>' + participation)
   } else {
     const label = `${e(body.brief.cta)} <span aria-hidden="true">→</span>`
     const action = reference ? `<form action="/go/${body.id}" method="post">

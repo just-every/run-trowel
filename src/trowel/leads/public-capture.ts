@@ -112,10 +112,12 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
         .bind(outcome, outcome, now, id, delivery))
       // The preceding update must have credited this exact fresh capture.
       // A retry (including after an upgrade) cannot supply a missing link.
-      steps.push(ctx.db.prepare(`INSERT INTO tw_experiment_inquiries(experiment_id,visit_id,lead_id)
-        SELECT experiment_id,id,? FROM tw_experiment_visits
-        WHERE form_hash=? AND goal_receipt=form_hash AND changes()=1 AND ${fresh}`)
-        .bind(id, outcome, id, delivery))
+      if (answers('qualityConsent').length === 1 && form.get('qualityConsent') === 'fit-v1') {
+        steps.push(ctx.db.prepare(`INSERT INTO tw_experiment_inquiries(experiment_id,visit_id,lead_id)
+          SELECT experiment_id,id,? FROM tw_experiment_visits
+          WHERE form_hash=? AND goal_receipt=form_hash AND changes()=1 AND ${fresh}`)
+          .bind(id, outcome, id, delivery))
+      }
     }
   }
   if (measure && (!start || assigned)) {

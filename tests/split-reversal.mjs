@@ -39,6 +39,9 @@ test('retained .19 → candidate → .19 → candidate on one split and both que
   assert.ok(old)
   const dir = await mkdtemp('.split-reversal-')
   t.after(()=>rm(dir,{recursive:true,force:true}))
+  // The host enumerates module paths only at boot. Include both builds'
+  // hashed filenames, with the original .19 entry and assets taking precedence.
+  await cp('dist/server/assets',dir+'/server/assets',{recursive:true})
   await cp(old,dir,{recursive:true})
   const site = await requestFixture(t,dir+'/server/wrangler.json')
   const {database,call,adopt,page,discovery,rebind,posts} = site

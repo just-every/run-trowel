@@ -57,10 +57,10 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  <tbody>${arm(config.controlReleaseId,'Control',r.control)}${arm(config.treatmentReleaseId,'Treatment',r.treatment)}</tbody></table>
  ${leads?`<p>${r.acceptedInquiries} accepted in total, including ${r.unattributedInquiries} unattributed.
  The rate counts each assignment with an accepted inquiry once.</p>
- ${quality && quality.report ? `<section><h4>Split qualification · ${criterion}</h4>
+ ${quality && quality.report ? `<section class="stack"><h4>Split qualification · ${criterion}</h4>
  <p>Attributed submissions only · ${e(quality.asOf)} · Original offer wording: ${quality.report.offerText}</p>
- ${[quality.report.control,quality.report.treatment].map((counts,i)=>`<b>${i?'Treatment':'Control'}</b>
- ${qualificationSummary(counts)}<small>${counts.unavailable} unknown due to unavailable evidence</small>`).join('')}
+ ${[quality.report.control,quality.report.treatment].map((counts,i)=>`<div><b>${i?'Treatment':'Control'}</b>
+ ${qualificationSummary(counts)}<small>${counts.unavailable} unknown due to unavailable evidence</small></div>`).join('')}
  <details><summary>How to read these counts</summary><p>${e(quality.report.coverage)}</p>
  <p>${e(quality.report.interpretation)}</p></details></section>` : ''}
  ${owner && d.qualifications.length===2 ? `<section><h4>Release qualification · ${criterion}</h4>

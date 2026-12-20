@@ -312,7 +312,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7517f2651e5865c6a75c9c34d02a38067b50a0af523ddd25cc7c11e0ce06c363",
+      "sha256": "29bfab4bcbbae47425d435ff4b6f519ead314b5384c0c782fff7c43a5067f7b9",
       "executable": false
     },
     "package.json": {
@@ -2228,7 +2228,7 @@
       "executable": false
     },
     "src/trowel/experiments/public.ts": {
-      "sha256": "8e7881775413ea72d9f3a8d2d7eed33d1f00d8b19b2e6e7b911bc5c1691a4fd8",
+      "sha256": "ff08f783e67fd80a0ce0cece827107827d8b94b8250ef0ed298e94bb75d36559",
       "executable": false
     },
     "src/trowel/experiments/qualification.ts": {
@@ -2296,7 +2296,7 @@
       "executable": false
     },
     "src/trowel/leads/public-capture.ts": {
-      "sha256": "bb950b3dcb090e41a0460c3f1533bd7b6e04e2da58beeac6b3fc5ea4fe5ee3f7",
+      "sha256": "e4065a5a8fbdcff8a1d97f607c46761a9b41f0e4a2ce95e6855891336d1cb34f",
       "executable": false
     },
     "src/trowel/leads/qualification.ts": {
@@ -2444,7 +2444,7 @@
       "executable": false
     },
     "src/trowel/release-view.ts": {
-      "sha256": "babe7a65421c8af1339e832c40ac48d3831dcdafd27259829f7eef69b17fbbdf",
+      "sha256": "81e84c01b81362dc84b3cd3dd4f1b20770e2258a73aed99d328003c1b928610f",
       "executable": false
     },
     "src/trowel/review-style.ts": {
@@ -2672,15 +2672,15 @@
       "executable": false
     },
     "tests/split-fixture.mjs": {
-      "sha256": "c932099a071a2f3509456258216037231993e9a900b316d0355ec4bddf43ad17",
+      "sha256": "509f917e28c99dd0b400db4a9f66e38ead6da6bb2ef2a7f564a4472fc8c74595",
       "executable": false
     },
     "tests/split-reversal.mjs": {
-      "sha256": "ce77148955052607fb87fd327684ab4feba31501b7636b8c5c85a36283d0f975",
+      "sha256": "62f38e084f1663dba2ef37716baf36df65b64c8fa9f87cc3ee1bcd047ff22c4c",
       "executable": false
     },
     "tests/split-worker.mjs": {
-      "sha256": "4f0d4c4abc8f8c3c8e67b95477183a35bb568e1acb9cd567dc95f81f72bb646e",
+      "sha256": "20b9bc0ef373fc97d7ba60238f70ca7dfba32ee7e6dfb87ba111bf2e2ee9f637",
       "executable": false
     },
     "tests/store.mjs": {
