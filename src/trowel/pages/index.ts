@@ -143,6 +143,11 @@ export function makeRevision(
   if (!support && previous?.support) throw new Invalid('Keep the site read and field citations when editing authored copy')
   if (!support) checkQuotation(copy, observation, brief)
   checkAction(brief, support)
+  const requestReceiver = draft.requestReceiver === undefined ? undefined :
+    https(field(draft, 'requestReceiver', 2048), 'request receiver')
+  if (requestReceiver && brief.href !== 'lead') throw new Invalid('Only a request form can offer a receiver')
+  const omitReference = draft.omitGoalReference ?? (brief.href !== 'lead' && previous?.omitGoalReference)
+  if (omitReference && brief.href === 'lead') throw new Invalid('Only a link can omit a goal reference')
   return Object.freeze({
     id: crypto.randomUUID(),
     slug,
@@ -151,6 +156,8 @@ export function makeRevision(
       ...(observation.siteRead && {siteRead:Object.freeze({...observation.siteRead})}) }),
     brief,
     copy,
+    ...(requestReceiver && { requestReceiver }),
+    ...(omitReference === true && { omitGoalReference: true as const }),
     ...(support && { support }),
     rationale: plain(draft, 'rationale', 2000),
     createdAt: now,
@@ -173,6 +180,8 @@ function editable(revision: Revision) {
     'brief.goal': brief.goal,
     'brief.cta': brief.cta,
     'brief.href': brief.href,
+    requestReceiver: revision.requestReceiver ?? null,
+    omitGoalReference: revision.omitGoalReference ?? null,
     'copy.title': copy.title,
     'copy.heading': copy.heading,
     'copy.answer': copy.answer,

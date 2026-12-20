@@ -100,8 +100,35 @@ Contact details expire after 30 days or sooner under the captured destination po
 contacts are hidden immediately and redacted on the next scheduled sweep or inbox read. The
 hosted schedule must be verified on a real installation. Erasure retains a receipt key and
 anonymous aggregates, so the same form cannot restore a deleted contact. Historical delivery
-routing is preserved by rollback, including revocation. Connecting and exercising a live
-destination remains outside the currently exposed workflow.
+routing is preserved by rollback, including revocation.
+
+### Optional request receiver
+
+The company can set the non-secret Worker variable `TROWEL_REQUEST_RECEIVER` to one canonical public HTTPS endpoint it has authorised to process requests. Use a dedicated URL with no credentials, query, fragment or nonstandard port. The exact URL appears on the form. The agent cannot set this variable. Leave it unset for local intake. This authority is independent of the signed goal receiver.
+
+Require the processor to deduplicate POSTs by the opaque `Idempotency-Key`, accept JSON fields `email`, `marketing` and `synthetic`, and return a 2xx acknowledgement. It must handle the request only, honor the visitor's choice and support erasure and the disclosed retention limit. Trowel follows no redirects. No message or subscription is created here. Local erasure blocks further sends. Coordinate erasure of any delivered copies with the processor.
+
+Use a new revision with the exact `requestReceiver` to offer optional sharing. Only an affirmative choice on that form can bind a receipt. Removing or changing the variable stops new handoffs to the previous endpoint. To withdraw an individual request, erase it in **Requests**. Restoring the same endpoint can resume still-consented, retained receipts. Changing endpoints cannot retarget them. Before reverting to older software, finish weighted splits, restore or retire pages that rely on suppressed references or optional sharing, verify the public result and remove the receiver binding. Keep the records. No migration is required.
+
+### Returning to v0.1.13
+
+1. Hold new campaigns and handoffs. Resolve or deny pending approvals and close any outstanding reviews. Inspect each release with `lead.requests`. Let active sends settle. Reconcile uncertain attempts with the processor using the saved delivery ID before deciding whether to retry. A timeout can follow a successful delivery. Erase withdrawn contacts and coordinate any remote erasure. Neither Stop nor a local erase recalls a POST already sent.
+2. Use `experiment.list` and `experiment.results` to find weighted tests. Finish each with the expected live ID and a current, verified arm. Verify the new `publishedReleaseId`. If the evidence is stale, retire the page to supersede the test and confirm the termination. The old reader assumes equal allocation. Use the new reader to interpret weighted results.
+3. For every route with optional sharing or suppressed references, restore a verified, still accurate revision without those features or unpublish against the current ID. Run `release.verify` and inspect the served form and click destination or confirm a 404. Leave these revisions and experiments inactive on the old reader. It cannot honor reference suppression.
+4. Remove `TROWEL_REQUEST_RECEIVER`. Also disable saved request destinations in the installation database. The older internal delivery command does not check the new binding. With writes paused, record which disclosed destinations were enabled, then run the following and confirm no matching enabled rows remain.
+
+```sql
+UPDATE lead_destinations SET enabled = 0
+WHERE id = 'request-v1' AND EXISTS (
+  SELECT 1 FROM tw_releases l JOIN tw_revisions p ON p.id = json_extract(l.body, '$.revision')
+  WHERE l.id = lead_destinations.release_id
+    AND json_extract(p.body, '$.requestReceiver') = lead_destinations.endpoint
+);
+```
+
+5. Return to v0.1.13 at the same origin with all stores, other bindings, grants, revocations, receipts, histories, withdrawals, erasure records and migration records intact. No reverse migration or snapshot overwrite is needed. Keep handoffs and campaign archive transfers suspended. Recheck the routes and request counts. After upgrading again, check processor authority and any intervening withdrawals before restoring a binding. Keep disabled destinations off unless expressly reauthorised. Publish a new disclosure for a new processor. Never backfill sharing.
+
+### Signed downstream goals
 
 To accept downstream goals, bind one dedicated high-entropy secret (32 bytes or more) as `TROWEL_GOAL_SECRET` outside Git. It signs goals for any release on this installation, so a new release counts goals without a redeploy. Send JSON to `POST /api/trowel/goal` with the releaseId returned by `release.publish`, an eventId, timestamp and signature. An unknown release answers 404. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.
 

@@ -91,7 +91,7 @@ async function results(ctx: Context, input: Input, vane?: VaneExperiments) {
   const summary = { experiment, source: measurement.source }
   if (!experiment.started) return { ...summary, status: 'not_started', report: null }
   if (measurement.source === 'local') {
-    const report = await localReport(ctx, experiment.id, measurement.assignmentWindowSeconds, measurement.minimumSamplePerArm, experiment.config.metric)
+    const report = await localReport(ctx, experiment.id, measurement.assignmentWindowSeconds, measurement.minimumSamplePerArm, experiment.config.metric, measurement.treatmentPercent)
     return { ...summary, status: 'reported', report }
   }
   if (!vane) return { ...summary, status: 'unavailable', reason: 'vane_connector_unavailable', report: null }

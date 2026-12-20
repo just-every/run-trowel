@@ -51,6 +51,9 @@ export async function propose(ctx: Context, input: Input) {
     await draftSource(ctx, field(object(input.support, 'support'), 'siteReadId', 64))
   const next = makeRevision(input, observation, previous, ctx.actor, ctx.now, read)
   if (previous && previous.slug !== next.slug) throw new Invalid('Choose the previous revision at this address')
+  if (next.requestReceiver && next.requestReceiver !== ctx.requestReceiver) {
+    throw new Invalid('Use the exact company-configured request receiver or omit requestReceiver', 409)
+  }
   const html = renderPage(next, ctx.origin)
   const hash = await digest(html)
   const guard = evidenceGuard(next)
@@ -65,7 +68,7 @@ export async function prepare(ctx: Context, input: Input) {
   const previous = body.previous ? (await revision(ctx, body.previous)).body : null
   const current = await ctx.db.prepare('SELECT current_id FROM tw_routes WHERE slug=?')
     .bind(body.slug).first<string>('current_id')
-  const handoff = ctx.goalDestination && body.brief.href !== 'lead' && new URL(body.brief.href).href === ctx.goalDestination
+  const handoff = !body.omitGoalReference && ctx.goalDestination && body.brief.href !== 'lead' && new URL(body.brief.href).href === ctx.goalDestination
   return { revision: body, digest, goalHandoff: handoff ? 'trowel_ref' : null, changes: diff(previous, body), expected: current,
     ...(body.support && { staleEvidence: await staleEvidence(ctx, body), claimCheck: 'Source wording and terms only. Review meaning and accuracy.' }),
     url: ctx.origin + '/p/' + body.slug, preview: '/app/preview/' + body.id,

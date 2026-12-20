@@ -30,7 +30,10 @@ async function checkPlan(ctx: Context, config: Config) {
     if (leads && !await ctx.db.prepare('SELECT 1 FROM lead_forms WHERE release_id=?').bind(id).first()) {
       throw new Invalid('Lead form unavailable', 409)
     }
-    const target = leads ? 'lead' : new URL(brief.href).href
+    if (page.body.omitGoalReference && !leads && config.metric !== 'clicks') {
+      throw new Invalid('Choose clicks for a revision without goal references', 409)
+    }
+    const target = leads ? page.body.requestReceiver ?? 'lead' : new URL(brief.href).href
     destination ??= target
     if (stored.action === 'unpublish' || stored.slug !== slug || stored.body.digest !== page.digest ||
         config.url !== ctx.origin + '/p/' + slug || brief.goal !== config.goal ||

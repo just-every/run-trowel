@@ -7,7 +7,7 @@ export type Arm = 'control' | 'treatment'
 export type ConsentMode = 'explicit' | 'interaction'
 
 type Measurement =
-  | { source: 'local'; assignmentWindowSeconds: number; minimumSamplePerArm: number }
+  | { source: 'local'; assignmentWindowSeconds: number; minimumSamplePerArm: number; treatmentPercent?: number }
   | { source: 'vane'; mapping: VaneMapping }
 
 export interface Config {
@@ -87,7 +87,10 @@ function measurementConfig(input: Input): Measurement {
       return {
         source: 'local',
         assignmentWindowSeconds: integer(input, 'assignmentWindowSeconds', 1, 604800),
-        minimumSamplePerArm: integer(input, 'minimumSamplePerArm', 1, 1_000_000),
+        ...(input.treatmentPercent === undefined ? {} : {
+          treatmentPercent: integer(input, 'treatmentPercent', 1, 99),
+        }),
+        minimumSamplePerArm: integer(input, 'minimumSamplePerArm', 1, Number.MAX_SAFE_INTEGER),
       }
     case 'vane': {
       const mapping = {

@@ -3,7 +3,7 @@ import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modul
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
 import { editorial } from '../pages/support.ts'
 
-const text = (maxLength: number): JsonSchema => ({
+const text = (maxLength: number) => ({
   type: 'string', maxLength, pattern: '^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$',
 })
 const token = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$' }
@@ -54,7 +54,14 @@ const support = {
   description: 'For authored copy, cite complete consecutive sentences of the site read for each field. Use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: ' + editorial,
 }
 
+const paging = { after: text(200), limit: { type:'integer', minimum:1, maximum:100 } }
+const list = closed(paging, Object.keys(paging))
+
 export const schemas = {
+  'page.list_drafts': list,
+  'experiment.list': list,
+  'lead.requests': closed({ releaseId:token, ...paging }, ['releaseId', ...Object.keys(paging)]),
+  'lead.handoff': closed({ releaseId:token, id:token, receiver:text(2048) }),
   'search.snapshot_import': observation,
   'search.observations': closed(observationFilters, Object.keys(observationFilters)),
   'change.save_draft': closed({
@@ -66,7 +73,9 @@ export const schemas = {
   'change.propose': closed({
     observationId: token, slug: { type: 'string', maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
     previous: nullableToken, brief, copy, support, rationale: text(2000),
-  }, ['support']),
+    requestReceiver: { ...text(2048), description: 'Optional exact public company receiver URL. Offer a separate opt-in for request forms.' },
+    omitGoalReference: { type: 'boolean', description: 'Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false.' },
+  }, ['support', 'requestReceiver', 'omitGoalReference']),
   'page.preview': closed({ revisionId: token }),
   'release.prepare': closed({ revisionId: token }),
   'release.publish': closed({ revisionId: token, expected: nullableToken, operation: token }),
@@ -78,15 +87,17 @@ export const schemas = {
     controlReleaseId: token, treatmentReleaseId: token, source: { enum: ['local'] },
     consentMode: { enum: ['explicit'] }, metric: { enum: ['confirmed', 'clicks', 'leads'] },
     assignmentWindowSeconds: { type: 'integer', minimum: 1, maximum: 604800 },
-    minimumSamplePerArm: { type: 'integer', minimum: 1, maximum: 1000000 },
-  }, ['metric']),
+    minimumSamplePerArm: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+    treatmentPercent: { type:'integer', minimum:1, maximum:99 },
+  }, ['metric','treatmentPercent']),
   'experiment.start': closed({ id: token, expected: token }),
   'experiment.results': closed({ id: token }),
   'experiment.finish': closed({ id: token, expected: token, releaseId: token }),
   'campaign.results': results,
   'search.compare': results,
   'workspace.version': closed({}),
-  'workspace.read': closed({}),
+  'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources']}, ...paging },
+    ['revisionId','view','after','limit']),
 }
 
 function webUrl(value: unknown, relative = false): boolean {

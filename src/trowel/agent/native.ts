@@ -18,12 +18,17 @@ export const nativeCommands = bindAgentCommands(commands, {
       const { config } = await requireExperiment(ctx, field(input, 'id'))
       const pair = await Promise.all([config.controlReleaseId, config.treatmentReleaseId].map(id => release(ctx, id)))
       return { id: await hash(JSON.stringify(pair.map(r => r.body.digest))),
-        revisionId: pair.map(r => r.body.revision).join(' / '), url: config.url }
+        revisionId: pair.map(r => r.body.revision).join(' / '), url: config.url,
+        details: config.measurement.source === 'local' ? [
+          (config.measurement.treatmentPercent ?? 50) + '% treatment, ' + (config.metric ?? 'confirmed'),
+          config.measurement.assignmentWindowSeconds + ' seconds per assignment',
+        ] : [] }
     }
     const revisionId = name === 'release.publish' ? field(input,'revisionId') :
       (await release(ctx,field(input,name === 'release.rollback' || name === 'experiment.finish' ? 'releaseId' : 'expected'))).body.revision
     const { body, digest } = await revision(ctx, revisionId)
     const url = ctx.origin + '/p/' + body.slug
-    return { id: digest, revisionId, url }
+    return { id: digest, revisionId, url, details: body.requestReceiver
+      ? ['Optional request sharing with ' + body.requestReceiver] : [] }
   }
 })

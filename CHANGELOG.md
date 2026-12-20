@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.14 — 2026-12-20
+
+Agents can page through older evidence and run experiments with a chosen traffic split. A page can suppress signed goal references. On native forms, visitors can separately opt in to sharing a request with the named company receiver. An agent with handoff authority can send that request without seeing the contact details.
+
+Use separate lead read and manage scopes. Check the exact receiver and reconcile uncertain deliveries before retrying. No migration is required. Before returning to v0.1.13, finish weighted tests, restore or retire affected pages and verify the results. Reconcile pending work, remove the receiver binding and disable its saved destinations. Follow OPERATIONS.md and preserve the entire installation.
+
 ## 0.1.13 — 2026-12-20
 
 Agents can write two different pages for the same search. Each heading, offer, answer, title, description and custom action links to a passage from a saved company page quotation. Reviewers can inspect the wording, terms and capture time before publication. Live checks verify the served artifact. Claim accuracy remains unverified.

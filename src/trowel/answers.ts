@@ -56,7 +56,7 @@ export async function details(ctx:Context,w:Workspace,owner:boolean){
  WHERE json_extract(r.body,'$.revision')=? ORDER BY x.finished IS NULL DESC,x.rowid DESC LIMIT 1`).bind(page.id).first<{id:string,arm:string}>()
  const experiment=test?await findExperiment(ctx,test.id):null
  const measurement=experiment?.config.measurement
- const report=experiment?.started&&measurement?.source==='local'?await localReport(ctx,experiment.id,measurement.assignmentWindowSeconds,measurement.minimumSamplePerArm, experiment.config.metric):null
+ const report=experiment?.started&&measurement?.source==='local'?await localReport(ctx,experiment.id,measurement.assignmentWindowSeconds,measurement.minimumSamplePerArm, experiment.config.metric, measurement.treatmentPercent):null
  const waiting=owner?await ctx.db.prepare(`SELECT json_extract(x.state,'$.route.waitingFor') pending,json_extract(x.state,'$.route.step') step
   FROM tw_changes c JOIN tw_change_events x ON x.change_id=c.id AND x.seq=c.seq
   WHERE json_extract(c.plan,'$.after.revision')=? AND json_extract(x.state,'$.phase')='reserved' AND c.active=1 LIMIT 1`)

@@ -74,7 +74,7 @@ export async function routeExperiment(
   const visit = visitFrom(input)
   const measurement = config.measurement
   if (measurement.source === 'local') {
-    const assignment = await reserveVisit(ctx, experimentId, visit, measurement.assignmentWindowSeconds)
+    const assignment = await reserveVisit(ctx, experimentId, visit, measurement.assignmentWindowSeconds, measurement.treatmentPercent)
     if (assignment) {
       return {
         kind: 'assigned', experimentId, visit, arm: assignment.arm,

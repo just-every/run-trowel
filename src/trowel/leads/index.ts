@@ -1,7 +1,7 @@
 import { field, Invalid } from '../model.ts'
 import type { Command, Context, Input, Release } from '../model.ts'
 import { deliver, receiver } from './delivery.ts'
-import { eraseLead } from './retention.ts'
+import { eraseLead, withinRetention } from './retention.ts'
 
 async function capture(
   ctx: Context, releaseId: string, id: string, email: string, marketing: boolean, synthetic: boolean
@@ -93,7 +93,7 @@ async function deliveryStatus(ctx: Context, input: Input) {
 }
 
 async function eventKey(input: Input, releaseId: string): Promise<string> {
-  const key = field(input, 'key', 128)
+  const key = field(input, 'key', 200)
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([releaseId, key])))
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
 }
@@ -120,7 +120,48 @@ async function erase(ctx: Context, input: Input) {
   return receiptStatus(ctx, releaseId, id)
 }
 
+// Keep the contact, marketing choice and delivery identifier out of agent results.
+async function requests(ctx: Context, input: Input) {
+  if (input.releaseId === undefined) {
+    if (input.limit !== undefined || input.after !== undefined) throw new Invalid('Select a release to page through requests')
+    return { requestReceiver: ctx.requestReceiver ?? null }
+  }
+  const releaseId = field(input, 'releaseId', 128)
+  const after = input.after === undefined ? null : field(input, 'after', 128)
+  const limit = Number(input.limit ?? 50)
+  const form = await ctx.db.prepare(`SELECT json_extract(p.body,'$.requestReceiver') AS receiver
+    FROM lead_forms f JOIN tw_releases l ON l.id=f.release_id
+    JOIN tw_revisions p ON p.id=json_extract(l.body,'$.revision') WHERE f.release_id=?`)
+    .bind(releaseId).first<{receiver:string|null}>()
+  if (!form) throw new Invalid('Request form unavailable', 404)
+  const { results } = await ctx.db.prepare(`SELECT r.id, ${status} AS status,
+      CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
+    FROM lead_receipts r ${latestAttempt}
+    LEFT JOIN lead_destinations d ON d.release_id=r.release_id AND d.id=r.destination_id
+    WHERE r.release_id=? AND r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention}
+      AND (? IS NULL OR r.rowid < (SELECT rowid FROM lead_receipts WHERE release_id=? AND id=?))
+    ORDER BY r.rowid DESC LIMIT ?`)
+    .bind(Date.now(), form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
+    .all<{id:string,status:string,consented:number}>()
+  const items = results.slice(0,limit).map(({id,status,consented}) => ({
+    id, status, receiver: consented ? form.receiver : null,
+  }))
+  return { ...await deliveryStatus(ctx, {releaseId}), items, next: results.length > limit ? items.at(-1)!.id : null }
+}
+
+async function handoff(ctx: Context, input: Input) {
+  const releaseId = field(input, 'releaseId', 128)
+  const id = field(input, 'id', 128)
+  const endpoint = field(input, 'receiver', 2048)
+  if (!ctx.requestReceiver || ctx.requestReceiver !== endpoint) return { id, status:'receiver_unavailable' }
+  await deliver(ctx, releaseId, id, await eventKey(input, releaseId), endpoint)
+  const { status } = await receiptStatus(ctx, releaseId, id)
+  return { id, status: status === 'captured' ? 'not_authorized' : status }
+}
+
 export const commands: Record<string, Command> = {
+  'lead.requests': requests,
+  'lead.handoff': handoff,
   'lead.configure': configure,
   'lead.test': testLead,
   'lead.delivery_status': deliveryStatus,

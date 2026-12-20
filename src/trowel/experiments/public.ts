@@ -87,7 +87,7 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
   const eligible = measure && (!signed || !!handoff)
   const visit = eligible && form ? visitFrom(form) : null
   const seconds = config.measurement.assignmentWindowSeconds
-  const assignment = visit && await reserveVisit(ctx, id, visit, seconds)
+  const assignment = visit && await reserveVisit(ctx, id, visit, seconds, config.measurement.treatmentPercent)
   if (visit && !assignment) throw new Invalid('Assignment expired or changed. Reload the page.', 409)
   const releaseId = releaseFor(config, assignment?.arm ?? 'control')
   const saved = await release(ctx, releaseId)

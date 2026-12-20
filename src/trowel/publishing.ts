@@ -64,7 +64,15 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
   }
   steps.push(move)
   if (page.brief.href === 'lead' && action !== 'unpublish') {
-    if (rollback) {
+    if (page.requestReceiver && !rollback) {
+      if (ctx.requestReceiver !== page.requestReceiver) throw new Invalid('Request receiver is no longer configured', 409)
+      steps.push(ctx.db.prepare(`INSERT INTO lead_destinations(release_id,id,endpoint,retention_days)
+        SELECT id,'request-v1',?,30 FROM tw_releases WHERE id=?`).bind(page.requestReceiver, result.id))
+      // Keep the legacy default destination empty. Only the opted-in receipt
+      // gets a destination, even if an older Worker serves this artifact.
+      steps.push(ctx.db.prepare(`INSERT INTO lead_forms(release_id,notice)
+        SELECT id,? FROM tw_releases WHERE id=?`).bind(notice, result.id))
+    } else if (rollback) {
       // Restore the historical form and its authorized destination together.
       // Revocation (enabled=0) travels with the destination.
       steps.push(ctx.db.prepare(`INSERT INTO lead_destinations(release_id,id,endpoint,retention_days,enabled)
@@ -73,8 +81,8 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
           WHERE revoked.id=d.id AND revoked.endpoint=d.endpoint AND revoked.enabled=0
         )
         FROM tw_releases new JOIN lead_forms f ON f.release_id=?
-        JOIN lead_destinations d ON d.release_id=f.release_id AND d.id=f.destination_id
-        WHERE new.id=?`).bind(rollback.body.id, result.id))
+        JOIN lead_destinations d ON d.release_id=f.release_id AND d.id=COALESCE(?,f.destination_id)
+        WHERE new.id=?`).bind(rollback.body.id, page.requestReceiver ? 'request-v1' : null, result.id))
       steps.push(ctx.db.prepare(`INSERT INTO lead_forms(release_id,notice,destination_id)
         SELECT new.id,COALESCE(f.notice,?),d.id FROM tw_releases new
         LEFT JOIN lead_forms f ON f.release_id=?

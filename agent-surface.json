@@ -44,6 +44,16 @@
       ]
     },
     {
+      "id": "page.list_drafts",
+      "tool": "trowel.page.list_drafts",
+      "args": {},
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "page.read_draft",
       "tool": "trowel.page.read_draft",
       "args": {
@@ -224,6 +234,44 @@
       "expect": [
         {
           "class": "standard"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "lead.requests",
+      "tool": "trowel.lead.requests",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.handoff",
+      "tool": "trowel.lead.handoff",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/id"
+        },
+        "receiver": "https://receiver.example.invalid/request"
+      },
+      "expect": [
+        {
+          "class": "sensitive"
         },
         {
           "class": "external"
@@ -652,6 +700,16 @@
       ]
     },
     {
+      "id": "experiment.list",
+      "tool": "trowel.experiment.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "experiment.results",
       "tool": "trowel.experiment.results",
       "args": {
@@ -1064,6 +1122,16 @@
             "type": "string",
             "maxLength": 2000,
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "requestReceiver": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "Optional exact public company receiver URL. Offer a separate opt-in for request forms."
+          },
+          "omitGoalReference": {
+            "type": "boolean",
+            "description": "Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false."
           }
         },
         "required": [
@@ -1183,6 +1251,38 @@
       }
     },
     {
+      "name": "trowel.experiment.list",
+      "scope": "trowel:experiment:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "trowel.experiment.prepare",
       "scope": "trowel:experiment:write",
       "readOnly": false,
@@ -1249,7 +1349,12 @@
           "minimumSamplePerArm": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 1000000
+            "maximum": 9007199254740991
+          },
+          "treatmentPercent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
           }
         },
         "required": [
@@ -1326,6 +1431,114 @@
           "id",
           "expected"
         ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.lead.handoff",
+      "scope": "trowel:lead:manage",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "external"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "receiver": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          }
+        },
+        "required": [
+          "releaseId",
+          "id",
+          "receiver"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.lead.requests",
+      "scope": "trowel:lead:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.page.list_drafts",
+      "scope": "trowel:page:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
         "additionalProperties": false
       },
       "outputSchema": {
@@ -1838,7 +2051,29 @@
       ],
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "revisionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "view": {
+            "enum": [
+              "revisions",
+              "releases",
+              "sources"
+            ]
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
         "required": [],
         "additionalProperties": false
       },

@@ -6,6 +6,7 @@ import branding from '../branding.json'
 import { nativeCommands } from './agent/native.ts'
 import { agentResponse } from './agent/index.ts'
 import { configuredHandoff } from './outcomes/handoff.ts'
+import { requestReceiver } from './leads/delivery.ts'
 import { publicPage } from './public.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
@@ -16,7 +17,7 @@ export async function trowel(request:Request,env:Bindings) {
   const business=()=>createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
     business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
     team:operatorAuth(env).businessTeam})
-  const base={db:env.DB,origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
+  const base={db:env.DB,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
       if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)
