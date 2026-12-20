@@ -26,6 +26,16 @@ access or at `/signin`. The same one-click entry opens `/app` with their assigne
 role. Each local browser profile first opens `RER_OPEN` for the checkout key
 cookie. Mail is silently suppressed; there is no email-reading step.
 
+## Finding older approvals and reviews
+
+See [Find older decisions](src/trowel/agent/README.md#find-older-decisions) for the dashboard, API continuations and visibility rules. Preserve the query string on `/agents` and both list endpoints. Forward the `Link` header even for an empty array. Treat the signed-in responses as private.
+
+**Update range.** The last release is v0.1.14 (`2a32690f`). The unreleased reconciliation change at `b0d81032` comes first. This change adds only queue navigation and scoped discovery on top of it. The recorded agent door moves from Base `95f0b7ac` through #964 (`24e5e9d8`) to #965 (`270c0a32603162ce6a0ac1c945230a0d3fe2e419`). Keep `queue.ts`, `approvals.ts`, `reviews.ts` and `pages.ts` together with `principal.ts`, `pipeline.ts`, `transport.ts` and the copy record. The existing operator session, Business membership, Stop checks and native role checks still apply. No dependency, CLI pin, grant, policy or schema change is needed. Refresh private tool lists when scopes change. A caller without lead scopes no longer sees the two lead tools.
+
+**Local check, 2026-12-20T10:16:05Z.** Save the built `dist` from `b0d81032` outside the checkout. Build the updated Worker. Set `TROWEL_BEFORE_DIST` to the saved directory and run `node --test tests/queue-worker.mjs`. On one disposable D1 installation, MCP created 400 newer items for another person in each queue. The previous dashboard reported nothing waiting. Only the reviews API linked past the two empty windows. After upgrade both queues advanced independently to exactly two pending approvals and one open review. Stop blocked the saved cursors and decisions across restart. After resumption one exact approval saved one draft, an inactive sponsor prevented the other write and the reviewer marked the review. This checks local Worker behavior only. Checkout copy verification reports the same 264 unrecorded files as the starting commit, with zero recorded drift. Offline verification passes.
+
+**Undo this change only.** Pause decisions and let active work settle. Restore the complete `b0d81032` build on the same installation, retaining D1, the migration ledger, policies, grants, decisions, drafts, opt-ins, erasures and owner reconciliation history. Clear the dashboard cursors and refresh discovery. The previous dashboard and approval list show only the newest 200 stored positions, and tool discovery can again list unavailable tools. Keep exact pending approval URLs private. Re-upgrade to browse older work. The local rollback and re-upgrade preserved the draft and all three decisions. Reverting code cannot reverse a decision or authorize a retry. Never restore an older database over current records.
+
 ## Returning to v0.1.12 after using cited copy
 
 No schema change is required. To undo one publication, keep the current software. Check the historical offer against the current source, use `trowel.release.rollback` with the verified release ID and expected live ID, then verify the new release. Rollback can restore superseded terms. Unpublish an invalid offer if no accurate version is available.

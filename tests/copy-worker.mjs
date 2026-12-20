@@ -1,6 +1,7 @@
 // Run after build. Use the same disposable workerd and migrated D1 as agent conformance.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { reviewPages } from '../node_modules/@runeditrun/rer/modules/agent-door/conformance/review-pages.mjs'
 import { randomUUID } from 'node:crypto'
 import { autonomousPolicy, seconds } from './agent-signing.mjs'
 import { worker, receiver, step } from './hosted-worker.mjs'
@@ -250,7 +251,7 @@ test('built Worker binds handoff to the submitted disclosure and live authority 
   await adopt(review)
   const followup = await submit(restored,true)
   assert.equal((await call('lead.handoff',followup)).status,'delivered')
-  const {reviews} = await (await request(origin+'/agents/api/reviews',{headers:{cookie}})).json()
+  const reviews = await reviewPages({personRequest:path => request(origin+path,{headers:{cookie}})})
   assert.ok(reviews.some(row=>row.tool==='trowel.lead.handoff' && row.state==='open'))
   const waiting = await submit(restored,true)
   await adopt(autonomousPolicy(),{revoked:{agents:['writer'],consents:[]}})

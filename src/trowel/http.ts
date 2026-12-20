@@ -39,7 +39,7 @@ export async function trowel(request:Request,env:Bindings) {
     const response = await agentResponse(request,env,nativeCommands)
     const id = new URL(request.url).searchParams.get('revision')
     if (pathname==='/agents' && id && response?.headers.get('Content-Type')?.startsWith('text/html')) {
-      return new HTMLRewriter().on('header a[href="/app"],header a[href="/agents"]', {
+      return new HTMLRewriter().on('header a[href="/app"],header a[href="/agents"],nav a[href^="/agents?"],nav a[href^="/agents#"]', {
         element(link) { link.setAttribute('href',withRevision(link.getAttribute('href')!,id)) }
       }).transform(response)
     }
