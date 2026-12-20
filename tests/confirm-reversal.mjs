@@ -1,0 +1,50 @@
+// Supply the untouched dist built at 08a84ea1 before building this checkout.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { cp, mkdtemp, rm } from 'node:fs/promises'
+import { checks, requestFixture } from './hosted-worker.mjs'
+
+test('owner-only Worker, delegation, retained-data reversal and return', async t => {
+  const old = process.env.TROWEL_V015_DIST
+  assert.ok(old)
+  const dir = await mkdtemp('.confirm-reversal-')
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  await cp(old,dir,{recursive:true})
+  const site = await requestFixture(t,dir+'/server/wrangler.json')
+  const {send,read,capture,view,rebind,posts,commits,discovery,database,form,decide} = site
+  const {stage,confirm} = checks(site)
+  const available = async () => (await discovery()).some(tool=>tool.name==='trowel.lead.confirm')
+  assert.equal(await available(),false)
+  const item = await capture()
+  await send(item)
+  const lost = await send(item)
+  assert.equal(lost.status,'uncertain')
+  assert.doesNotMatch(await view(lost.ownerPath),/leads\/delegate/)
+  assert.equal(posts.length,1)
+  await cp('dist',dir,{recursive:true})
+  await rebind([])
+  assert.equal(await available(),true)
+  const args = await stage(item)
+  assert.equal((await confirm(args)).status,'delivered')
+  const pending = await capture()
+  await send(pending)
+  const waiting = await stage(pending)
+  await (await database()).prepare("UPDATE lead_destinations SET enabled=0 WHERE id='request-v1'").run()
+  assert.equal((await confirm(waiting)).status,'held')
+  await cp(old,dir,{recursive:true})
+  const restore = await rebind(['TROWEL_REQUEST_RECEIVER'])
+  assert.equal(await available(),false)
+  assert.equal((await read(item)).confirmation,'received')
+  assert.equal((await read(pending)).status,'uncertain')
+  assert.equal((await send(pending)).status,'receiver_unavailable')
+  await cp('dist',dir,{recursive:true})
+  await restore()
+  await (await database()).prepare("UPDATE lead_destinations SET enabled=1 WHERE id='request-v1'").run()
+  assert.equal((await send(item)).status,'delivered')
+  assert.equal((await send(pending)).status,'uncertain')
+  assert.equal(await decide(await form(pending),'received'),303)
+  assert.equal((await confirm(waiting)).status,'held')
+  assert.equal(posts.length,2)
+  assert.equal(commits.size,2)
+  t.diagnostic('baseline 1 POST with fresh key held, second receipt 1 POST. No additional POST across reversal and return')
+})

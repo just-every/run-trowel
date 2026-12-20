@@ -19,6 +19,7 @@ export async function afterStep({step,request,origin,result,fixtures}) {
     }
   }
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
+  if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')
   if (step.tool==='trowel.release.verify') assert.equal(result.outcome,'verified')
   if (step.tool==='trowel.release.unpublish') assert.equal((await request(result.url)).status,404)
 }

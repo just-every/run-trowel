@@ -68,6 +68,7 @@ function publicationUrl(value: string): boolean {
   return !url.username && !url.password && (url.protocol === 'https:' || loopbackOrigin(url.origin))
 }
 
+const confirmationScope = 'trowel:lead:confirm'
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
 
 export function agentTools(commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>, goalDestination?: string, requestReceiver?: string): ToolDefinition[] {
@@ -101,7 +102,7 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
       ...definition,
       name: 'trowel.' + name,
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
-      scope: 'trowel:' + area + ':' + scope,
+      scope: name === 'lead.confirm' ? confirmationScope : 'trowel:' + area + ':' + scope,
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
       untrusted: true,
       ...(access.stepUp?.includes(name) ? { proof: 'native', proofKind: 'step_up' } : {}),
@@ -124,6 +125,8 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
       async run(input, ctx) {
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
+          ...(current.role === 'owner' && current.scopes.includes(confirmationScope)
+            ? { confirmationSponsor: current.person.id } : {}),
           db: current.db, origin: current.origin, goalDestination, requestReceiver, actor: current.actor.label, now: new Date(current.now()).toISOString(),
         })
         invocations.set(context, current)
@@ -178,6 +181,10 @@ export function agentTools(commands: Record<string, Command>, readPerson: (id: s
         },
       } : !readOnly ? {
         summary(input) {
+          if (name === 'lead.confirm') return {
+            target: { id: String(input.attemptRef) },
+            items: ['Record the verified processor outcome for this attempt only. No dispatch or sale.'],
+          }
           if (name === 'lead.handoff') return {
             target: { id: String(input.id), name: String(input.receiver) },
             items: ['Release ' + input.releaseId, 'Share email and marketing choice for this request only'],

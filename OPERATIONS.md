@@ -119,7 +119,22 @@ A gateway timeout can follow a successful POST. A send in progress holds a one-m
 3. **Record confirmation** saves the owner, time and decision without sending anything. Reopen Requests after a conflict. Check the current attempt again before acting. Received closes delivery. Nonreceipt enters the rejected count and permits a separately authorised retry with a fresh call key and the original processor ID. Delivery gives no evidence of a sale.
 4. Keep withdrawals and expiry in force. Erasure removes the delivery ID and unlinks attempts and confirmations. Coordinate any remote erasure before losing the identifier where possible, without delaying local erasure. A local decision cannot recall a POST.
 
-The existing `lead_attempts` history retains the original outcome and failure. A lease-free `confirm:<attempt number>` event records the decision with the existing delivered or rejected status. Exclude these events when counting outbound attempts. No migration, processor key copy, free text or new agent grant is involved.
+The existing `lead_attempts` history retains the original outcome and failure. A lease-free `confirm:<attempt number>` event records the decision with the existing delivered or rejected status. Exclude these events when counting outbound attempts. Direct owner recording needs no agent grant.
+
+### Delegate one verified answer
+
+Apply additive migration `0034_lead_checks.sql` before switching Workers. Keep evidence in the approved private channel. Trowel relies on the signed-in owner's independent processor check in steps 1 and 2 above. It has no processor lookup or signature verification. Never stage an agent's assertion, timeout, absence from a log or inconclusive answer.
+
+* Select the verified answer and **Delegate recording of verified outcome** instead of **Record confirmation**. Delivery stays uncertain. The check lasts one hour at most. The owner can withdraw it from Requests, including while the receiver is disabled. If checks conflict, withdraw and verify afresh. A new check gets a new reference.
+* Separately grant an owner-sponsored agent the literal `trowel:lead:confirm` scope and intake read access. Existing read, manage and wildcard scope strings confer no confirmation power. Company policy still decides how sensitive operations run. A wildcard policy alone supplies neither the grant nor the check. See the [MCP procedure](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request).
+* Only the opaque reference crosses into the confirmation call. Recording checks the original attempt and history head, current owner roles, consent, receiver and retention in the write. The private check keeps the verifier, time and answer. The confirmation records the acting agent and sponsor. Erasure deletes checks and unlinks history. Prior agent decisions can retain opaque references and historical statuses. A replay can return a historical result. Read current state before acting.
+* Neither path sends a request, credits a sale or grants retry authority. If evidence is disputed after recording, suspend handoffs and disable the affected destination pending investigation. There is no automatic undo of a processor decision or remote delivery. Never delete history to re-enable dispatch.
+
+### Return to the owner-only Worker
+
+Pause agents and handoffs, settle active operations and cancel outstanding approvals. Withdraw pending checks, revoke the new grant and remove the receiver binding. Disable saved request destinations as in the reversal procedure below. Keep migration 0034, its erasure trigger, the migration ledger, storage, journal and authority history. Return to the original Worker at the same origin. It reads the same confirmation events and holds uncertain attempts. It cannot display staged checks. Before enabling delivery again, recheck processor evidence, withdrawals and destination authority. Restore only approved destinations and the exact disclosed binding.
+
+Local synthetic check on 2026-12-20T11:45:44Z UTC, starting at `08a84ea1ba7ca9f8da5248ff4914854ddbb9f99b`. Save that build's `dist` outside the checkout, rebuild and run `TROWEL_V015_DIST=/path/to/saved/dist node --test tests/confirm-worker.mjs tests/confirm-reversal.mjs tests/reconcile-worker.mjs`. The original Worker offered owner recording only. Both builds held a committed but unacknowledged request at one POST. The added tool recorded once across concurrent calls, replay and restart with zero additional POSTs. Two confirmed misses followed by a separately authorised retry used three POSTs, one processor ID and one commit. Reversal on populated storage added zero POSTs.
 
 ### Returning to v0.1.14
 

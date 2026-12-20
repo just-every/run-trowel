@@ -65,8 +65,13 @@ export async function worker(t, deliveries, reply, wrangler) {
     assert.equal(problem?.code, refusal, name + ' ' + (problem?.message ?? response.status))
     return refusal ? problem.message : result.structuredContent
   }
+  async function discovery() {
+    const response = await post('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list',params:{}},
+      {authorization:'Bearer '+await accessToken(context)})
+    return (await response.json()).result.tools
+  }
   const database = async () => (await hosted.preparation()).database('DB')
-  return {call, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {call, discovery, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args
@@ -119,4 +124,26 @@ export async function requestFixture(t, wrangler) {
   const decide = async (fields,outcome,headers={origin,cookie}) => (await request(origin+'/app/leads/reconcile',
     {method:'POST',headers,body:new URLSearchParams({...fields,outcome})})).status
   return {...site,page,posts,commits,mode:value=>{mode=value},list,capture,send,read,view,form,decide}
+}
+
+export function checks(site) {
+  const {request,origin,cookie,form,read,call,view,posts,commits} = site
+  const change = async (path,data,headers={origin,cookie}) => (await request(origin+'/app/leads/'+path,
+    {method:'POST',headers,body:new URLSearchParams(data)})).status
+  async function stage(item) {
+    const row = await read(item)
+    const html = await view(row.ownerPath)
+    const fields = await form(item)
+    const delivery = html.match(/Delivery ID <code>([^<]+)<\/code>/)[1]
+    assert.ok(posts.some(post=>post.id===delivery))
+    // Only this synthetic processor knows that 'unavailable' finished without a commit.
+    const outcome = commits.has(delivery) ? 'received' : 'not_received'
+    assert.equal(await change('delegate',{...fields,outcome}),303)
+    const {attemptRef,status} = await read(item)
+    assert.equal(status,'uncertain')
+    assert.match(attemptRef,/^check-/)
+    return {attemptRef}
+  }
+  const confirm = args => call('lead.confirm',args,undefined,{scope:'trowel:lead:confirm'})
+  return {stage,change,confirm}
 }

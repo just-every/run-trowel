@@ -47,7 +47,9 @@ claim against its source. Stop at the private preview for a draft. Under separat
 prepare, publish and verify the exact revision, run a consented experiment and check the results.
 Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
 and the selected receipt’s current receiver. Wait for an active send. For an uncertain delivery,
-give the owner the private `ownerPath` and wait for processor confirmation. Read `trowel.lead.requests`
+give the owner the private `ownerPath` for verification. Only with `trowel:lead:confirm` and a delegated
+`attemptRef` from `trowel.lead.requests`, call `trowel.lead.confirm` with that reference and a stable key.
+Keep unknowns held. Read `trowel.lead.requests`
 again before any separately authorised retry. Keep delivery IDs out of MCP.
 Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.

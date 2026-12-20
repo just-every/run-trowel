@@ -66,6 +66,7 @@ export interface Release {
 }
 export interface Context {
   db: D1Database
+  confirmationSponsor?: string
   goalDestination?: string
   requestReceiver?: string
   origin: string

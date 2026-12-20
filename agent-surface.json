@@ -279,6 +279,18 @@
       ]
     },
     {
+      "id": "lead.confirm",
+      "tool": "trowel.lead.confirm",
+      "args": {
+        "attemptRef": "check-00000000-0000-4000-8000-000000000000"
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "campaign.results",
       "tool": "trowel.campaign.results",
       "args": {
@@ -1430,6 +1442,34 @@
         "required": [
           "id",
           "expected"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.lead.confirm",
+      "scope": "trowel:lead:confirm",
+      "readOnly": false,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "attemptRef": {
+            "type": "string",
+            "pattern": "^check-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+          }
+        },
+        "required": [
+          "attemptRef"
         ],
         "additionalProperties": false
       },

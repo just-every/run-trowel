@@ -153,6 +153,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['release.verify', release, ['standard', 'external']],
     ['lead.requests', release, ['sensitive']],
     ['lead.handoff', {...release,id:from('lead.requests','/items/0/id'),receiver:'https://receiver.example.invalid/request'}, ['sensitive','external']],
+    ['lead.confirm', {attemptRef:'check-00000000-0000-4000-8000-000000000000'}, ['sensitive']],
     ['campaign.results', release, ['sensitive']],
     ['search.compare', release, ['sensitive']],
     ['release.rollback', { ...release, expected:release.releaseId, operation:release.releaseId }, ['live', 'external', 'destructive']],

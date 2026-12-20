@@ -6,13 +6,21 @@ import type { inbox } from './leads/inbox.ts'
 type RequestRow = Awaited<ReturnType<typeof inbox>>['results'][number]
 
 function delivery(row: RequestRow, releaseId: string) {
+  const check = row.reference ? `<p>Processor check by ${e(row.verifier)} at ${e(row.checkedAt)} · ${e(row.checked)}.</p>` : ''
   if (row.confirmation) return `<p>Processor confirmed ${row.confirmation==='received'?'receipt':'nonreceipt'}.
-    Attempt ${e(row.attempt)} · Recorded by ${e(row.actor)} at ${e(row.started)}.</p>`
+    Attempt ${e(row.attempt)} · Recorded by ${e(row.actor)} at ${e(row.started)}.</p>${check}`
   if (row.delivery !== 'uncertain') return `<small>Delivery ${e(row.delivery)}</small>`
   return `<p><b>Delivery uncertain</b> · Attempt ${e(row.attempt)} at ${e(row.started)}</p>
     <p>Request <code>${e(row.id)}</code><br>Processor ${e(row.endpoint)}<br>Delivery ID <code>${e(row.deliveryId)}</code></p>
+    ${row.reference ? `${check}
+      <p>${row.checked==='conflict' ? 'Conflicting checks. Withdraw and verify again.' :
+        'Delegated recording expires at '+new Date(row.expires!).toISOString()+'.'}</p>
+      ${action('leads/withdraw','Withdraw delegation',{releaseId,id:row.id,attempt:String(row.attempt),
+        latest:String(row.latest),reference:row.reference},true)}` : ''}
     ${row.available && row.deliveryId ? `<p>Ask the processor to check this delivery ID across all attempts.
       If the answer is unclear or processing is pending, leave this open. Recording an answer sends nothing.</p>
+    ${row.reference ? '' :
+      '<p>To delegate recording for one hour, verify the outcome here first. Only an agent with separate confirmation permission can record it.</p>'}
     <form action="/app/leads/reconcile" method="post" class="actions">
       ${hidden('releaseId',releaseId)}${hidden('id',row.id)}${hidden('attempt',row.attempt)}${hidden('latest',row.latest)}
       <label>Processor confirmation<select name="outcome" required>
@@ -20,6 +28,7 @@ function delivery(row: RequestRow, releaseId: string) {
         <option value="received">Received</option>
         <option value="not_received">Never received · allow an authorised retry</option>
       </select></label><button>Record confirmation</button>
+      ${row.reference ? '' : '<button formaction="/app/leads/delegate">Delegate recording of verified outcome</button>'}
     </form>` : '<p>The original receiver is unavailable. Keep delivery on hold.</p>'}`
 }
 
