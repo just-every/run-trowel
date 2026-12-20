@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.21 — 2026-12-20
+
+Managers can check a missing publication or handoff reply against the original release or request. Refusals describe the current call. Activity distinguishes a repeated request from a tool result.
+
+Refresh MCP instructions and tools/list. Discard old retry advice. Keep original keys and arguments. Check unresolved effects with existing read access or the owner. Never repeat a live action to recover a reply. No migration, grant or policy change is needed.
+
 ## 0.1.20 — 2026-12-20
 
 Managers can compare qualified, ruled out and unknown inquiries for one native experiment. Only submissions credited to each original arm count. Earlier submissions without a link remain unknown. Release totals stay separate.

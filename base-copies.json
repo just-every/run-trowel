@@ -256,7 +256,21 @@
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/agent-door/answers.ts": "3964f76b29405d0099b0c2f28637044201cf0b04",
+        "src/modules/agent-door/page-words.ts": "3964f76b29405d0099b0c2f28637044201cf0b04"
+      },
+      "acknowledged": {
+        "src/modules/agent-door/answers.ts": {
+          "sha256": "570c4110baf3b8479243f9d9f37a82f9f64ea816f13b7951b9b75c75bf4d6cd0",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/page-words.ts": {
+          "sha256": "9123715f6c4dba21a1ff414e0298102445908647a6b4504d62ef7a0e0deedc28",
+          "mode": "100644"
+        }
+      }
     }
   ],
   "ignore": [

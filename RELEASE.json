@@ -1,7 +1,7 @@
 {
-  "version": "0.1.20",
-  "previousVersion": "0.1.19",
-  "publicReleaseNotes": "Managers can compare qualified, ruled out and unknown inquiries for one native experiment. Only submissions credited to each original arm count. Earlier submissions without a link remain unknown. Release totals stay separate.",
+  "version": "0.1.21",
+  "previousVersion": "0.1.20",
+  "publicReleaseNotes": "Managers can check a missing publication or handoff reply against the original release or request. Refusals describe the current call. Activity distinguishes a repeated request from a tool result.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -43,5 +43,5 @@
     "0038_experiment_inquiries.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply 0038_experiment_inquiries.sql after 0037 before switching Workers. Refresh tools/list. An owner-sponsored agent needs both trowel:experiment:read and trowel:lead:quality for experiment.qualification. Review existing combined grants. Drain split reads before returning to v0.1.19 as described in OPERATIONS.md. Keep all migrations, histories and queues."
+  "agentUpdateInstructions": "Refresh MCP instructions and tools/list. Discard old retry advice. Keep original keys and arguments. Check unresolved effects with existing read access or the owner. Never repeat a live action to recover a reply. No migration, grant or policy change is needed."
 }

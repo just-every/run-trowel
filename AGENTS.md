@@ -45,6 +45,10 @@ use the site read ID for both and describe the question as a hypothesis. Keep al
 Both writes need `trowel:change:write`. Open `trowel.page.preview` with `trowel:page:read`. Review each
 claim against its source. Stop at the private preview for a draft. Under separate standing authority,
 prepare, publish and verify the exact revision, run a consented experiment and check the results.
+A refusal covers only this call. For a lost reply keep the key, operation and arguments.
+Never repeat the action or change policy to collect. Check the original release with
+`trowel.workspace.read` and the public artifact, or the original receipt with
+`trowel.lead.requests`, only under existing authority. Otherwise ask the owner privately.
 Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
 and the selected receipt’s current receiver. Wait for an active send. For an uncertain delivery,
 give the owner the private `ownerPath` for verification. Only with `trowel:lead:confirm` and a delegated
@@ -64,7 +68,7 @@ match a separately authorised private case to the exact original release and rec
 `trowel:lead:read`, take its `assessmentRef` from `trowel.lead.requests`. Check `trowel.lead.assessment`.
 Under standing authority use `trowel.lead.qualify` at that version. Supply only structured `fit-v1` evidence.
 Qualify only for verified fit and wanted follow-up, rule out on either known negative and otherwise keep unknown.
-Use a random UUIDv4 key. Replay unchanged for a lost reply. Refresh intake and assessment to verify.
+Use a random UUIDv4 key. Refresh intake and assessment to verify.
 Recheck edits and evidence before correcting. Never infer from delivery, consent or submission.
 Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.

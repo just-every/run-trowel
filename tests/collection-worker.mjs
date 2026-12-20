@@ -1,0 +1,165 @@
+// Run after build. Set TROWEL_V020_DIST to the saved c8408649 build for reversal.
+import assert from 'node:assert/strict'
+import { cp, mkdtemp, rm } from 'node:fs/promises'
+import { test } from 'node:test'
+import { autonomousPolicy } from './agent-signing.mjs'
+import { requestFixture, step, worker } from './hosted-worker.mjs'
+
+function external(disposition) {
+  const policy = autonomousPolicy()
+  policy.reviewers = ['sponsor']
+  policy.rules.push({id:'outbound',class:'external',do:disposition,
+    ...(disposition==='approval' && {approver:['sponsor'],wait:'PT1H'})})
+  return policy
+}
+
+async function refused(site, tool, args, code) {
+  const {result} = await (await site.rpc('tools/call',{name:'trowel.'+tool,arguments:args})).json()
+  const words = JSON.parse(result.content[0].text)
+  assert.equal(words.code,code)
+  assert.equal(result._meta['com.runeditrun/error'].approval,undefined)
+  assert.equal(result.structuredContent,undefined)
+  return words
+}
+
+test('a daily limit gives identical guidance for blocked collection and a first refusal', async t => {
+  const site = await worker(t,undefined,undefined,{fixturePreparation:true})
+  const {call,adopt,request,database} = site
+  const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
+  const propose = previous => call('change.propose',{...step('change.propose'),observationId,previous})
+  const {revision} = await propose(null)
+  const args = {revisionId:revision.id,expected:null,operation:'first',idempotency_key:'original'}
+  const first = {...args,operation:'other',idempotency_key:'unused'}
+  const tool = 'release.publish'
+  const daily = external('blocked')
+  daily.rules.push({id:'one',class:'external',do:'autonomous',seed:'trowel',max_per_day:1})
+  await adopt(daily)
+  await call(tool,args) // discard the reply
+  const history = after => call('workspace.read',{view:'releases',limit:1,...(after && {after})},
+    undefined,{scope:'trowel:workspace:read'})
+  const [original] = (await history()).items
+  assert.equal(original.revisionId,revision.id)
+  const live = async () => (await request(site.origin+'/p/'+original.slug)).headers.get('X-Trowel-Release')
+  assert.equal(await live(),original.id)
+
+  // Exercise the old client's collection attempt only under an enforced block.
+  const blocked = await refused(site,tool,args,'policy_blocked')
+  assert.deepEqual(await refused(site,tool,first,'policy_blocked'),blocked)
+  const db = await database()
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM tw_releases').first('n'),1)
+  assert.match(blocked.message,/this attempt was refused/i)
+  assert.match(blocked.next,/authorized read/)
+  const usage = await db.prepare(`SELECT u.decision_id FROM agent_door_usage u
+    JOIN agent_door_audit a ON u.decision_id=a.id WHERE json_extract(a.row,'$.tool')='trowel.release.publish'`).all()
+  assert.equal(usage.results.length,1)
+  const audit = await (await site.request(site.origin+'/agents/api/audit',{headers:{cookie:site.cookie}})).json()
+  assert.equal(audit.differs_from_policy,0)
+  assert.deepEqual(audit.rows.filter(r=>r.tool==='trowel.release.publish').map(r=>r.outcome),['done','refused','refused'])
+  for (const rule of ['approval','review']) {
+    await adopt(external(rule))
+    const answer = await refused(site,tool,args,rule+'_required')
+    assert.match(answer.next,/Do not repeat/)
+  }
+  for (const table of ['approvals','reviews']) {
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM agent_door_'+table).first('n'),0)
+  }
+  await adopt(autonomousPolicy())
+  const {revision:b} = await propose(revision.id)
+  const replacement = await call(tool,{revisionId:b.id,expected:original.id,operation:'second'})
+  const head = await history()
+  assert.equal(head.items[0].id,replacement.id)
+  const [past] = (await history(head.next)).items
+  assert.equal(past.id,original.id)
+  assert.equal(past.current,0)
+  assert.equal((await call('release.verify',{releaseId:past.id})).outcome,'superseded')
+  const {current,history:entries} = await call('workspace.read',{revisionId:revision.id})
+  assert.equal(entries.find(e=>e.release.id===original.id).release.revision,revision.id)
+  assert.equal(current.release.id,replacement.id)
+  assert.equal(await live(),replacement.id)
+  const conflict = await refused(site,tool,{...first,idempotency_key:'stale'},'revision_conflict')
+  assert.match(conflict.next,/Read/)
+  assert.doesNotMatch(conflict.next,/same idempotency_key/)
+  const missing = await refused(site,tool,{...args,revisionId:'absent',idempotency_key:'missing'},'record_unavailable')
+  assert.match(missing.next,/Do not repeat/)
+  assert.equal(entries.length,2)
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM tw_releases WHERE operation='first'").first('n'),1)
+})
+
+test('approval can send before collection, leaving an uncertain delivery on hold', async t => {
+  const before = process.env.TROWEL_V020_DIST
+  const dir = before ? await mkdtemp('.collection-') : 'dist'
+  if (before) {
+    t.after(()=>rm(dir,{recursive:true,force:true}))
+    await cp(before,dir,{recursive:true})
+  }
+  const site = await requestFixture(t,dir+'/server/wrangler.json')
+  const {adopt,capture,posts,commits,call,post,request,origin,cookie,database,rebind,view} = site
+  const item = await capture()
+  const args = {...item,idempotency_key:'handoff'}
+  const tool = 'lead.handoff'
+  await adopt(external('approval'))
+  const id = await call(tool,args,'approval_required')
+  const path = '/agents/api/approvals/'+id
+  const approval = async () => (await (await request(origin+path,{headers:{cookie}})).json()).approval
+  const {revision,summary_sha256,summary} = await approval()
+  const restart = async build => {
+    if (before) await cp(build,dir,{recursive:true})
+    await rebind([])
+  }
+  await restart('dist')
+  const retainedApproval = await approval()
+  assert.equal(retainedApproval.summary_sha256,summary_sha256)
+  assert.deepEqual(retainedApproval.summary,summary)
+  const pending = (await (await site.rpc('tools/call',{name:'trowel.'+tool,arguments:args})).json()).result
+  assert.equal(pending._meta['com.runeditrun/error'].approval.id,id)
+  assert.match(JSON.parse(pending.content[0].text).next,/Wait for the decision/)
+  assert.equal(posts.length,0)
+  assert.ok((await view('/agents')).includes('Repeated request'))
+  assert.equal((await post(path+'/approve',{revision,summary_sha256},{cookie})).status,200)
+  assert.equal(posts.length,1)
+  const approved = async () => (await view('/agents/approvals/'+id)).includes('Approved. Tool returned a result')
+  assert.ok(await approved())
+  await adopt(external('blocked'))
+  const block = await refused(site,tool,args,'policy_blocked')
+  assert.match(block.next,/Do not repeat/)
+  assert.ok((await view('/agents')).includes('Company policy blocked this call'))
+  const read = () => call('lead.requests',{releaseId:item.releaseId},undefined,{scope:'trowel:lead:read'})
+  await call('lead.requests',{releaseId:item.releaseId},403,{scope:'trowel:lead:manage'})
+  const [held] = (await read()).items
+  assert.equal(held.id,item.id)
+  assert.equal(held.receiver,item.receiver)
+  assert.equal(held.confirmation,null)
+  assert.equal(held.status,'uncertain')
+  assert.equal(held.next,'owner_reconciliation')
+  assert.equal(held.attemptRef,undefined)
+  assert.ok((await view(held.ownerPath)).includes(posts[0].id))
+  assert.ok(!JSON.stringify([held,block]).includes(posts[0].id))
+  const retained = async () => {
+    const db = await database()
+    const rows = {}
+    for (const table of ['agent_door_calls','agent_door_approvals','agent_door_usage','lead_attempts','tw_releases','agent_door_reviews']) {
+      rows[table] = (await db.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()).results
+    }
+    return rows
+  }
+  await adopt(external('blocked'),{paused:true})
+  await call('lead.requests',{releaseId:item.releaseId},'agents_paused')
+  const snapshot = await retained()
+  assert.equal(snapshot.lead_attempts.length,1)
+  assert.equal(snapshot.lead_attempts[0].outcome,'uncertain')
+  assert.equal(snapshot.tw_releases.length,1)
+  assert.equal(snapshot.agent_door_approvals.length,1)
+  for (const build of [before,'dist']) {
+    await restart(build)
+    assert.equal(await approved(),!before || build==='dist')
+    await call('lead.requests',{releaseId:item.releaseId},'agents_paused')
+    const actual = await retained()
+    for (const table of Object.keys(snapshot)) {
+      assert.ok(JSON.stringify(actual[table])===JSON.stringify(snapshot[table]),table+' changed on restart')
+    }
+  }
+  await adopt(autonomousPolicy())
+  assert.deepEqual((await read()).items,[held])
+  assert.equal(posts.length,1)
+  assert.equal(commits.size,1)
+})

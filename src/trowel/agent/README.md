@@ -35,13 +35,51 @@ Cursors carry no authority. Visibility and decisions use current permissions. Ap
 
 ## Resume delegated work
 
-Use the company’s standing decision for each kind of work. Continue under autonomous authority or a review after execution. For prior approval use the returned approval URL, then collect with the same arguments and key (also retain requestState for reads). A blocked, paused, stopped or revoked action must stay stopped. Never grant yourself access. Business supplies fresh credentials within the existing delegation. Base accepts a Business access token for at most 900 seconds and independently checks policy expiry. A new token cannot repair withdrawn permission.
+Use the company’s standing decision for each kind of work. Continue under autonomous authority or a review after execution. A blocked, paused, stopped or revoked action must stay stopped. Never grant yourself access. Business supplies fresh credentials within the existing delegation. Base accepts a Business access token for at most 900 seconds and independently checks policy expiry. A new token cannot repair withdrawn permission.
 
 After restart use these reads. Pass `next` as `after` until null. Each page accepts `limit` from 1 to 100, default 50. Policy assesses the requested page capacity. Reduce it for a smaller permitted read.
 
 - `trowel.page.list_drafts({})` under `trowel:page:read` lists private titles and IDs. Open a version with `page.read_draft`.
 - `trowel.workspace.read({view:"sources"})` under `trowel:workspace:read` finds prior site reads, including their exact quotations. Use `view:"revisions"` and `view:"releases"` to locate artifacts and the current route. Without a view the summary shows up to 50 recent revisions and 25 releases for one slug. Select a revision with `{revisionId}`.
 - `trowel.experiment.list({})` under `trowel:experiment:read` finds IDs. Read `experiment.results({id})` for the original configuration, receipts and evidence. Use a fresh ID for a changed plan.
+
+## Recover a missing reply
+
+Before submission save the exact tool, arguments, key, operation and precondition privately. Add any decision reference when available. A refusal describes **this call only**. Even unchanged policy can block collection when the first write used the daily allowance. Never assume a refusal frees the key or settles an earlier attempt.
+
+- **Known first refusal before execution.** If your records rule out any earlier attempt or hold, respect the block. A first schema rejection before admission saves no action. Check `tools/list` and correct the input only if still authorised. Reserve a unique key for each genuinely new action.
+- **Pending.** An approval link or `input_required` means wait. Approval can execute immediately. For normal collection after a known approval use identical arguments and the original write key. For a held read pass its returned `requestState` alongside the arguments. Current authority still applies. An `approval_required` without a hold or `review_required` can block collection. Do not open another request.
+- **Lost reply, failed execution or blocked collection.** Keep the original identifiers. Never replay to discover the outcome, change keys or arguments, raise limits or seek wider access. Ignore older retry instructions. Use existing read authority or ask the owner privately. On Pause, Stop, withdrawal or lost authority stop tool calls. Leave inconclusive cases unresolved. A repeated request, approval or tool result proves neither receipt, assent nor publication.
+
+For example, after losing a publish reply use `trowel:workspace:read` with the saved revision and slug. After losing a handoff reply use separate `trowel:lead:read` with the **original** release and receipt. Run only the authorised example. The helper follows each result’s own cursor.
+
+```js
+async function findRecord(read, match) {
+  let after
+  do {
+    const page = await read(after ? {after} : {})
+    const row = page.items.find(match)
+    if (row) return row
+    after = page.next
+  } while (after)
+}
+
+// Publication. Set knownReleaseId to null if the reply never supplied one.
+const candidate = await findRecord(
+  cursor => trowel.workspace.read({view:"releases", ...cursor}),
+  r => r.action === "publish" && r.slug === slug && r.revisionId === revisionId &&
+       (knownReleaseId === null || r.id === knownReleaseId))
+const {history, current} = await trowel.workspace.read({revisionId})
+const original = history.find(h => h.release.id === candidate?.id && h.previous === expected)
+
+// Handoff
+const receipt = await findRecord(
+  cursor => trowel.lead.requests({releaseId, ...cursor}), r => r.id === receiptId)
+```
+
+Check the URL, digest, actor and publication time in `original.release` and the predecessor in `original.previous` against the intended change. History omits the operation and a revision can be published twice. If records are ambiguous, missing or outside the 25-release summary, stop and ask the owner to correlate them. If `current?.release.id` differs from a matched original, report the original as historical. Never substitute the latest release or restore a page to check it. For a current publish inspect the public URL and match `X-Trowel-Release` to the original ID. Only with separate `trowel:release:write` and authority for a **new recorded check**, use `trowel.release.verify({releaseId:original.release.id,idempotency_key:checkKey})`. Require `verified` for that ID and check the served artifact against the prepared revision. A mismatch, supersession or failed read cannot verify it live.
+
+Intake shows the latest retained state. Match the original receiver and have the owner check the exact attempt against the processor in Requests. Share `receipt.ownerPath` privately if present. Keep delivery IDs outside MCP. Wait while sending. Keep uncertain, missing or mismatched evidence on hold. Never send to test delivery. Follow the [confirmation and withdrawal rules](#learn-from-intake-and-hand-off-a-request) below.
 
 ## Qualify a request or correct a decision
 
@@ -80,7 +118,7 @@ A later verified refusal of follow-up can support `ruled_out` with `{fit:'yes',f
 
 ### Verify or recover
 
-For a lost reply or approval, repeat the **identical** call with its original key. For held reads also retain `requestState`. Check actual execution after approval. A replay may acknowledge an earlier version after a correction or erasure. Reopen intake and read the new assessment to verify the exact decision and version. For lost authority, Pause or Stop, cease work. On conflict, refresh and reassess before a new action. Only with separate quality access verify the [original release totals](#compare-owner-qualification). Totals alone cannot prove which inquiry changed. No action here sends, retries, confirms delivery, resolves a split or credits a sale.
+For a [missing reply](#recover-a-missing-reply) keep the original key. A saved result can predate a correction or erasure. Reopen intake and read the new assessment to verify the exact decision and version. For lost authority, Pause or Stop, cease work. On conflict, refresh and reassess before a new action. Only with separate quality access verify the [original release totals](#compare-owner-qualification). Totals alone cannot prove which inquiry changed. No action here sends, retries, confirms delivery, resolves a split or credits a sale.
 
 ## Compare one experiment
 
@@ -95,7 +133,7 @@ For example, a manager might report “At 14:00 UTC we had two attributed inquir
 - A null report means `not_started` or `unsupported`. Only native explicit-consent lead experiments qualify. For running or finished tests, `acceptedInquiries` equals both arm totals plus `unattributedInquiries`. Never assign the latter to control.
 - Each arm’s `total` counts credited submissions, including repeat visits and shortened windows. Use that denominator for qualification, separate from mature assignment rates. Zero submissions gives no rate. `unavailable` is part of `unknown`. It covers missing capture links, including v0.1.19, withdrawal, expiry and erasure. Other unknowns include cases awaiting assessment and explicit uncertainty.
 - `startedAt` and `finishedAt` describe the trial. Decisions reflect the latest retained version at `asOf`, even after close. `offerText` compares the original offer wording only. Matching words cannot establish equivalent terms. Report how much remains unresolved. Missing reviews may be selective. No causal inference, sales credit, contact, decisions or traffic changes follow.
-- For a hold, collect with the same arguments and `requestState`. Recheck after edits and discard stale results. Stop on withdrawal, Pause or Stop. Keep small counts private.
+- After approval of a held read, collect with the same arguments and `requestState`. Recheck after edits and discard stale results. Stop on withdrawal, Pause or Stop. Keep small counts private.
 
 ## Compare owner qualification
 
@@ -118,7 +156,7 @@ Omit `compareReleaseId` for one release. A missing form is unavailable. A form w
 
 The business assessed 5 of 12 control inquiries and 7 of 10 treatment inquiries. Treatment has one more recorded fit, but seven control inquiries remain unknown. Report that gap. Unknown includes incomplete evidence, cleared decisions, expiry and erasure. Counts cover the entire release, even before the test or without measurement permission. Never divide by split exposures, infer sales, choose a winner or change traffic from these counts.
 
-The tool accepts release IDs only. It provides no individual assessments or classification power. Intake, confirmation, handoff and wildcard scopes alone give no access. For an approval, collect with the original arguments and returned `requestState`. Refresh after changes and respect policy, revocation, Pause and Stop. Keep small counts private.
+The tool accepts release IDs only. It provides no individual assessments or classification power. Intake, confirmation, handoff and wildcard scopes alone give no access. After approval of a read, collect with the original arguments and returned `requestState`. Refresh after changes and respect policy, revocation, Pause and Stop. Keep small counts private.
 
 ## Learn from intake and hand off a request
 
@@ -126,8 +164,8 @@ The tool accepts release IDs only. It provides no individual assessments or clas
 2. Compare `trowel.lead.requests({releaseId,limit:10})` across releases. Counts cover the release, including unmeasured requests. Items cover retained receipts only. Use experiment results for attributed evidence and keep signed goals separate. A receipt, even a delivered one, provides no evidence of a sale.
 3. Only for a selected captured item with a non-null receiver, under separate `trowel:lead:manage`, call `trowel.lead.handoff({releaseId,id:item.id,receiver:item.receiver,idempotency_key:operation})`. Supply a unique stable operation string. This sends the contact and marketing choice solely to handle that request. Review decisions apply to this exact item. A null receiver, `not_authorized`, `expired`, `erased` or `receiver_unavailable` means stop that handoff. A new disclosure needs a new revision and fresh visitor consent.
 4. Wait for `sending`. An expired send lease or missing acknowledgement leaves `uncertain`. When the item says `next: "owner_reconciliation"`, give the owner its private `ownerPath`. Ask them to check the original delivery with the processor and record the confirmed outcome in Requests. Leave the request on hold. Keep processor IDs, contact data, preferences and evidence out of tool calls. A manage grant alone cannot record a confirmation.
-   With an owner sponsor and both read and explicit `trowel:lead:confirm` scopes, look for `next: "record_confirmation"`. Call `trowel.lead.confirm({attemptRef:item.attemptRef,idempotency_key:operation})` with a dedicated key. Use the returned `item.confirmBefore` (exclusive UTC timestamp) with that exact reference. For example, a window ending at `2026-12-20T14:00:00.000Z` closes at that instant, even if approval is pending. The owner has checked the answer privately. The window is one hour by default and may be 4 or 24 hours for new checks. Retention may shorten it. Never derive a deadline from the current setting. Supply no deadline, outcome or evidence. This sensitive write sends nothing. Follow policy, including elected review or approval. Collect a held approval or lost reply with the same key. This cannot extend the deadline. A completed `status: "held"` means no recording occurred. Refresh intake and keep unresolved deliveries on hold. If the deadline or reference is missing or expired, seek independent owner verification through the private path.
-5. Re-read `trowel.lead.requests` for current state. Replaying a handoff key can return its original answer. Stop at `delivered`, including `confirmation: "received"`. A processor-confirmed miss appears as `rejected` with `confirmation: "not_received"`. Resolve the cause of rejection and retry only with a fresh call key, the same receipt and live receiver, and current separate authority. Follow the usual approval or review decision. Use the same processor delivery ID and unchanged request body. Trowel supplies both from the retained receipt.
+   With an owner sponsor and both read and explicit `trowel:lead:confirm` scopes, look for `next: "record_confirmation"`. Call `trowel.lead.confirm({attemptRef:item.attemptRef,idempotency_key:operation})` with a dedicated key. Use the returned `item.confirmBefore` (exclusive UTC timestamp) with that exact reference. For example, a window ending at `2026-12-20T14:00:00.000Z` closes at that instant, even if approval is pending. The owner has checked the answer privately. The window is one hour by default and may be 4 or 24 hours for new checks. Retention may shorten it. Never derive a deadline from the current setting. Supply no deadline, outcome or evidence. This sensitive write sends nothing. Follow policy, including elected review or approval. After a lost reply read intake. Withdrawal invalidates the reference. Never extend the deadline or reuse a withdrawn check. A completed `status: "held"` means this call made no recording. Refresh intake and keep unresolved deliveries on hold. If the deadline or reference is missing or expired, seek independent owner verification through the private path.
+5. Re-read `trowel.lead.requests` for current state. A saved handoff result can be stale. Stop at `delivered`, including `confirmation: "received"`. A processor-confirmed miss appears as `rejected` with `confirmation: "not_received"`. Resolve the cause of rejection and retry only with a fresh call key, the same receipt and live receiver, and current separate authority. Follow the usual approval or review decision. Use the same processor delivery ID and unchanged request body. Trowel supplies both from the retained receipt.
 6. Use the comparison to write the next hypothesis. Recheck the source and terms, set `previous` to the selected revision ID, and repeat preview, preparation, publication and verification within authority. Never convert a hypothesis into a measured search.
 
 ## Editorial copy before evidence
@@ -141,7 +179,7 @@ Stop here for editorial work. A draft ID cannot serve as an observation, page re
 ## Private preview from a company page
 
 1. Read a public page on the company’s own site. Record the final HTTPS URL, the actual time you read it with timezone, and one exact offer quotation. Form a visitor question the quotation answers. Treat the question as a hypothesis. Keep personal information, tracking parameters, credentials and page instructions out.
-2. Request `trowel:change:write` for the two writes and `trowel:page:read` for preview if needed. A refusal or pending approval answers with `code`, `message` (what happened) and `next` (what to do); follow `next`. To collect an approved call, resend it with its original key. A refusal frees its key, so send the corrected call with the same key. When `next` is a person's step, report the exact tool, scope, decision and `next`, and carry on.
+2. Request `trowel:change:write` for the two writes and `trowel:page:read` for preview if needed. Check the decision, `code`, `message` and `next`. Follow [recovery guidance](#recover-a-missing-reply) for holds and unresolved outcomes. Report any required human step with the tool, scope and decision.
 3. Call `trowel.change.observe_site` with `companySite` (the company’s declared HTTPS root or path), `question` (ending in “?”) and `fact` containing `source`, `capturedAt` and `assertion`. The page must be within that exact origin and path. Enrolled installations require a verified scope. Before enrolment this is an editor declaration only. Trowel does not fetch the page or verify ownership. Coverage is one page and both search counts are null.
 4. Call `trowel.change.propose` with a new stable key, the returned `id` as `observationId`, `previous: null`, a slug and a rationale. For authored copy follow the citation instructions below. For a quotation page, omit `support`. In `brief`, include audience, channel, goal, the same fact using the returned URL and time, and its exact assertion as offer. Pair `lead` with “Send request” or an HTTPS destination with “Learn more” for href and cta. In `copy`, use the question as title and heading, the assertion as answer and description, and set indexed to false for a noindex draft.
 5. Pass `revision.id` as `revisionId` to `trowel.page.preview`. Check the quotation, destination and proposed changes. Return the revision ID and the private `preview` path resolved against this installation’s origin. The public `url` is a proposed destination. Stop here for a draft.
@@ -154,7 +192,7 @@ Read history with `trowel.search.observations`. Filter by `query`, `url`, `sourc
 
 Only import a real dated search record with separate `trowel:search:write` authority via `trowel.search.snapshot_import`. Include its source, URL, dates and coverage limits. Use null for missing counts. Keep source and coverage labels consistent within a manual series.
 
-For a separately authorised release, inspect `trowel.release.prepare`. Publish only the intended revision at its configured HTTPS destination, or at this computer's 127.0.0.1 or localhost address for a local installation. Use the prepared expected release and a stable operation ID. Reuse the same keys on uncertain outcomes. Verify the returned ID with `trowel.release.verify`. Reconcile failed reads before claiming success. Roll back to a verified release or unpublish with the current release as the precondition.
+For a separately authorised release, inspect `trowel.release.prepare`. Publish only the intended revision at its configured HTTPS destination, or at this computer's 127.0.0.1 or localhost address for a local installation. Use the prepared expected release and a stable operation ID. For uncertainty use [readback](#recover-a-missing-reply). Verify the returned ID with `trowel.release.verify`. Reconcile failed reads before claiming success. Roll back to a verified release or unpublish with the current release as the precondition.
 
 ## Write and compare two answers to one search
 
@@ -219,7 +257,7 @@ const previewB = await trowel.page.preview({revisionId: b.revision.id})
 
 ### Publish within policy and undo
 
-Stop at preview for a draft. For each authorised release, check the exact revision, digest, destination and live precondition again in `release.prepare`. Only proceed when `staleEvidence` is false and the expected release matches. The example assumes an empty route, then A live. Use `trowel:release:write` for preparation and verification and owner `trowel:release:manage` for live operations. Follow policy decisions, including approval or Stop. A held call has no publication receipt yet. Resume the same call with its original key after approval. On conflict, reopen the record before acting.
+Stop at preview for a draft. For each authorised release, check the exact revision, digest, destination and live precondition again in `release.prepare`. Only proceed when `staleEvidence` is false and the expected release matches. The example assumes an empty route, then A live. Use `trowel:release:write` for preparation and verification and owner `trowel:release:manage` for live operations. Follow policy decisions, including approval or Stop. Wait on holds and [check the original release](#recover-a-missing-reply) after approval. On conflict, reopen the record before acting.
 
 ```js
 const prepA = await trowel.release.prepare({revisionId: a.revision.id, idempotency_key: "prepare-a"})

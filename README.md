@@ -62,4 +62,6 @@ An explicitly assigned installation editor can save and preview drafts. Owners c
 
 The agent works under the company’s existing role, policy and Pause settings. With delegated authority it can publish and verify, run a consented split and use [request counts and approved handoffs](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request) to inform the next edit. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.
 
+If a publish or handoff reply goes missing, [check the original release or request](src/trowel/agent/README.md#recover-a-missing-reply). Even a blocked call can follow an earlier effect. Keep uncertain deliveries on hold.
+
 [Product contract](CONTRACT.md) · [Acceptance](ACCEPTANCE.md) · [Claims](docs/CLAIMS.md) · [Base duties](BASELINE.md)
