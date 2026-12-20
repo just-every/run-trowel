@@ -312,7 +312,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "5a3f0707b70bcce567e978326838f42287c614476e4605e35d0bcd3af08a4423",
+      "sha256": "b4a48156726b6b6d04babb6c19107ccfa20ac21dcaca4f444929741e5a5c3e8f",
       "executable": false
     },
     "package.json": {
@@ -2156,7 +2156,7 @@
       "executable": false
     },
     "src/trowel/agent/README.md": {
-      "sha256": "9abed49c2ad0adcda09da29fd4ce82c3dcf40c2a296e9869d52ee89efca93da8",
+      "sha256": "1828cb63b749e91d3bd46beb1c8241d0813f7c2f39587ab87b08c26f5a86fefa",
       "executable": false
     },
     "src/trowel/agent/surface.ts": {
@@ -2548,7 +2548,7 @@
       "executable": false
     },
     "tests/collection-worker.mjs": {
-      "sha256": "0832e7672d3bb30ba2136b0ab2d1ffc05e3261d09be75b980e5d5a49d0297070",
+      "sha256": "e7aca74dd2398dee85ce91663aa8752eae2f20673e984d0f74636ab61d7a5015",
       "executable": false
     },
     "tests/confirm-reversal.mjs": {

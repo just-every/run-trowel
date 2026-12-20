@@ -47,6 +47,7 @@ test('a daily limit gives identical guidance for blocked collection and a first 
   assert.deepEqual(await refused(site,tool,first,'policy_blocked'),blocked)
   const db = await database()
   assert.equal(await db.prepare('SELECT count(*) AS n FROM tw_releases').first('n'),1)
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM tw_releases WHERE operation='other'").first('n'),0)
   assert.match(blocked.message,/this attempt was refused/i)
   assert.match(blocked.next,/authorized read/)
   const usage = await db.prepare(`SELECT u.decision_id FROM agent_door_usage u
@@ -81,6 +82,7 @@ test('a daily limit gives identical guidance for blocked collection and a first 
   assert.doesNotMatch(conflict.next,/same idempotency_key/)
   const missing = await refused(site,tool,{...args,revisionId:'absent',idempotency_key:'missing'},'record_unavailable')
   assert.match(missing.next,/Do not repeat/)
+  assert.equal(await live(),replacement.id)
   assert.equal(entries.length,2)
   assert.equal(await db.prepare("SELECT count(*) AS n FROM tw_releases WHERE operation='first'").first('n'),1)
 })
@@ -90,6 +92,8 @@ test('approval can send before collection, leaving an uncertain delivery on hold
   const dir = before ? await mkdtemp('.collection-') : 'dist'
   if (before) {
     t.after(()=>rm(dir,{recursive:true,force:true}))
+    // The host enumerates modules once. Register both sets of hashed chunks at boot.
+    await cp('dist/server/assets',dir+'/server/assets',{recursive:true})
     await cp(before,dir,{recursive:true})
   }
   const site = await requestFixture(t,dir+'/server/wrangler.json')
@@ -113,16 +117,23 @@ test('approval can send before collection, leaving an uncertain delivery on hold
   const pending = (await (await site.rpc('tools/call',{name:'trowel.'+tool,arguments:args})).json()).result
   assert.equal(pending._meta['com.runeditrun/error'].approval.id,id)
   assert.match(JSON.parse(pending.content[0].text).next,/Wait for the decision/)
+  assert.equal(pending.structuredContent,undefined)
+  assert.equal((await approval()).state,'pending')
   assert.equal(posts.length,0)
-  assert.ok((await view('/agents')).includes('Repeated request'))
+  const activity = async () => (await (await request(origin+'/agents/api/audit',{headers:{cookie}})).json()).rows
+    .filter(r=>r.tool==='trowel.lead.handoff')
+  assert.deepEqual((await activity()).map(r=>r.outcome),['pending','replayed'])
   assert.equal((await post(path+'/approve',{revision,summary_sha256},{cookie})).status,200)
   assert.equal(posts.length,1)
-  const approved = async () => (await view('/agents/approvals/'+id)).includes('Approved. Tool returned a result')
-  assert.ok(await approved())
+  const approved = async () => {
+    assert.equal((await approval()).state,'executed')
+    assert.ok((await view('/agents/approvals/'+id)).includes('data-approval-state="executed"'))
+  }
+  await approved()
   await adopt(external('blocked'))
   const block = await refused(site,tool,args,'policy_blocked')
   assert.match(block.next,/Do not repeat/)
-  assert.ok((await view('/agents')).includes('Company policy blocked this call'))
+  assert.equal((await activity()).at(-1).code,'policy_blocked')
   const read = () => call('lead.requests',{releaseId:item.releaseId},undefined,{scope:'trowel:lead:read'})
   await call('lead.requests',{releaseId:item.releaseId},403,{scope:'trowel:lead:manage'})
   const [held] = (await read()).items
@@ -151,14 +162,18 @@ test('approval can send before collection, leaving an uncertain delivery on hold
   assert.equal(snapshot.agent_door_approvals.length,1)
   for (const build of [before,'dist']) {
     await restart(build)
-    assert.equal(await approved(),!before || build==='dist')
+    await approved()
     await call('lead.requests',{releaseId:item.releaseId},'agents_paused')
     const actual = await retained()
     for (const table of Object.keys(snapshot)) {
       assert.ok(JSON.stringify(actual[table])===JSON.stringify(snapshot[table]),table+' changed on restart')
     }
   }
-  await adopt(autonomousPolicy())
+  await adopt(external('blocked'))
+  assert.deepEqual((await read()).items,[held])
+  const restore = await rebind(['TROWEL_REQUEST_RECEIVER'])
+  assert.deepEqual((await read()).items,[{...held,receiver:null}])
+  await restore()
   assert.deepEqual((await read()).items,[held])
   assert.equal(posts.length,1)
   assert.equal(commits.size,1)
