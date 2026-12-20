@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.17 — 2026-12-20
+
+After checking a delivery privately with the processor, an owner can delegate recording the answer for that exact attempt for one hour. The agent cannot choose the answer, read contacts or send a request with this permission. Unknown deliveries stay on hold. Receipt does not establish a sale.
+
+Apply 0034_lead_checks.sql before switching Workers. Refresh tools/list. An owner-sponsored agent needs trowel:lead:confirm to record an answer and separate trowel:lead:read access to find the delegated reference. Re-read lead.requests before any separately authorised retry of a proven miss. Before returning to v0.1.16, drain checks and approvals, reconcile deliveries and suspend handoffs as described in OPERATIONS.md. Retain 0034 and all current data.
+
 ## 0.1.16 — 2026-12-20
 
 Reviewers can reach older approvals and reviews even when two or more pages contain only other people’s work. Each queue keeps its own place. Agents see tools that match their current scopes and sponsor’s workspace role. Calls and decisions still check authority.

@@ -26,7 +26,7 @@ test('lost acknowledgement stays on hold until the owner checks the delivery ID'
   assert.equal((await request(origin+row.ownerPath)).status,303)
   assert.equal(await decide(fields,'received',{origin}),303)
   assert.equal(await decide(fields,'received',{origin:'https://other.invalid',cookie}),403)
-  // The door strips undeclared fields. Neither lead scope can supply a decision.
+  // The door strips undeclared fields. A handoff cannot supply a decision.
   const forged = await call('lead.handoff',{...item,outcome:'received',notes:'private-marker'})
   assert.deepEqual(forged,lost)
   assert.equal((await read(item)).confirmation,null)
@@ -174,9 +174,17 @@ test('a historical receipt cannot be reconciled or forwarded to a replacement re
     VALUES ('old','past','request-v1',?,'buyer@example.invalid',0,0,?)`).bind(randomUUID(),now).run()
   const attempt = await db.prepare(`INSERT INTO lead_attempts(release_id,lead_id,event_key,actor,started_at,expires_at,outcome)
     VALUES ('past','old',?,'fixture',?,0,'uncertain') RETURNING id`).bind(randomUUID(),now).first('id')
+  // A check staged when the previous receiver was still configured cannot
+  // be collected after the binding moves, even if its owner is still active.
+  const attemptRef = 'check-'+randomUUID()
+  await db.prepare(`INSERT INTO lead_checks(attempt,latest,reference,verifier,checked_at,expires_at,outcome)
+    SELECT ?,?,?,id,?,?,'received' FROM oa_operators WHERE role='owner'`)
+    .bind(attempt,attempt,attemptRef,now,Date.now()+3600000).run()
   const item = {releaseId:'past',id:'old'}
   const {items:[row]} = await call('lead.requests',{releaseId:'past'})
   assert.equal(row.receiver,null)
+  assert.equal(row.attemptRef,undefined)
+  assert.equal((await call('lead.confirm',{attemptRef})).status,'held')
   const html = await view(row.ownerPath)
   assert.ok(html.includes(prior) && !html.includes('leads/reconcile'))
   assert.equal(await decide({...item,attempt,latest:attempt},'received'),409)

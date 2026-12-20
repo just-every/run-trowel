@@ -10,9 +10,12 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const { results } = await ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.marketing,
       ${status} AS delivery, ${confirmation} AS confirmation, CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
         THEN substr(a.event_key, length('${confirmationPrefix}')+1) ELSE a.id END AS attempt,
-      a.started_at AS started,
+      a.started_at AS started, c.reference, c.outcome AS checked, c.expires_at AS expires,
+      c.verifier, c.checked_at AS checkedAt,
       ${latestEvent} AS latest, a.actor, d.endpoint, r.delivery_id AS deliveryId, (${optedIn}) AS available
     FROM lead_receipts r ${currentAttempt}
+    LEFT JOIN lead_checks c ON c.attempt=CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
+      THEN CAST(substr(a.event_key,length('${confirmationPrefix}')+1) AS INTEGER) ELSE a.id END
     LEFT JOIN lead_destinations d ON d.release_id=r.release_id AND d.id=r.destination_id
     WHERE r.release_id=? AND r.erased_at IS NULL AND r.synthetic=0 AND ${withinRetention}
       AND (? IS NULL OR r.id=?)
@@ -20,34 +23,59 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
     .bind(Date.now(), ctx.requestReceiver ?? null, releaseId, ctx.now, receipt, receipt, (page-1)*50)
     .all<{id:string,email:string,capturedAt:string,marketing:number,delivery:string,
       confirmation:string|null,attempt:number|string|null,latest:number|null,started:string|null,actor:string|null,
+      reference:string|null,checked:string|null,expires:number|null,verifier:string|null,checkedAt:string|null,
       endpoint:string|null,deliveryId:string|null,available:number|null}>()
   return { publication: publication.body, results:results.slice(0,50), more: results.length > 50 }
 }
 
-export async function reconcile(ctx: Context, form: URLSearchParams) {
-  const fields = ['releaseId','id','attempt','latest','outcome']
+export async function reconcile(ctx: Context, form: URLSearchParams, action: 'record'|'delegate'|'withdraw') {
+  const fields = ['releaseId','id','attempt','latest',action==='withdraw'?'reference':'outcome']
   if (form.size !== fields.length || fields.some(name => !form.get(name))) throw new Invalid('Check confirmation')
   const input = Object.fromEntries(form)
   const releaseId = field(input, 'releaseId', 128)
   const id = field(input, 'id', 128)
   const valid = (value: string) => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))
   if (!valid(input.attempt) || !valid(input.latest) ||
-      !['received','not_received'].includes(input.outcome)) throw new Invalid('Check processor outcome')
+      action!=='withdraw' && !['received','not_received'].includes(input.outcome)) throw new Invalid('Check processor outcome')
 
   // Compare both the uncertain attempt and the head of the history. An old
   // form must never decide a new retry, even on the same delivery ID.
-  const save = ctx.db.prepare(`INSERT INTO lead_attempts
-      (release_id,lead_id,event_key,actor,started_at,expires_at,outcome)
-    SELECT r.release_id,r.id,? || a.id,?,?,0,?
-    FROM lead_receipts r ${currentAttempt}
+  const withdrawing = action==='withdraw'
+  const eligible = `FROM lead_receipts r ${currentAttempt}
     JOIN lead_destinations d ON d.release_id=r.release_id AND d.id=r.destination_id
     WHERE r.release_id=? AND r.id=? AND r.erased_at IS NULL AND r.delivery_id IS NOT NULL
-      AND ${withinRetention} AND ${optedIn}
-      AND a.release_id=r.release_id AND a.id=? AND a.outcome='uncertain' AND ${latestEvent}=?
-    RETURNING id`).bind(confirmationPrefix, ctx.actor, ctx.now, input.outcome === 'received' ? 'delivered' : 'rejected',
-      releaseId, id, ctx.now, ctx.requestReceiver ?? null, Number(input.attempt), Number(input.latest))
-  const [, saved] = await ctx.db.batch([expire(ctx, releaseId, id, Date.now()), save])
-  if (!saved.results.length) throw new Invalid('Confirmation unavailable. Reopen Requests and check the latest attempt and receiver.', 409)
+      AND ${withinRetention} ${withdrawing ? '' : 'AND '+optedIn}
+      AND a.release_id=r.release_id AND a.id=? AND a.outcome='uncertain' AND ${latestEvent}=?`
+  const args = [releaseId,id,ctx.now,...(withdrawing ? [] : [ctx.requestReceiver ?? null]),Number(input.attempt),Number(input.latest)]
+  const now = Date.now()
+  let save: D1PreparedStatement
+  const batch = [expire(ctx,releaseId,id,now)]
+  if (withdrawing) {
+    save = ctx.db.prepare(`DELETE FROM lead_checks WHERE reference=? AND attempt IN
+      (SELECT a.id ${eligible}) RETURNING attempt`).bind(input.reference,...args)
+  } else if (action==='delegate') {
+    // A second, contradictory check freezes both decisions until the owner
+    // withdraws the check and verifies again. Never refresh an old reference.
+    save = ctx.db.prepare(`INSERT INTO lead_checks
+        (attempt,latest,reference,verifier,checked_at,expires_at,outcome)
+      SELECT a.id,?,?,?,?,?,? ${eligible}
+      ON CONFLICT(attempt) DO UPDATE SET outcome='conflict'
+        WHERE lead_checks.outcome<>excluded.outcome
+      RETURNING attempt`).bind(Number(input.latest),'check-'+crypto.randomUUID(),ctx.actor,ctx.now,
+        now+3600000,input.outcome,...args)
+  } else {
+    // A contradictory direct decision must also block the pending agent.
+    batch.push(ctx.db.prepare(`UPDATE lead_checks SET outcome='conflict'
+      WHERE outcome<>? AND attempt IN (SELECT a.id ${eligible})`).bind(input.outcome,...args))
+    save = ctx.db.prepare(`INSERT INTO lead_attempts
+        (release_id,lead_id,event_key,actor,started_at,expires_at,outcome)
+      SELECT r.release_id,r.id,? || a.id,?,?,0,? ${eligible}
+        AND NOT EXISTS (SELECT 1 FROM lead_checks c WHERE c.attempt=a.id AND c.outcome<>?)
+      RETURNING id`).bind(confirmationPrefix,ctx.actor,ctx.now,input.outcome==='received'?'delivered':'rejected',
+        ...args,input.outcome)
+  }
+  const results = await ctx.db.batch([...batch,save])
+  if (!results.at(-1)!.results.length) throw new Invalid('Confirmation unavailable. Reopen Requests and check the latest attempt and receiver.', 409)
   return releaseId
 }
 

@@ -204,6 +204,12 @@
       "name": "0033_experiment_leads.sql",
       "sha256": "db2bb4b5e704c878df48bff5bae3ab0b8a0d75b6f03dd7f17084c4e4365e029f",
       "sql": "-- Include accepted requests without measurement consent only in the total.\n-- No contact or assignment identifier is needed for these requests.\nALTER TABLE tw_experiments ADD COLUMN accepted_inquiries INTEGER NOT NULL DEFAULT 0;\nALTER TABLE tw_experiment_visits ADD COLUMN form_hash TEXT;\nCREATE UNIQUE INDEX tw_experiment_form ON tw_experiment_visits(form_hash)\n  WHERE form_hash IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0034_lead_checks.sql",
+      "sha256": "9edaf82bf0dd76cdb1cdaabb6c8f768f7ffcc2829c6bf02473be4c2241126698",
+      "sql": "-- One owner-verified processor check per uncertain attempt. The random\n-- reference identifies this particular check, including after withdrawal.\nCREATE TABLE lead_checks (\n  attempt INTEGER PRIMARY KEY REFERENCES lead_attempts(id),\n  latest INTEGER NOT NULL REFERENCES lead_attempts(id),\n  reference TEXT NOT NULL UNIQUE,\n  verifier TEXT NOT NULL,\n  checked_at TEXT NOT NULL,\n  expires_at INTEGER NOT NULL,\n  outcome TEXT NOT NULL CHECK (outcome IN ('received','not_received','conflict'))\n) STRICT;\n\nCREATE TRIGGER lead_checks_erase\nBEFORE UPDATE OF erased_at ON lead_receipts\nWHEN OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL\nBEGIN\n  DELETE FROM lead_checks WHERE attempt IN (SELECT id FROM lead_attempts WHERE lead_id=OLD.id);\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

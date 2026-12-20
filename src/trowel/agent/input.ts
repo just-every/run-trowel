@@ -61,6 +61,7 @@ export const schemas = {
   'page.list_drafts': list,
   'experiment.list': list,
   'lead.requests': closed({ releaseId:token, ...paging }, ['releaseId', ...Object.keys(paging)]),
+  'lead.confirm': closed({ attemptRef:{type:'string',pattern:'^check-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'} }),
   'lead.handoff': closed({ releaseId:token, id:token, receiver:text(2048) }),
   'search.snapshot_import': observation,
   'search.observations': closed(observationFilters, Object.keys(observationFilters)),

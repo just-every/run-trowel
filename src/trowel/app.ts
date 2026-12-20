@@ -108,9 +108,10 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       return openRevision(result.revision)
     }
     if (pathname==='/app/draft') return draft(ctx,args)
-    if (pathname==='/app/leads/erase' || pathname==='/app/leads/reconcile') {
-      const confirmation=pathname==='/app/leads/reconcile'
-      const releaseId=confirmation ? await reconcile(ctx,form) : await eraseFromInbox(ctx,args)
+    if (['/app/leads/erase','/app/leads/reconcile','/app/leads/delegate','/app/leads/withdraw'].includes(pathname)) {
+      const confirmation=pathname!=='/app/leads/erase'
+      const action=pathname.endsWith('/delegate')?'delegate':pathname.endsWith('/withdraw')?'withdraw':'record'
+      const releaseId=confirmation ? await reconcile(ctx,form,action) : await eraseFromInbox(ctx,args)
       const receipt=confirmation ? '&receipt='+encodeURIComponent(args.id) : ''
       return new Response(null,{status:303,headers:{...privateHeaders, Location:'/app/leads?release='+encodeURIComponent(releaseId)+receipt}})
     }

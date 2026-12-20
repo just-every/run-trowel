@@ -153,6 +153,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['release.verify', release, ['standard', 'external']],
     ['lead.requests', release, ['sensitive']],
     ['lead.handoff', {...release,id:from('lead.requests','/items/0/id'),receiver:'https://receiver.example.invalid/request'}, ['sensitive','external']],
+    ['lead.confirm', {attemptRef:'check-00000000-0000-4000-8000-000000000000'}, ['sensitive']],
     ['campaign.results', release, ['sensitive']],
     ['search.compare', release, ['sensitive']],
     ['release.rollback', { ...release, expected:release.releaseId, operation:release.releaseId }, ['live', 'external', 'destructive']],
@@ -187,7 +188,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
   } })
   if (process.env.WRITE_SURFACE) writeFileSync('agent-surface.json', JSON.stringify(surface,null,2)+'\n')
   assert.deepEqual(JSON.parse(readFileSync(new URL('../agent-surface.json', import.meta.url))),surface)
-  // The journey credential omits both lead scopes. Check discovery against
+  // The journey credential omits all lead scopes. Check discovery against
   // the complete registry in each scope, including an empty scope set.
   const discover = async (auth, expected) => {
     const {tools, cacheScope} = await call('tools/list', {}, auth)
@@ -197,7 +198,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     return tools
   }
   const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:')))
-  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:page:read','']) {
+  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:page:read','']) {
     await discover({scope}, surface.tools.filter(tool => tool.scope === scope))
   }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')

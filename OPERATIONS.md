@@ -36,6 +36,14 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Returning to v0.1.16
+
+1. Suspend new sharing, handoffs, retries and agent jobs. Preserve Business Stop and Pause. Wait for active calls and sends to settle. Keep withdrawal and erasure available. If authority or evidence prevents accounting for open work, stay on v0.1.17 with delivery suspended.
+2. Follow [both decision queues](#finding-older-approvals-and-reviews) through every empty window with the appropriate reviewers. Check actual outcomes and complete reviews. Reject remaining confirmation and handoff approvals under current authority. Preserve unrelated holds, their original inputs and call keys. Never approve work just to clear a queue.
+3. In **Requests**, inspect all releases including retired ones. [Reconcile](#reconcile-an-uncertain-delivery) using independent processor evidence while the original receiver is available. Record verified answers directly or withdraw outstanding checks, including expired and conflicting ones. Leave unknown deliveries uncertain. Verify no staged check remains without a matching confirmation. Revoke the separate confirmation scope and refresh discovery.
+4. Record which destinations were enabled. Remove `TROWEL_REQUEST_RECEIVER` and disable saved request destinations using step 2 of the [v0.1.14 procedure](#returning-to-v0114). Restore the complete v0.1.16 Worker at the same origin with the same stores and other bindings. Retain 0034, its erasure trigger, migration ledger, journals, decisions, grants, revocations and delivery history. Never restore a database snapshot.
+5. Verify the tool is absent, confirmed deliveries remain closed, unknowns stay held and both queues retain their decisions. v0.1.16 understands confirmation events but cannot show staged checks. Recheck withdrawals, consent, processor evidence and authority before restoring only approved destinations and their exact binding. Apply the [v0.1.15 warnings](#returning-to-v0115) if going further back.
+
 ## Returning to v0.1.15
 
 1. Suspend agent jobs, new sharing, handoff producers and automated retries. Have the owner pause agents at `/agents`. Preserve any existing Pause or Business Stop. Wait for active calls and sends to drain. Keep erasure and withdrawals available. Pause cannot recall a committed effect.
@@ -126,7 +134,7 @@ The company can set the non-secret Worker variable `TROWEL_REQUEST_RECEIVER` to 
 
 Require the processor to deduplicate POSTs by the opaque `Idempotency-Key`, accept JSON fields `email`, `marketing` and `synthetic`, and return a 2xx acknowledgement. It must handle the request only, honor the visitor's choice and support erasure and the disclosed retention limit. Trowel follows no redirects. No message or subscription is created here. Local erasure blocks further sends. Coordinate erasure of any delivered copies with the processor.
 
-Use a new revision with the exact `requestReceiver` to offer optional sharing. Only an affirmative choice on that form can bind a receipt. Removing or changing the variable stops new handoffs to the previous endpoint. To withdraw an individual request, erase it in **Requests**. Restoring the same endpoint can resume still-consented, retained receipts. Changing endpoints cannot retarget them. Before reverting to software without these features, finish weighted splits, restore or retire pages that rely on suppressed references or optional sharing, verify the public result and remove the receiver binding. Keep the records. No migration is required.
+Use a new revision with the exact `requestReceiver` to offer optional sharing. Only an affirmative choice on that form can bind a receipt. Removing or changing the variable stops new handoffs to the previous endpoint. To withdraw an individual request, erase it in **Requests**. Restoring the same endpoint can resume still-consented, retained receipts. Changing endpoints cannot retarget them. Before reverting to software without these features, finish weighted splits, restore or retire pages that rely on suppressed references or optional sharing, verify the public result and remove the receiver binding. Keep the records. Delegated confirmation requires [migration 0034](#delegate-one-verified-answer).
 
 ### Reconcile an uncertain delivery
 
@@ -134,10 +142,33 @@ A gateway timeout can follow a successful POST. A send in progress holds a one-m
 
 1. As the signed-in owner, open **Requests** and select the release, including a historical release, or use the private link supplied by the agent. Match the request, attempt number, UTC time and original processor. Check the **Delivery ID** against that processor’s durable idempotency record across **all** attempts. Use the company’s approved private channel. Keep any notes there.
 2. If the processor confirms the request was accepted, select **Received**. Choose **Never received** only if the processor confirms no copy was accepted and no operation is pending. A missing log entry, late reply or expired deduplication window alone proves neither outcome. Leave unresolved cases open. A disabled or changed receiver stays on hold. Never retarget a stored request.
-3. **Record confirmation** saves the owner, time and decision without sending anything. Reopen Requests after a conflict. Check the current attempt again before acting. Received closes delivery. Nonreceipt enters the rejected count and permits a separately authorised retry with a fresh call key and the original processor ID. Delivery gives no evidence of a sale.
+3. **Record confirmation** saves the owner, time and decision without sending anything. Reopen Requests after a conflict. Check the current attempt again before acting. Received closes delivery. Nonreceipt enters the rejected count and permits a separately authorised retry with a fresh call key, the original processor ID and the identical request body. Delivery gives no evidence of a sale.
 4. Keep withdrawals and expiry in force. Erasure removes the delivery ID and unlinks attempts and confirmations. Coordinate any remote erasure before losing the identifier where possible, without delaying local erasure. A local decision cannot recall a POST.
 
-The existing `lead_attempts` history retains the original outcome and failure. A lease-free `confirm:<attempt number>` event records the decision with the existing delivered or rejected status. Exclude these events when counting outbound attempts. No migration, processor key copy, free text or new agent grant is involved.
+The existing `lead_attempts` history retains the original outcome and failure. A lease-free `confirm:<attempt number>` event records the decision with the existing delivered or rejected status. Exclude these events when counting outbound attempts. Direct owner recording needs no agent grant.
+
+### Delegate one verified answer
+
+Apply additive migration `0034_lead_checks.sql` before switching Workers. Keep evidence in the approved private channel. Trowel relies on the signed-in owner's independent processor check in steps 1 and 2 above. It has no processor lookup or signature verification. Never stage an agent's assertion, timeout, absence from a log or inconclusive answer.
+
+* Select the verified answer and **Delegate recording of verified outcome** instead of **Record confirmation**. Delivery stays uncertain. The check lasts one hour at most. The owner can withdraw it from Requests, including while the receiver is disabled. If checks conflict, withdraw and verify afresh. A new check gets a new reference.
+* Separately grant an owner-sponsored agent the literal `trowel:lead:confirm` scope and intake read access. Existing read, manage and wildcard scope strings confer no confirmation power. Company policy still decides how sensitive operations run. A wildcard policy alone supplies neither the grant nor the check. See the [MCP procedure](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request).
+* Only the opaque reference crosses into the confirmation call. Recording checks the original attempt and history head, current owner roles, consent, receiver and retention in the write. The private check keeps the verifier, time and answer. The confirmation records the acting agent and sponsor. Erasure deletes checks and unlinks history. Prior agent decisions can retain opaque references and historical statuses. A replay can return a historical result. Read current state before acting.
+* Neither path sends a request, credits a sale or grants retry authority. If evidence is disputed after recording, suspend handoffs and disable the affected destination pending investigation. There is no automatic undo of a processor decision or remote delivery. Never delete history to re-enable dispatch.
+
+For reversal, [drain checks and holds before returning to v0.1.16](#returning-to-v0116).
+
+### Local verification of delegated recording
+
+Synthetic check at 2026-12-20T12:08:10Z. Save the untouched `dist` built at v0.1.16 (`0501293258755847986e619a924ec064fe9e6372`) outside the checkout. Build v0.1.17 and run the following with the pinned Node version.
+
+```sh
+TROWEL_V016_DIST=/path/to/saved/dist node --test --test-concurrency=2 \
+  tests/confirm-worker.mjs tests/confirm-reversal.mjs tests/reconcile-worker.mjs \
+  tests/queue-worker.mjs tests/discovery-worker.mjs
+```
+
+On disposable storage a lost reply stayed at one POST through concurrent recording, restart and replay. Two verified misses and one successful retry used three POSTs with one ID and identical bodies. Rejection of a held approval and withdrawal of its check survived reversal and return without another POST. Both queues crossed two empty windows. These checks use a synthetic processor and provide no live delivery evidence.
 
 ### Returning to v0.1.14
 

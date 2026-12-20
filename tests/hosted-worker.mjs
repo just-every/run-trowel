@@ -16,7 +16,8 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
       ...(deliveries && {TROWEL_REQUEST_RECEIVER:receiver})},
     async outboundService(request) {
       if (deliveries && request.method === 'POST') {
-        deliveries.push({id:request.headers.get('Idempotency-Key'), body:await request.json()})
+        const raw = await request.text()
+        deliveries.push({id:request.headers.get('Idempotency-Key'), body:JSON.parse(raw), raw})
         if (request.url !== receiver) return new Response(null,{status:403})
         return reply ? reply(deliveries.at(-1)) : new Response(null,{status:204})
       }
@@ -70,8 +71,24 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     assert.equal(problem?.code, refusal, name + ' ' + (problem?.message ?? response.status))
     return refusal ? problem.message : result.structuredContent
   }
+  async function discovery(overrides) {
+    const response = await rpc('tools/list',{},overrides)
+    assert.equal(response.status,200)
+    return (await response.json()).result.tools
+  }
+  async function decisions() {
+    const iat = seconds()
+    const pull = await signJws(pair.privateKey,kid,'rer-agent-decisions+jwt',{
+      v:1,iss:issuer,aud:origin,sub:installationId,business,after:0,limit:200,iat,exp:iat+60,jti:randomUUID(),
+    })
+    const response = await post('/api/rer/agent-decisions',{pull})
+    assert.equal(response.status,200)
+    const feed = await response.json()
+    assert.equal(feed.more,false)
+    return feed.decisions
+  }
   const database = async () => (await hosted.preparation()).database('DB')
-  return {call, rpc, connect, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args
@@ -124,4 +141,26 @@ export async function requestFixture(t, wrangler) {
   const decide = async (fields,outcome,headers={origin,cookie}) => (await request(origin+'/app/leads/reconcile',
     {method:'POST',headers,body:new URLSearchParams({...fields,outcome})})).status
   return {...site,page,posts,commits,mode:value=>{mode=value},list,capture,send,read,view,form,decide}
+}
+
+export function checks(site) {
+  const {request,origin,cookie,form,read,call,view,posts,commits} = site
+  const change = async (path,data,headers={origin,cookie}) => (await request(origin+'/app/leads/'+path,
+    {method:'POST',headers,body:new URLSearchParams(data)})).status
+  async function stage(item) {
+    const row = await read(item)
+    const html = await view(row.ownerPath)
+    const fields = await form(item)
+    const delivery = html.match(/Delivery ID <code>([^<]+)<\/code>/)[1]
+    assert.ok(posts.some(post=>post.id===delivery))
+    // Only this synthetic processor knows that 'unavailable' finished without a commit.
+    const outcome = commits.has(delivery) ? 'received' : 'not_received'
+    assert.equal(await change('delegate',{...fields,outcome}),303)
+    const {attemptRef,status} = await read(item)
+    assert.equal(status,'uncertain')
+    assert.match(attemptRef,/^check-/)
+    return {attemptRef}
+  }
+  const confirm = args => call('lead.confirm',args,undefined,{scope:'trowel:lead:confirm'})
+  return {stage,change,confirm}
 }

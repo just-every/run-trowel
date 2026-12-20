@@ -10,7 +10,8 @@ import { autonomousPolicy } from './agent-signing.mjs'
 import { receiver, requestFixture, step } from './hosted-worker.mjs'
 
 const all = surface.tools.map(tool => tool.name)
-const ownerOnly = ['experiment.start','experiment.finish','lead.handoff','release.publish','release.rollback','release.unpublish']
+const ownerOnly = ['experiment.start','experiment.finish','lead.confirm','lead.handoff','release.publish','release.rollback','release.unpublish']
+const previous = all.filter(name => name !== 'trowel.lead.confirm')
 const editable = all.filter(name => !ownerOnly.includes(name.slice('trowel.'.length)))
 
 async function list(rpc, expected) {
@@ -110,14 +111,14 @@ test('current native access on populated D1 through role change, Stop and restar
   const finish = {...split,releaseId:expected}
   const role = async value => (await database()).prepare("UPDATE oa_operators SET role=? WHERE id='editor'").bind(value).run()
   const handoff = await connect({...editor,scope:'trowel:lead:manage'})
-  async function checkGrants(expectedTools,expectedHandoff) {
+  async function checkGrants(expectedOwner,expectedTools,expectedHandoff) {
     // Door admission counts requests. Listing must not create calls, decisions or product work.
     const work = async () => (await database()).prepare(`SELECT
       (SELECT count(*) FROM agent_door_calls) AS calls, (SELECT count(*) FROM agent_door_audit) AS audit,
       (SELECT count(*) FROM agent_door_approvals) AS approvals, (SELECT count(*) FROM agent_door_reviews) AS reviews,
       (SELECT count(*) FROM tw_experiments) AS plans, (SELECT count(*) FROM lead_attempts) AS attempts`).first()
     const prior = await work()
-    await list(owner,all)
+    await list(owner,expectedOwner)
     await list(delegated,expectedTools)
     await list(intake,['trowel.lead.requests'])
     await list(experiments,['trowel.experiment.list','trowel.experiment.results'])
@@ -144,9 +145,9 @@ test('current native access on populated D1 through role change, Stop and restar
     await direct(delegated,'lead.handoff',item,'forbidden')
   }
   if (before) {
-    await checkGrants(all,['trowel.lead.handoff'])
+    await checkGrants(previous,previous,['trowel.lead.handoff'])
     await role('member')
-    await list(delegated,all)
+    await list(delegated,previous)
     await direct(delegated,'lead.requests',receipt,'forbidden')
     await role('admin')
     t.diagnostic('Starting Worker listed all 24 for both roles despite native refusals.')
@@ -174,7 +175,7 @@ test('current native access on populated D1 through role change, Stop and restar
   await role('admin')
   await adopt(autonomousPolicy())
 
-  await checkGrants(editable,[])
+  await checkGrants(all,editable,[])
   await checkReconciliation(site,owner,delegated,manage,item,uncertain,fields)
 
   assert.equal((await direct(delegated,'experiment.prepare',plan)).id,id)
@@ -224,11 +225,11 @@ test('current native access on populated D1 through role change, Stop and restar
   if (before) {
     await restart(before)
     await retained()
-    await list(independent,all)
+    await list(independent,previous)
     await direct(independent,'lead.handoff',item,'forbidden')
     await restart('dist')
     await list(independent,editable)
   } else await restart()
   await retained()
-  t.diagnostic('Owner 24, editor 18, member 0. Retained refusal, split and confirmation with one simulated POST.')
+  t.diagnostic('Owner 25, editor 18, member 0. Retained refusal, split and confirmation with one simulated POST.')
 })

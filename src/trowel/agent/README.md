@@ -6,7 +6,7 @@ Business issues a scoped credential for the installation’s `/mcp` resource. Co
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 24 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 25 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 | Work | Scope | Minimum native role |
 | --- | --- | --- |
@@ -14,12 +14,13 @@ With all scopes and an autonomous policy, an active installation owner sees 24 t
 | Prepare a split | `trowel:experiment:write` | Editor |
 | Start or finish a split | `trowel:experiment:manage` | Owner |
 | Read request status without contacts | `trowel:lead:read` | Editor |
+| Record a privately verified outcome | `trowel:lead:confirm` | Owner |
 | Hand off one eligible request | `trowel:lead:manage` | Owner |
 | Publish, roll back or unpublish | `trowel:release:manage` | Owner |
 
 Manage does not imply read. A direct call missing its scope returns HTTP 403 with `insufficient_scope`. With the scope but no qualifying native role, a valid call returns `forbidden`. More scopes cannot repair that refusal. A withdrawn consent or Business Stop ends access with HTTP 401. Pause empties the list.
 
-Discovery hides tools with unanswered policy classes. A listed operation can still be blocked or held by policy. The call checks arguments, and approval and execution check current authority again. A listed handoff promises nothing about a particular receipt's opt-in, retention, deletion, receiver or prior delivery. Only a signed-in owner can open the reconciliation inbox and record either processor decision. There is no reconciliation tool.
+Discovery hides tools with unanswered policy classes. A listed operation can still be blocked or held by policy. The call checks arguments, and approval and execution check current authority again. A listed handoff promises nothing about a particular receipt's opt-in, retention, deletion, receiver or prior delivery. Only a signed-in owner can open the reconciliation inbox, verify an answer and choose whether to delegate it. Confirmation scope alone lists `lead.confirm` and grants no intake reads or handoffs. An agent needs separate intake read authority to find a delegated reference. Neither read nor manage includes confirmation.
 
 ## Find older decisions
 
@@ -44,8 +45,9 @@ After restart use these reads. Pass `next` as `after` until null. Each page acce
 1. With `trowel:lead:read`, call `trowel.lead.requests({})`. If the company has separately [configured a processor](../../../OPERATIONS.md#optional-request-receiver), use the returned public `requestReceiver` as a top-level field of `change.propose` with `brief.href: "lead"` to offer sharing. Omit it for local intake. Verify the optional checkbox and processor URL in preview. Both arms of a lead split must offer the same destination.
 2. Compare `trowel.lead.requests({releaseId,limit:10})` across releases. Counts cover the release, including unmeasured requests. Items cover retained receipts only. Use experiment results for attributed evidence and keep signed goals separate. A receipt, even a delivered one, provides no evidence of a sale.
 3. Only for a selected captured item with a non-null receiver, under separate `trowel:lead:manage`, call `trowel.lead.handoff({releaseId,id:item.id,receiver:item.receiver,idempotency_key:operation})`. Supply a unique stable operation string. This sends the contact and marketing choice solely to handle that request. Review decisions apply to this exact item. A null receiver, `not_authorized`, `expired`, `erased` or `receiver_unavailable` means stop that handoff. A new disclosure needs a new revision and fresh visitor consent.
-4. Wait for `sending`. An expired send lease or missing acknowledgement leaves `uncertain`. When the item says `next: "owner_reconciliation"`, give the owner its private `ownerPath`. Ask them to check the original delivery with the processor and record the confirmed outcome in Requests. Leave the request on hold. Keep processor IDs, contact data, preferences and evidence out of tool calls. Even a manage grant cannot record a confirmation.
-5. Re-read `trowel.lead.requests` for current state. Replaying a handoff key can return its original answer. Stop at `delivered`, including `confirmation: "received"`. A processor-confirmed miss appears as `rejected` with `confirmation: "not_received"`. Resolve the cause of rejection and retry only with a fresh call key, the same receipt and live receiver, and current separate authority. Follow the usual approval or review decision. The processor delivery ID stays stable.
+4. Wait for `sending`. An expired send lease or missing acknowledgement leaves `uncertain`. When the item says `next: "owner_reconciliation"`, give the owner its private `ownerPath`. Ask them to check the original delivery with the processor and record the confirmed outcome in Requests. Leave the request on hold. Keep processor IDs, contact data, preferences and evidence out of tool calls. A manage grant alone cannot record a confirmation.
+   With an owner sponsor and both read and explicit `trowel:lead:confirm` scopes, look for `next: "record_confirmation"`. Call `trowel.lead.confirm({attemptRef:item.attemptRef,idempotency_key:operation})` with a dedicated key. The owner has already checked the answer privately and delegated recording for one hour. Supply no outcome or evidence. This sensitive write sends nothing. Follow policy, including elected review or approval. Collect a held approval with the same key. A completed `status: "held"` means no recording occurred. Refresh intake and keep unresolved deliveries on hold.
+5. Re-read `trowel.lead.requests` for current state. Replaying a handoff key can return its original answer. Stop at `delivered`, including `confirmation: "received"`. A processor-confirmed miss appears as `rejected` with `confirmation: "not_received"`. Resolve the cause of rejection and retry only with a fresh call key, the same receipt and live receiver, and current separate authority. Follow the usual approval or review decision. Use the same processor delivery ID and unchanged request body. Trowel supplies both from the retained receipt.
 6. Use the comparison to write the next hypothesis. Recheck the source and terms, set `previous` to the selected revision ID, and repeat preview, preparation, publication and verification within authority. Never convert a hypothesis into a measured search.
 
 ## Editorial copy before evidence

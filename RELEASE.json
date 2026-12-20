@@ -1,7 +1,7 @@
 {
-  "version": "0.1.16",
-  "previousVersion": "0.1.15",
-  "publicReleaseNotes": "Reviewers can reach older approvals and reviews even when two or more pages contain only other people’s work. Each queue keeps its own place. Agents see tools that match their current scopes and sponsor’s workspace role. Calls and decisions still check authority.",
+  "version": "0.1.17",
+  "previousVersion": "0.1.16",
+  "publicReleaseNotes": "After checking a delivery privately with the processor, an owner can delegate recording the answer for that exact attempt for one hour. The agent cannot choose the answer, read contacts or send a request with this permission. Unknown deliveries stay on hold. Receipt does not establish a sale.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -35,8 +35,9 @@
     "0030_business_retired.sql",
     "0031_editorial_drafts.sql",
     "0032_experiment_clicks.sql",
-    "0033_experiment_leads.sql"
+    "0033_experiment_leads.sql",
+    "0034_lead_checks.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Refresh tools/list after access changes. Trowel offers no list-change subscription. Follow each queue’s Link header through empty results. Keep original keys for held calls. No migration is required. Before returning to v0.1.15, pause jobs, drain calls, check both queues and reconcile open deliveries as described in OPERATIONS.md. Keep all current data and holds."
+  "agentUpdateInstructions": "Apply 0034_lead_checks.sql before switching Workers. Refresh tools/list. An owner-sponsored agent needs trowel:lead:confirm to record an answer and separate trowel:lead:read access to find the delegated reference. Re-read lead.requests before any separately authorised retry of a proven miss. Before returning to v0.1.16, drain checks and approvals, reconcile deliveries and suspend handoffs as described in OPERATIONS.md. Retain 0034 and all current data."
 }
