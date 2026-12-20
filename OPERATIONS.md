@@ -98,7 +98,7 @@ To accept downstream goals, bind one dedicated high-entropy secret (32 bytes or 
 
 For an owned, trusted receiver that signs goals, set the optional Worker variable `TROWEL_GOAL_DESTINATION` to its exact HTTPS CTA URL. Use the same URL for `brief.href`, including the path, query and fragment. Reserve `trowel_ref` for Trowel. Use a public URL free of credentials, personal data and visitor identifiers. Keep the installation secret on the two trusted servers. Anyone with this secret can sign goals across the installation.
 
-On a measured click to that destination, Trowel adds one `trowel_ref` query parameter before the fragment. Every visitor to the release gets the same value. Other destinations, an unset or invalid connection, DNT, GPC, prefetch and verification requests get the original link. Unset the destination to turn off the handoff without affecting outstanding receipts.
+On a measured click to that destination, Trowel adds one `trowel_ref` query parameter before the fragment. Outside a running experiment every measured click on that release gets the same value. For experiments see the receiver changes below. Other destinations, an unset or invalid connection, DNT, GPC, prefetch and verification requests get the original link. Unset the destination to turn off the handoff without affecting outstanding receipts.
 
 On the signup server, verify the incoming URL before rewriting it. Use the [server helper](src/trowel/outcomes/handoff.ts) with trusted configuration on that server.
 
@@ -107,6 +107,36 @@ const config = configuredHandoff(env)
 const releaseId = config && await readGoalReference(new URL(request.url), trowelOrigin, config)
 ```
 
-For other stacks, accept exactly one parameter of the form `releaseId.tag` on the configured endpoint. Verify the tag in constant time as lower-case hex HMAC-SHA256 with the goal secret over UTF-8 `JSON.stringify(["trowel.cta.v1", trowelOrigin, new URL(destination).href, releaseId])`. Use the configured destination before adding the parameter, including any fragment. Browsers omit the fragment from requests.
+For other stacks handling ordinary releases, accept exactly one parameter of the form `releaseId.tag` on the configured endpoint. Verify the tag in constant time as lower-case hex HMAC-SHA256 with the goal secret over UTF-8 `JSON.stringify(["trowel.cta.v1", trowelOrigin, new URL(destination).href, releaseId])`. Use the configured destination before adding the parameter, including any fragment. Browsers omit the fragment from requests.
 
 Keep the verified release ID with the pending signup under the applicable consent and retention policy. Remove the parameter from onward navigation. Leave missing or invalid references unattributed. A reference can be shared and supplies no evidence of a completed action. Only after the actual completion, send the signed goal above with the stored release ID and one stable opaque event ID. Keep both IDs on retry, even after another release takes over the URL.
+
+
+### Compare native forms
+
+Apply the numbered migrations through `0033_experiment_leads.sql` before updating
+the Worker. This adds an intake counter and an indexed form digest. Existing forms
+and trial reports need no backfill. Follow the [agent procedure](src/trowel/agent/README.md#compare-accepted-inquiries)
+to start a split. During the split, the two verified releases retain their original
+forms, inboxes and destinations. A valid unmeasured request increases only the
+experiment intake total and enters its release inbox. Leaving stops future attribution
+and preserves prior counts. Forms open across a publication change return 409.
+
+Before reverting to a Worker without lead experiments, finish each active lead split
+and verify the new publication. To reverse the selection, restore the other verified
+release against the current publication ID and verify again. Keep the additive
+migration and records. Use the updated Worker to read lead experiment reports.
+
+### Confirm an experiment trial
+
+Apply migration `0032_experiment_clicks.sql` after the earlier migrations. Upgrade the trusted signup receiver before starting a trial test. Use `readHandoff` from the [server helper](src/trowel/outcomes/handoff.ts) in place of `readGoalReference`. It returns null or a verified `{releaseId, clickId}`. A missing click ID on a verified reference identifies the ordinary release protocol above.
+
+For experiment traffic the reference has the form `releaseId.clickId.tag`. Verify the same destination and the HMAC over UTF-8 `JSON.stringify(["trowel.cta.v2", trowelOrigin, new URL(destination).href, releaseId, clickId])`. Strip the reference from onward navigation. Keep the two verified IDs with the pending signup under the applicable consent and retention policy. Never log the reference or use it as proof of completion.
+
+Once the trial actually starts, send `releaseId`, `clickId`, `goal`, `occurredAt`, `eventId`, `timestamp` and `signature` to `POST /api/trowel/goal`. Use the exact configured goal, a UTC completion time from `toISOString()` and a stable opaque event ID. Sign the following UTF-8 JSON with the same HMAC and hex encoding as ordinary goals.
+
+```js
+JSON.stringify(["trowel.goal.v2", trowelOrigin, releaseId, clickId, goal, occurredAt, eventId, timestamp])
+```
+
+Keep the original click and completion fields on retries. Refresh only the signature and Unix timestamp. A signed release-only receipt still counts for that release alone. The experiment requires an exposed visit and a matching click at or before completion. Delivery after finish counts until the assignment expires. Later delivery counts on the original release only. Withdrawing an assignment stops further attribution. A 204 acknowledges processing and can include a duplicate or withdrawn receipt.

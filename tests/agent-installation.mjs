@@ -38,7 +38,8 @@ function database(t, file = ':memory:') {
     sql.exec(readFileSync(new URL(file,folder),'utf8'))
   }
   const prepare = (query, args = []) => ({
-    bind: (...args) => prepare(query, args),
+    bind: (...args) => prepare(query, /\?\d/u.test(query)
+      ? [Object.fromEntries(args.map((value, i) => [i + 1, value]))] : args),
     first: async column => {
       const row = sql.prepare(query).get(...args)
       return row ? (column ? row[column] : row) : null
@@ -108,7 +109,7 @@ async function installation(t, setupCommands, file) {
     Object.assign(context, { revision: envelope.payload.revision, seq: envelope.payload.seq })
   }
   const call = async (method, params, overrides) => {
-    const scope = 'trowel:workspace:read trowel:search:read trowel:search:write trowel:change:write trowel:page:read trowel:page:manage trowel:release:write trowel:release:manage trowel:campaign:read'
+    const scope = 'trowel:workspace:read trowel:search:read trowel:search:write trowel:change:write trowel:page:read trowel:page:manage trowel:release:write trowel:release:manage trowel:campaign:read trowel:experiment:read trowel:experiment:write trowel:experiment:manage'
     const bearer = await accessToken(context, { scope, ...overrides })
     const response = await send('/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: 'Bearer ' + bearer })
     const payload = await response.json()

@@ -62,3 +62,74 @@ Use the exact HTTPS signup URL connected in [Operations](../../../OPERATIONS.md#
 1. Save revision A and its verified release ID. Propose B with the same slug and destination and A’s revision ID as `previous`. Check that preparation returns A’s release ID as `expected` before publishing B. Verify B and keep both IDs.
 2. Read `trowel.campaign.results({releaseId: A})` and repeat for B, using release IDs. The receiver keeps the reference from the click, so a signup started on A can finish after B is live. Count each completion once with the same event ID on retries.
 3. Call `trowel.search.compare({releaseId: B, previousReleaseId: A})`. Match `previous.revisionId` and `current.revisionId` to the saved revisions. Compare `counts.goals` alongside `counts.clicks`. One click each and only A completing gives a lifetime goal delta of −1 for B. The totals cover recorded receipts and exposure periods can differ. With `days: 7`, wait for `elapsed` before reporting a window delta. A company page quotation supplies no search coverage. Empty reports and null query or lag leave search attribution unknown.
+
+## Run a confirmed trial experiment
+
+Use two distinct verified revisions at one installation URL. Both releases must have the same goal and exact HTTPS CTA. Confirm the receiver supports [experiment references](../../../OPERATIONS.md#confirm-an-experiment-trial) before starting. Check both previews for `goalHandoff: "trowel_ref"`. This indicates configuration alone. A receiver that only records release IDs cannot attribute a trial to a visit.
+
+With A and B from the preceding workflow and B still live, call the following tools. Each write needs its own stable `idempotency_key`. These examples use the release objects returned by publication.
+
+```js
+trowel.experiment.prepare({
+  id: "trial-question", url: A.url, controlReleaseId: A.id, treatmentReleaseId: B.id,
+  hypothesis: "A shorter question increases trial starts.", goal: "Trial signup",
+  source: "local", consentMode: "explicit", metric: "confirmed",
+  assignmentWindowSeconds: 86400, minimumSamplePerArm: 100, idempotency_key: "plan-1"
+})
+trowel.experiment.start({id: "trial-question", expected: B.id, idempotency_key: "start-1"})
+trowel.experiment.results({id: "trial-question"})
+trowel.search.compare({releaseId: B.id, previousReleaseId: A.id})
+```
+
+An editor can prepare with `trowel:experiment:write`. Match the returned `expected` to the live release first. Start and finish require an owner with `trowel:experiment:manage`. Read with `trowel:experiment:read`. Check the report’s metric, mature sample, interval, imbalance and reasons. `confirmed` is the default. Use `metric: "clicks"` only to test CTA clicks without downstream measurement. Such a test sends no experiment reference and reports null confirmed completions.
+
+The public page shows control before consent. Visitors can follow the offer directly. An affirmative submission assigns the visitor for this tab and serves the assigned revision at the same URL. Each eligible presentation counts one exposure. CTA and signed goal retries deduplicate. Compare each arm with `trowel.campaign.results({releaseId: A.id})` or B. Release totals can include traffic outside the test. Search coverage is independent.
+
+To stop and keep A, use the start receipt’s expected release. This publishes a new release even if the selected revision is already current. An inconclusive test supports a deliberate owner choice without establishing a winner.
+
+```js
+const end = await trowel.experiment.finish({
+  id: "trial-question", expected: B.id, releaseId: A.id, idempotency_key: "finish-1"
+})
+trowel.release.verify({releaseId: end.publishedReleaseId, idempotency_key: "check-1"})
+```
+
+Read results and compare the original pair again. Late receipts can change the counts until assignment expiry. A competing publication on this URL supersedes the split. On conflict, read the experiment and current release before acting. To undo the selection, use `trowel.release.rollback({releaseId: B.id, expected: end.publishedReleaseId, operation: "restore-1", idempotency_key: "undo-1"})` and verify the returned release ID. This restores the revision without restarting the split.
+
+## Compare accepted inquiries
+
+Publish and verify A and B in sequence on the same slug. Use distinct revisions with
+`brief.href: "lead"` and the same goal. Prepare with `trowel:experiment:write` and
+check that the returned `expected` still matches the current publication. No goal
+receiver is needed. Only the owner with `trowel:experiment:manage` can start or finish.
+
+```js
+const plan = await trowel.experiment.prepare({
+  id: "request-question", url: A.url, controlReleaseId: A.id, treatmentReleaseId: B.id,
+  hypothesis: "A shorter question increases inquiries.", goal: "Request",
+  source: "local", consentMode: "explicit", metric: "leads",
+  assignmentWindowSeconds: 86400, minimumSamplePerArm: 100, idempotency_key: "request-plan"
+})
+// After checking plan.expected against B.id
+await trowel.experiment.start({id: plan.id, expected: B.id, idempotency_key: "request-start"})
+const {report} = await trowel.experiment.results({id: plan.id})
+```
+
+Read with `trowel:experiment:read`. Match each arm’s `releaseId` and `revisionId` to the
+verified pair. Each arm’s `acceptedInquiries` equals its `completions`. Two separately
+accepted visits in one assignment contribute two completions and one converted
+assignment. The interval uses mature assignments. An inconclusive result establishes
+no winner.
+
+The overall `acceptedInquiries` includes `unattributedInquiries`. Visitors can submit
+control without joining. Withdrawal, expiry or a privacy signal at submission also
+leaves a valid request unattributed. Processing consent is required, marketing is
+optional and neither grants measurement permission. A retry keeps the first outcome.
+Only attributed inquiries add to campaign lead measurement during the split.
+Check `trowel.search.compare({releaseId: B.id, previousReleaseId: A.id})` for release
+totals, which can include other periods.
+
+Use the finish, verification and rollback calls above with the lead experiment’s ID,
+the original expected release and fresh operation and idempotency keys. A form left
+open across finish or a competing publication must be reloaded. Previously accepted
+requests stay with the original revision.

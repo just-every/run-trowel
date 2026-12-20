@@ -6,6 +6,14 @@ Page views, CTA clicks, form receipts and confirmed goals measure different thin
 
 Open **Results** on a revision in a recorded test. Compare the two releases, exposure counts and completions for the chosen goal. The minimum sample uses mature exposed assignments per arm. A small sample, an imbalance or an interval spanning parity makes the result inconclusive.
 
+## Run a trial test
+
+An editor can prepare two verified revisions of one URL through the agent door. Both need the same CTA and goal. For confirmed trials, connect the signup receiver and check that it returns the signed click reference with each confirmed trial. An owner starts the test against the current release. A separate clicks-only test can compare link use without a receiver.
+
+Visitors see the control and can use its link without taking part. Choosing **Allow measurement and view version** assigns one version at random. This tab remembers the assignment for the stated window when tab storage is available. A return visit requires another affirmative choice. **Leave test and clear this assignment** stops further attribution. Privacy signals, prefetches and verification requests are excluded.
+
+Compare exposures, CTA clicks and confirmed goals separately. Each visit can contribute at most one of each. A confirmed trial requires a signed downstream receipt. Counts for a release can also include actions outside the experiment.
+
 ## Finish a test
 
-For a running local experiment the owner can record the release to keep with **Finish test**. Check the selected release first. That decision is separate from [publishing](/docs/publish). The experiment adapter requires two verified revisions on the same HTTPS URL. The ordinary public route serves one release and does not automatically split traffic or connect to Vane.
+An owner can use **Finish test and publish revision** on the revision to keep. This creates a new release and checks it. A replacement on the same URL supersedes the experiment and blocks stale decisions. To undo the choice, restore the previous verified release from [release history](/docs/publish). Earlier test counts stay with their original releases. A confirmed trial from an earlier click can still arrive after finish within the assignment window.

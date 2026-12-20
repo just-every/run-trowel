@@ -1,7 +1,7 @@
 {
-  "version": "0.1.10",
-  "previousVersion": "0.1.9",
-  "publicReleaseNotes": "Agents can use the pages view of trowel.search.observations to compare published URLs for one organic query over the same dates and provider scope. Each URL shows corrected reports and coverage. Missing days leave totals unknown. Impressions can overlap across pages.",
+  "version": "0.1.11",
+  "previousVersion": "0.1.10",
+  "publicReleaseNotes": "Agents can run a split between verified revisions and compare clicks, signed trial completions or accepted native inquiries. A signed trial counts once across both arms. Only consented, eligible exposures receive inquiry credit. The report separates unattributed requests. Finishing publishes the chosen revision under the existing owner controls.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -33,8 +33,10 @@
     "0028_business_settings.sql",
     "0029_business_people.sql",
     "0030_business_retired.sql",
-    "0031_editorial_drafts.sql"
+    "0031_editorial_drafts.sql",
+    "0032_experiment_clicks.sql",
+    "0033_experiment_leads.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "No new migration is required. Stop using the pages view before returning to v0.1.9. Retain observations, corrections, sync history, revisions, routes and releases. Keep the same stores, migrations and migration ledger."
+  "agentUpdateInstructions": "Apply 0032_experiment_clicks.sql and 0033_experiment_leads.sql before the Worker. Upgrade the receiver to readHandoff before enabling v2 trials. Before returning to v0.1.10, finish active splits including lead tests and verify each publishedReleaseId. Queue v2 receipts while downgraded and re-sign them after upgrading with the original event ID, click, release, goal and completion time. Keep the same stores, publications, inquiries, receipts, grants, retirements, both migrations and the full migration ledger."
 }

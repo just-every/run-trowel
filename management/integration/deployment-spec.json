@@ -192,6 +192,18 @@
       "name": "0031_editorial_drafts.sql",
       "sha256": "d3f33aa2b98fef8474ab5a9c6aab96c4f90652c5bc01714a7f9917edcbe5a9fd",
       "sql": "-- Private copy has no route, release artifact or observation. One successor\n-- per saved version prevents two editors from replacing the same draft.\nCREATE TABLE tw_editorial_drafts (\n  id TEXT PRIMARY KEY NOT NULL,\n  previous TEXT UNIQUE REFERENCES tw_editorial_drafts(id),\n  title TEXT NOT NULL,\n  body TEXT NOT NULL,\n  notes TEXT,\n  actor TEXT NOT NULL,\n  created_at TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0032_experiment_clicks.sql",
+      "sha256": "cb91912393d9d4f90f783ab61a02ff207cdc264e0a179a4e7d8c537e519fd650",
+      "sql": "-- An opaque handoff belongs to one exposed visit. Store only its digest.\nALTER TABLE tw_experiment_visits ADD COLUMN click_hash TEXT;\nALTER TABLE tw_experiment_visits ADD COLUMN clicked_at INTEGER;\nCREATE UNIQUE INDEX tw_experiment_click ON tw_experiment_visits(click_hash)\n  WHERE click_hash IS NOT NULL;\n\n-- Withdrawal closes attribution without changing the original sample window.\nALTER TABLE tw_experiment_assignments ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0033_experiment_leads.sql",
+      "sha256": "db2bb4b5e704c878df48bff5bae3ab0b8a0d75b6f03dd7f17084c4e4365e029f",
+      "sql": "-- Include accepted requests without measurement consent only in the total.\n-- No contact or assignment identifier is needed for these requests.\nALTER TABLE tw_experiments ADD COLUMN accepted_inquiries INTEGER NOT NULL DEFAULT 0;\nALTER TABLE tw_experiment_visits ADD COLUMN form_hash TEXT;\nCREATE UNIQUE INDEX tw_experiment_form ON tw_experiment_visits(form_hash)\n  WHERE form_hash IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

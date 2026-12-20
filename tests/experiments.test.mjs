@@ -20,6 +20,7 @@ function installation(t) {
   t.after(() => sqlite.close())
   sqlite.exec('CREATE TABLE tw_releases (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
   sqlite.exec(migration)
+  sqlite.exec(readFileSync(new URL('../migrations/core/0032_experiment_clicks.sql', import.meta.url), 'utf8'))
   for (const [id, destination, verifiedAt] of [
     ['control', url, at()], ['treatment', url, at()], ['elsewhere', url + '/other', at()], ['draft', url, null],
   ]) {
@@ -185,8 +186,8 @@ test('reports parity, exposure imbalance and directional evidence from mature un
     await run('prepare', { ...plan, id: example.id })
     await run('start', { id: example.id })
     // Small deterministic sample receipts for each reporting scenario.
-    const assign = sqlite.prepare('INSERT INTO tw_experiment_assignments VALUES (?, ?, ?, ?)')
-    const show = sqlite.prepare('INSERT INTO tw_experiment_visits VALUES (?, ?, ?, ?, ?)')
+    const assign = sqlite.prepare('INSERT INTO tw_experiment_assignments(experiment_id,id,arm,expires_at) VALUES (?, ?, ?, ?)')
+    const show = sqlite.prepare('INSERT INTO tw_experiment_visits(experiment_id,id,assignment_id,exposed_at,goal_receipt) VALUES (?, ?, ?, ?, ?)')
     for (const arm of ['control', 'treatment']) {
       for (let i = 0; i < 80; i++) {
         const id = arm + i

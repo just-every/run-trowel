@@ -42,24 +42,26 @@ export function totals(w:Workspace){
 export function testResults(w:Workspace,d:Detail,owner:boolean){
  const x=d.experiment,r=d.report
  if(!x)return ''
- const config=x.config
- const arm=(id:string,label:string,counts:{exposures:number,completions:number})=>{
-  const rev=w.history.find(h=>h.release.id===id)?.release.revision
-  return `<tr><th>${label} · ${rev?'revision '+e(rev.slice(0,8)):'release '+e(id.slice(0,8))}</th><td>${counts.exposures}</td><td>${counts.completions}</td></tr>`
+ const config=x.config,clicks=config.metric==='clicks',leads=config.metric==='leads'
+ const arm=(id:string,label:string,counts:NonNullable<Detail['report']>['control'])=>{
+  const rev='revisionId' in counts?counts.revisionId:w.history.find(h=>h.release.id===id)?.release.revision
+  return `<tr><th>${label} · ${rev?'revision '+e(rev.slice(0,8)):'release '+e(id.slice(0,8))}</th><td>${counts.exposures}</td><td>${leads?counts.assignments:counts.clicks}</td><td>${counts.completions??'Unmeasured'}</td></tr>`
  }
  const finished=x.finished
  const choice=d.arm
  return `<section id="test" class="test stack"><h3>${finished?'Finished':x.started?'Counting':'Prepared'} · ${e(config.goal)}</h3>
- ${r?`<table><thead><tr><th>Test</th><th>Exposures</th><th>Completions</th></tr></thead>
+ ${r?`<table><thead><tr><th>Test</th><th>Exposures</th>${leads?'<th>Assignments</th><th>Accepted inquiries</th>':'<th>CTA clicks</th><th>Confirmed goals</th>'}</tr></thead>
  <tbody>${arm(config.controlReleaseId,'Control',r.control)}${arm(config.treatmentReleaseId,'Treatment',r.treatment)}</tbody></table>
+ ${leads?`<p>${r.acceptedInquiries} accepted in total, including ${r.unattributedInquiries} unattributed.
+ The rate counts each assignment with an accepted inquiry once.</p>`:''}
  <p>Minimum sample ${r.reasons.includes('minimum_sample')?'not reached':'reached'} · ${r.minimumSamplePerArm} per arm.
  ${r.decision==='inconclusive'?'Inconclusive.':''} ${r.reasons.includes('interval_includes_parity')?'The interval includes parity.':''}
  ${r.imbalance.flagged?'Imbalance detected.':''}</p><small>Counts only. No causal claim.</small>
- <p>Assignment window · ${r.assignmentWindowSeconds} seconds. ${r.interval?'95% interval for the difference in completion rates · '+r.interval.lower.toFixed(3)+' to '+r.interval.upper.toFixed(3):'No interval until both arms have mature assignments.'}</p>
+ <p>Assignment window · ${r.assignmentWindowSeconds} seconds. ${r.interval?'95% interval for the difference in '+(clicks?'click':leads?'accepted inquiry':'confirmed goal')+' rates · '+r.interval.lower.toFixed(3)+' to '+r.interval.upper.toFixed(3):'No interval until both arms have mature assignments.'}</p>
  <details><summary>Test design and coverage</summary><p>${e(config.hypothesis)}</p><p>${e(r.coverage)}</p></details>`:
  `<p>${x.started?'Report unavailable.':'Test has not started.'}</p>`}
- ${finished?`<b>Kept revision ${e(finished.revision.slice(0,8))} · ${date(finished.at)}</b>`:
- owner&&choice&&r?`<small>Records the test decision. Publishing is separate.</small>${action('finish','Finish test · keep '+e(w.page!.id.slice(0,8)),{id:x.id,releaseId:choice})}`:''}</section>`
+ ${finished?.superseded?'Superseded by another release.':finished?`<b>Kept revision ${e(finished.revision.slice(0,8))} · ${date(finished.at)}</b>`:
+ owner&&choice&&r&&x.started?.expected?action('finish','Finish test and publish revision '+e(w.page!.id.slice(0,8)),{id:x.id,releaseId:choice,expected:x.started.expected}):''}</section>`
 }
 export function history(w:Workspace,owner:boolean){
  const live=w.current?.release

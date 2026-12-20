@@ -1,3 +1,4 @@
+import type { FinishReceipt } from './experiments/store.ts'
 import { notice, withoutLeadEnvelope } from './leads/form.ts'
 import { decorateLabel } from '../modules/demo/label.mjs'
 import { field, Invalid, type Context, type Input, type Release } from './model.ts'
@@ -18,7 +19,7 @@ export async function release(ctx: Context, id: string) {
   return { ...row, body: JSON.parse(row.body) as Release }
 }
 
-export async function publish(ctx: Context, input: Input, action: Action) {
+export async function publish(ctx: Context, input: Input, action: Action, decision?: FinishReceipt) {
   const expected = input.expected === null ? null : field(input, 'expected')
   const operation = field(input, 'operation', 128)
   const previous = expected && (await release(ctx, expected))
@@ -37,12 +38,28 @@ export async function publish(ctx: Context, input: Input, action: Action) {
   // The guard and route move run in one D1 transaction. A replay never moves traffic.
   const insert = ctx.db.prepare(`INSERT INTO tw_releases(id,slug,body,operation,previous,action)
     SELECT ?,?,?,?,?,? WHERE (SELECT current_id FROM tw_routes WHERE slug=?) IS ?
+      ${decision ? `AND EXISTS (SELECT 1 FROM tw_experiments WHERE id=? AND url=?
+        AND finished IS NULL AND json_extract(started,'$.expected')=?)` : ''}
     ON CONFLICT(operation) DO NOTHING`)
-    .bind(result.id, page.slug, JSON.stringify(result), operation, expected, action, page.slug, expected)
+    .bind(result.id, page.slug, JSON.stringify(result), operation, expected, action, page.slug, expected,
+      ...(decision ? [decision.experimentId, url, expected] : []))
   const move = ctx.db.prepare(`INSERT INTO tw_routes(slug,current_id)
     SELECT slug,id FROM tw_releases WHERE id=? ON CONFLICT(slug) DO UPDATE SET current_id=excluded.current_id`)
     .bind(result.id)
-  const steps = [insert, move]
+  const steps = [insert]
+  if (expected) {
+    // A normal release on this slug supersedes the split. A finish records
+    // the original arm and a separate, newly published release atomically.
+    const end = decision ? { ...decision, publishedReleaseId: result.id } : {
+      id: crypto.randomUUID(), at: ctx.now, actor: ctx.actor, event: 'experiment.ended',
+      url, revision: id, releaseId: result.id, superseded: true,
+    }
+    steps.push(ctx.db.prepare(`UPDATE tw_experiments SET finished=json_set(?, '$.experimentId', id)
+      WHERE url=? AND finished IS NULL AND json_extract(started,'$.expected')=?
+        AND EXISTS (SELECT 1 FROM tw_releases WHERE id=?)`)
+      .bind(JSON.stringify(end), url, expected, result.id))
+  }
+  steps.push(move)
   if (page.brief.href === 'lead' && action !== 'unpublish') {
     if (rollback) {
       // Restore the historical form and its authorized destination together.

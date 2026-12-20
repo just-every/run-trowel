@@ -1,5 +1,13 @@
 # Trowel changelog
 
+## 0.1.11 — 2026-12-20
+
+Agents can run a split between verified revisions and compare clicks, signed trial completions or accepted native inquiries. A signed trial counts once across both arms. Only consented, eligible exposures receive inquiry credit. The report separates unattributed requests. Finishing publishes the chosen revision under the existing owner controls.
+
+Apply 0032_experiment_clicks.sql and 0033_experiment_leads.sql before the Worker. Upgrade the receiver to readHandoff before enabling v2 trials. Before returning to v0.1.10, finish active splits including lead tests and verify each publishedReleaseId. Queue v2 receipts while downgraded and re-sign them after upgrading with the original event ID, click, release, goal and completion time. Keep the same stores, publications, inquiries, receipts, grants, retirements, both migrations and the full migration ledger.
+
+<!-- hosted-d1-upgrade -->
+
 ## 0.1.10 — 2026-12-20
 
 Agents can use the pages view of trowel.search.observations to compare published URLs for one organic query over the same dates and provider scope. Each URL shows corrected reports and coverage. Missing days leave totals unknown. Impressions can overlap across pages.

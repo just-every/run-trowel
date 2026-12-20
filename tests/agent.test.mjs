@@ -109,6 +109,14 @@ test('signed Business access carries an observation through a guarded, replay-sa
   const from=($from,pointer='/id')=>({$from,pointer})
   const revision={revisionId:from('change.propose','/revision/id')}
   const release={releaseId:from('release.publish')}
+  // Conformance has no downstream goal receiver. Explicitly measure native
+  // clicks here. Signed trials have their own connected test installation.
+  const variant = {
+    ...proposal, observationId:from('search.snapshot_import'), slug:'signup',
+    brief:{...proposal.brief, goal:'Learn more', cta:'Learn more', href:'https://site.test/signup'},
+  }
+  const control = from('control.publish'), treatment = from('treatment.publish')
+  const split = { id:control, expected:treatment }
   const journey = [
     ['workspace.version', {}, ['standard']],
     ['workspace.read', {}, ['sensitive']],
@@ -126,7 +134,25 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['search.compare', release, ['sensitive']],
     ['release.rollback', { ...release, expected:release.releaseId, operation:release.releaseId }, ['live', 'external', 'destructive']],
     ['release.unpublish', { expected:from('release.rollback'), operation:from('release.rollback') }, ['live', 'external', 'destructive']],
-  ].map(([name, args, classes]) => ({ id: name, tool: 'trowel.' + name, args, expect: classes.map(risk => ({ class: risk })) }))
+    ['change.propose', variant, ['standard','sensitive'], 'control.propose'],
+    ['release.prepare', { revisionId:from('control.propose','/revision/id') }, ['standard','sensitive'], 'control.prepare'],
+    ['release.publish', { revisionId:from('control.propose','/revision/id'), expected:from('control.prepare','/expected'),
+      operation:from('control.propose','/revision/id') }, ['live','external'], 'control.publish'],
+    ['release.verify', {releaseId:control}, ['standard','external'], 'control.verify'],
+    ['change.propose', {...variant,previous:from('control.propose','/revision/id'),
+      copy:{...variant.copy,title:'Looking for trial?',heading:'Looking for trial?'}}, ['standard','sensitive'], 'treatment.propose'],
+    ['release.publish', {revisionId:from('treatment.propose','/revision/id'), expected:control,
+      operation:from('treatment.propose','/revision/id')}, ['live','external'], 'treatment.publish'],
+    ['release.verify', {releaseId:treatment}, ['standard','external'], 'treatment.verify'],
+    ['experiment.prepare', {id:control, url:from('control.publish','/url'), goal:variant.brief.goal,
+      hypothesis:'A shorter question increases clicks.', controlReleaseId:control, treatmentReleaseId:treatment,
+      source:'local', metric:'clicks', consentMode:'explicit', assignmentWindowSeconds:60, minimumSamplePerArm:10}, ['standard','sensitive']],
+    ['experiment.start', split, ['live','external']],
+    ['experiment.results', {id:control}, ['sensitive']],
+    ['experiment.finish', {...split,releaseId:control}, ['live','external','destructive']],
+    ['release.unpublish', {expected:from('experiment.finish','/publishedReleaseId'),operation:from('experiment.finish','/publishedReleaseId')},
+      ['live','external','destructive'], 'trial.unpublish'],
+  ].map(([name, args, classes, id=name]) => ({ id, tool: 'trowel.' + name, args, expect: classes.map(risk => ({ class: risk })) }))
   const surface = agentSurface(commands, { witness, journey, verification:{
     journey:'tests/agent-journey.mjs',
     network:{module:'tests/agent-network.mjs',origins:['https://rer-hosted-check.invalid']}

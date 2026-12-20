@@ -1,15 +1,16 @@
-// The stored artifact remains immutable. Only these two fields vary per
-// presentation. Live verification removes this exact, release-bound envelope.
+// Live verification removes this exact, release-bound envelope. A split
+// supplies a stable reference for each explicitly measured presentation.
 const form = /<form method="post" action="\/lead\/[a-z0-9-]+">/
 const uuid = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
 export const requestKey = new RegExp('^' + uuid + '$')
+export const measuredRequest = /^[0-9a-f]{64}$/
 export const notice = 'The company uses your email to respond to your request. Contact details expire after 30 days or sooner.'
 const fields = (release: string, request: string) =>
   `<input type="hidden" name="release" value="${release}"><input type="hidden" name="request" value="${request}">`
 
-export function leadPage(html: string, release: string) {
-  if (!requestKey.test(release) || !form.test(html)) return null
-  return html.replace(form, opening => opening + fields(release, crypto.randomUUID()))
+export function leadPage(html: string, release: string, request: string = crypto.randomUUID()) {
+  if (!requestKey.test(release) || (!requestKey.test(request) && !measuredRequest.test(request)) || !form.test(html)) return null
+  return html.replace(form, opening => opening + fields(release, request))
 }
 
 export function withoutLeadEnvelope(html: string, release: string) {

@@ -56,7 +56,7 @@ blockquote{font:italic 21px/1.23 Georgia,serif;color:#16261f}
 .metrics dd{font-weight:700;font-size:23px;font-variant-numeric:tabular-nums}
 #history{scroll-margin:20px}
 .test table{table-layout:fixed}.test th,.test td{padding:8px 3px;font-size:13px}
-.test th:first-child{width:40%}
+.test th{overflow-wrap:anywhere}.test th:first-child{width:40%}
 @media(max-width:1160px){
  .answers,.record{grid-template-columns:minmax(0,1fr) 390px;gap:13px}
  .answers .table thead{display:none}

@@ -1,3 +1,4 @@
+import { loopbackOrigin } from '../publishing.ts'
 import { field, Invalid } from '../model.ts'
 import type { Context, Input, Release } from '../model.ts'
 import type { VaneMapping } from './vane.ts'
@@ -16,6 +17,7 @@ export interface Config {
   controlReleaseId: string
   treatmentReleaseId: string
   consentMode: ConsentMode
+  metric?: 'confirmed' | 'clicks' | 'leads'
   measurement: Measurement
 }
 
@@ -31,13 +33,15 @@ export interface FinishReceipt extends Receipt {
   url: string
   releaseId: string
   revision: string
+  publishedReleaseId?: string
+  superseded?: boolean
 }
 
 export interface Experiment {
   id: string
   config: Config
   prepared: Receipt
-  started: Receipt | null
+  started: (Receipt & { expected?: string }) | null
   finished: FinishReceipt | null
 }
 
@@ -56,7 +60,7 @@ export function publicUrl(value: string, routing = false): string {
   } catch {
     throw new Invalid('Check url')
   }
-  if (url.protocol !== 'https:' || url.username || url.password ||
+  if ((url.protocol !== 'https:' && !loopbackOrigin(url.href)) || url.username || url.password ||
       (!routing && (url.search || url.hash)) || /[\u0000-\u0020\u007f]/.test(value)) {
     throw new Invalid('Check url')
   }
@@ -102,8 +106,13 @@ function measurementConfig(input: Input): Measurement {
 }
 
 export function readConfig(input: Input): Config {
+  const metric = input.metric ?? 'confirmed'
+  if (metric !== 'confirmed' && metric !== 'clicks' && metric !== 'leads') throw new Invalid('Check metric')
   const consentMode = input.consentMode
   if (consentMode !== 'explicit' && consentMode !== 'interaction') throw new Invalid('Check consentMode')
+  if (metric === 'leads' && (consentMode !== 'explicit' || input.source !== 'local')) {
+    throw new Invalid('Choose local measurement with explicit consent')
+  }
   return {
     url: publicUrl(field(input, 'url', 2048)),
     hypothesis: field(input, 'hypothesis', 2000),
@@ -111,6 +120,8 @@ export function readConfig(input: Input): Config {
     controlReleaseId: identifier(input, 'controlReleaseId'),
     treatmentReleaseId: identifier(input, 'treatmentReleaseId'),
     consentMode,
+    // Existing confirmed plans omit the default from their immutable config.
+    ...(metric !== 'confirmed' ? { metric } : {}),
     measurement: measurementConfig(input),
   }
 }

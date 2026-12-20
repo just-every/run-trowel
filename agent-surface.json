@@ -313,6 +313,325 @@
           "class": "destructive"
         }
       ]
+    },
+    {
+      "id": "control.propose",
+      "tool": "trowel.change.propose",
+      "args": {
+        "observationId": {
+          "$from": "search.snapshot_import",
+          "pointer": "/id"
+        },
+        "slug": "signup",
+        "previous": null,
+        "rationale": "Answer the trial query.",
+        "brief": {
+          "audience": "Buyers",
+          "channel": "search",
+          "offer": "Trials are available",
+          "goal": "Learn more",
+          "cta": "Learn more",
+          "href": "https://site.test/signup",
+          "fact": {
+            "assertion": "Trials are available",
+            "source": "https://site.test/trial",
+            "capturedAt": "2026-01-03T00:00:00Z"
+          }
+        },
+        "copy": {
+          "title": "Trial?",
+          "heading": "Trial?",
+          "description": "Trials are available",
+          "answer": "Trials are available",
+          "indexed": true
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "control.prepare",
+      "tool": "trowel.release.prepare",
+      "args": {
+        "revisionId": {
+          "$from": "control.propose",
+          "pointer": "/revision/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "control.publish",
+      "tool": "trowel.release.publish",
+      "args": {
+        "revisionId": {
+          "$from": "control.propose",
+          "pointer": "/revision/id"
+        },
+        "expected": {
+          "$from": "control.prepare",
+          "pointer": "/expected"
+        },
+        "operation": {
+          "$from": "control.propose",
+          "pointer": "/revision/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "control.verify",
+      "tool": "trowel.release.verify",
+      "args": {
+        "releaseId": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "treatment.propose",
+      "tool": "trowel.change.propose",
+      "args": {
+        "observationId": {
+          "$from": "search.snapshot_import",
+          "pointer": "/id"
+        },
+        "slug": "signup",
+        "previous": {
+          "$from": "control.propose",
+          "pointer": "/revision/id"
+        },
+        "rationale": "Answer the trial query.",
+        "brief": {
+          "audience": "Buyers",
+          "channel": "search",
+          "offer": "Trials are available",
+          "goal": "Learn more",
+          "cta": "Learn more",
+          "href": "https://site.test/signup",
+          "fact": {
+            "assertion": "Trials are available",
+            "source": "https://site.test/trial",
+            "capturedAt": "2026-01-03T00:00:00Z"
+          }
+        },
+        "copy": {
+          "title": "Looking for trial?",
+          "heading": "Looking for trial?",
+          "description": "Trials are available",
+          "answer": "Trials are available",
+          "indexed": true
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "treatment.publish",
+      "tool": "trowel.release.publish",
+      "args": {
+        "revisionId": {
+          "$from": "treatment.propose",
+          "pointer": "/revision/id"
+        },
+        "expected": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        },
+        "operation": {
+          "$from": "treatment.propose",
+          "pointer": "/revision/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "treatment.verify",
+      "tool": "trowel.release.verify",
+      "args": {
+        "releaseId": {
+          "$from": "treatment.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "experiment.prepare",
+      "tool": "trowel.experiment.prepare",
+      "args": {
+        "id": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        },
+        "url": {
+          "$from": "control.publish",
+          "pointer": "/url"
+        },
+        "goal": "Learn more",
+        "hypothesis": "A shorter question increases clicks.",
+        "controlReleaseId": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        },
+        "treatmentReleaseId": {
+          "$from": "treatment.publish",
+          "pointer": "/id"
+        },
+        "source": "local",
+        "metric": "clicks",
+        "consentMode": "explicit",
+        "assignmentWindowSeconds": 60,
+        "minimumSamplePerArm": 10
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "experiment.start",
+      "tool": "trowel.experiment.start",
+      "args": {
+        "id": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        },
+        "expected": {
+          "$from": "treatment.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "experiment.results",
+      "tool": "trowel.experiment.results",
+      "args": {
+        "id": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "experiment.finish",
+      "tool": "trowel.experiment.finish",
+      "args": {
+        "id": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        },
+        "expected": {
+          "$from": "treatment.publish",
+          "pointer": "/id"
+        },
+        "releaseId": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        },
+        {
+          "class": "destructive"
+        }
+      ]
+    },
+    {
+      "id": "trial.unpublish",
+      "tool": "trowel.release.unpublish",
+      "args": {
+        "expected": {
+          "$from": "experiment.finish",
+          "pointer": "/publishedReleaseId"
+        },
+        "operation": {
+          "$from": "experiment.finish",
+          "pointer": "/publishedReleaseId"
+        }
+      },
+      "expect": [
+        {
+          "class": "live"
+        },
+        {
+          "class": "external"
+        },
+        {
+          "class": "destructive"
+        }
+      ]
     }
   ],
   "verification": {
@@ -658,6 +977,195 @@
         "required": [
           "draft",
           "previous"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.experiment.finish",
+      "scope": "trowel:experiment:manage",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external",
+        "destructive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "expected": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          }
+        },
+        "required": [
+          "id",
+          "expected",
+          "releaseId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.experiment.prepare",
+      "scope": "trowel:experiment:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "hypothesis": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "goal": {
+            "type": "string",
+            "maxLength": 160,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+          },
+          "controlReleaseId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "treatmentReleaseId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "source": {
+            "enum": [
+              "local"
+            ]
+          },
+          "consentMode": {
+            "enum": [
+              "explicit"
+            ]
+          },
+          "metric": {
+            "enum": [
+              "confirmed",
+              "clicks"
+            ]
+          },
+          "assignmentWindowSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 604800
+          },
+          "minimumSamplePerArm": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "hypothesis",
+          "goal",
+          "controlReleaseId",
+          "treatmentReleaseId",
+          "source",
+          "consentMode",
+          "assignmentWindowSeconds",
+          "minimumSamplePerArm"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.experiment.results",
+      "scope": "trowel:experiment:read",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.experiment.start",
+      "scope": "trowel:experiment:manage",
+      "readOnly": false,
+      "classes": [
+        "live",
+        "external"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          },
+          "expected": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          }
+        },
+        "required": [
+          "id",
+          "expected"
         ],
         "additionalProperties": false
       },

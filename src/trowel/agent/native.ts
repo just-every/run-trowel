@@ -2,7 +2,8 @@ import { workspaceRole } from '../access.ts'
 import { commands } from '../commands.ts'
 import { field } from '../model.ts'
 import { release } from '../publishing.ts'
-import { revision } from '../revisions.ts'
+import { requireExperiment } from '../experiments/store.ts'
+import { digest as hash, revision } from '../revisions.ts'
 import { bindAgentCommands } from './tools.ts'
 
 // One installation has one workspace. Match the operator checks in the app.
@@ -13,8 +14,14 @@ export const nativeCommands = bindAgentCommands(commands, {
   },
   async describeRelease(name, input, caller) {
     const ctx = { db: caller.db, origin: caller.origin, actor: caller.actor.label, now: new Date(caller.now()).toISOString() }
+    if (name === 'experiment.start') {
+      const { config } = await requireExperiment(ctx, field(input, 'id'))
+      const pair = await Promise.all([config.controlReleaseId, config.treatmentReleaseId].map(id => release(ctx, id)))
+      return { id: await hash(JSON.stringify(pair.map(r => r.body.digest))),
+        revisionId: pair.map(r => r.body.revision).join(' / '), url: config.url }
+    }
     const revisionId = name === 'release.publish' ? field(input,'revisionId') :
-      (await release(ctx,field(input,name === 'release.rollback' ? 'releaseId' : 'expected'))).body.revision
+      (await release(ctx,field(input,name === 'release.rollback' || name === 'experiment.finish' ? 'releaseId' : 'expected'))).body.revision
     const { body, digest } = await revision(ctx, revisionId)
     const url = ctx.origin + '/p/' + body.slug
     return { id: digest, revisionId, url }

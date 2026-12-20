@@ -139,7 +139,7 @@ export async function recordExperimentConversion(
   ctx: Context, consent: Consent, input: Input, vane?: VaneExperiments,
 ): Promise<boolean> {
   const experiment = await findExperiment(ctx, identifier(input, 'experimentId'))
-  if (!experiment?.started || !eligible(experiment.config.consentMode, consent)) return false
+  if (!experiment?.started || experiment.config.metric === 'leads' || !eligible(experiment.config.consentMode, consent)) return false
   if (identifier(input, 'goal') !== experiment.config.goal) return false
 
   const eventId = identifier(input, 'eventId')

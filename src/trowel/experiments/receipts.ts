@@ -23,13 +23,13 @@ export function visitFrom(input: Input): Visit {
   return { assignmentId, visitId }
 }
 
-async function digest(experimentId: string, kind: string, value: string): Promise<string> {
+export async function digest(experimentId: string, kind: string, value: string): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify([experimentId, kind, value]))
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-function visitKeys(experimentId: string, visit: Visit): Promise<[string, string]> {
+export function visitKeys(experimentId: string, visit: Visit): Promise<[string, string]> {
   return Promise.all([
     digest(experimentId, 'assignment', visit.assignmentId),
     digest(experimentId, 'visit', visit.visitId),
@@ -55,7 +55,7 @@ export async function reserveVisit(
       INSERT INTO tw_experiment_visits (experiment_id, id, assignment_id)
       SELECT a.experiment_id, ?2, a.id FROM tw_experiment_assignments a
       JOIN tw_experiments e ON e.id = a.experiment_id
-      WHERE e.id = ?1 AND a.id = ?3 AND a.expires_at > ?4 AND e.finished IS NULL
+      WHERE e.id = ?1 AND a.id = ?3 AND a.expires_at > ?4 AND a.withdrawn = 0 AND e.finished IS NULL
       ON CONFLICT(experiment_id, id) DO NOTHING
     `).bind(experimentId, visitId, assignmentId, now),
     ctx.db.prepare(`
@@ -63,7 +63,7 @@ export async function reserveVisit(
       JOIN tw_experiment_assignments a ON a.experiment_id = v.experiment_id AND a.id = v.assignment_id
       JOIN tw_experiments e ON e.id = v.experiment_id
       WHERE v.experiment_id = ?1 AND v.id = ?2 AND a.id = ?3
-        AND a.expires_at > ?4 AND e.finished IS NULL
+        AND a.expires_at > ?4 AND a.withdrawn = 0 AND e.finished IS NULL
     `).bind(experimentId, visitId, assignmentId, now),
   ])
   if (!lookup) throw new Error('D1 assignment lookup is missing')
@@ -77,7 +77,7 @@ export async function exposeVisit(ctx: Context, experimentId: string, visit: Vis
     WHERE experiment_id = ?1 AND id = ?2 AND assignment_id = ?3 AND exposed_at IS NULL
       AND EXISTS (
         SELECT 1 FROM tw_experiment_assignments a JOIN tw_experiments e ON e.id = a.experiment_id
-        WHERE a.experiment_id = ?1 AND a.id = ?3 AND a.arm = ?5 AND a.expires_at > ?4 AND e.finished IS NULL
+        WHERE a.experiment_id = ?1 AND a.id = ?3 AND a.arm = ?5 AND a.expires_at > ?4 AND a.withdrawn = 0 AND e.finished IS NULL
       )
   `).bind(experimentId, visitId, assignmentId, Date.parse(ctx.now), arm).run()
   return result.meta.changes === 1
@@ -95,7 +95,7 @@ export async function convertVisit(
     WHERE experiment_id = ?1 AND id = ?2 AND assignment_id = ?3 AND goal_receipt IS NULL
       AND exposed_at <= ?5 AND EXISTS (
         SELECT 1 FROM tw_experiment_assignments
-        WHERE experiment_id = ?1 AND id = ?3 AND expires_at > ?6
+        WHERE experiment_id = ?1 AND id = ?3 AND expires_at > ?6 AND withdrawn = 0
       )
   `).bind(experimentId, visitId, assignmentId, goalReceipt, occurredAt, Date.parse(ctx.now)).run()
   return result.meta.changes === 1
