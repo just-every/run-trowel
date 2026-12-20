@@ -70,6 +70,12 @@ Under standing authority use `trowel.lead.qualify` at that version. Supply only 
 Qualify only for verified fit and wanted follow-up, rule out on either known negative and otherwise keep unknown.
 Use a random UUIDv4 key. Refresh intake and assessment to verify.
 Recheck edits and evidence before correcting. Never infer from delivery, consent or submission.
+For an [inquiry reply](src/trowel/agent/reply.md), use standing owner-sponsored `trowel:lead:reply`.
+With separate intake read access, match the exact receipt and original release in `trowel.lead.requests`.
+Check its `replyRef` with `trowel.lead.reply_status`. Only for an eligible, qualified request, answer once
+with `trowel.lead.reply`, the current version and precondition and a random UUIDv4 key. No marketing,
+personal details or promises. Read status after a lost result. Hold uncertain outcomes.
+Provider acceptance alone gives no proof of delivery. Never retry to check.
 Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 

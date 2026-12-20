@@ -1,7 +1,7 @@
 {
   "id": "trowel",
   "name": "Trowel",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "importScopes": [
     "trowel:search:write"
   ],
@@ -45,6 +45,20 @@
         "HTTP requests"
       ],
       "adapters": []
+    },
+    {
+      "id": "resend",
+      "required": false,
+      "why": "Verify the sending domain, answer a qualified request and check provider disposition at api.resend.com",
+      "data": [
+        "Installation domain ID and sender",
+        "Original submission email",
+        "Fixed subject, plain reply and automated assistant disclosure",
+        "Opaque dispatch and provider message IDs"
+      ],
+      "adapters": [
+        "src/trowel/leads/reply/mail.ts"
+      ]
     }
   ],
   "env": [],

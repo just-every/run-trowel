@@ -46,6 +46,7 @@
         "MAIL_FROM",
         "MAIL_RELAY_URL",
         "MAIL_ACCOUNT_ID",
+        "TROWEL_REPLY_DOMAIN_ID",
         "OWNER_EMAIL"
       ],
       "secretNames": [

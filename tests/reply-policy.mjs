@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { test } from 'node:test'
+import { autonomousPolicy } from './agent-signing.mjs'
+import { assessment, checks } from './hosted-worker.mjs'
+import { access, fixture } from './reply-fixture.mjs'
+
+function policy(action) {
+  const doc = autonomousPolicy()
+  doc.reviewers=['sponsor']
+  doc.rules.push({id:'contact',class:'external',do:action,
+    ...(action==='approval' && {approver:['person:owner'],wait:'PT1H'})})
+  return doc
+}
+const fresh = args => ({...args,idempotency_key:randomUUID()})
+
+test('approval binds content and exact inquiry across correction, erasure, suppression and approval collection',async t=>{
+  const site = await fixture(t)
+  const {adopt,hold,qualified,send,status,messages,calls,view} = site
+  const {path,fields,save} = assessment(site)
+  const one = await qualified('one@example.invalid'), two = await qualified('two@example.invalid')
+  const three = await qualified('three@example.invalid'), four = await qualified('four@example.invalid')
+  await adopt(policy('approval'))
+  const approve = []
+  for (const item of [one,two,three,four]) approve.push(await hold(item.args))
+  assert.ok((await view(path(four.item))).includes(four.selection.replyRef))
+  assert.equal(await save(await fields(one.item),'unknown'),303)
+  assert.equal(await save(await fields(one.item),'qualified'),303)
+  assert.equal(await checks(site).change('erase',{id:two.item.id,releaseId:two.item.releaseId}),303)
+  await site.suppress(three.item)
+  for (const decide of approve.slice(0,3)) assert.equal((await decide()).code,'revision_conflict')
+  await send({...four.args,text:'Changed'},'idempotency_conflict')
+  assert.equal(calls.length,0)
+  assert.equal((await approve[3]()).state,'executed')
+  assert.equal(messages.length,1)
+  assert.deepEqual(messages[0].body.to,['four@example.invalid'])
+  assert.equal((await status(four.selection)).disposition,'accepted')
+  assert.equal((await send(four.args)).disposition,'accepted')
+  await send(fresh(four.args),'revision_conflict')
+  assert.equal(messages.length,1)
+})
+
+test('standing review and daily limits count one external contact, replay cannot bypass a later block',async t=>{
+  const site = await fixture(t)
+  const {qualified,send,status,adopt,request,origin,cookie,messages} = site
+  const first = await qualified(), second = await qualified()
+  const doc = policy('blocked')
+  doc.rules.push({id:'allow-one',class:'external',do:'review',seed:'trowel',agent:'manager',max_per_day:1})
+  await adopt(doc)
+  const auth = {...access,act:{sub:'manager',name:'Inquiry manager'}}
+  assert.equal((await send(first.args,undefined,auth)).disposition,'accepted')
+  const {reviews} = await (await request(origin+'/agents/api/reviews',{headers:{cookie}})).json()
+  const review = reviews.find(r=>r.tool==='trowel.lead.reply')
+  assert.equal(review.state,'open')
+  assert.equal(review.undo.available,false)
+  assert.equal(review.summary.target.id,first.selection.replyRef)
+  assert.ok(!JSON.stringify(reviews).includes('buyer@'))
+  await send(first.args,'policy_blocked',auth)
+  await send(second.args,'policy_blocked',auth)
+  assert.equal((await status(first.selection)).disposition,'accepted')
+  assert.equal((await status(second.selection)).disposition,'none')
+  await adopt(autonomousPolicy())
+  assert.equal((await send(first.args,undefined,auth)).disposition,'accepted')
+  assert.equal(messages.length,1)
+})
+
+test('role loss, rejected approval, both Pauses, Business Stop, withdrawal and retirement survive execution checks',async t=>{
+  const site = await fixture(t)
+  const {post,discovery,qualified,send,adopt,cookie,hold,database,calls} = site
+  const {args} = await qualified()
+  const held = policy('approval')
+  await adopt(held)
+  const db = await database()
+  const email = 'other-owner@example.invalid'
+  await db.prepare(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+    VALUES('second',?,'Sponsor','owner','active',1)`).bind(email).run()
+  await db.prepare(`INSERT INTO bs_team(email,operator_id,invite,state,business_id,business_role)
+    VALUES(?,'second',1,'active','other-subject','admin')`).bind(email).run()
+  const alternate = {...access,sub:'other-subject',email,act:{sub:'second-agent',name:'Second'}}
+  const role = await hold(fresh(args),alternate)
+  await db.prepare("UPDATE oa_operators SET role='admin' WHERE id='second'").run()
+  assert.deepEqual(await discovery(alternate),[])
+  await send(fresh(args),'forbidden',alternate)
+  assert.equal((await role()).state,'refused')
+  const reject = await hold(args)
+  assert.equal((await reject('reject')).state,'rejected')
+  await send(args,'approval_rejected')
+  const local = await hold(fresh(args))
+  const pause = paused => post('/agents/api/pause',{paused},{cookie})
+  assert.equal((await pause(true)).status,200)
+  assert.equal((await local()).code,'agents_paused')
+  assert.deepEqual(await discovery(access),[])
+  assert.equal((await pause(false)).status,200)
+  const remote = await hold(fresh(args))
+  await adopt(held,{paused:true})
+  await send(fresh(args),'agents_paused')
+  assert.equal((await remote()).code,'agents_paused')
+  await adopt(held)
+  const stop = await hold(fresh(args))
+  await db.prepare('UPDATE bs_settings SET stopped=1').run()
+  await send(fresh(args),401)
+  await stop('approve',403)
+  await db.prepare('UPDATE bs_settings SET stopped=0').run()
+  assert.equal((await stop('reject')).state,'rejected')
+  const withdraw = {...access,consent:'withdrawn'}
+  const withdrawn = await hold(fresh(args),withdraw)
+  await adopt(held,{revoked:{agents:[],consents:['withdrawn']}})
+  assert.equal((await withdrawn('approve',409)).code,'approval_expired')
+  await send(fresh(args),401,withdraw)
+  const retired = await hold(fresh(args))
+  assert.equal((await post('/agents/api/agents/writer/revoke',{},{cookie})).status,200)
+  assert.equal((await retired()).state,'refused')
+  await site.rebind([])
+  await send(fresh(args),401)
+  assert.equal(calls.length,0)
+})
+
+test('a competing policy change or suppression during domain verification stops dispatch',async t=>{
+  const site = await fixture(t)
+  const {qualified,edge,send,messages,post,cookie} = site
+  const {args,item} = await qualified()
+  edge.verify = async () => {
+    await post('/agents/api/pause',{paused:true},{cookie})
+    return Response.json(edge.domain)
+  }
+  await send(args,'revision_conflict')
+  assert.equal((await post('/agents/api/pause',{paused:false},{cookie})).status,200)
+  edge.verify = async () => {
+    await site.suppress(item)
+    return Response.json(edge.domain)
+  }
+  await send(fresh(args),'revision_conflict')
+  assert.equal(messages.length,0)
+})

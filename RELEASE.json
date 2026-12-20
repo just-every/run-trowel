@@ -1,7 +1,7 @@
 {
-  "version": "0.1.22",
-  "previousVersion": "0.1.21",
-  "publicReleaseNotes": "Managers can page through recorded search runs, including failures and empty results, independently of search evidence.",
+  "version": "0.1.23",
+  "previousVersion": "0.1.22",
+  "publicReleaseNotes": "Managers with separate reply authority can answer a qualified inquiry once and check what the mail provider accepted or delivered. Owners can suppress future replies to an address in Requests.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -40,8 +40,9 @@
     "0035_lead_qualifications.sql",
     "0036_lead_check_windows.sql",
     "0037_delegated_qualification.sql",
-    "0038_experiment_inquiries.sql"
+    "0038_experiment_inquiries.sql",
+    "0039_lead_replies.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Refresh tools/list. With existing trowel:search:read access use search.observations with view \"runs\" and site. Require format \"trowel-runs-1\" on every page. Pass next as after with the same filters until next is explicitly null. Evidence next covers evidence only. No migration or new grant is needed."
+  "agentUpdateInstructions": "Apply 0039 after 0038 and refresh tools/list. Replies stay off without a verified Resend domain and explicit trowel:lead:reply under an active owner sponsor. With separate intake read access, select the original receipt in lead.requests. Check lead.reply_status before and after lead.reply. Keep uncertain results on hold. Follow OPERATIONS.md before reverting to v0.1.22. Retain all migrations, suppressions and history."
 }

@@ -2,11 +2,13 @@ import {
   ToolRefusal, type AgentDoorOptions, type Person, type ToolContext, type ToolDefinition,
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
+import type { ReplyMail } from '../leads/reply/mail.ts'
+import { isReply, replyScope, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
-import { experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
+import { replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -83,7 +85,7 @@ function allows(role: Role | null, required: Role): role is Role {
 
 export function agentRegistry(
   commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>,
-  goalDestination?: string, requestReceiver?: string,
+  goalDestination?: string, requestReceiver?: string, mail?: ReplyMail,
 ): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const access = agentAccess(commands)
   const requiredRoles = new Map<string, Role>()
@@ -123,7 +125,8 @@ export function agentRegistry(
       ...definition,
       name: fullName,
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
-      scope: name === 'lead.confirm' ? confirmationScope :
+      scope: isReply(name) ? replyScope :
+        name === 'lead.confirm' ? confirmationScope :
         name === 'lead.assessment' || name === 'lead.qualify' ? qualificationScope :
         name === 'lead.qualification' || name === splitQuality ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope,
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
@@ -148,6 +151,9 @@ export function agentRegistry(
       async run(input, ctx) {
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
+          ...((isReply(name) || name === 'lead.requests') && current.role === 'owner' && current.scopes.includes(replyScope)
+            ? { replyAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId,
+                key:current.idempotencyKey, consent:current.consent, mail } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(qualificationScope)
             ? { qualificationAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(confirmationScope)
@@ -184,10 +190,12 @@ export function agentRegistry(
     }
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema,
-      outputSchema: name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
+      outputSchema: name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
+        name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
         name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {
         const classes = structuredClone(facts)
+        if (name === 'lead.reply_status' && !input.checkDelivery) return classes.filter(item=>item.class!=='external')
         if (['experiment.list','page.list_drafts'].includes(name) ||
             name === 'search.observations' && input.view === 'runs' ||
             name === 'lead.requests' && input.releaseId || name === 'workspace.read' && input.view) {
@@ -196,6 +204,7 @@ export function agentRegistry(
         if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
       },
+      ...(isReply(name) ? {target:replyTarget} : {}),
       ...(exactRelease ? {
         async target(input, ctx) { return { kind: 'release', id: (await release(input, ctx)).id } },
         async summary(input, ctx) {
@@ -210,6 +219,10 @@ export function agentRegistry(
         },
       } : !readOnly ? {
         async summary(input, ctx) {
+          if (name === 'lead.reply') {
+            try { return await replySummary(input,ctx,mail) }
+            catch (error) { refusal(error) }
+          }
           if (name === 'lead.qualify') {
             // Resolve the selection before creating a hold and again on approval.
             // The native insert still guards the final race with an owner edit.

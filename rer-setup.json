@@ -193,6 +193,17 @@
       ]
     },
     {
+      "name": "TROWEL_REPLY_DOMAIN_ID",
+      "label": "Verified Resend domain ID for inquiry replies",
+      "kind": "text",
+      "required": false,
+      "help": "Leave blank to disable replies. Requires a monitored sender on this domain and permission to read the domain and send email. See OPERATIONS.md.",
+      "when": {
+        "field": "MAIL_PROVIDER",
+        "equals": "resend"
+      }
+    },
+    {
       "name": "MAIL_ACCOUNT_ID",
       "label": "Cloudflare account ID",
       "kind": "text",

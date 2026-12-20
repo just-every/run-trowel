@@ -1,6 +1,7 @@
 import { action,head,nav } from './shell.ts'
 import { e,hidden } from './fields.ts'
 
+import { mailbox } from './leads/reply/mail.ts'
 import { criterion, definition, type QualificationCounts } from './leads/qualification.ts'
 import { windowHours, type CheckWindow } from './leads/window.ts'
 import type { inbox } from './leads/inbox.ts'
@@ -30,6 +31,22 @@ function qualificationForm(row: RequestRow, releaseId: string) {
           .map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}
       </select></label><button>${row.version ? 'Correct' : 'Record'} qualification</button>
     </form>`
+}
+
+function replyDetails(row:RequestRow,releaseId:string) {
+  if (!row.replyRef) return ''
+  const {id,replyRef}=row
+  const label = row.reply==='accepted' ? 'Accepted by Resend · delivery unconfirmed' : row.reply.replace('_',' ')
+  const control = row.invalid || !mailbox(row.email) ? 'Address unavailable' : row.suppressed ?
+    'Replies suppressed for this address' :
+    '<p>Stop future inquiry replies to this address across all releases, even after erasure. This cannot recall mail or cancel an active send.</p>'+
+    action('leads/suppress','Permanently suppress replies',{releaseId,id,replyRef},true)
+  return `<details><summary>Inquiry reply · ${e(label)}${row.suppressed?' · suppressed':''}</summary>
+    <p>Match the approval to <code>${e(replyRef)}</code> and the current decision.</p>
+    ${row.replyStarted ? `<p>Decision ${row.replyVersion} · ${new Date(row.replyStarted).toISOString()}<br>
+      Dispatch <code>${e(row.replyId)}</code> · Resend <code>${e(row.providerId ?? 'no receipt')}</code></p>
+      <p>Check with Resend privately. Keep uncertain results on hold. Never repeat a send to check.</p>` : ''}
+    ${control}</details>`
 }
 
 const duration = (hours:number) => hours===1 ? '1 hour' : hours+' hours'
@@ -99,7 +116,7 @@ export function leadView({ counts, window, now, publication, results, more }: Aw
     <p>Contact details expire after 30 days or sooner if the destination requires it. Erasure clears the contact details and keeps the anonymous count.</p>
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
       <b>${e(row.email)}</b><p>${e(row.capturedAt.replace('T',' ').slice(0,16))} UTC · Marketing ${row.marketing?'allowed':'off'}</p>
-      ${qualificationForm(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
+      ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || '<p>No current contact details for this release.</p>'}
     <p class="actions">${page>1?`<a href="${e(link)}&amp;page=${page-1}">Previous</a>`:''}
     ${more?`<a href="${e(link)}&amp;page=${page+1}">Next</a>`:''}</p>

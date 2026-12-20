@@ -14,9 +14,12 @@ function protect(bytes: Uint8Array) {
   if (rpc?.method !== 'tools/call' || !params) return bytes
   const name = String(params.name)
   const split = name === 'trowel.experiment.qualification'
-  if (!split && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.assessment') return bytes
-  const write = name === 'trowel.lead.qualify'
-  const schema = split ? schemas['experiment.qualification'] : write ? schemas['lead.qualify'] : schemas['lead.assessment']
+  const reply = name === 'trowel.lead.reply'
+  const status = name === 'trowel.lead.reply_status'
+  if (!split && !reply && !status && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.assessment') return bytes
+  const write = reply || name === 'trowel.lead.qualify'
+  const schema = reply ? schemas['lead.reply'] : status ? schemas['lead.reply_status'] :
+    split ? schemas['experiment.qualification'] : write ? schemas['lead.qualify'] : schemas['lead.assessment']
   const args = params.arguments
   let changed = false
   if (args && typeof args === 'object' && !Array.isArray(args)) {

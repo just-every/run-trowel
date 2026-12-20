@@ -7,14 +7,15 @@ import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from 
 import surface from '../agent-surface.json' with {type:'json'}
 
 export const receiver = 'https://receiver.example.invalid/request'
-export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply} = {}) {
+export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply, mail} = {}) {
   const person = {email:'owner@example.invalid', sub:'owner'}
   const keys = await ownerKeys(process.cwd(), {}, person)
   const hosted = await serveHosted(process.cwd(), {
     wrangler, fixturePreparation,
-    bindings: {...ownerBindings(keys, {native:{}, email:person.email}), MAIL_PROVIDER:'none',
+    bindings: {...ownerBindings(keys, {native:{}, email:person.email}), MAIL_PROVIDER:'none', ...mail?.bindings,
       ...(deliveries && {TROWEL_REQUEST_RECEIVER:receiver})},
     async outboundService(request) {
+      if (mail && !request.url.startsWith(hosted.origin+'/p/') && request.url!==receiver) return mail.fetch(request)
       if (deliveries && request.method === 'POST') {
         const raw = await request.text()
         deliveries.push({id:request.headers.get('Idempotency-Key'), body:JSON.parse(raw), raw})
@@ -94,7 +95,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
 export const step = id => surface.journey.find(s => s.id === id).args
 
 // One published form with real visitor submissions on disposable D1.
-export async function requestFixture(t, wrangler) {
+export async function requestFixture(t, wrangler, mail) {
   const posts = [], commits = new Set()
   let mode = 'lost'
   const site = await worker(t, posts, ({id}) => {
@@ -104,23 +105,25 @@ export async function requestFixture(t, wrangler) {
     if (typeof mode === 'function') return mode()
     // The processor committed, but the gateway never got the acknowledgement.
     return new Response(null,{status:mode === 'lost' ? 504 : 204})
-  }, {wrangler})
+  }, {wrangler, mail})
   const {call,request,origin,cookie} = site
   const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
   const {revision} = await call('change.propose',{...step('change.propose'),observationId,requestReceiver:receiver})
   const page = await call('release.publish',{revisionId:revision.id,expected:null,operation:revision.id})
   assert.equal((await call('release.verify',{releaseId:page.id})).outcome,'verified')
   const list = () => call('lead.requests',{releaseId:page.id})
-  async function capture() {
+  async function capture(email='buyer@example.invalid',handoff=true) {
     const html = await (await request(page.url)).text()
     const body = new URLSearchParams({release:page.id,request:html.match(/name="request" value="([^"]+)"/)[1],
-      email:'buyer@example.invalid',consent:'on',handoff:'on'})
+      email,consent:'on',...(handoff && {handoff:'on'})})
     const response = await request(origin+'/lead/'+page.revision,{method:'POST',headers:{origin},body})
     assert.equal(response.status,200)
-    assert.doesNotMatch(await response.text(),/buyer|marketing|deliveryId/)
+    const receipt = await response.text()
+    assert.doesNotMatch(receipt,/buyer|marketing|deliveryId|replyRef|assessmentRef/)
+    assert.ok(!receipt.includes(email))
     const {items:[item]} = await list()
-    assert.equal(item.receiver,receiver)
-    return {id:item.id,releaseId:page.id,receiver}
+    assert.equal(item.receiver,handoff ? receiver : null)
+    return {id:item.id,releaseId:page.id,receiver:item.receiver}
   }
   const send = args => call('lead.handoff',args)
   const read = async args => (await list()).items.find(row=>row.id===args.id)

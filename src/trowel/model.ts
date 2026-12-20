@@ -66,6 +66,7 @@ export interface Release {
 }
 export interface Context {
   db: D1Database
+  replyAgent?: import('./leads/reply/status.ts').ReplyAgent
   confirmationSponsor?: string
   qualificationAgent?: { sponsor:string, agentId:string, operationId:string }
   goalDestination?: string

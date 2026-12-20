@@ -94,7 +94,27 @@ export const assessmentOutput = closed({
 })
 export const qualifyOutput = closed({ status:{const:'recorded'}, version:{type:'integer',minimum:1} })
 
+const replyTarget = {releaseId:releaseKey,replyRef:{type:'string',pattern:'^reply-[a-f0-9]{32}$'}}
+const precondition = {type:'string',pattern:'^[a-f0-9]{64}$'}
+const outcomes = ['accepted','uncertain','rejected','rate_limited']
+export const replyOutput = closed({
+  disposition:{enum:[...outcomes,'sender_unavailable']}, delivery:{const:'unconfirmed'},
+})
+export const replyStatusOutput = closed({
+  eligibility:{enum:['eligible','not_qualified','sender_unavailable','already_attempted',
+    'suppressed','address_unavailable','retired','expired','erased']},
+  precondition, version, decision, disposition:{enum:[...outcomes,'none','sending','unavailable']},
+  attemptedVersion:{anyOf:[version,{type:'null'}]}, startedAt:{anyOf:[datetime,{type:'null'}]},
+  callHash:{anyOf:[precondition,{type:'null'}],description:'SHA-256 of the original lowercase random call key, or null.'},
+  delivery:{enum:['unconfirmed','delivered','bounced','complained','suppressed']},
+})
+
 export const schemas = {
+  'lead.reply_status': closed({...replyTarget,checkDelivery:{type:'boolean'}},['checkDelivery']),
+  'lead.reply': closed({...replyTarget,version,precondition,
+    text:{type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$',
+      description:'Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments.'},
+  }),
   'lead.assessment': closed(selection),
   'lead.qualify': closed({
     ...selection, version, criterion:{const:criterion}, decision,

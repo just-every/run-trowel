@@ -1,0 +1,85 @@
+import type { Bindings } from '../../../auth.server.ts'
+import { createMailSender } from '../../../modules/mail/index.mjs'
+import { digest } from '../../revisions.ts'
+import { emailAddress } from '../email.ts'
+import { requestKey } from '../form.ts'
+
+export const subject = 'Re: Your request'
+export const footer = 'Sent by the company’s automated assistant in response to your inquiry.'
+export const lease = 60_000
+
+export function mailbox(value: unknown) {
+  try { return emailAddress(value) === value ? value : null }
+  catch { return null }
+}
+
+// Resend domain and delivery reads use only installation/provider UUIDs.
+// Discard private response fields, never follow a redirect or log a response.
+async function lookup(kind:'domains'|'emails', id:string, apiKey:string) {
+  if (!requestKey.test(id)) return null
+  try {
+    const response = await fetch('https://api.resend.com/'+kind+'/'+id,{
+      headers:{Authorization:'Bearer '+apiKey}, redirect:'manual', signal:AbortSignal.timeout(5000),
+    })
+    const reader = response.body?.getReader()
+    if (!reader || response.status!==200) {
+      void reader?.cancel().catch(()=>{})
+      return null
+    }
+    const decoder = new TextDecoder('utf-8',{fatal:true})
+    let size=0, text=''
+    try {
+      for (;;) {
+        const {done,value} = await reader.read()
+        if (done) break
+        size += value.length
+        if (size>65536) return null
+        text += decoder.decode(value,{stream:true})
+      }
+      const row = JSON.parse(text+decoder.decode())
+      return row?.id===id && !row.error ? row : null
+    } finally { void reader.cancel().catch(()=>{}) }
+  } catch { return null }
+}
+
+export type ReplyMail = NonNullable<ReturnType<typeof replyMail>>
+
+// Installing sign-in mail alone must never enable contact. Only the pinned
+// provider, its verified sending domain and the installation mailbox may send.
+export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}) {
+  const {MAIL_API_KEY:apiKey,TROWEL_REPLY_DOMAIN_ID:domain} = env
+  const from = mailbox(env.MAIL_FROM)
+  if (env.AUTH_LOCAL!=='false' || env.RER_DEMO==='1' || env.MAIL_PROVIDER!=='resend' ||
+      !apiKey || !domain || !requestKey.test(domain) || !from) return
+  try {
+    const sender = createMailSender({provider:'resend',mode:'production',apiKey},{timeoutMilliseconds:10000})
+    return {
+      fingerprint: digest(JSON.stringify(['resend',domain,from])),
+      async verified() {
+        const row = await lookup('domains',domain,apiKey)
+        return row?.status==='verified' && row.name===from.split('@')[1] &&
+          (row.capabilities===undefined || row.capabilities?.sending==='enabled')
+      },
+      async send(deliveryId:string, to:string, text:string) {
+        try {
+          const result = await sender.send({deliveryId,from,to:[to],subject,text:text+'\n\n'+footer})
+          if (result.status==='accepted' && result.providerMessageId && requestKey.test(result.providerMessageId)) {
+            return { disposition:'accepted', providerId:result.providerMessageId }
+          }
+          if (result.status==='rate_limited' || result.status==='rejected' && result.code!=='idempotency_conflict') {
+            return { disposition:result.status, providerId:null }
+          }
+        } catch { /* A lost response may hide a commit. */ }
+        return { disposition:'uncertain', providerId:null }
+      },
+      async delivery(id:string, to:string) {
+        const row = await lookup('emails',id,apiKey)
+        if (row?.from===from && row.subject===subject && Array.isArray(row.to) && row.to.length===1 &&
+            row.to[0]===to && ['delivered','bounced','complained','suppressed'].includes(row.last_event)) {
+          return String(row.last_event)
+        }
+        return 'unconfirmed'
+      }
+    }
+  } catch { return }
+}

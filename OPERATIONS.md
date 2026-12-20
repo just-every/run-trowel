@@ -36,6 +36,40 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.23
+
+Apply `0039_lead_replies.sql` after 0038 before switching Workers. It adds private references for existing retained native submissions. It sends nothing. Keep replies off unless the company already authorises this use. Existing credentials, consent choices, grants and limits stay in force.
+
+### Enable one reply per inquiry
+
+1. For an authorised installation, choose the existing **Resend** mail provider. Verify the company's sending domain with Resend and set `MAIL_FROM` to a monitored company mailbox on that exact domain. Use a bare address with a lowercase domain. This is also the installation's sign-in sender. Check existing sign-in requirements before changing it. Disable provider click and open tracking for this use.
+2. Keep `MAIL_API_KEY` in the installation secret store. The adapter needs permission to send email and read that domain. Optional delivery checks require permission to retrieve the sent email. A sending-only credential cannot verify the domain. If the available permissions exceed company policy, leave replies off. Put the verified domain UUID in **Verified Resend domain ID for inquiry replies** (`TROWEL_REPLY_DOMAIN_ID`). Clear this setting to disable replies while preserving sign-in. Local auth, demo, missing configuration, other providers and the managed relay cannot send inquiry replies.
+3. Refresh `tools/list`. Give an active owner-sponsored agent explicit `trowel:lead:reply` only for this job. Use separate intake read authority for selection. Follow the [manager guide](src/trowel/agent/reply.md). A standing autonomous rule permits direct execution. If policy requires approval, check the exact release, reply reference, current fit-v1 version and complete plain answer against **Requests** before deciding in **Agent access**. For review after execution, verify the outcome there. The agent remains the recorded actor.
+4. Each send checks `GET /domains/{id}` on `https://api.resend.com` for the exact verified sending domain. One durable claim allows at most one `POST /emails` through Base mail with a unique dispatch ID. It carries the installation sender, one original address, fixed subject and plain message including an automated assistant disclosure. The provider receives no receipt, assessment, marketing or tracking fields. Optional `GET /emails/{id}` checks the provider ID, sender, recipient, subject and last event. All three paths refuse redirects. Resend quotas, charges, retention and suppression policies apply. There is no failover.
+5. Match the private dispatch and provider IDs in **Requests → Inquiry reply** with Resend's activity for the same sender and time. An accepted response alone establishes no delivery. An unfinished claim becomes uncertain after 60 seconds. Report any unresolved case privately. Even a rejection consumes the single attempt. A withdrawal or Pause blocks future dispatch but cannot recall an already claimed message.
+
+### Retention and withdrawal
+
+For a do-not-contact request, complaint, bounce or provider suppression, use **Permanently suppress replies** in Requests before erasure. This blocks matches across releases and later captures, using case-insensitive comparison of the entire mailbox. Aliases need separate suppression. Trowel does not synchronise provider suppression lists. Provider event checks are read-only. Correct qualification separately when the evidence changes. Manage any other mail systems independently.
+
+The shorter of 30 days and the captured destination's retention applies. The reply ledger keeps the decision version, acting agent, sponsor, operation, hashed call key, time, sender fingerprint, disposition and private dispatch and provider IDs. Erasure removes this ledger with the address and unlinks the reply reference. An in-flight claim can delay erasure for up to 60 seconds. Retry erasure after it settles. Audit and decision records retain opaque references. Approval and review history can include answer text, so exclude personal details and secrets. Suppression keeps a salted address digest, operator and time under private custody to prevent recontact. Include the salt and suppression ledger in protected backups. Follow the provider's deletion process separately.
+
+### Return to v0.1.22 and come back
+
+1. Pause agent jobs, drain calls and settle or reject pending reply decisions. Check [both queues](#finding-older-approvals-and-reviews), identify uncertain attempts and keep them on hold. Withdraw reply delegation, clear `TROWEL_REPLY_DOMAIN_ID` and account for all running Workers. Keep suppression requests protected during reversal. Record pending suppressions on the candidate before switching. Continue normal erasure and retention.
+2. Restore the complete v0.1.22 Worker at the same origin with the same stores, other bindings, queues, migration ledger, 0039 triggers, audit, withdrawals and retirements. No down migration. Verify reply tools are absent. Intake, owner edits and erasure still work. Keep any new address blocks privately for entry before re-enabling. Never restore an earlier snapshot over live history.
+3. On return, check migration hashes, queues, Pause, Stop, sponsor status and withdrawals. Record outstanding suppressions, verify the sender and refresh discovery before resuming separately authorised work. Read every prior selection afresh. Keep consumed claims closed across corrections and lost responses. For disaster recovery use the [latest trusted journal](#local-data-and-recovery). A new suppression or dispatch claim advances its checkpoint so older archives cannot silently undo the block.
+
+### Local reply evidence
+
+Save the untouched `dist` from `1f09d0a22dfde57f161a872286c52413b0213ef8` outside the checkout, then build the candidate with the pinned toolchain. Run the focused journeys with `TROWEL_V022_DIST` pointing to that earlier build.
+
+```sh
+TROWEL_V022_DIST=/path/to/previous/dist node --test --test-concurrency=2 tests/reply-{worker,delivery,policy,reversal}.mjs
+```
+
+On disposable D1 at 2026-12-20T23:35:43Z the built Worker sent one simulated POST for two racing managers. A lost response and Worker restart preserved the result. The .22 → candidate → .22 → candidate journey preserved both queues, retired access, suppression and uncertain attempts. Only the network edge supplied simulated provider evidence. Live sender setup, DNS, real mail acceptance and delivery remain unverified.
+
 ## Updating to v0.1.22
 
 Refresh tool discovery and follow the [run history example](src/trowel/agent/README.md#page-through-recorded-runs). No migration, grant or policy change is needed. Sensitive policy measures the requested run page size, including the default of 50.

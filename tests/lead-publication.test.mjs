@@ -9,6 +9,7 @@ import { createPortability, readArchive } from '@runeditrun/rer/modules/portabil
 import { portabilityPolicy } from '../scripts/installer/portability.mjs'
 import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
 import { qualify, qualification } from '../src/trowel/leads/qualification.ts'
+import { suppress } from '../src/trowel/leads/reply/suppression.ts'
 import { expireLeads } from '../src/trowel/leads/retention.ts'
 
 async function setup(t) {
@@ -167,4 +168,25 @@ test('qualification follows the shorter capture policy across reconfiguration an
   assert.equal(count('lead_qualifications'),1)
   await expireLeads(expired)
   assert.equal(count('lead_qualifications'),0)
+})
+
+test('a current recovery journal fences pre-suppression copies and restores the same blocked address',async t=>{
+  const {ctx,db,release,submit}=await setup(t)
+  const service=await createPortability({db,policy:portabilityPolicy})
+  assert.equal((await submit()).status,200)
+  db.sql.exec(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+    VALUES ('owner','owner@example.invalid','Owner','owner','active',1)`)
+  const {id,replyRef}= (await inbox(ctx,release.id,1)).results[0]
+  const original=await archive(service)
+  await suppress(ctx,new URLSearchParams({releaseId:release.id,id,replyRef}))
+  const latest=await archive(service)
+  const {epoch,journal,sourceIdentity}=latest[0]
+  const target=store()
+  t.after(()=>target.close())
+  const receiver=await createPortability({db:target,policy:portabilityPolicy})
+  await assert.rejects(restore(receiver,original,{epoch,journal,sourceIdentity}),/erasure_epoch/)
+  assert.equal((await restore(receiver,latest,{epoch,journal,sourceIdentity})).phase,'complete')
+  const [retained]=(await inbox({...ctx,db:target},release.id,1)).results
+  assert.equal(retained.replyRef,replyRef)
+  assert.equal(retained.suppressed,true)
 })

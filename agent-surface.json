@@ -335,6 +335,100 @@
       ]
     },
     {
+      "id": "lead.reply_status",
+      "tool": "trowel.lead.reply_status",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "replyRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "target": {
+        "kind": "inquiry",
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.reply",
+      "tool": "trowel.lead.reply",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "replyRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        },
+        "version": {
+          "$from": "lead.reply_status",
+          "pointer": "/version"
+        },
+        "precondition": {
+          "$from": "lead.reply_status",
+          "pointer": "/precondition"
+        },
+        "text": "Thanks for asking. Trials are available. Which dates work for you?"
+      },
+      "target": {
+        "kind": "inquiry",
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "lead.delivery_readback",
+      "tool": "trowel.lead.reply_status",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "replyRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        },
+        "checkDelivery": true
+      },
+      "target": {
+        "kind": "inquiry",
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
       "id": "lead.handoff",
       "tool": "trowel.lead.handoff",
       "args": {
@@ -2070,6 +2164,213 @@
         "required": [
           "status",
           "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trowel.lead.reply",
+      "scope": "trowel:lead:reply",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "external"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "replyRef": {
+            "type": "string",
+            "pattern": "^reply-[a-f0-9]{32}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999999
+          },
+          "precondition": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$",
+            "description": "Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments."
+          }
+        },
+        "required": [
+          "releaseId",
+          "replyRef",
+          "version",
+          "precondition",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "disposition": {
+            "enum": [
+              "accepted",
+              "uncertain",
+              "rejected",
+              "rate_limited",
+              "sender_unavailable"
+            ]
+          },
+          "delivery": {
+            "const": "unconfirmed"
+          }
+        },
+        "required": [
+          "disposition",
+          "delivery"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trowel.lead.reply_status",
+      "scope": "trowel:lead:reply",
+      "readOnly": true,
+      "classes": [
+        "sensitive",
+        "external"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "replyRef": {
+            "type": "string",
+            "pattern": "^reply-[a-f0-9]{32}$"
+          },
+          "checkDelivery": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "releaseId",
+          "replyRef"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "eligibility": {
+            "enum": [
+              "eligible",
+              "not_qualified",
+              "sender_unavailable",
+              "already_attempted",
+              "suppressed",
+              "address_unavailable",
+              "retired",
+              "expired",
+              "erased"
+            ]
+          },
+          "precondition": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999999
+          },
+          "decision": {
+            "enum": [
+              "qualified",
+              "ruled_out",
+              "unknown"
+            ]
+          },
+          "disposition": {
+            "enum": [
+              "accepted",
+              "uncertain",
+              "rejected",
+              "rate_limited",
+              "none",
+              "sending",
+              "unavailable"
+            ]
+          },
+          "attemptedVersion": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 999999999999999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "callHash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SHA-256 of the original lowercase random call key, or null."
+          },
+          "delivery": {
+            "enum": [
+              "unconfirmed",
+              "delivered",
+              "bounced",
+              "complained",
+              "suppressed"
+            ]
+          }
+        },
+        "required": [
+          "eligibility",
+          "precondition",
+          "version",
+          "decision",
+          "disposition",
+          "attemptedVersion",
+          "startedAt",
+          "callHash",
+          "delivery"
         ],
         "additionalProperties": false
       }

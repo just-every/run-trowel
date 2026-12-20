@@ -10,8 +10,8 @@ import { autonomousPolicy } from './agent-signing.mjs'
 import { receiver, requestFixture, step } from './hosted-worker.mjs'
 
 const all = surface.tools.map(tool => tool.name)
-const ownerOnly = ['experiment.qualification','experiment.start','experiment.finish','lead.assessment','lead.qualify','lead.confirm','lead.qualification','lead.handoff','release.publish','release.rollback','release.unpublish']
-const previous = all.filter(name => name !== 'trowel.experiment.qualification' && name !== 'trowel.lead.assessment' && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.confirm' && name !== 'trowel.lead.qualification')
+const ownerOnly = ['experiment.qualification','experiment.start','experiment.finish','lead.reply','lead.reply_status','lead.assessment','lead.qualify','lead.confirm','lead.qualification','lead.handoff','release.publish','release.rollback','release.unpublish']
+const previous = all.filter(name => name !== 'trowel.lead.reply' && name !== 'trowel.lead.reply_status' && name !== 'trowel.experiment.qualification' && name !== 'trowel.lead.assessment' && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.confirm' && name !== 'trowel.lead.qualification')
 const editable = all.filter(name => !ownerOnly.includes(name.slice('trowel.'.length)))
 
 async function list(rpc, expected) {
@@ -231,5 +231,5 @@ test('current native access on populated D1 through role change, Stop and restar
     await list(independent,editable)
   } else await restart()
   await retained()
-  t.diagnostic('Owner 29, editor 18, member 0. Retained refusal, split and confirmation with one simulated POST.')
+  t.diagnostic('Owner 31, editor 18, member 0. Retained refusal, split and confirmation with one simulated POST.')
 })

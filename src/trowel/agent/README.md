@@ -6,7 +6,7 @@ Business issues a scoped credential for the installation’s `/mcp` resource. Co
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 29 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 31 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 | Work | Scope | Minimum native role |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ With all scopes and an autonomous policy, an active installation owner sees 29 t
 | Prepare a split | `trowel:experiment:write` | Editor |
 | Start or finish a split | `trowel:experiment:manage` | Owner |
 | Read request status without contacts | `trowel:lead:read` | Editor |
+| [Answer one qualified inquiry and read disposition](reply.md) | `trowel:lead:reply` | Owner |
 | Assess or correct one retained inquiry | `trowel:lead:qualify` | Owner |
 | Compare one native lead experiment | `trowel:experiment:read` and `trowel:lead:quality` | Owner |
 | Read release qualification totals | `trowel:lead:quality` | Owner |
@@ -126,6 +127,10 @@ A later verified refusal of follow-up can support `ruled_out` with `{fit:'yes',f
 ### Verify or recover
 
 For a [missing reply](#recover-a-missing-reply) keep the original key. A saved result can predate a correction or erasure. Reopen intake and read the new assessment to verify the exact decision and version. For lost authority, Pause or Stop, cease work. On conflict, refresh and reassess before a new action. Only with separate quality access verify the [original release totals](#compare-owner-qualification). Totals alone cannot prove which inquiry changed. No action here sends, retries, confirms delivery, resolves a split or credits a sale.
+
+## Answer a qualified inquiry
+
+Use the [worked manager guide](reply.md) to match an exact request, check eligibility, reply through the verified sender and read disposition, including after a lost result. A reply requires its own scope. Aggregate reports, handoff and qualification grant no contact authority.
 
 ## Compare one experiment
 

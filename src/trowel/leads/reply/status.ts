@@ -1,0 +1,91 @@
+import { Invalid, type Context, type Input } from '../../model.ts'
+import { digest } from '../../revisions.ts'
+import { latestQualification } from '../qualification.ts'
+import { withinRetention } from '../retention.ts'
+import { activeOwner } from '../window.ts'
+import { notice } from '../form.ts'
+import { mailbox, lease, type ReplyMail } from './mail.ts'
+import { blockId } from './suppression.ts'
+
+export interface ReplyAgent {
+  sponsor:string
+  agentId:string
+  operationId:string
+  key:string|null
+  consent?:string
+  mail?:ReplyMail
+}
+
+export const source = `FROM lead_reply_routes t
+  LEFT JOIN lead_receipts r ON r.id=t.lead_id AND r.release_id=t.release_id AND r.synthetic=0
+  LEFT JOIN lead_forms f ON f.release_id=r.release_id
+  LEFT JOIN tw_releases original ON original.id=f.release_id
+  LEFT JOIN tw_routes route ON route.slug=original.slug
+  LEFT JOIN tw_releases live ON live.id=route.current_id
+  ${latestQualification}
+  JOIN lead_reply_namespace n ON n.id=1`
+
+interface Row {
+  email:string|null, salt:string, invalid:number, erased:number, retained:number,
+  currentId:string|null, live:number, native:number, version:number, decision:string,
+  disposition:string|null, started:number|null, attemptedVersion:number|null,
+  callHash:string|null, providerId:string|null, senderRef:string|null
+}
+
+export function disposition(state:string|null, started:number|null, now:number) {
+  return state==='sending' && started!==null && started+lease<=now ? 'uncertain' : state ?? 'none'
+}
+
+// Never put an address, provider identifier, private message or submission ID
+// into a tool result, target or policy fact. Only the projection crosses MCP.
+export async function selection(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail) {
+  const now = Date.now()
+  const row = await db.prepare(`SELECT r.email,n.salt,t.invalid,t.lead_id IS NULL AS erased,
+      (${withinRetention}) AS retained,route.current_id AS currentId,live.action<>'unpublish' AS live,
+      f.notice=? AND original.action<>'unpublish' AS native,
+      COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
+      a.disposition,a.started_at AS started,a.version AS attemptedVersion,a.call_hash AS callHash,
+      a.provider_id AS providerId,a.sender_ref AS senderRef
+    ${source} LEFT JOIN lead_replies a ON a.lead_id=r.id
+    WHERE t.release_id=? AND t.reference=? AND ${activeOwner}`)
+    .bind(new Date(now).toISOString(),notice,input.releaseId,input.replyRef,sponsor).first<Row>()
+  if (!row) throw new Invalid('Reply selection unavailable. Check the original release and request.',404)
+  const email = !row.invalid && row.retained && row.native ? mailbox(row.email) : null
+  const block = email && await blockId(row.salt,email)
+  const suppressed = block && await db.prepare('SELECT 1 FROM lead_reply_suppressions WHERE digest=?').bind(block).first()
+  const state = row.retained ? disposition(row.disposition,row.started,now) : 'unavailable'
+  const eligibility = row.erased ? 'erased' : !row.retained ? 'expired' : !email ? 'address_unavailable' :
+    suppressed ? 'suppressed' : state!=='none' ? 'already_attempted' : !row.live ? 'retired' :
+    row.decision!=='qualified' ? 'not_qualified' : !mail ? 'sender_unavailable' : 'eligible'
+  const sender = await mail?.fingerprint
+  const precondition = await digest(JSON.stringify([input.releaseId,input.replyRef,row.currentId,row.version,sender]))
+  const result = {
+    eligibility, precondition, version:row.retained ? row.version : 0,
+    decision:row.retained ? row.decision : 'unknown', disposition:state,
+    attemptedVersion:row.retained ? row.attemptedVersion : null,
+    startedAt:row.retained && row.started!==null ? new Date(row.started).toISOString() : null,
+    callHash:row.retained ? row.callHash : null, delivery:'unconfirmed',
+  }
+  return {row,email,block,sender,result}
+}
+
+export async function replyStatus(ctx:Context, input:Input) {
+  if (!ctx.replyAgent) throw new Invalid('Reply authority required',403)
+  const {sponsor,mail} = ctx.replyAgent
+  const {row,email,sender,result} = await selection(ctx.db,input,sponsor,mail)
+  if (input.checkDelivery===true && mail && email && result.disposition==='accepted' &&
+      sender===row.senderRef && row.providerId) {
+    result.delivery = await mail.delivery(row.providerId,email)
+  }
+  return result
+}
+
+export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail) {
+  const selected = await selection(db,input,sponsor,mail)
+  const {result} = selected
+  if (input.version!==result.version || input.precondition!==result.precondition ||
+      !['eligible','sender_unavailable'].includes(result.eligibility)) {
+    throw new Invalid('Reply unavailable, already attempted or superseded. Check lead.reply_status.',409)
+  }
+  return selected
+}

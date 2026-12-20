@@ -17,13 +17,15 @@
     "MAIL_PROVIDER": "none",
     "MAIL_RELAY_URL": "",
     "MAIL_FROM": "",
-    "MAIL_ACCOUNT_ID": ""
+    "MAIL_ACCOUNT_ID": "",
+    "TROWEL_REPLY_DOMAIN_ID": ""
   },
   "publicSettings": [
     "MAIL_PROVIDER",
     "MAIL_FROM",
     "MAIL_RELAY_URL",
-    "MAIL_ACCOUNT_ID"
+    "MAIL_ACCOUNT_ID",
+    "TROWEL_REPLY_DOMAIN_ID"
   ],
   "secrets": [
     {
@@ -69,6 +71,11 @@
       "environment": "MAIL_API_KEY",
       "optional": true,
       "verifyStandIn": "verification-only-mail-key"
+    },
+    {
+      "binding": "TROWEL_REPLY_DOMAIN_ID",
+      "environment": "TROWEL_REPLY_DOMAIN_ID",
+      "optional": true
     },
     {
       "binding": "MAIL_ACCOUNT_ID",

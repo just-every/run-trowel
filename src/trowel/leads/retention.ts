@@ -1,11 +1,14 @@
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
+import { lease } from './reply/mail.ts'
 import { Invalid, type Context } from '../model.ts'
 
 // The shorter of the notice's 30-day maximum and the policy of the
 // destination selected at capture. A missing destination still has a limit.
-export const withinRetention = `julianday(r.captured_at) >
-  julianday(?) - MIN(30, COALESCE((SELECT d.retention_days FROM lead_destinations d
+const retainedAt = (time:string) => `julianday(r.captured_at) >
+  julianday(${time}) - MIN(30, COALESCE((SELECT d.retention_days FROM lead_destinations d
   WHERE d.release_id=r.release_id AND d.id=r.destination_id),30))`
+export const withinRetention = retainedAt('?')
+export const retainedNow = retainedAt("'now'")
 
 // For checks joined to the captured destination. Round Julian date conversion
 // to the nearest millisecond before imposing the same retention limit.
@@ -29,7 +32,9 @@ export async function eraseLead(ctx: Context, releaseId: string, id: string) {
   const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
     WHERE lead_id=? AND outcome='sending' AND expires_at<=?`).bind(id, now)
   const guard = ctx.db.prepare(`INSERT INTO rer_erasure_guard(value)
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=? AND outcome='sending') THEN 0 ELSE 1 END`).bind(id)
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=? AND outcome='sending')
+      OR EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=? AND disposition='sending' AND started_at>?)
+    THEN 0 ELSE 1 END`).bind(id,id,now-lease)
   const update = ctx.db.prepare(redact + ' WHERE release_id=? AND id=? AND erased_at IS NULL')
     .bind(ctx.now, ctx.actor, releaseId, id)
   try {
@@ -51,7 +56,8 @@ export async function expireLeads(ctx: Context) {
     WHERE outcome='sending' AND expires_at<=?
     AND lead_id IN (SELECT r.id FROM lead_receipts r WHERE ${pending})`).bind(Date.parse(ctx.now), ctx.now)
   const update = ctx.db.prepare(`${redact} WHERE ${pending}
-    AND NOT EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=r.id AND outcome='sending')`)
-    .bind(ctx.now, ctx.actor, ctx.now)
+    AND NOT EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=r.id AND outcome='sending')
+    AND NOT EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=r.id AND disposition='sending' AND started_at>?)`)
+    .bind(ctx.now, ctx.actor, ctx.now, Date.parse(ctx.now)-lease)
   await ctx.db.batch([expire, ...await journal(ctx), update])
 }

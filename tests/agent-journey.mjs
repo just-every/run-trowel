@@ -32,6 +32,14 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
     assert.equal(result.criterion,'fit-v1')
     assert.deepEqual(result.releases,[{releaseId:args.releaseId,total:1,qualified,ruledOut:0,unknown:1-qualified}])
   }
+  // This installation has no verified reply domain. Never use auth mail by default.
+  if (step.tool==='trowel.lead.reply_status') {
+    assert.equal(result.eligibility,'sender_unavailable')
+    assert.equal(result.disposition,'none')
+    assert.equal(result.delivery,'unconfirmed')
+    assert.equal(result.decision,'qualified')
+  }
+  if (step.tool==='trowel.lead.reply') assert.deepEqual(result,{disposition:'sender_unavailable',delivery:'unconfirmed'})
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')
   if (step.tool==='trowel.release.verify') assert.equal(result.outcome,'verified')

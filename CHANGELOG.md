@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.23 — 2026-12-20
+
+Managers with separate reply authority can answer a qualified inquiry once and check what the mail provider accepted or delivered. Owners can suppress future replies to an address in Requests.
+
+Apply 0039 after 0038 and refresh tools/list. Replies stay off without a verified Resend domain and explicit trowel:lead:reply under an active owner sponsor. With separate intake read access, select the original receipt in lead.requests. Check lead.reply_status before and after lead.reply. Keep uncertain results on hold. Follow OPERATIONS.md before reverting to v0.1.22. Retain all migrations, suppressions and history.
+
 ## 0.1.22 — 2026-12-20
 
 Managers can page through recorded search runs, including failures and empty results, independently of search evidence.

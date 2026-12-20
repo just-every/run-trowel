@@ -158,6 +158,12 @@ test('signed Business access carries an observation through a guarded, replay-sa
       version:from('lead.assessment','/version'),criterion:'fit-v1',decision:'qualified',
       evidence:{fit:'yes',followUp:'yes',basis:'company_record'}}, ['sensitive']],
     ['lead.qualification', release, ['sensitive'], 'lead.verified'],
+    ['lead.reply_status', {...release,replyRef:from('lead.requests','/items/0/replyRef')}, ['sensitive']],
+    ['lead.reply', {...release,replyRef:from('lead.requests','/items/0/replyRef'),
+      version:from('lead.reply_status','/version'), precondition:from('lead.reply_status','/precondition'),
+      text:'Thanks for asking. Trials are available. Which dates work for you?'}, ['sensitive','external']],
+    ['lead.reply_status', {...release,replyRef:from('lead.requests','/items/0/replyRef'),checkDelivery:true},
+      ['sensitive','external'],'lead.delivery_readback'],
     ['lead.handoff', {...release,id:from('lead.requests','/items/0/id'),receiver:'https://receiver.example.invalid/request'}, ['sensitive','external']],
     ['lead.confirm', {attemptRef:'check-00000000-0000-4000-8000-000000000000'}, ['sensitive']],
     ['campaign.results', release, ['sensitive']],
@@ -188,7 +194,9 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['experiment.finish', {...split,releaseId:control}, ['live','external','destructive']],
     ['release.unpublish', {expected:from('experiment.finish','/publishedReleaseId'),operation:from('experiment.finish','/publishedReleaseId')},
       ['live','external','destructive'], 'trial.unpublish'],
-  ].map(([name, args, classes, id=name]) => ({ id, tool: 'trowel.' + name, args, expect: classes.map(risk => ({ class: risk })) }))
+  ].map(([name, args, classes, id=name]) => ({ id, tool: 'trowel.' + name, args,
+    ...(name.startsWith('lead.reply') ? {target:{kind:'inquiry',id:from('lead.requests','/items/0/replyRef')}} : {}),
+    expect: classes.map(risk => ({ class: risk })) }))
   const surface = agentSurface(commands, { witness, journey, verification:{
     journey:'tests/agent-journey.mjs',
     network:{module:'tests/agent-network.mjs',origins:['https://rer-hosted-check.invalid']}
@@ -205,7 +213,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     return tools
   }
   const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:')))
-  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:page:read','']) {
+  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:lead:reply','trowel:page:read','']) {
     await discover({scope}, surface.tools.filter(tool => tool.scope === scope && tool.name !== 'trowel.experiment.qualification'))
   }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')
