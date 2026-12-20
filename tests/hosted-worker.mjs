@@ -164,3 +164,22 @@ export function checks(site) {
   const confirm = args => call('lead.confirm',args,undefined,{scope:'trowel:lead:confirm'})
   return {stage,change,confirm}
 }
+
+export function assessment(site) {
+  const {view,call} = site
+  const {change} = checks(site)
+  const path = item => '/app/leads?release='+item.releaseId+'&receipt='+item.id
+  async function fields(item) {
+    const html = await view(path(item))
+    const form = html.match(/<form action="\/app\/leads\/qualify"[^>]*>([\s\S]*?)<\/form>/)?.[1]
+    assert.ok(form)
+    const data = Object.fromEntries([...form.matchAll(/name="(\w+)" value="([^"]+)"/g)].map(m=>[m[1],m[2]]))
+    assert.equal(data.id,item.id)
+    assert.equal(data.releaseId,item.releaseId)
+    assert.equal(data.criterion,'fit-v1')
+    return data
+  }
+  const save = (data,decision,headers) => change('qualify',{...data,decision},headers)
+  const report = (releaseId,compareReleaseId) => call('lead.qualification',{releaseId,compareReleaseId},undefined,{scope:'trowel:lead:quality'})
+  return {fields,save,report,path}
+}

@@ -59,7 +59,7 @@ const draftReader = {scope:'trowel:page:read'}
 const registry = surface.tools.map(tool => [tool.name,tool.scope])
 
 async function beforeRefresh(read, expected, rpc) {
-  assert.deepEqual(await discover(rpc,draftReader),registry.filter(([name])=>name!=='trowel.lead.confirm'))
+  assert.deepEqual(await discover(rpc,draftReader),registry.filter(([name])=>name!=='trowel.lead.confirm' && name!=='trowel.lead.qualification'))
   const page = await read('/agents')
   assert.equal(page.status,200)
   const html = await page.text()

@@ -5,7 +5,7 @@ import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
-import { schemas, validateInput } from './input.ts'
+import { qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -114,7 +114,8 @@ export function agentRegistry(
       ...definition,
       name: fullName,
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
-      scope: name === 'lead.confirm' ? confirmationScope : 'trowel:' + area + ':' + scope,
+      scope: name === 'lead.confirm' ? confirmationScope :
+        name === 'lead.qualification' ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope,
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
       untrusted: true,
       ...(access.stepUp?.includes(name) ? { proof: 'native', proofKind: 'step_up' } : {}),
@@ -170,13 +171,15 @@ export function agentRegistry(
       } catch (error) { refusal(error) }
     }
     tools.push(tool(name, role, {
-      description, readOnly, clauses, inputSchema, outputSchema: { type: 'object' },
+      description, readOnly, clauses, inputSchema,
+      outputSchema: name === 'lead.qualification' ? qualificationOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {
         const classes = structuredClone(facts)
         if (['experiment.list','page.list_drafts'].includes(name) ||
             name === 'lead.requests' && input.releaseId || name === 'workspace.read' && input.view) {
           classes[0]!.facts.measure = Number(input.limit ?? 50)
         }
+        if (name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
       },
       ...(exactRelease ? {

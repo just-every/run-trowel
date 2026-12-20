@@ -51,6 +51,10 @@ give the owner the private `ownerPath` for verification. Only with `trowel:lead:
 `attemptRef` from `trowel.lead.requests`, call `trowel.lead.confirm` with that reference and a stable key.
 Keep unknowns held. Read `trowel.lead.requests`
 again before any separately authorised retry. Keep delivery IDs out of MCP.
+For native forms, compare the original release IDs from `trowel.experiment.results` with
+`trowel.lead.qualification` only under separate `trowel:lead:quality` authority and an owner sponsor.
+Keep unknowns separate. Only owners classify inquiries in Requests. Release totals include inquiries
+outside the split and cannot establish sales or choose a winner.
 Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 

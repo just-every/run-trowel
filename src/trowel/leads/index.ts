@@ -1,3 +1,4 @@
+import { qualification } from './qualification.ts'
 import { field, Invalid } from '../model.ts'
 import type { Command, Context, Input, Release } from '../model.ts'
 import { confirmation, currentAttempt, status } from './state.ts'
@@ -159,6 +160,7 @@ async function handoff(ctx: Context, input: Input) {
 }
 
 export const commands: Record<string, Command> = {
+  'lead.qualification': qualification,
   'lead.requests': requests,
   'lead.confirm': confirm,
   'lead.handoff': handoff,

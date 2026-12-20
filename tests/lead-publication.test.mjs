@@ -8,6 +8,7 @@ import { commands as search } from '../src/trowel/observations/index.ts'
 import { createPortability, readArchive } from '@runeditrun/rer/modules/portability'
 import { portabilityPolicy } from '../scripts/installer/portability.mjs'
 import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
+import { qualify, qualification } from '../src/trowel/leads/qualification.ts'
 import { expireLeads } from '../src/trowel/leads/retention.ts'
 
 async function setup(t) {
@@ -111,8 +112,14 @@ test('owner erasure and retention survive archive restore with the latest journa
   form.set('request',crypto.randomUUID())
   form.set('email','later@example.invalid')
   assert.equal((await submit()).status,200)
-  const original=await archive(service)
   const incoming=await inbox(ctx,release.id,1)
+  db.sql.exec(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+    VALUES ('owner','owner@example.invalid','Owner','owner','active',1)`)
+  for (const row of incoming.results) {
+    await qualify(ctx,new URLSearchParams({releaseId:release.id,id:row.id,version:'0',criterion:'fit-v1',decision:'qualified'}))
+  }
+  assert.equal((await qualification(ctx,{releaseId:release.id})).releases[0].qualified,2)
+  const original=await archive(service)
   await eraseFromInbox(ctx,{releaseId:release.id,id:incoming.results.find(row=>row.email==='buyer@example.invalid').id})
   await expireLeads({...ctx,now:'2026-11-04T00:00:00Z',actor:'retention'})
   const after=await archive(service)
@@ -124,9 +131,40 @@ test('owner erasure and retention survive archive restore with the latest journa
   await assert.rejects(restore(targetService,original,{epoch,journal,sourceIdentity}),/erasure_epoch/)
   assert.equal(target.sql.prepare('SELECT count(*) AS n FROM lead_receipts').get().n,0)
   assert.equal((await restore(targetService,after,{epoch,journal,sourceIdentity})).phase,'complete')
+  assert.equal(target.sql.prepare('SELECT count(*) AS n FROM lead_qualifications').get().n,0)
+  assert.equal((await qualification({...ctx,db:target},{releaseId:release.id})).releases[0].unknown,2)
   assert.deepEqual(target.sql.prepare('SELECT erased_by,email FROM lead_receipts ORDER BY erased_by').all().map(row=>[row.erased_by,row.email]),
     [['owner',null],['retention',null]])
   assert.equal(target.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,2)
   assert.equal((await submit()).status,200)
   assert.equal(db.sql.prepare('SELECT count(email) AS n FROM lead_receipts').get().n,0)
+})
+
+test('qualification follows the shorter capture policy across reconfiguration and role loss',async t=>{
+  const {ctx,db,release,submit,count}=await setup(t)
+  db.sql.exec(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+    VALUES ('owner','owner@example.invalid','Owner','owner','active',1)`)
+  db.sql.prepare('INSERT INTO lead_destinations VALUES (?,?,?,?,?)').run(release.id,'short','https://crm.example.invalid',1,1)
+  db.sql.prepare("UPDATE lead_forms SET destination_id='short' WHERE release_id=?").run(release.id)
+  assert.equal((await submit()).status,200)
+  const {id}=db.sql.prepare('SELECT id FROM lead_receipts').get()
+  const args={releaseId:release.id}
+  const form=new URLSearchParams({...args,id,criterion:'fit-v1',version:'0',decision:'qualified'})
+  await qualify(ctx,form)
+  form.set('version','1')
+  form.set('decision','ruled_out')
+  db.sql.exec(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+    VALUES ('second','second@example.invalid','Other owner','owner','active',1);
+    UPDATE oa_operators SET role='admin' WHERE id='owner';
+    UPDATE lead_forms SET destination_id=NULL;
+    UPDATE lead_destinations SET enabled=0;`)
+  await assert.rejects(qualify(ctx,form),{status:409})
+  assert.equal((await qualification(ctx,args)).releases[0].qualified,1)
+  db.sql.exec("UPDATE oa_operators SET role='owner' WHERE id='owner'")
+  const expired={...ctx,now:'2026-10-04T12:00:00.000Z'}
+  await assert.rejects(qualify(expired,form),{status:409})
+  assert.equal((await qualification(expired,args)).releases[0].unknown,1)
+  assert.equal(count('lead_qualifications'),1)
+  await expireLeads(expired)
+  assert.equal(count('lead_qualifications'),0)
 })

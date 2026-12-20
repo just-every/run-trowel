@@ -1,3 +1,5 @@
+import { qualificationSummary } from './lead-view.ts'
+import { criterion, definition } from './leads/qualification.ts'
 import { e } from './fields.ts'
 import { action,date,rows } from './shell.ts'
 import type { Workspace } from './workspace.ts'
@@ -54,7 +56,13 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  ${r?`<table><thead><tr><th>Test</th><th>Exposures</th>${leads?'<th>Assignments</th><th>Accepted inquiries</th>':'<th>CTA clicks</th><th>Confirmed goals</th>'}</tr></thead>
  <tbody>${arm(config.controlReleaseId,'Control',r.control)}${arm(config.treatmentReleaseId,'Treatment',r.treatment)}</tbody></table>
  ${leads?`<p>${r.acceptedInquiries} accepted in total, including ${r.unattributedInquiries} unattributed.
- The rate counts each assignment with an accepted inquiry once.</p>`:''}
+ The rate counts each assignment with an accepted inquiry once.</p>
+ ${owner && d.qualifications.length===2 ? `<section><h4>Release qualification · ${criterion}</h4>
+ <p>${definition}</p>
+ ${d.qualifications.map((counts,i)=>`<a href="/app/leads?release=${e(counts.releaseId)}">${i?'Treatment':'Control'} · release ${e(counts.releaseId.slice(0,8))}</a>
+ ${qualificationSummary(counts)}`).join('')}
+ <small>All inquiries on each release, including outside this test and without measurement.
+ Unknown includes erased and expired requests. These counts do not affect the test decision or establish sales.</small></section>` : ''}`:''}
  <p>Minimum sample ${r.reasons.includes('minimum_sample')?'not reached':'reached'} · ${r.minimumSamplePerArm} per arm.
  ${r.decision==='inconclusive'?'Inconclusive.':''} ${r.reasons.includes('interval_includes_parity')?'The interval includes parity.':''}
  ${r.imbalance.flagged?'Imbalance detected.':''}</p><small>Counts only. No causal claim.</small>

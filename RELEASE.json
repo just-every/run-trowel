@@ -1,7 +1,7 @@
 {
-  "version": "0.1.17",
-  "previousVersion": "0.1.16",
-  "publicReleaseNotes": "After checking a delivery privately with the processor, an owner can delegate recording the answer for that exact attempt for one hour. The agent cannot choose the answer, read contacts or send a request with this permission. Unknown deliveries stay on hold. Receipt does not establish a sale.",
+  "version": "0.1.18",
+  "previousVersion": "0.1.17",
+  "publicReleaseNotes": "Owners can mark each request as qualified or ruled out and correct a decision in Requests. Compare both releases under one definition, with unknowns shown separately. Erasure and expiry return a request to unknown. Qualification does not confirm delivery or a sale.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -36,8 +36,9 @@
     "0031_editorial_drafts.sql",
     "0032_experiment_clicks.sql",
     "0033_experiment_leads.sql",
-    "0034_lead_checks.sql"
+    "0034_lead_checks.sql",
+    "0035_lead_qualifications.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply 0034_lead_checks.sql before switching Workers. Refresh tools/list. An owner-sponsored agent needs trowel:lead:confirm to record an answer and separate trowel:lead:read access to find the delegated reference. Re-read lead.requests before any separately authorised retry of a proven miss. Before returning to v0.1.16, drain checks and approvals, reconcile deliveries and suspend handoffs as described in OPERATIONS.md. Retain 0034 and all current data."
+  "agentUpdateInstructions": "Apply 0035_lead_qualifications.sql before switching Workers. Refresh tools/list. Only an owner-sponsored agent with trowel:lead:quality can use lead.qualification. Compare original release totals separately from split attribution. Before returning to v0.1.17, drain qualification work and remove access as described in OPERATIONS.md. Retain all migrations and data."
 }

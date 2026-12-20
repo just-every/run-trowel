@@ -1,8 +1,8 @@
 export async function storageReady(db: D1Database) {
   try {
     // Compile against the working schema even before this installation has data.
-    await db.prepare(`SELECT reported.recorded_at, leads.erased_at, checks.reference, route.current_id, portability.epoch, draft.id, visit.click_hash, visit.clicked_at, visit.form_hash, a.withdrawn, experiment.accepted_inquiries
-      FROM tw_outcome_receipts reported, lead_receipts leads, lead_checks checks, tw_routes route, rer_portability_state portability, tw_editorial_drafts draft,
+    await db.prepare(`SELECT reported.recorded_at, leads.erased_at, checks.reference, qualification.decision, route.current_id, portability.epoch, draft.id, visit.click_hash, visit.clicked_at, visit.form_hash, a.withdrawn, experiment.accepted_inquiries
+      FROM tw_outcome_receipts reported, lead_receipts leads, lead_checks checks, lead_qualifications qualification, tw_routes route, rer_portability_state portability, tw_editorial_drafts draft,
         tw_experiment_visits visit, tw_experiment_assignments a, tw_experiments experiment
       LIMIT 0`).all()
     return true

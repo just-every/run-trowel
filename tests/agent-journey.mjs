@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // The isolated network has no route back into the hosted worker. Capture the
 // real visitor response after publication and expose it only at that URL.
-export async function afterStep({step,request,origin,result,fixtures}) {
+export async function afterStep({step,args,request,origin,result,fixtures}) {
   if (step.tool==='trowel.release.publish') {
     assert.equal(new URL(result.url).origin,origin)
     const response=await request(result.url)
@@ -17,6 +17,10 @@ export async function afterStep({step,request,origin,result,fixtures}) {
         body:new URLSearchParams({release,request:key,email:'visitor@example.invalid',consent:'on'})})
       assert.equal(receipt.status,200)
     }
+  }
+  if (step.tool==='trowel.lead.qualification') {
+    assert.equal(result.criterion,'fit-v1')
+    assert.deepEqual(result.releases,[{releaseId:args.releaseId,total:1,qualified:0,ruledOut:0,unknown:1}])
   }
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')

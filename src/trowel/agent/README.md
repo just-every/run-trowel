@@ -6,7 +6,7 @@ Business issues a scoped credential for the installation’s `/mcp` resource. Co
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 25 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 26 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 | Work | Scope | Minimum native role |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ With all scopes and an autonomous policy, an active installation owner sees 25 t
 | Prepare a split | `trowel:experiment:write` | Editor |
 | Start or finish a split | `trowel:experiment:manage` | Owner |
 | Read request status without contacts | `trowel:lead:read` | Editor |
+| Read owner qualification totals | `trowel:lead:quality` | Owner |
 | Record a privately verified outcome | `trowel:lead:confirm` | Owner |
 | Hand off one eligible request | `trowel:lead:manage` | Owner |
 | Publish, roll back or unpublish | `trowel:release:manage` | Owner |
@@ -39,6 +40,29 @@ After restart use these reads. Pass `next` as `after` until null. Each page acce
 - `trowel.page.list_drafts({})` under `trowel:page:read` lists private titles and IDs. Open a version with `page.read_draft`.
 - `trowel.workspace.read({view:"sources"})` under `trowel:workspace:read` finds prior site reads, including their exact quotations. Use `view:"revisions"` and `view:"releases"` to locate artifacts and the current route. Without a view the summary shows up to 50 recent revisions and 25 releases for one slug. Select a revision with `{revisionId}`.
 - `trowel.experiment.list({})` under `trowel:experiment:read` finds IDs. Read `experiment.results({id})` for the original configuration, receipts and evidence. Use a fresh ID for a changed plan.
+
+## Compare owner qualification
+
+With separate `trowel:experiment:read` authority, read `trowel.experiment.results({id})` for a native lead split. Take the original release IDs from the two arms, even after finishing or restoring a revision. With an owner sponsor and explicit `trowel:lead:quality` authority, make one sensitive read.
+
+```js
+const {control, treatment} = result.report
+const comparison = await trowel.lead.qualification({
+  releaseId: control.releaseId,
+  compareReleaseId: treatment.releaseId
+})
+```
+
+Omit `compareReleaseId` for one release. A missing form is unavailable. A form with zero inquiries has zero in each bucket. Read the returned definition and use only matching criteria. For example, a single `fit-v1` response could give these totals.
+
+| Original release | Total | Qualified | Ruled out | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| Control | 12 | 3 | 2 | 7 |
+| Treatment | 10 | 4 | 3 | 3 |
+
+The business assessed 5 of 12 control inquiries and 7 of 10 treatment inquiries. Treatment has one more recorded fit, but seven control inquiries remain unknown. Report that gap. Unknown includes incomplete evidence, cleared decisions, expiry and erasure. Counts cover the entire release, even before the test or without measurement permission. Never divide by split exposures, infer sales, choose a winner or change traffic from these counts.
+
+The tool accepts release IDs only. It provides no individual assessments or classification power. Intake, confirmation, handoff and wildcard scopes alone give no access. For an approval, collect with the original arguments and returned `requestState`. Refresh after changes and respect policy, revocation, Pause and Stop. Keep small counts private.
 
 ## Learn from intake and hand off a request
 

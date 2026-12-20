@@ -40,6 +40,14 @@ For a quotation page in the signed-in composer, follow these steps.
 5. An owner can open **Requests** in release history to read or erase contacts. The form is first-party and sends no mail. Contact details expire after 30 days or sooner under the configured destination policy. The anonymous count remains after erasure. For uncertain handoffs, [check with the original processor](OPERATIONS.md#reconcile-an-uncertain-delivery). Record the answer directly or delegate recording for that attempt.
 6. Edit a copy to preserve the previous version. Restore a verified revision from its release history or unpublish the route. Each change keeps its own measurements.
 
+### Which inquiries fit the offer?
+
+In **Requests**, open the original release, including an older one if needed. Match the exact request ID and capture time. Two inquiries from one address can have different answers. Under **fit-v1**, choose **Qualified** only when the business has verified both that the stated need fits this offer and that the requester wants follow-up. Choose **Ruled out** if either is known to be false. Leave incomplete evidence **Unknown**. Submission, marketing permission and delivery alone establish neither condition.
+
+Use **Record qualification**, then reopen the request to check the decision. Use **Correct qualification** to change it or return it to **Unknown**. If another decision won, refresh and review before acting. No notes, handoffs or messages are involved. Contact erasure and expiry remove all decisions for that inquiry.
+
+Owners can compare release totals in the results of a native form split. They include requests outside the experiment. See the [worked comparison](src/trowel/agent/README.md#compare-owner-qualification) and [upgrade and reversal steps](OPERATIONS.md#updating-to-v0118).
+
 An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. General campaign or leads CSV move-in remains a contract target.
 
 The agent works under the company’s existing role, policy and Pause settings. With delegated authority it can publish and verify, run a consented split and use [request counts and approved handoffs](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request) to inform the next edit. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.

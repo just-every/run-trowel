@@ -1,3 +1,4 @@
+import { latestQualification, qualificationQuery, type QualificationCounts } from './qualification.ts'
 import { field, Invalid, type Context } from '../model.ts'
 import { release } from '../publishing.ts'
 import { expire } from './delivery.ts'
@@ -7,13 +8,14 @@ import { eraseLead, expireLeads, withinRetention } from './retention.ts'
 export async function inbox(ctx: Context, releaseId: string, page: number, receipt: string | null = null) {
   const publication = await release(ctx, releaseId)
   await expireLeads(ctx)
-  const { results } = await ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.marketing,
+  const pageQuery = ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.marketing,
+      q.version,q.decision,q.recorded_at AS recordedAt,
       ${status} AS delivery, ${confirmation} AS confirmation, CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
         THEN substr(a.event_key, length('${confirmationPrefix}')+1) ELSE a.id END AS attempt,
       a.started_at AS started, c.reference, c.outcome AS checked, c.expires_at AS expires,
       c.verifier, c.checked_at AS checkedAt,
       ${latestEvent} AS latest, a.actor, d.endpoint, r.delivery_id AS deliveryId, (${optedIn}) AS available
-    FROM lead_receipts r ${currentAttempt}
+    FROM lead_receipts r ${latestQualification} ${currentAttempt}
     LEFT JOIN lead_checks c ON c.attempt=CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
       THEN CAST(substr(a.event_key,length('${confirmationPrefix}')+1) AS INTEGER) ELSE a.id END
     LEFT JOIN lead_destinations d ON d.release_id=r.release_id AND d.id=r.destination_id
@@ -21,11 +23,16 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
       AND (? IS NULL OR r.id=?)
     ORDER BY r.captured_at DESC,r.id LIMIT 51 OFFSET ?`)
     .bind(Date.now(), ctx.requestReceiver ?? null, releaseId, ctx.now, receipt, receipt, (page-1)*50)
-    .all<{id:string,email:string,capturedAt:string,marketing:number,delivery:string,
+  type Row = {id:string,email:string,capturedAt:string,marketing:number,delivery:string,
+      version:number|null,decision:'qualified'|'ruled_out'|'unknown'|null,recordedAt:number|null,
       confirmation:string|null,attempt:number|string|null,latest:number|null,started:string|null,actor:string|null,
       reference:string|null,checked:string|null,expires:number|null,verifier:string|null,checkedAt:string|null,
-      endpoint:string|null,deliveryId:string|null,available:number|null}>()
-  return { publication: publication.body, results:results.slice(0,50), more: results.length > 50 }
+      endpoint:string|null,deliveryId:string|null,available:number|null}
+  // A correction must appear in the current row and release totals together.
+  const snapshot = await ctx.db.batch<Row | QualificationCounts>([pageQuery,qualificationQuery(ctx,releaseId)])
+  const results = snapshot[0]!.results as Row[]
+  const counts = snapshot[1]!.results[0] as QualificationCounts | undefined
+  return { counts, publication: publication.body, results:results.slice(0,50), more: results.length > 50 }
 }
 
 export async function reconcile(ctx: Context, form: URLSearchParams, action: 'record'|'delegate'|'withdraw') {

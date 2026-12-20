@@ -36,6 +36,20 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.18
+
+Apply additive migration `0035_lead_qualifications.sql` after 0034 and before switching Workers. Confirm both ledger entries are applied and check `/health`. No binding change is needed. Older requests start unknown. Follow the [owner procedure](README.md#which-inquiries-fit-the-offer) for retained native requests only. Preserve the meaning of `fit-v1` across releases. A different definition requires a new version and separate reporting.
+
+Qualification history is private. It contains the opaque receipt ID, version, criterion, decision and time. Only the latest version counts. The shorter of 30 days and the original destination limit applies even if that receiver is disabled. Reads exclude expired evidence immediately. Normal retention cleanup removes the history with the contact, including on opening Requests after any active delivery settles. Continue scheduled retention and use the latest erasure journal for recovery. Never reconstruct decisions from archived contacts, intake or processor history.
+
+Refresh discovery. Only a current owner sponsor with literal `trowel:lead:quality` scope can request the sensitive aggregate. Check policy before allowing access. Small groups or differences between reads can reveal a decision. Keep results private, avoid joining them to intake, and discard stale reports on correction, expiry, erasure or loss of access. Trowel cannot recall previously shared results.
+
+## Returning to v0.1.17
+
+1. Suspend qualification edits and agent jobs. Preserve Stop, Pause and withdrawals. Drain running calls. Check both [decision queues](#finding-older-approvals-and-reviews) through empty windows, reject pending qualification reads and complete their reviews with authorised reviewers. Preserve unrelated holds and original call keys. Remove qualification access and refresh discovery. If work cannot be accounted for, stay on v0.1.18.
+2. Restore the complete v0.1.17 Worker at the same origin with the same bindings and stores. Keep 0035 and its erasure trigger, 0034, all migration ledgers, journals, release and decision histories, grants and revocations. Never reverse SQL or overwrite the database with a snapshot. Continue erasure and retention.
+3. Verify qualification is absent, Requests and both queues remain accessible to authorised people and pending processor checks still refer to the same attempts. Reconcile uncertain outcomes independently before any authorised retry. On re-upgrade check retained decisions and intervening erasures before restoring access. Follow the separate [v0.1.16 procedure](#returning-to-v0116) before going further back.
+
 ## Returning to v0.1.16
 
 1. Suspend new sharing, handoffs, retries and agent jobs. Preserve Business Stop and Pause. Wait for active calls and sends to settle. Keep withdrawal and erasure available. If authority or evidence prevents accounting for open work, stay on v0.1.17 with delivery suspended.

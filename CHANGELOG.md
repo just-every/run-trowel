@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.18 — 2026-12-20
+
+Owners can mark each request as qualified or ruled out and correct a decision in Requests. Compare both releases under one definition, with unknowns shown separately. Erasure and expiry return a request to unknown. Qualification does not confirm delivery or a sale.
+
+Apply 0035_lead_qualifications.sql before switching Workers. Refresh tools/list. Only an owner-sponsored agent with trowel:lead:quality can use lead.qualification. Compare original release totals separately from split attribution. Before returning to v0.1.17, drain qualification work and remove access as described in OPERATIONS.md. Retain all migrations and data.
+
 ## 0.1.17 — 2026-12-20
 
 After checking a delivery privately with the processor, an owner can delegate recording the answer for that exact attempt for one hour. The agent cannot choose the answer, read contacts or send a request with this permission. Unknown deliveries stay on hold. Receipt does not establish a sale.

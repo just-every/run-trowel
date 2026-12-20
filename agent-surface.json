@@ -241,6 +241,21 @@
       ]
     },
     {
+      "id": "lead.qualification",
+      "tool": "trowel.lead.qualification",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "lead.requests",
       "tool": "trowel.lead.requests",
       "args": {
@@ -1515,6 +1530,96 @@
       },
       "outputSchema": {
         "type": "object"
+      }
+    },
+    {
+      "name": "trowel.lead.qualification",
+      "scope": "trowel:lead:quality",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006",
+        "PAGE-007",
+        "PAGE-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "compareReleaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          }
+        },
+        "required": [
+          "releaseId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "criterion": {
+            "const": "fit-v1"
+          },
+          "definition": {
+            "const": "The business verified that the stated need fits the offer and the requester wants follow-up. Rule out only if either condition is known to be false. Otherwise leave unknown."
+          },
+          "coverage": {
+            "const": "All native inquiries by original release, including outside the split. Unknown includes expired, erased and unassessed requests. No sales or experiment attribution."
+          },
+          "releases": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "properties": {
+                "releaseId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "qualified": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ruledOut": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknown": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "releaseId",
+                "total",
+                "qualified",
+                "ruledOut",
+                "unknown"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "criterion",
+          "definition",
+          "coverage",
+          "releases"
+        ],
+        "additionalProperties": false
       }
     },
     {

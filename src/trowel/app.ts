@@ -1,3 +1,4 @@
+import { qualify } from './leads/qualification.ts'
 import { inbox, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
 import { editorialView } from './editorial-view.ts'
@@ -108,11 +109,12 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       return openRevision(result.revision)
     }
     if (pathname==='/app/draft') return draft(ctx,args)
-    if (['/app/leads/erase','/app/leads/reconcile','/app/leads/delegate','/app/leads/withdraw'].includes(pathname)) {
-      const confirmation=pathname!=='/app/leads/erase'
+    if (['/app/leads/qualify','/app/leads/erase','/app/leads/reconcile','/app/leads/delegate','/app/leads/withdraw'].includes(pathname)) {
+      const targeted=pathname!=='/app/leads/erase'
       const action=pathname.endsWith('/delegate')?'delegate':pathname.endsWith('/withdraw')?'withdraw':'record'
-      const releaseId=confirmation ? await reconcile(ctx,form,action) : await eraseFromInbox(ctx,args)
-      const receipt=confirmation ? '&receipt='+encodeURIComponent(args.id) : ''
+      const releaseId=pathname==='/app/leads/qualify' ? await qualify({...ctx,now:new Date().toISOString()},form) :
+        targeted ? await reconcile(ctx,form,action) : await eraseFromInbox(ctx,args)
+      const receipt=targeted ? '&receipt='+encodeURIComponent(args.id) : ''
       return new Response(null,{status:303,headers:{...privateHeaders, Location:'/app/leads?release='+encodeURIComponent(releaseId)+receipt}})
     }
     if (pathname==='/app/verify') return openRevision((await verify(ctx,args)).release.revision)

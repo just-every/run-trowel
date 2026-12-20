@@ -210,6 +210,12 @@
       "name": "0034_lead_checks.sql",
       "sha256": "9edaf82bf0dd76cdb1cdaabb6c8f768f7ffcc2829c6bf02473be4c2241126698",
       "sql": "-- One owner-verified processor check per uncertain attempt. The random\n-- reference identifies this particular check, including after withdrawal.\nCREATE TABLE lead_checks (\n  attempt INTEGER PRIMARY KEY REFERENCES lead_attempts(id),\n  latest INTEGER NOT NULL REFERENCES lead_attempts(id),\n  reference TEXT NOT NULL UNIQUE,\n  verifier TEXT NOT NULL,\n  checked_at TEXT NOT NULL,\n  expires_at INTEGER NOT NULL,\n  outcome TEXT NOT NULL CHECK (outcome IN ('received','not_received','conflict'))\n) STRICT;\n\nCREATE TRIGGER lead_checks_erase\nBEFORE UPDATE OF erased_at ON lead_receipts\nWHEN OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL\nBEGIN\n  DELETE FROM lead_checks WHERE attempt IN (SELECT id FROM lead_attempts WHERE lead_id=OLD.id);\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0035_lead_qualifications.sql",
+      "sha256": "425acf7f361c3490455d84d6c77848d111439508906aba5c1bc99fe943f1729a",
+      "sql": "-- Owner decisions and corrections belong to the original receipt. No backfill.\nCREATE TABLE lead_qualifications (\n  lead_id TEXT NOT NULL REFERENCES lead_receipts(id) ON DELETE CASCADE,\n  version INTEGER NOT NULL CHECK (version > 0),\n  criterion TEXT NOT NULL CHECK (criterion = 'fit-v1'),\n  decision TEXT NOT NULL CHECK (decision IN ('qualified','ruled_out','unknown')),\n  recorded_at INTEGER NOT NULL,\n  PRIMARY KEY (lead_id, version)\n) STRICT;\n\n-- Also runs when an older Worker performs erasure or retention cleanup.\nCREATE TRIGGER lead_qualifications_erase\nBEFORE UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL\nBEGIN\n  DELETE FROM lead_qualifications WHERE lead_id=OLD.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

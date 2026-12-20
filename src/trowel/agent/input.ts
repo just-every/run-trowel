@@ -1,6 +1,8 @@
 import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
+import { criterion, definition, coverage } from '../leads/qualification.ts'
+import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
 
 const text = (maxLength: number) => ({
@@ -57,9 +59,19 @@ const support = {
 const paging = { after: text(200), limit: { type:'integer', minimum:1, maximum:100 } }
 const list = closed(paging, Object.keys(paging))
 
+const releaseKey = { type:'string', pattern:requestKey.source }
+const inquiries = { type:'integer', minimum:0 }
+export const qualificationOutput = closed({
+  criterion:{const:criterion}, definition:{const:definition}, coverage:{const:coverage},
+  releases:{type:'array', minItems:1, maxItems:2, items:closed({
+    releaseId:releaseKey, total:inquiries, qualified:inquiries, ruledOut:inquiries, unknown:inquiries,
+  })},
+})
+
 export const schemas = {
   'page.list_drafts': list,
   'experiment.list': list,
+  'lead.qualification': closed({releaseId:releaseKey, compareReleaseId:releaseKey}, ['compareReleaseId']),
   'lead.requests': closed({ releaseId:token, ...paging }, ['releaseId', ...Object.keys(paging)]),
   'lead.confirm': closed({ attemptRef:{type:'string',pattern:'^check-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'} }),
   'lead.handoff': closed({ releaseId:token, id:token, receiver:text(2048) }),
