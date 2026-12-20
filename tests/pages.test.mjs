@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { makeRevision, renderPage, diff } from '../src/trowel/pages/index.ts'
 import { Invalid } from '../src/trowel/model.ts'
+import { readArchive } from '../src/trowel/move/archive.ts'
 
 const now = '2026-12-13T10:00:00Z'
 const actor = 'operator-1'
@@ -115,4 +116,90 @@ test('untrusted input cannot add public claims, unsupported actions, unsafe dest
     edit(draft)
     assert.throws(() => makeRevision(draft, observation, null, actor, now), Invalid)
   }
+})
+
+const features = 'A pottery studio for wheel throwing and hand building.'
+const terms = 'Members may book up to 2 sessions at $30 per person, subject to availability. Clay is not included.'
+const assertion = features + ' ' + terms
+const read = { ...observation, id:'quotation', query:'What does a pottery session include?', url:'https://studio.example.org/classes',
+  siteRead:{companySite:'https://studio.example.org/',assertion} }
+
+function authored() {
+  return {
+    slug:'pottery', rationale:'Private rationale',
+    brief:{audience:'Private audience',channel:'Private channel',goal:'Inquiry',href:'lead',
+      fact:{assertion,source:read.url,capturedAt:now}, offer:'Wheel throwing & hand building',cta:'Ask about wheel throwing'},
+    copy:{heading:'Inside the pottery studio',title:'A closer look at wheel throwing',
+      answer:'Explore hand building in the studio. ' + terms,
+      description:'Discover the studio and learn about wheel throwing.',indexed:false},
+    support:{siteReadId:read.id,citations:{heading:features,title:features,answer:assertion,
+      offer:features,description:features,cta:features}},
+  }
+}
+
+test('authored copy keeps a cited offer, complete qualifications and a native request action', async () => {
+  const draft = authored()
+  const page = makeRevision(draft, {...observation, query:'beginner pottery lessons'}, null, actor, now, read)
+  const html = renderPage(page,origin)
+  assert.ok(html.includes('<strong>Wheel throwing &amp; hand building</strong>'))
+  assert.match(html,/type="submit">Ask about wheel throwing/)
+  assert.match(html,/name="consent" value="on" required/)
+  assert.doesNotMatch(html,/Private|studio\.example|beginner pottery lessons|A pottery studio/)
+  assert.ok(html.includes(terms))
+  draft.support.citations.answer = 'edited outside'
+  assert.equal(page.support.citations.answer, assertion)
+  assert.equal(page.support.terms, terms)
+  assert.equal(page.support.siteReadId, read.id)
+  assert.deepEqual(diff(null,page).evidence.after, draft.brief.fact)
+  const archive = await readArchive({version:1,campaign:page.slug,selectedRevisionId:page.id,
+    sources:[],revisions:[{revision:page,html}],releases:[]},page.slug)
+  assert.deepEqual(archive.revisions[0].revision,page)
+})
+
+test('authored fields cannot borrow an unsupported claim, drop a condition or change provenance', () => {
+  for (const edit of [
+    d => { d.copy.heading = 'Unlimited studio time' },
+    d => { d.copy.title = 'Free wheel throwing' },
+    d => { d.copy.description = '2 sessions at $30' },
+    d => { d.copy.answer = d.copy.answer.replace('may book up to','get') },
+    d => { d.copy.answer = d.copy.answer.replace('not ','') },
+    d => { d.copy.answer = d.copy.answer.replace('per person','per month') },
+    d => { d.brief.offer = 'Sessions for members' },
+    d => { d.brief.cta = 'Book wheel throwing' },
+    d => { d.brief.cta = 'Explore the studio' },
+    d => { d.brief.href = 'https://studio.example.org/' },
+    d => { d.brief.href = 'javascript:alert(1)' },
+    d => { d.brief.fact.source += '/other' },
+    d => { d.brief.fact.assertion += ' Free shipping.' },
+    d => { d.support.citations.title = 'wheel throwing' },
+    d => { d.support.citations.answer = features },
+    d => { d.support.citations.heading = terms },
+    d => { delete d.support.citations.offer },
+    d => { d.copy.heading = '<em>studio</em>' },
+  ]) {
+    const draft = authored()
+    edit(draft)
+    assert.throws(() => makeRevision(draft, observation, null, actor, now, read), Invalid, String(edit))
+  }
+})
+
+test('a qualified single sentence permits a shared topic only as information', () => {
+  const quote = 'The team workspace costs $10 per user per month, billed annually.'
+  const site = {...read,query:'What is the team workspace?',siteRead:{...read.siteRead,assertion:quote}}
+  const draft = authored()
+  Object.assign(draft.brief, {offer:'Team workspace details',cta:'Ask about the team workspace'})
+  draft.brief.fact.assertion = quote
+  draft.copy = {title:'Explore the team workspace',heading:'A closer look at the team workspace',
+    answer:'Learn about the team workspace. ' + quote,description:'See team workspace details.',indexed:false}
+  draft.support.topic = 'team workspace'
+  for (const key of Object.keys(draft.support.citations)) draft.support.citations[key] = quote
+  const create = () => makeRevision(draft,site,null,actor,now)
+  assert.equal(create().support.terms,quote)
+  draft.copy.heading = 'Team workspace for $10'
+  assert.throws(create, Invalid)
+  draft.copy.heading = 'A closer look at the team workspace'
+  draft.support.topic = 'team'
+  assert.throws(create, Invalid)
+  draft.support.topic = 'per user'
+  assert.throws(create, Invalid)
 })

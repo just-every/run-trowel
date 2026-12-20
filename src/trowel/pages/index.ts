@@ -1,5 +1,6 @@
 import { Invalid, field } from '../model.ts'
-import type { Brief, Copy, Input, Observation, Revision } from '../model.ts'
+import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../model.ts'
+import { readSupport } from './support.ts'
 
 export { renderPage } from './render.ts'
 
@@ -48,33 +49,37 @@ function readBrief(input: Input): Brief {
     source: https(field(evidence, 'source', 2048), 'fact source'),
     capturedAt: captureTime(evidence),
   })
-  const offer = plain(input, 'offer', 2000)
-  if (offer !== fact.assertion) throw new Invalid('Use the complete source assertion for the offer')
-
   const href = field(input, 'href', 2048)
-  const cta = plain(input, 'cta', 100)
-  const quoted = cta === fact.assertion.replace(/[.!]$/, '')
+  if (href !== 'lead') https(href, 'CTA destination')
+  return Object.freeze({
+    audience: plain(input, 'audience'),
+    channel: plain(input, 'channel'),
+    offer: plain(input, 'offer', 2000),
+    fact,
+    goal: plain(input, 'goal'),
+    cta: plain(input, 'cta', 100),
+    href,
+  })
+}
+
+function checkAction({ href, cta, fact }: Brief, support?: CopySupport) {
+  const quoted = !support && cta === fact.assertion.replace(/[.!]$/, '')
   const action = cta.toLowerCase()
+  if (support?.citations.cta) {
+    const intent = href === 'lead' ? /^(?:ask|inquire) about / : /^(?:view|see|explore|discover|browse|read|learn about) /
+    if (!intent.test(action)) throw new Invalid('Use “Ask about” for requests or a reading action such as “Explore” for links')
+    return
+  }
   if (href === 'lead') {
     if (!leadActions.includes(action) && !(quoted && /^request\b/i.test(cta))) {
       throw new Invalid('Choose a supported request label such as “Get in touch”')
     }
   } else {
-    https(href, 'CTA destination')
     const quotedAction = quoted && /^(?:start|try|book|schedule|request|sign up|register|download|join)\b/i.test(cta)
     if (!externalActions.includes(action) && !quotedAction) {
       throw new Invalid('The CTA needs a matching source assertion or a label such as “Learn more”')
     }
   }
-  return Object.freeze({
-    audience: plain(input, 'audience'),
-    channel: plain(input, 'channel'),
-    offer,
-    fact,
-    goal: plain(input, 'goal'),
-    cta,
-    href,
-  })
 }
 
 function normalized(value: string): string {
@@ -91,14 +96,19 @@ export function questionTitle(query: string, choice: string): string {
   return plain({ title: prefix + topic + '?' }, 'title', titleLimit)
 }
 
-function readCopy(input: Input, observation: Observation, assertion: string): Copy {
+function readCopy(input: Input): Copy {
   const title = plain(input, 'title', titleLimit)
   const heading = plain(input, 'heading', 300)
   const answer = plain(input, 'answer', 2000)
   const description = plain(input, 'description', 2000)
   const indexed = input.indexed
   if (typeof indexed !== 'boolean') throw new Invalid('Choose an indexing intent')
+  return Object.freeze({ title, heading, answer, description, indexed })
+}
 
+function checkQuotation({ title, heading, answer, description }: Copy, observation: Observation, brief: Brief) {
+  const { assertion } = brief.fact
+  if (brief.offer !== assertion) throw new Invalid('Use the complete source assertion for the offer or supply support for authored copy')
   const query = normalized(observation.query).replace(/\?+$/, '').trimEnd()
   const questions = [query + '?', 'looking for ' + query + '?', 'what should i know about ' + query + '?']
   if (!query || !questions.includes(normalized(heading))) {
@@ -110,13 +120,14 @@ function readCopy(input: Input, observation: Observation, assertion: string): Co
       throw new Invalid('Use the observation question or complete source assertion in the page metadata')
     }
   }
-  return Object.freeze({ title, heading, answer, description, indexed })
 }
 
 export function makeRevision(
   input: Input, observation: Observation, previous: Revision | null, actor: string, now: string,
+  siteRead: Observation | null = null,
 ): Revision {
   const draft = record(input, 'revision')
+  if (!observation.query.trim()) throw new Invalid('Choose an observation with a search query or visitor question')
   const slug = field(draft, 'slug', 80)
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     throw new Invalid('Use lowercase letters, numbers and hyphens for the page slug')
@@ -126,14 +137,21 @@ export function makeRevision(
       brief.fact.assertion !== observation.siteRead.assertion || Date.parse(brief.fact.capturedAt) !== Date.parse(observation.capturedAt))) {
     throw new Invalid('Use the exact page, quotation and capture time from the site read')
   }
-  const copy = readCopy(record(draft.copy, 'copy'), observation, brief.fact.assertion)
+  const copy = readCopy(record(draft.copy, 'copy'))
+  const support = draft.support === undefined ? undefined : readSupport(
+    record(draft.support, 'support'), observation.siteRead ? observation : siteRead, observation.query, brief, copy)
+  if (!support && previous?.support) throw new Invalid('Keep the site read and field citations when editing authored copy')
+  if (!support) checkQuotation(copy, observation, brief)
+  checkAction(brief, support)
   return Object.freeze({
     id: crypto.randomUUID(),
     slug,
     previous: previous?.id ?? null,
-    observation: Object.freeze({ ...observation }),
+    observation: Object.freeze({ ...observation,
+      ...(observation.siteRead && {siteRead:Object.freeze({...observation.siteRead})}) }),
     brief,
     copy,
+    ...(support && { support }),
     rationale: plain(draft, 'rationale', 2000),
     createdAt: now,
     actor,
@@ -160,6 +178,14 @@ function editable(revision: Revision) {
     'copy.answer': copy.answer,
     'copy.description': copy.description,
     'copy.indexed': copy.indexed,
+    'support.siteReadId': revision.support?.siteReadId ?? null,
+    'support.topic': revision.support?.topic ?? null,
+    'support.citations.heading': revision.support?.citations.heading ?? null,
+    'support.citations.offer': revision.support?.citations.offer ?? null,
+    'support.citations.answer': revision.support?.citations.answer ?? null,
+    'support.citations.title': revision.support?.citations.title ?? null,
+    'support.citations.description': revision.support?.citations.description ?? null,
+    'support.citations.cta': revision.support?.citations.cta ?? null,
     rationale,
   }
 }

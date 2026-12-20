@@ -27,6 +27,7 @@ export function primary(w:Workspace,d:Detail,owner:boolean,tab?:string){
  if(live?.revision===p.id&&w.current?.action!=='unpublish'){
    return action('verify','Check live revision',{releaseId:live.id})
  }
+ if(d.staleEvidence)return '<small>Check the latest site read and propose a new revision.</small>'
  return action('publish','Publish and check',{revisionId:p.id,expected:live?.id,operation:crypto.randomUUID()})
 }
 export function totals(w:Workspace){

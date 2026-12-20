@@ -9,3 +9,11 @@ Choose the **Visitor question** and give the reason under **Why change this page
 Choose **Request form** for email and consent, or **Link** for an **HTTPS destination**. Enter **Audience**, **Channel** and **Goal**. Choose **Save and preview** and compare the answer with **Offer evidence**.
 
 When you edit a company page, keep the original quotation and address. A different source needs a separate observation.
+
+## Review agent-written copy
+
+Ask your paired agent to link a search observation to a complete, dated quotation from the company site. The agent can write a new heading, offer, answer, title, description and action. Each field cites a passage of the original quotation, except for standard button labels.
+
+Open **Evidence** in the revision. Under **Copy and citations**, expand each field to read its source. Check the terms and the source record. Trowel checks that content phrases occur in the cited sentences and keeps recognized commercial terms together. An editor must still check the meaning against the current source. A quotation alone establishes neither site ownership nor search demand.
+
+A later capture for the same URL and visitor question makes the earlier citation stale. Keep the old record for comparison. Ask for a new proposal with the updated read before publishing.

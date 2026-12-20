@@ -25,8 +25,16 @@ An editor can use the [agent workflow](src/trowel/agent/README.md) to record a d
 
 ## Follow one search
 
+For agent-written copy, use the [two-page MCP example](src/trowel/agent/README.md#write-and-compare-two-answers-to-one-search).
+The agent pairs a search observation with a dated site quotation and writes the heading, offer, answer,
+title, description and button. Open **Evidence** and expand **Copy and citations** entries to compare
+the wording with the source. Check meaning, pricing, qualifications and destination. The software
+checks cited wording and preserves recognized terms. **Verified live** checks the served artifact only.
+
+For a quotation page in the signed-in composer, follow these steps.
+
 1. Open **New page**. Choose a recorded search or enter the query, original URL, source, observation dates and coverage. Leave missing counts blank.
-2. Write the answer, describe the change and cite the exact offer. Choose a unique page address, a goal and an HTTPS action. Enter `lead` for a first-party request form. Save and preview the revision.
+2. Paste the complete offer as the answer, describe the change and cite its source. Choose a unique page address, a goal and either an HTTPS link or a first-party request form. Save and preview the revision.
 3. Check the full preview. **Publish and check** changes the installation’s public `/p/` route. Trowel reads that address back, compares the release identity and HTML digest, and records the result. A stale or unreachable response stays unverified. Check again after the host serves the new version.
 4. Visit the public address as a separate visitor. Follow the link or submit the form with permission. Reopen the revision. A click measures intent, a form receipt measures a request, and a signed downstream receipt can confirm completion. Compare like time windows and account for reporting delays.
 5. An owner can open **Requests** in release history to read or erase contacts. The form is first-party and sends no mail. Contact details expire after 30 days or sooner under the configured destination policy. The anonymous count remains after erasure.

@@ -2,7 +2,7 @@ import type { FinishReceipt } from './experiments/store.ts'
 import { notice, withoutLeadEnvelope } from './leads/form.ts'
 import { decorateLabel } from '../modules/demo/label.mjs'
 import { field, Invalid, type Context, type Input, type Release } from './model.ts'
-import { digest, revision } from './revisions.ts'
+import { digest, evidenceGuard, revision, staleEvidence } from './revisions.ts'
 
 type Action = 'publish' | 'rollback' | 'unpublish'
 interface Stored { body: string, action: Action, previous: string | null, slug: string }
@@ -35,13 +35,16 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
   const url = ctx.origin + '/p/' + page.slug
   const result: Release = { id: crypto.randomUUID(), revision: id, url, digest: hash,
     actor: ctx.actor, publishedAt: ctx.now, verifiedAt: null }
+  // Rollback intentionally restores a retained verified artifact, even if
+  // its quotation has since been superseded. Retirement must always work.
+  const guard = action === 'publish' || decision ? evidenceGuard(page) : { sql: '1', args: [] }
   // The guard and route move run in one D1 transaction. A replay never moves traffic.
   const insert = ctx.db.prepare(`INSERT INTO tw_releases(id,slug,body,operation,previous,action)
-    SELECT ?,?,?,?,?,? WHERE (SELECT current_id FROM tw_routes WHERE slug=?) IS ?
+    SELECT ?,?,?,?,?,? WHERE (SELECT current_id FROM tw_routes WHERE slug=?) IS ? AND ${guard.sql}
       ${decision ? `AND EXISTS (SELECT 1 FROM tw_experiments WHERE id=? AND url=?
         AND finished IS NULL AND json_extract(started,'$.expected')=?)` : ''}
     ON CONFLICT(operation) DO NOTHING`)
-    .bind(result.id, page.slug, JSON.stringify(result), operation, expected, action, page.slug, expected,
+    .bind(result.id, page.slug, JSON.stringify(result), operation, expected, action, page.slug, expected, ...guard.args,
       ...(decision ? [decision.experimentId, url, expected] : []))
   const move = ctx.db.prepare(`INSERT INTO tw_routes(slug,current_id)
     SELECT slug,id FROM tw_releases WHERE id=? ON CONFLICT(slug) DO UPDATE SET current_id=excluded.current_id`)
@@ -84,6 +87,7 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
   }
   await ctx.db.batch(steps)
   const row = await ctx.db.prepare('SELECT * FROM tw_releases WHERE operation=?').bind(operation).first<Stored>()
+  if (!row && guard.args.length && await staleEvidence(ctx, page)) throw new Invalid('Site read is stale. Review a new proposal before publishing.', 409)
   if (!row) throw new Invalid('The live version changed. Review the current release first.', 409)
   const saved: Release = JSON.parse(row.body)
   if (row.action !== action || saved.revision !== id || row.previous !== expected ||
@@ -126,5 +130,6 @@ export async function verify(ctx: Context, input: Input) {
     SELECT ?,? WHERE ${confirmed}`).bind(body.id, new Date(Date.parse(ctx.now)+7*86400000).toISOString(), checkId)
   await ctx.db.batch(action === 'unpublish' ? [check, update] : [check, update, follow])
   const outcome = await ctx.db.prepare('SELECT outcome FROM tw_checks WHERE id=?').bind(checkId).first<string>('outcome')
-  return { release: (await release(ctx, body.id)).body, outcome, status, digest: hash, checkedAt: ctx.now }
+  return { release: (await release(ctx, body.id)).body, outcome, status, digest: hash, checkedAt: ctx.now,
+    scope: action === 'unpublish' ? 'route-removal' : 'served-artifact', claimAccuracy: 'unverified' }
 }

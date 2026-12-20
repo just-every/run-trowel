@@ -19,6 +19,15 @@ function openRevision(id:string) {
 }
 
 async function draft(ctx:Context, data:Record<string,string>) {
+  const originalPage=data.previous ? (await revision(ctx,data.previous)).body : null
+  if (originalPage?.support) {
+    const {id,observation,slug,copy,brief,support}=originalPage
+    const {heading,answer,title,description,offer,cta,rationale}=data
+    const result=await propose(ctx,{observationId:observation.id,previous:id,slug,rationale,
+      copy:{...copy,heading,answer,title,description},brief:{...brief,offer,cta},
+      support:{siteReadId:support.siteReadId,topic:support.topic,citations:support.citations}})
+    return openRevision(result.revision.id)
+  }
   let observationId = data.observationId
   let query: string
   if (observationId) {
@@ -38,7 +47,7 @@ async function draft(ctx:Context, data:Record<string,string>) {
   }
   const {slug,previous,rationale,audience,channel,goal,href,assertion}=data
   const cta=href==='lead'?'Send request':'Learn more'
-  const original=previous ? (await revision(ctx,previous)).body.brief.fact : null
+  const original=originalPage?.brief.fact
   const fact = original && original.source===data.factSource && original.assertion===data.assertion ? original :
     { source:data.factSource, assertion:data.assertion, capturedAt:ctx.now }
   const result=await propose(ctx,{observationId,slug,previous:previous||null,rationale,
