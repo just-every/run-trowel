@@ -2,6 +2,7 @@ import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
 import { bases, criterion, decisions, definition, coverage, findings, supportsDecision } from '../leads/qualification.ts'
+import { splitCoverage, interpretation } from '../experiments/qualification.ts'
 import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
 
@@ -68,6 +69,21 @@ export const qualificationOutput = closed({
   })},
 })
 
+const arm = closed({
+  releaseId:releaseKey, total:inquiries, qualified:inquiries, ruledOut:inquiries, unknown:inquiries,
+  unavailable:{...inquiries,description:'Subset of unknown without a retained eligible link.'},
+})
+export const experimentQualityOutput = closed({
+  criterion:{const:criterion}, definition:{const:definition}, asOf:datetime,
+  status:{enum:['unsupported','not_started','running','finished']},
+  report:{anyOf:[{type:'null'},closed({
+    offerText:{enum:['same','different','unavailable'],description:'Exact original offer wording only. Matching text cannot establish equivalent terms.'},
+    startedAt:datetime, finishedAt:{anyOf:[datetime,{type:'null'}]},
+    acceptedInquiries:inquiries, unattributedInquiries:inquiries, control:arm, treatment:arm,
+    coverage:{const:splitCoverage}, interpretation:{const:interpretation},
+  })]},
+})
+
 const selection = { releaseId:releaseKey, assessmentRef:{type:'string', pattern:'^fit-[0-9a-f]{32}$'} }
 const version = { type:'integer', minimum:0, maximum:999999999999999 }
 const finding = { enum:findings }
@@ -119,6 +135,7 @@ export const schemas = {
     treatmentPercent: { type:'integer', minimum:1, maximum:99 },
   }, ['metric','treatmentPercent']),
   'experiment.start': closed({ id: token, expected: token }),
+  'experiment.qualification': closed({ id: token }),
   'experiment.results': closed({ id: token }),
   'experiment.finish': closed({ id: token, expected: token, releaseId: token }),
   'campaign.results': results,

@@ -184,6 +184,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['experiment.start', split, ['live','external']],
     ['experiment.list', {}, ['sensitive']],
     ['experiment.results', {id:control}, ['sensitive']],
+    ['experiment.qualification', {id:control}, ['sensitive']],
     ['experiment.finish', {...split,releaseId:control}, ['live','external','destructive']],
     ['release.unpublish', {expected:from('experiment.finish','/publishedReleaseId'),operation:from('experiment.finish','/publishedReleaseId')},
       ['live','external','destructive'], 'trial.unpublish'],
@@ -205,7 +206,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
   }
   const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:')))
   for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:page:read','']) {
-    await discover({scope}, surface.tools.filter(tool => tool.scope === scope))
+    await discover({scope}, surface.tools.filter(tool => tool.scope === scope && tool.name !== 'trowel.experiment.qualification'))
   }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')
   assert.deepEqual(propose.inputSchema.properties.support.required, ['siteReadId', 'citations'])

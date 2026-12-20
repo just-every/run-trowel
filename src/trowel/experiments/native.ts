@@ -1,6 +1,7 @@
 import { field, Invalid, type Command, type Context, type Input } from '../model.ts'
 import { publish, release } from '../publishing.ts'
 import { evidenceGuard, revision, staleEvidence } from '../revisions.ts'
+import { experimentQualification } from './qualification.ts'
 import { commands, prepare as savePlan } from './index.ts'
 import { readConfig, receipt, requireExperiment, verifyPair, type Config } from './store.ts'
 
@@ -93,6 +94,7 @@ export async function finish(ctx: Context, input: Input) {
 export const nativeExperiments: Record<string, Command> = {
   'experiment.prepare': prepare,
   'experiment.start': start,
+  'experiment.qualification': experimentQualification,
   'experiment.results': commands['experiment.results'],
   'experiment.finish': finish,
 }

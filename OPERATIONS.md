@@ -36,6 +36,22 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.20
+
+Review existing grants combining `trowel:experiment:read` and `trowel:lead:quality` for active owners before switching. Together they permit the sensitive split read. Withdraw unwanted access first. Leave `trowel:lead:qualify` ungranted for owner-only decisions. Preserve existing restrictions and apply `0038_experiment_inquiries.sql` after 0037. Confirm the applied ledger and health before admitting traffic. Refresh private discovery and check the [manager example](src/trowel/agent/README.md#compare-one-experiment).
+
+The new private table links an attributed native visit to its original receipt in the capture transaction. No backfill is possible from the two distinct old hashes. Never match by time, contact or release. Keep the table inside installation custody. Withdrawal and contact erasure delete links even under the retained Worker. Read-time retention excludes expired evidence before cleanup. Continue scheduled erasure and restore only with the latest journal. Prior aggregate reads cannot be recalled.
+
+### Returning to v0.1.19
+
+1. Suspend split reporting and drain calls. Follow [both queues](#finding-older-approvals-and-reviews) through empty pages. Reject pending split reads and settle their reviews with authorised reviewers. Withdraw affected consents and discard cached results and request states. Keep unrelated work intact. Stay on v0.1.20 if outstanding work is unclear.
+2. Switch the complete retained Worker at the same origin with the same bindings and storage. Keep 0038 and its triggers, both queues, all ledgers, histories, erasure journals, revocations, checks and windows. Never downgrade the schema or restore a stale snapshot. Verify health, Pause, Stop, discovery, release counts and both queues. The older Worker has no split qualification tool. Captures during reversal will remain unlinked.
+3. On return check the ledger, queues and intervening corrections and erasures. Refresh authority and discovery before a new read. Verify the two arm totals against experiment completions. For an earlier rollback follow the [v0.1.18 procedure](#returning-to-v0118) next.
+
+### Local verification of split qualification
+
+Synthetic verification at 2026-12-20T16:04:00Z. Build parent `795786411f1b518a606523fe88c8e4bcc34b1606` and retain its untouched dist outside the checkout. Build the candidate and run `TROWEL_V019_DIST=/path/to/retained/dist node --test tests/split-worker.mjs tests/split-reversal.mjs`. The migration test starts with populated 0037 SQLite. The Worker switches use the same disposable migrated D1 with synthetic submissions and a local network fixture.
+
 ## Updating to v0.1.19
 
 Keep 0034–0036 and apply `0037_delegated_qualification.sql` in order before switching Workers. Check all four ledger entries and `/health`. No new binding is required. Existing decisions keep their versions and have no invented evidence. The migration adds a random assessment reference to unerased native requests. The reference changes on each qualification edit, including edits from v0.1.18. A reference alone grants no access.

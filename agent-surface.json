@@ -816,6 +816,21 @@
       ]
     },
     {
+      "id": "experiment.qualification",
+      "tool": "trowel.experiment.qualification",
+      "args": {
+        "id": {
+          "$from": "control.publish",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "experiment.finish",
       "tool": "trowel.experiment.finish",
       "args": {
@@ -1464,6 +1479,206 @@
       },
       "outputSchema": {
         "type": "object"
+      }
+    },
+    {
+      "name": "trowel.experiment.qualification",
+      "scope": "trowel:lead:quality",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006",
+        "PAGE-007",
+        "PAGE-008"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "criterion": {
+            "const": "fit-v1"
+          },
+          "definition": {
+            "const": "The business verified that the stated need fits the offer and the requester wants follow-up. Rule out only if either condition is known to be false. Otherwise leave unknown."
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40
+          },
+          "status": {
+            "enum": [
+              "unsupported",
+              "not_started",
+              "running",
+              "finished"
+            ]
+          },
+          "report": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "offerText": {
+                    "enum": [
+                      "same",
+                      "different",
+                      "unavailable"
+                    ],
+                    "description": "Exact original offer wording only. Matching text cannot establish equivalent terms."
+                  },
+                  "startedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 40
+                  },
+                  "finishedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "acceptedInquiries": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unattributedInquiries": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "control": {
+                    "type": "object",
+                    "properties": {
+                      "releaseId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "qualified": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ruledOut": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unavailable": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Subset of unknown without a retained eligible link."
+                      }
+                    },
+                    "required": [
+                      "releaseId",
+                      "total",
+                      "qualified",
+                      "ruledOut",
+                      "unknown",
+                      "unavailable"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "treatment": {
+                    "type": "object",
+                    "properties": {
+                      "releaseId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "qualified": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "ruledOut": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unavailable": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Subset of unknown without a retained eligible link."
+                      }
+                    },
+                    "required": [
+                      "releaseId",
+                      "total",
+                      "qualified",
+                      "ruledOut",
+                      "unknown",
+                      "unavailable"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "coverage": {
+                    "const": "Each arm counts attributed native submissions, including repeat visits and incomplete windows. Unattributed inquiries stay outside both arms. Unknown includes unavailable evidence (older captures without links, withdrawal, erasure or expiry), unassessed and explicitly uncertain cases."
+                  },
+                  "interpretation": {
+                    "const": "Latest retained fit-v1 decisions at read time, including corrections after close. If all unknowns were resolved, the qualified count could range from qualified to qualified plus unknown. This range describes missing evidence and has no confidence level. Small samples, different offers and uneven review can mislead. No winner, causal lift or sales inference."
+                  }
+                },
+                "required": [
+                  "offerText",
+                  "startedAt",
+                  "finishedAt",
+                  "acceptedInquiries",
+                  "unattributedInquiries",
+                  "control",
+                  "treatment",
+                  "coverage",
+                  "interpretation"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "criterion",
+          "definition",
+          "asOf",
+          "status",
+          "report"
+        ],
+        "additionalProperties": false
       }
     },
     {

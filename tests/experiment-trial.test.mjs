@@ -323,6 +323,7 @@ test('native forms count accepted inquiries once and attribute only consented ex
   assert.equal((await submit(stale)).status,409)
   const pending = await read(await get(page))
   assert.match(pending.html,/Allow measurement/)
+  assert.match(participation(pending.html),/compare offer fit and interest in follow-up/)
   assert.ok(!participation(pending.html).includes(plan.goal))
   assert.equal(pending.fields.release,a.id)
   assert.equal((await submit(pending)).status,200)

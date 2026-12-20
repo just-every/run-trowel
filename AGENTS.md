@@ -52,8 +52,12 @@ give the owner the private `ownerPath` for verification. Only with `trowel:lead:
 `confirmBefore` deadline with that reference and a stable key. Never calculate or renew a window.
 Keep unknowns held. Read `trowel.lead.requests`
 again before any separately authorised retry. Keep delivery IDs out of MCP.
-For native forms, compare the original release IDs from `trowel.experiment.results` with
-`trowel.lead.qualification` only under separate `trowel:lead:quality` authority and an owner sponsor.
+For a native lead split, take the exact experiment ID from `trowel.experiment.list` and check
+`trowel.experiment.results`. With an owner sponsor and both `trowel:experiment:read` and
+`trowel:lead:quality`, read `trowel.experiment.qualification({id})`. Report each arm’s qualified,
+ruled out and unknown counts per attributed submission, unattributed intake separately and the read time.
+Check offer wording and unavailable evidence. Refresh after corrections. Use `trowel.lead.qualification`
+under owner-sponsored quality authority only for the original releases as a whole.
 Keep unknowns separate. Release totals include inquiries outside the split and cannot establish sales or choose a winner.
 Leave owner-only decisions in Requests. With an active owner sponsor and explicit `trowel:lead:qualify`,
 match a separately authorised private case to the exact original release and receipt. With additional

@@ -1,3 +1,4 @@
+import { experimentQualification } from './experiments/qualification.ts'
 import { qualificationCounts } from './leads/qualification.ts'
 import { Invalid,type Context,type Observation } from './model.ts'
 import type { Evidence } from './observations/evidence.ts'
@@ -60,11 +61,13 @@ export async function details(ctx:Context,w:Workspace,owner:boolean){
  const report=experiment?.started&&measurement?.source==='local'?await localReport(ctx,experiment.id,measurement.assignmentWindowSeconds,measurement.minimumSamplePerArm, experiment.config.metric, measurement.treatmentPercent):null
  const qualifications=owner && experiment?.config.metric==='leads' ?
   await qualificationCounts(ctx,experiment.config.controlReleaseId,experiment.config.treatmentReleaseId) : []
+ const splitQuality=owner && experiment?.started && experiment.config.metric==='leads' ?
+  await experimentQualification(ctx,{id:experiment.id}) : null
  const waiting=owner?await ctx.db.prepare(`SELECT json_extract(x.state,'$.route.waitingFor') pending,json_extract(x.state,'$.route.step') step
   FROM tw_changes c JOIN tw_change_events x ON x.change_id=c.id AND x.seq=c.seq
   WHERE json_extract(c.plan,'$.after.revision')=? AND json_extract(x.state,'$.phase')='reserved' AND c.active=1 LIMIT 1`)
   .bind(page.id).first<{pending:string,step:string}>():null
- return {qualifications,previous,position,checks,experiment,arm:test?.arm,report,waiting,staleEvidence:await staleEvidence(ctx,page),
+ return {splitQuality,qualifications,previous,position,checks,experiment,arm:test?.arm,report,waiting,staleEvidence:await staleEvidence(ctx,page),
   samples:samples.results.map(s=>JSON.parse(s.body) as Evidence)}
 }
 export type Detail=Awaited<ReturnType<typeof details>>

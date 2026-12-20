@@ -1,7 +1,7 @@
 {
-  "version": "0.1.19",
-  "previousVersion": "0.1.18",
-  "publicReleaseNotes": "Owners can keep qualification in Requests or let a manager record and correct decisions using verified offer fit and follow-up interest. Each edit checks the exact inquiry and version. Uncertain cases stay unknown. Qualification sends nothing and proves neither delivery nor a sale.",
+  "version": "0.1.20",
+  "previousVersion": "0.1.19",
+  "publicReleaseNotes": "Managers can compare qualified, ruled out and unknown inquiries for one native experiment. Only submissions credited to each original arm count. Earlier submissions without a link remain unknown. Release totals stay separate.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -39,8 +39,9 @@
     "0034_lead_checks.sql",
     "0035_lead_qualifications.sql",
     "0036_lead_check_windows.sql",
-    "0037_delegated_qualification.sql"
+    "0037_delegated_qualification.sql",
+    "0038_experiment_inquiries.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply 0037_delegated_qualification.sql after 0034–0036 before switching Workers. Refresh tools/list. Leave trowel:lead:qualify ungranted for owner-only decisions. With an owner sponsor and explicit authority, use lead.requests under separate intake access, then lead.assessment and lead.qualify. Verify the original release under separate quality access. Before returning to v0.1.18, drain work and withdraw delegation as described in OPERATIONS.md. Keep all migrations, queues and histories."
+  "agentUpdateInstructions": "Apply 0038_experiment_inquiries.sql after 0037 before switching Workers. Refresh tools/list. An owner-sponsored agent needs both trowel:experiment:read and trowel:lead:quality for experiment.qualification. Review existing combined grants. Drain split reads before returning to v0.1.19 as described in OPERATIONS.md. Keep all migrations, histories and queues."
 }

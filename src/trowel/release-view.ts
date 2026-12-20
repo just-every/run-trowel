@@ -43,7 +43,7 @@ export function totals(w:Workspace){
  ${active.due_at?`<small>Next comparison · ${date(active.due_at)}</small>`:''}</div>`
 }
 export function testResults(w:Workspace,d:Detail,owner:boolean){
- const x=d.experiment,r=d.report
+ const x=d.experiment,r=d.report,quality=owner && d.splitQuality
  if(!x)return ''
  const config=x.config,clicks=config.metric==='clicks',leads=config.metric==='leads'
  const arm=(id:string,label:string,counts:NonNullable<Detail['report']>['control'])=>{
@@ -57,6 +57,12 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  <tbody>${arm(config.controlReleaseId,'Control',r.control)}${arm(config.treatmentReleaseId,'Treatment',r.treatment)}</tbody></table>
  ${leads?`<p>${r.acceptedInquiries} accepted in total, including ${r.unattributedInquiries} unattributed.
  The rate counts each assignment with an accepted inquiry once.</p>
+ ${quality && quality.report ? `<section><h4>Split qualification · ${criterion}</h4>
+ <p>Attributed submissions only · ${e(quality.asOf)} · Original offer wording: ${quality.report.offerText}</p>
+ ${[quality.report.control,quality.report.treatment].map((counts,i)=>`<b>${i?'Treatment':'Control'}</b>
+ ${qualificationSummary(counts)}<small>${counts.unavailable} unknown due to unavailable evidence</small>`).join('')}
+ <details><summary>How to read these counts</summary><p>${e(quality.report.coverage)}</p>
+ <p>${e(quality.report.interpretation)}</p></details></section>` : ''}
  ${owner && d.qualifications.length===2 ? `<section><h4>Release qualification · ${criterion}</h4>
  <p>${definition}</p>
  ${d.qualifications.map((counts,i)=>`<a href="/app/leads?release=${e(counts.releaseId)}">${i?'Treatment':'Control'} · release ${e(counts.releaseId.slice(0,8))}</a>

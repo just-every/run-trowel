@@ -110,6 +110,12 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
             WHERE a.experiment_id=tw_experiment_visits.experiment_id AND a.id=tw_experiment_visits.assignment_id
               AND a.withdrawn=0 AND a.expires_at>unixepoch('subsec')*1000)`)
         .bind(outcome, outcome, now, id, delivery))
+      // The preceding update must have credited this exact fresh capture.
+      // A retry (including after an upgrade) cannot supply a missing link.
+      steps.push(ctx.db.prepare(`INSERT INTO tw_experiment_inquiries(experiment_id,visit_id,lead_id)
+        SELECT experiment_id,id,? FROM tw_experiment_visits
+        WHERE form_hash=? AND goal_receipt=form_hash AND changes()=1 AND ${fresh}`)
+        .bind(id, outcome, id, delivery))
     }
   }
   if (measure && (!start || assigned)) {

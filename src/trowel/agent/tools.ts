@@ -6,7 +6,7 @@ import { assessmentHead } from '../leads/qualification.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
-import { assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
+import { experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -71,6 +71,8 @@ function publicationUrl(value: string): boolean {
   return !url.username && !url.password && (url.protocol === 'https:' || loopbackOrigin(url.origin))
 }
 
+const experimentRead = 'trowel:experiment:read'
+const splitQuality = 'experiment.qualification'
 const qualificationScope = 'trowel:lead:qualify'
 const confirmationScope = 'trowel:lead:confirm'
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
@@ -95,6 +97,11 @@ export function agentRegistry(
     const scope = definition.readOnly ? 'read' : requireRole === 'owner' ? 'manage' : 'write'
     const { classify, target, summary, authority } = definition
     async function guard(input: Input, ctx: ToolContext): Promise<AgentInvocation> {
+      // The door enforces quality as the primary scope. Require experiment
+      // access again at classification and execution, including held reads.
+      if (name === splitQuality && !ctx.scopes.includes(experimentRead)) {
+        throw new ToolRefusal('insufficient_scope', 'Experiment read access is also required.', { scope:experimentRead })
+      }
       validateInput(name, definition.inputSchema, input)
       const person = await readPerson(ctx.person.id)
       if (!person?.active || person.id !== ctx.person.id) {
@@ -118,7 +125,7 @@ export function agentRegistry(
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
       scope: name === 'lead.confirm' ? confirmationScope :
         name === 'lead.assessment' || name === 'lead.qualify' ? qualificationScope :
-        name === 'lead.qualification' ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope,
+        name === 'lead.qualification' || name === splitQuality ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope,
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
       untrusted: true,
       ...(access.stepUp?.includes(name) ? { proof: 'native', proofKind: 'step_up' } : {}),
@@ -177,7 +184,7 @@ export function agentRegistry(
     }
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema,
-      outputSchema: name === 'lead.qualification' ? qualificationOutput :
+      outputSchema: name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
         name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {
         const classes = structuredClone(facts)
@@ -185,7 +192,7 @@ export function agentRegistry(
             name === 'lead.requests' && input.releaseId || name === 'workspace.read' && input.view) {
           classes[0]!.facts.measure = Number(input.limit ?? 50)
         }
-        if (name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
+        if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
       },
       ...(exactRelease ? {
@@ -251,13 +258,14 @@ export function agentRegistry(
   }
   tools.sort((a, b) => a.name.localeCompare(b.name))
   const { discoveryRole } = access
-  if (!discoveryRole) return { tools }
   return {
     tools,
-    filterTools({ person }, names) {
+    filterTools({ person, scopes }, names) {
       // The door already resolved this sponsor and checked scopes and policy.
-      const role = discoveryRole(person)
+      const role = discoveryRole?.(person) ?? null
       return names.filter(name => {
+        if (name === 'trowel.' + splitQuality && (!scopes.includes(experimentRead) || !discoveryRole)) return false
+        if (!discoveryRole) return true
         const required = requiredRoles.get(name)
         // Eligible door built-ins have no Trowel command.
         return required === undefined || allows(role, required)

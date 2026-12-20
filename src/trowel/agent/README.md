@@ -6,7 +6,7 @@ Business issues a scoped credential for the installation’s `/mcp` resource. Co
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 28 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 29 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 | Work | Scope | Minimum native role |
 | --- | --- | --- |
@@ -15,12 +15,13 @@ With all scopes and an autonomous policy, an active installation owner sees 28 t
 | Start or finish a split | `trowel:experiment:manage` | Owner |
 | Read request status without contacts | `trowel:lead:read` | Editor |
 | Assess or correct one retained inquiry | `trowel:lead:qualify` | Owner |
-| Read qualification totals | `trowel:lead:quality` | Owner |
+| Compare one native lead experiment | `trowel:experiment:read` and `trowel:lead:quality` | Owner |
+| Read release qualification totals | `trowel:lead:quality` | Owner |
 | Record a privately verified outcome | `trowel:lead:confirm` | Owner |
 | Hand off one eligible request | `trowel:lead:manage` | Owner |
 | Publish, roll back or unpublish | `trowel:release:manage` | Owner |
 
-Manage does not imply read. A direct call missing its scope returns HTTP 403 with `insufficient_scope`. With the scope but no qualifying native role, a valid call returns `forbidden`. More scopes cannot repair that refusal. A withdrawn consent or Business Stop ends access with HTTP 401. Pause empties the list.
+Manage does not imply read. A direct call missing its primary scope returns HTTP 403 with `insufficient_scope`. For split qualification the primary scope is quality. Without experiment read, a quality-only caller also receives an `insufficient_scope` tool refusal. With the scope but no qualifying native role, a valid call returns `forbidden`. More scopes cannot repair that refusal. A withdrawn consent or Business Stop ends access with HTTP 401. Pause empties the list.
 
 Discovery hides tools with unanswered policy classes. A listed operation can still be blocked or held by policy. The call checks arguments, and approval and execution check current authority again. A listed handoff promises nothing about a particular receipt's opt-in, retention, deletion, receiver or prior delivery. Only a signed-in owner can open the reconciliation inbox, verify an answer and choose whether to delegate it. Confirmation scope alone lists `lead.confirm` and grants no intake reads or handoffs. An agent needs separate intake read authority to find a delegated reference. Neither read nor manage includes confirmation.
 
@@ -80,6 +81,21 @@ A later verified refusal of follow-up can support `ruled_out` with `{fit:'yes',f
 ### Verify or recover
 
 For a lost reply or approval, repeat the **identical** call with its original key. For held reads also retain `requestState`. Check actual execution after approval. A replay may acknowledge an earlier version after a correction or erasure. Reopen intake and read the new assessment to verify the exact decision and version. For lost authority, Pause or Stop, cease work. On conflict, refresh and reassess before a new action. Only with separate quality access verify the [original release totals](#compare-owner-qualification). Totals alone cannot prove which inquiry changed. No action here sends, retries, confirms delivery, resolves a split or credits a sale.
+
+## Compare one experiment
+
+Use an active owner sponsor and both scopes above. Leave decision access ungranted for owner-only assessment. Find the exact ID with `trowel.experiment.list({})` and verify the goal and original arms in `trowel.experiment.results({id})`. Then make one sensitive read.
+
+```js
+const {status, asOf, report} = await trowel.experiment.qualification({id})
+```
+
+For example, a manager might report “At 14:00 UTC we had two attributed inquiries. Control had one unknown and treatment had one ruled out. Neither had a recorded fit. The third inquiry was qualified before the split and appears only in release totals. Control could still have zero or one fit. The offers differed and the sample is too small to choose a winner.”
+
+- A null report means `not_started` or `unsupported`. Only native explicit-consent lead experiments qualify. For running or finished tests, `acceptedInquiries` equals both arm totals plus `unattributedInquiries`. Never assign the latter to control.
+- Each arm’s `total` counts credited submissions, including repeat visits and shortened windows. Use that denominator for qualification, separate from mature assignment rates. Zero submissions gives no rate. `unavailable` is part of `unknown`. It covers missing capture links, including v0.1.19, withdrawal, expiry and erasure. Other unknowns include cases awaiting assessment and explicit uncertainty.
+- `startedAt` and `finishedAt` describe the trial. Decisions reflect the latest retained version at `asOf`, even after close. `offerText` compares the original offer wording only. Matching words cannot establish equivalent terms. Report how much remains unresolved. Missing reviews may be selective. No causal inference, sales credit, contact, decisions or traffic changes follow.
+- For a hold, collect with the same arguments and `requestState`. Recheck after edits and discard stale results. Stop on withdrawal, Pause or Stop. Keep small counts private.
 
 ## Compare owner qualification
 

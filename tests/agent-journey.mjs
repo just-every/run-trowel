@@ -18,6 +18,10 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
       assert.equal(receipt.status,200)
     }
   }
+  if (step.tool==='trowel.experiment.qualification') {
+    assert.equal(result.status,'unsupported') // click split
+    assert.equal(result.report,null)
+  }
   if (step.tool==='trowel.lead.assessment') {
     assert.equal(result.decision,'unknown')
     assert.equal(result.version,0)

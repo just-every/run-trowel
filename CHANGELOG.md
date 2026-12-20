@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.20 — 2026-12-20
+
+Managers can compare qualified, ruled out and unknown inquiries for one native experiment. Only submissions credited to each original arm count. Earlier submissions without a link remain unknown. Release totals stay separate.
+
+Apply 0038_experiment_inquiries.sql after 0037 before switching Workers. Refresh tools/list. An owner-sponsored agent needs both trowel:experiment:read and trowel:lead:quality for experiment.qualification. Review existing combined grants. Drain split reads before returning to v0.1.19 as described in OPERATIONS.md. Keep all migrations, histories and queues.
+
 ## 0.1.19 — 2026-12-20
 
 Owners can keep qualification in Requests or let a manager record and correct decisions using verified offer fit and follow-up interest. Each edit checks the exact inquiry and version. Uncertain cases stay unknown. Qualification sends nothing and proves neither delivery nor a sale.
