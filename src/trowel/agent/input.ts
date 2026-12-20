@@ -22,7 +22,7 @@ function closed(properties: Record<string, JsonSchema>, optional: string[] = [])
 const observationFilters = {
   id: text(64), query: text(500), url: text(2048), source: text(2048),
   limit: { type: 'integer', minimum: 1, maximum: 100 }, after: text(80),
-  view: { enum: ['evidence', 'pages'] },
+  view: { enum: ['evidence', 'pages', 'runs'] },
   start: { type: 'string', format: 'date' }, end: { type: 'string', format: 'date' },
   site: text(160), provider: text(160), kind: text(160),
   property: text(2048), method: text(160), country: text(3), device: text(160),

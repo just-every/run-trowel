@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.22 — 2026-12-20
+
+Managers can page through recorded search runs, including failures and empty results, independently of search evidence.
+
+Refresh tools/list. With existing trowel:search:read access use search.observations with view "runs" and site. Require format "trowel-runs-1" on every page. Pass next as after with the same filters until next is explicitly null. Evidence next covers evidence only. No migration or new grant is needed.
+
 ## 0.1.21 — 2026-12-20
 
 Managers can check a missing publication or handoff reply against the original release or request. Refusals describe the current call. Activity distinguishes a repeated request from a tool result.

@@ -6,7 +6,7 @@ import type { Evidence } from './evidence.ts'
 import { exportHistory, importApply, importPlan } from './imports.ts'
 import { collector } from './providers.ts'
 import type { ResolveConnection, Run } from './providers.ts'
-import { evidenceWrites, identify, importObservation, observations } from './store.ts'
+import { digest, evidenceWrites, identify, importObservation, observations } from './store.ts'
 import { panel, tracked, watch } from './tracking.ts'
 import type { Panel, Watch } from './tracking.ts'
 import { choice, identifier, keys, maybeUrl, number, source, text } from './validate.ts'
@@ -63,16 +63,6 @@ async function readEvidence(ctx: Context, input: Input) {
     bindings.push(value)
   }
   const match = clauses.join(' AND ')
-  const matchBindings = [...bindings]
-  if (after) {
-    const anchor = await ctx.db.prepare('SELECT captured FROM tw_search_evidence WHERE site = ? AND id = ?')
-      .bind(site, after).first<{ captured: string }>()
-    if (!anchor) throw new Invalid('Evidence cursor not found', 404)
-    clauses.push('(captured, id) < (?, ?)')
-    bindings.push(anchor.captured, after)
-  }
-  const result = await ctx.db.prepare('SELECT body FROM tw_search_evidence WHERE ' + clauses.join(' AND ') +
-    ' ORDER BY captured DESC, id DESC LIMIT ?').bind(...bindings, limit + 1).all<{ body: string }>()
   const runClauses = ['site = ?', 'body IS NOT NULL']
   const runBindings: (string | number)[] = [site]
   for (const [path, value] of [
@@ -95,12 +85,43 @@ async function readEvidence(ctx: Context, input: Input) {
     const returned = `EXISTS (SELECT 1 FROM json_each(tw_search_runs.body, '$.evidence')
       WHERE value IN (SELECT id FROM tw_search_evidence WHERE ${match}))`
     runClauses.push(requested.length ? '(' + requested.join(' AND ') + ' OR ' + returned + ')' : returned)
-    runBindings.push(...matchBindings)
+    runBindings.push(...bindings)
   }
-  const runs = await ctx.db.prepare('SELECT body FROM tw_search_runs WHERE ' + runClauses.join(' AND ') +
-    ' ORDER BY captured DESC, id DESC LIMIT ?').bind(...runBindings, limit).all<{ body: string }>()
+  const pagingRuns = input.view === 'runs'
+  const format = 'trowel-runs-1'
+  // Fit the existing 80-character after field. The checksum detects selection
+  // changes, while the scoped lookup below enforces actual membership.
+  const cursor = async (anchor: string) => {
+    const selection = [site, watch?.id, panel?.id, kind, provider, property, method, reportSource, query, url, country, device, id]
+    return anchor + '.' + (await digest([format, selection, anchor])).slice(0, 15)
+  }
+  if (pagingRuns && after) {
+    const anchor = after.slice(0, 64)
+    if (input.after !== await cursor(anchor)) throw new Invalid('Check run cursor and filters')
+    const row = await ctx.db.prepare('SELECT captured FROM tw_search_runs WHERE ' + runClauses.join(' AND ') + ' AND id = ?')
+      .bind(...runBindings, anchor).first<{ captured: string }>()
+    if (!row) throw new Invalid('Run cursor not found', 404)
+    runClauses.push('(captured, id) < (?, ?)')
+    runBindings.push(row.captured, anchor)
+  }
+  const page = await ctx.db.prepare('SELECT body FROM tw_search_runs WHERE ' + runClauses.join(' AND ') +
+    ' ORDER BY captured DESC, id DESC LIMIT ?').bind(...runBindings, pagingRuns ? limit + 1 : limit).all<{ body: string }>()
+  const runs = page.results.slice(0, limit).map(row => JSON.parse(row.body) as Run)
+  if (pagingRuns) {
+    return { format, site, runs, next: page.results.length > limit ? await cursor(runs.at(-1)!.id) : null }
+  }
+
+  if (after) {
+    const anchor = await ctx.db.prepare('SELECT captured FROM tw_search_evidence WHERE site = ? AND id = ?')
+      .bind(site, after).first<{ captured: string }>()
+    if (!anchor) throw new Invalid('Evidence cursor not found', 404)
+    clauses.push('(captured, id) < (?, ?)')
+    bindings.push(anchor.captured, after)
+  }
+  const result = await ctx.db.prepare('SELECT body FROM tw_search_evidence WHERE ' + clauses.join(' AND ') +
+    ' ORDER BY captured DESC, id DESC LIMIT ?').bind(...bindings, limit + 1).all<{ body: string }>()
   const evidence = result.results.slice(0, limit).map(row => JSON.parse(row.body) as Evidence)
-  return { evidence, runs: runs.results.map(row => JSON.parse(row.body) as Run), definitions, watch, panel,
+  return { evidence, runs, definitions, watch, panel,
     next: result.results.length > limit ? evidence.at(-1)!.id : null }
 }
 
@@ -127,7 +148,7 @@ export function createObservationCommands(resolve?: ResolveConnection): Record<s
     'search.snapshot_import': importObservation,
     'search.observations': async (ctx, input) => {
       if (input.view === 'pages') return searchPages(ctx, input)
-      return input.view === 'evidence' ? readEvidence(ctx, input) : observations(ctx, input)
+      return input.view === 'evidence' || input.view === 'runs' ? readEvidence(ctx, input) : observations(ctx, input)
     },
     'search.sync': collector('search', resolve),
     'search.import_plan': importPlan,

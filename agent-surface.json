@@ -2468,7 +2468,8 @@
           "view": {
             "enum": [
               "evidence",
-              "pages"
+              "pages",
+              "runs"
             ]
           },
           "start": {

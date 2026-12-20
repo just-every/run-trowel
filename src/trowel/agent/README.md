@@ -195,11 +195,29 @@ Stop here for editorial work. A draft ID cannot serve as an observation, page re
 
 The top-level `importScopes` array in [seed.json](../../../seed.json) lists only `trowel:search:write`. The snapshot tool uses it for both manual and historical reporting. Bulk ingestion and archive restore have no paired tool here. Reading retained observations and comparing results share `trowel:search:read`. Editorial saves, site quotations and proposals share `trowel:change:write`. Draft readback and revision preview share `trowel:page:read`. Restoring a verified release changes the live route under `trowel:release:manage`.
 
-Read history with `trowel.search.observations`. Filter by `query`, `url`, `source` or exact `id`. Provider records also accept `site`, `provider`, `property`, `method`, `kind`, `country` and `device`. Pass the last item ID as `after` for another page of up to 100 items. Use `view: "evidence"` with `site` for structured scope, coverage and runs. This view accepts a watch or panel ID and returns a `next` cursor. History keeps originals and corrections. A quotation stays out of both views.
+Read history with `trowel.search.observations`. Filter by `query`, `url`, `source` or exact `id`. Provider records also accept `site`, `provider`, `property`, `method`, `kind`, `country` and `device`. Pass the last item ID as `after` for another page of up to 100 items. Use `view: "evidence"` with `site` for structured scope, coverage and runs. This view accepts a watch or panel ID. Its `next` pages evidence only. Its `runs` preview repeats independently of that cursor. History keeps originals and corrections. A quotation stays out of both views.
 
 Only import a real dated search record with separate `trowel:search:write` authority via `trowel.search.snapshot_import`. Include its source, URL, dates and coverage limits. Use null for missing counts. Keep source and coverage labels consistent within a manual series.
 
 For a separately authorised release, inspect `trowel.release.prepare`. Publish only the intended revision at its configured HTTPS destination, or at this computer's 127.0.0.1 or localhost address for a local installation. Use the prepared expected release and a stable operation ID. For uncertainty use [readback](#recover-a-missing-reply). Verify the returned ID with `trowel.release.verify`. Reconcile failed reads before claiming success. Roll back to a verified release or unpublish with the current release as the precondition.
+
+### Page through recorded runs
+
+Refresh `tools/list` and check that `trowel.search.observations` offers `runs` in the `view` enum. Use existing `trowel:search:read` access. Each page checks current access and sensitive policy for the requested limit (1–100, default 50). No export, provider access or sync is needed.
+
+For example, on a synthetic site with one quota failure followed by 100 empty runs, read the structured results in order.
+
+```js
+const selection = {view: "runs", site: "orchard", limit: 100}
+const first = await trowel.search.observations(selection)
+// Check format, site and runs. Here first.runs contains 100 empty runs and first.next is a string.
+const second = await trowel.search.observations({...selection, after: first.next})
+// The remaining run has coverage.state "quota". Here second.next is null.
+```
+
+On **every** page require `format: "trowel-runs-1"`, the selected site, a `runs` array and an explicit `next`. Continue with each new nonempty cursor unchanged until `next: null`. Treat missing discovery, refusal, ignored filters, repeated cursors or IDs, or missing fields as incomplete. Stop and check version and authority. On .21 the runs view is unavailable and even a null evidence cursor can hide older failures.
+
+Start with site alone for all recorded outcomes. Keep the same evidence filters across pages, including any watch or panel revision. A dimension can match the requested scope or a matching evidence row. An exact `id` selects runs containing that evidence. To find a run ID compare `runs[].id` privately. Never mix evidence and run cursors. Runs sort by capture time then ID, both descending. Several runs can share evidence. Pending reservations without a saved result are absent. This is a live read, so restart from the first page after new results arrive. Empty or failed collection cannot establish zero demand.
 
 ## Write and compare two answers to one search
 

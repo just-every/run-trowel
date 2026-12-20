@@ -189,6 +189,7 @@ export function agentRegistry(
       classes: facts.map(item => item.class), classify: input => {
         const classes = structuredClone(facts)
         if (['experiment.list','page.list_drafts'].includes(name) ||
+            name === 'search.observations' && input.view === 'runs' ||
             name === 'lead.requests' && input.releaseId || name === 'workspace.read' && input.view) {
           classes[0]!.facts.measure = Number(input.limit ?? 50)
         }

@@ -36,6 +36,14 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.22
+
+Refresh tool discovery and follow the [run history example](src/trowel/agent/README.md#page-through-recorded-runs). No migration, grant or policy change is needed. Sensitive policy measures the requested run page size, including the default of 50.
+
+For a local retained-data check, save the complete b1f6a558 dist outside the checkout before building the candidate. Run `TROWEL_V021_DIST=/path/to/saved/dist node --experimental-strip-types --test tests/runs-worker.mjs`. The old Worker shows 100 empty runs with no evidence continuation. The candidate finds the earlier quota failure on page two.
+
+To return to v0.1.21, suspend jobs, approvals and sends, drain active calls and account for [both queues](#finding-older-approvals-and-reviews). Keep all storage, bindings, migrations, histories, ledgers, withdrawals and original operation keys. Restore the complete earlier Worker and guide at the same origin. Refresh discovery and report run history incomplete on .21. Never replay writes or sync to recover history. On return to .22 refresh discovery and restart the read. Check both queues, Pause, Stop and current authority before resuming on either version.
+
 ## Updating to v0.1.21
 
 Refresh manager instructions and tool discovery. Replace cached retry advice with the [missing reply procedure](src/trowel/agent/README.md#recover-a-missing-reply). No migration, grant or policy change is needed.

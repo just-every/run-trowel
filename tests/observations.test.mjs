@@ -203,6 +203,12 @@ test('watches compare average position with captured rank and estimated demand b
   assert.equal(metrics.averagePosition, 2.3)
   assert.equal(metrics.estimatedMonthlySearches, 300)
   assert.ok(runs.some(run => run.coverage.state === 'unavailable'))
+  const selection = { view: 'runs', site, watch: watch.id, limit: 2 }
+  const first = await call('search.observations', selection)
+  const last = await call('search.observations', { ...selection, after: first.next })
+  assert.deepEqual([...first.runs, ...last.runs], runs)
+  assert.equal(last.next, null)
+  await assert.rejects(call('search.observations', { ...selection, device: 'desktop' }), /watch/)
   assert.deepEqual((await call('search.observations', { view: 'evidence', site, watch: desktop.id })).evidence, [])
 })
 
@@ -232,6 +238,10 @@ test('answer revisions retain observations and distinguish a missed citation fro
   }
   assert.equal(count, 2)
   const previous = await call('search.observations', { view: 'evidence', site, panel: panel.id })
+  const selection = { view: 'runs', site, panel: panel.id, limit: 1 }
+  const first = await call('search.observations', selection)
+  assert.deepEqual(first.runs, previous.runs.slice(0, 1))
+  await assert.rejects(call('search.observations', { ...selection, panel: changed.id, after: first.next }), /cursor/)
   assert.deepEqual(previous.evidence.map(row => row.metrics.citations.length).sort(), [0, 1])
   const entered = await call('answer.record_observation', {
     site, provider: 'operator-supplied', method: 'consensual', source: 'sample receipt', collector: 'actual observer',

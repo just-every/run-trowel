@@ -64,7 +64,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "3a830113e26a753e5919de466f3e50d69929af3ef47bf85dae4206ca8230b6b8",
+      "sha256": "d74084d5181cfc0e0180b2c2fde8f0f828da6bbab0f864659e62524ad27a600d",
       "executable": false
     },
     "AGENTS.md": {
@@ -80,7 +80,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d43dd882139c3956317d58cc1aabacb290733ab4e3952785eafe8d77b696d72a",
+      "sha256": "6f4edd6c0d89cb6ad3a7b48759c9ba8a03733f9d851e37f95edd1f576816a316",
       "executable": false
     },
     "CONTRACT.md": {
@@ -312,11 +312,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "b4a48156726b6b6d04babb6c19107ccfa20ac21dcaca4f444929741e5a5c3e8f",
+      "sha256": "04bba3d4c63a99bd98b6ff74b407dcd60971705e0f67e09ba813540aad172424",
       "executable": false
     },
     "package.json": {
-      "sha256": "a8e7c533c0d0e2c13688e9e6057fae0b897e77293ef8eaa7f887bc0163a3ac06",
+      "sha256": "654543fc7ac02149fc43e08a27da2019f391b48e78ca5668a6112a88460797ec",
       "executable": false
     },
     "packaging.json": {
@@ -388,7 +388,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c5b5c2b1d4207b36e84ea5ce8f01003ae31965874c5be582c40218dc1c05f506",
+      "sha256": "d504eb15fe3d98e78b3f89dc72461a18d27b9c780687919d2d9a7c50d6094161",
       "executable": false
     },
     "rer-project.json": {
@@ -568,7 +568,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "86c668e59c2aa4a88ace7e2ef98e2408c4a42a111c3f528edb569f0017a40252",
+      "sha256": "b4e378a892a9dc77137f0d4fbba7791c974c1690a955e81e284c2778e24b98fc",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2132,7 +2132,7 @@
       "executable": false
     },
     "src/trowel/agent/catalogue.ts": {
-      "sha256": "83e4ad52698bbf880c5d31e2a63018c47834050bbb002f4f1795aff382314e37",
+      "sha256": "954d5d276634e93bf4eabe5b9460765eac1dac2601d9dd84f898349f6fec048b",
       "executable": false
     },
     "src/trowel/agent/history.ts": {
@@ -2144,7 +2144,7 @@
       "executable": false
     },
     "src/trowel/agent/input.ts": {
-      "sha256": "396c1585c4a3222099830fc48e82a283a0405ac8b192fe26f248b9473a685431",
+      "sha256": "8596f9750c2e1494578f5208024227e1542cb2241c38601d3ad87a3a20c6e9d2",
       "executable": false
     },
     "src/trowel/agent/native.ts": {
@@ -2156,7 +2156,7 @@
       "executable": false
     },
     "src/trowel/agent/README.md": {
-      "sha256": "1828cb63b749e91d3bd46beb1c8241d0813f7c2f39587ab87b08c26f5a86fefa",
+      "sha256": "24f2d6d1951846a35b944f71b86682eef4eb79147f91a5ae792531adf8e5b90a",
       "executable": false
     },
     "src/trowel/agent/surface.ts": {
@@ -2164,7 +2164,7 @@
       "executable": false
     },
     "src/trowel/agent/tools.ts": {
-      "sha256": "826e472e8f2e6ea559010e82cca9634819df9456bb2eb7d4a90b823064e09d20",
+      "sha256": "3594b92a89a07c33e5c3df1599ae6e5a4a80617149236d0e5c45cbc2f8bfef17",
       "executable": false
     },
     "src/trowel/answers.ts": {
@@ -2372,7 +2372,7 @@
       "executable": false
     },
     "src/trowel/observations/index.ts": {
-      "sha256": "a5a0d6af5e036cc17a26a1aed080eb4f96d1c02951a5cfd8d3b74876d93c3523",
+      "sha256": "5f71cc1f05737820e869d2f41c82642582f60ffa8ef0318af2a9f23b5020a2e2",
       "executable": false
     },
     "src/trowel/observations/providers.ts": {
@@ -2620,7 +2620,7 @@
       "executable": false
     },
     "tests/observations.test.mjs": {
-      "sha256": "90312a16a476b7c21c39b9f522657c9a2a27218f667bc59c0a7ac22d3ac4ac55",
+      "sha256": "add5c00b9f215b96be4a4f017df922920845f9202cf5a29607e1e0316bd6ef98",
       "executable": false
     },
     "tests/open.mjs": {
@@ -2661,6 +2661,10 @@
     },
     "tests/run-site.mjs": {
       "sha256": "6acae29c55c343f170366f5fedd836a21ba1bc2241df502544bfb80db76a0639",
+      "executable": false
+    },
+    "tests/runs-worker.mjs": {
+      "sha256": "3c0772d53ba813a7b5d74739e58f73802f5032128e406d4778223cfd43a4fc17",
       "executable": false
     },
     "tests/runtime.mjs": {
