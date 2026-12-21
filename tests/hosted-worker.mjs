@@ -7,11 +7,11 @@ import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from 
 import surface from '../agent-surface.json' with {type:'json'}
 
 export const receiver = 'https://receiver.example.invalid/request'
-export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply, mail} = {}) {
+export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply, mail, meter, checkPairing = false} = {}) {
   const person = {email:'owner@example.invalid', sub:'owner'}
   const keys = await ownerKeys(process.cwd(), {}, person)
   const hosted = await serveHosted(process.cwd(), {
-    wrangler, fixturePreparation,
+    wrangler, fixturePreparation, meter,
     bindings: {...ownerBindings(keys, {native:{}, email:person.email}), MAIL_PROVIDER:'none', ...mail?.bindings,
       ...(deliveries && {TROWEL_REQUEST_RECEIVER:receiver})},
     async outboundService(request) {
@@ -44,7 +44,6 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     })
     assert.equal((await post('/api/rer/business-settings', {settings})).status, 200)
   }
-  await settingsRevision(1)
   const stop = () => settingsRevision(2, true)
   async function retire({jti, exp}) {
     const iat = seconds()
@@ -60,6 +59,15 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     assert.equal((await post('/api/rer/agent-policy', {policy})).status, 200)
     Object.assign(context,{revision:payload.revision,seq:payload.seq})
   }
+  async function refuseFirstPolicy(identity) {
+    const {policy} = await policyEnvelope({...context,business:identity},autonomousPolicy())
+    const response = await post('/api/rer/agent-policy',{policy})
+    assert.equal(response.status,409)
+    assert.equal((await response.json()).code,'policy_stale')
+  }
+  if (checkPairing) await refuseFirstPolicy(business)
+  await settingsRevision(1)
+  if (checkPairing) await refuseFirstPolicy(randomUUID())
   await adopt(autonomousPolicy())
   // Keep one synthetic bearer across role changes and Worker restarts.
   async function connect(overrides) {
@@ -88,19 +96,20 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     assert.equal(response.status,200)
     return (await response.json()).result.tools
   }
-  async function decisions() {
+  async function decisions(expected=200) {
     const iat = seconds()
     const pull = await signJws(pair.privateKey,kid,'rer-agent-decisions+jwt',{
       v:1,iss:issuer,aud:origin,sub:installationId,business,after:0,limit:200,iat,exp:iat+60,jti:randomUUID(),
     })
     const response = await post('/api/rer/agent-decisions',{pull})
-    assert.equal(response.status,200)
+    assert.equal(response.status,expected)
+    if (expected===404) return assert.equal(await response.text(),'')
     const feed = await response.json()
     assert.equal(feed.more,false)
     return feed.decisions
   }
   const database = async () => (await hosted.preparation()).database('DB')
-  return {stop, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args

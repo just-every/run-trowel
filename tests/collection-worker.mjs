@@ -42,7 +42,11 @@ test('a daily limit gives identical guidance for blocked collection and a first 
   const live = async () => (await request(site.origin+'/p/'+original.slug)).headers.get('X-Trowel-Release')
   assert.equal(await live(),original.id)
 
-  // Exercise the old client's collection attempt only under an enforced block.
+  // Same-revision collection charges only the original execution. A distinct
+  // operation still hits the cap, as does collection across revisions.
+  assert.equal((await call(tool,args)).id,original.id)
+  await refused(site,tool,first,'policy_blocked')
+  await adopt(daily)
   const blocked = await refused(site,tool,args,'policy_blocked')
   assert.deepEqual(await refused(site,tool,first,'policy_blocked'),blocked)
   const db = await database()
@@ -55,7 +59,7 @@ test('a daily limit gives identical guidance for blocked collection and a first 
   assert.equal(usage.results.length,1)
   const audit = await (await site.request(site.origin+'/agents/api/audit',{headers:{cookie:site.cookie}})).json()
   assert.equal(audit.differs_from_policy,0)
-  assert.deepEqual(audit.rows.filter(r=>r.tool==='trowel.release.publish').map(r=>r.outcome),['done','refused','refused'])
+  assert.deepEqual(audit.rows.filter(r=>r.tool==='trowel.release.publish').map(r=>r.outcome),['done','replayed','refused','refused','refused'])
   for (const rule of ['approval','review']) {
     await adopt(external(rule))
     const answer = await refused(site,tool,args,rule+'_required')

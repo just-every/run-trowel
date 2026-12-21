@@ -55,6 +55,11 @@ test('standing review and daily limits count one external contact, replay cannot
   assert.equal(review.undo.available,false)
   assert.equal(review.summary.target.id,first.selection.replyRef)
   assert.ok(!JSON.stringify(reviews).includes('buyer@'))
+  // Collecting the same reviewed effect consumes no second allowance.
+  assert.equal((await send(first.args,undefined,auth)).disposition,'accepted')
+  await send(second.args,'policy_blocked',auth)
+  assert.equal(messages.length,1)
+  await adopt(doc) // a later revision must consider the full day's usage
   await send(first.args,'policy_blocked',auth)
   await send(second.args,'policy_blocked',auth)
   assert.equal((await status(first.selection)).disposition,'accepted')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
-import { accessToken, policyEnvelope } from './agent-signing.mjs'
+import { accessToken, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
 import { createAuthHandler } from '../src/modules/operator-auth/index.mjs'
 
 // Resolve the intact foundation's bundler-style imports under Node stripping.
@@ -96,7 +96,14 @@ async function installation(t, setupCommands, file) {
   assert.equal(claim.status, 303)
   const cookie = claim.headers.get('set-cookie').split(';')[0]
   const session = await operatorAuth(env).getSession(req('/app', undefined, { cookie }))
-  sql.prepare('INSERT INTO bs_settings(singleton,owner_id) VALUES(1,?)').run(subject)
+  env.RER_BUSINESS_TRUST = JSON.stringify({ v:1, issuer:signer.issuer, audience:origin, subject:signer.installationId,
+    email, keys:JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) })
+  const iat = seconds()
+  const settings = await signJws(signer.privateKey, signer.kid, 'rer-business-settings+jwt', {
+    v:1, iss:signer.issuer, aud:origin, sub:signer.installationId, business, email, owner_id:subject,
+    jti:crypto.randomUUID(), iat, exp:iat+300, rev:1, values:{}, logo:null, team:null,
+  })
+  assert.equal((await trowel(req('/api/rer/business-settings', { settings }), env)).status, 200)
 
   const commands = setupCommands({ sql, env, session, cookie, req })
   const send = (path, body, headers) => agentResponse(req(path, body, headers), env, commands)
