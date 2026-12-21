@@ -430,7 +430,24 @@ Compare each page's `window` and `reports` using the coverage checks below. The 
 2. Use the original release ID from publication. With separate workspace read authority you can also find it in `trowel.workspace.read({view:"releases"})`. Check the URL and revision, especially after a rollback.
 3. Call `trowel.campaign.results({releaseId})`. Check `source` is `trowel-receipts`, `coverage` is `recorded-receipts-only` and `current.releaseId` matches. Read `current.counts.leads` with `inquiryCoverage`. A rise from 4 to 5 over the same window means one additional measured non-synthetic capture. Distinct requests from one person can both count. A retry counts at most once.
 4. A zero means no measured submissions recorded in that window. Outstanding ordinary forms from 0.1.24, privacy signals and split eligibility can leave accepted inquiries unmeasured. Never infer a refusal count from that gap. Erasing contact details leaves the aggregate intact. Qualification, marketing permission, delivery and actual reading each need separate evidence.
-5. Check `inquiryRelay`. With `state: "unavailable"` and `reason: "no-installation-event-authority"`, mark Business reporting unavailable. Older builds may omit the field. Neither case establishes a remote zero. [Keep receipts local](../../../OPERATIONS.md#updating-to-v0125). Never forward counts, replay forms or change policy to recover evidence.
+5. Read `inquiryRelay` for the same release and window. Trowel reports each new measured inquiry to the company's Business once, as `product.lead_received`, with no contact detail, page or Trowel ID. The four counts add up to `current.counts.leads`:
+   - `reported`: the Business recorded it.
+   - `waiting`: queued. Trowel sends it again itself with the same key.
+   - `refused`: the relay rejected the report as invalid or its key as conflicting. It is not sent again. Tell the owner.
+   - `localOnly`: captured before this version or while no relay was configured. It is never reported later.
+
+   `state` is `reporting`, `held` or `unavailable`, and `reason` says why:
+
+   | `reason` | What it means | What to do |
+   |---|---|---|
+   | `null` | Nothing holds reports. A waiting one is on its way | Nothing |
+   | `relay-not-configured` | This installation has no Business mail relay | Report the local count and say the Business does not have it |
+   | `agents-paused`, `business-stopped` | A person paused agents here or in Business, or stopped the connection | Leave it. Reports resume when the hold ends |
+   | `business-paused` | The relay says the Business is paused | Leave it. Reports resume by themselves |
+   | `relay-refused-sender` | The relay rejected this installation's mail key | Tell the owner. Sign-in mail uses the same key |
+   | `relay-unavailable` | The last attempt had no usable answer | Leave it. If it lasts a day, tell the owner |
+
+   Older builds omit the counts or the whole field, which leaves reporting unknown. Never forward counts, replay forms or change policy to move a report. See [Business inquiry reports](../../../OPERATIONS.md#business-inquiry-reports).
 
 ## Choose the next private edit
 

@@ -2,19 +2,45 @@ import assert from 'node:assert/strict'
 import { requestFixture } from './hosted-worker.mjs'
 
 export const access = {scope:'trowel:campaign:read'}
+const relayKey = 'test-only-relay-key'
+// A fake Business relay at the network edge. It records each key once and
+// answers a repeat as a duplicate. Set answer to refuse, pause or stay silent.
+function businessRelay() {
+  const relay = {calls:[],recorded:new Set(),answer:null}
+  relay.fetch = async request => {
+    const {method,url,headers} = request
+    const body = await request.json()
+    relay.calls.push({method,url,authorization:headers.get('authorization'),body})
+    const reply = await relay.answer?.(body)
+    if (reply) return reply
+    const known = relay.recorded.has(body.idempotency_key)
+    relay.recorded.add(body.idempotency_key)
+    return known ? Response.json({status:'duplicate'}) : Response.json({status:'recorded'},{status:201})
+  }
+  // Whatever a journey does, only the configured relay hears of it, and only this.
+  relay.check = () => {
+    for (const {body,...call} of relay.calls) {
+      assert.deepEqual(call,{method:'POST',url:'https://relay.example.invalid/api/managed-mail/events',
+        authorization:'Bearer '+relayKey})
+      assert.deepEqual(Object.keys(body),['type','idempotency_key'])
+      assert.equal(body.type,'product.lead_received')
+      assert.match(body.idempotency_key,/^[A-Za-z0-9_-]{1,96}$/)
+      assert.doesNotMatch(body.idempotency_key,/\d{13}/)
+    }
+  }
+  return relay
+}
+
 export async function inquiries(t,wrangler) {
-  const calls = []
+  const relay = businessRelay()
   const site = await requestFixture(t,wrangler,{
-    bindings:{MAIL_PROVIDER:'rer',MAIL_FROM:'owner@example.invalid',
+    bindings:{MAIL_PROVIDER:'rer',MAIL_FROM:'owner@example.invalid',MAIL_API_KEY:relayKey,
       MAIL_RELAY_URL:'https://relay.example.invalid/api/managed-mail/send'},
-    fetch(request) {
-      calls.push(request.method)
-      return new Response(null,{status:503})
-    },
+    fetch:relay.fetch,
   })
   const {request,origin,page,call,database,posts} = site
   t.after(()=>{
-    assert.deepEqual(calls,[])
+    relay.check()
     assert.deepEqual(posts,[])
   })
   const selection = {releaseId:page.id}
@@ -39,7 +65,23 @@ export async function inquiries(t,wrangler) {
     assert.ok(!html.includes(fields.email) && !html.includes(fields.request))
     assert.doesNotMatch(html,/assessmentRef|replyRef|deliveryId|receipt_hash|inquiryRelay/)
   }
-  return {...site,report,receipts,form,submit,selection}
+  const business = async () => (await call('campaign.results',selection,undefined,access)).inquiryRelay
+  // Let the five-minute wait pass, then run the hourly schedule to completion.
+  async function resend() {
+    await (await database()).prepare("UPDATE tw_inquiry_reports SET next_at=0 WHERE state='waiting'").run()
+    await site.scheduled()
+  }
+  // The report follows the visitor's answer. Wait for the state it leaves.
+  async function until(expected) {
+    let current
+    for (let i=0;i<100;i++) {
+      current = await business()
+      if (Object.entries(expected).every(([key,value])=>current[key]===value)) return current
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+    assert.deepEqual(current,{...current,...expected})
+  }
+  return {...site,relay,business,resend,until,report,receipts,form,submit,selection}
 }
 
 export function withheld(answer,code) {

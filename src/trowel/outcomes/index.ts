@@ -1,5 +1,6 @@
 import { field, Invalid, type Command, type Context, type Release } from '../model.ts'
 import { inquiryCoverage, loadRelease, summary } from './receipts.ts'
+import { relayReport } from './business-relay.ts'
 import { searchSeries } from './search.ts'
 
 export { record, summary } from './receipts.ts'
@@ -33,11 +34,12 @@ const results: Command = async (ctx, input) => {
   const complete = (value: Release) => days === undefined ||
     Date.parse(ctx.now) >= Date.parse(value.publishedAt) + days * 86400000
   const elapsed = complete(release) && (!baseline || complete(baseline))
-  const [current, previous, search, previousSearch] = await Promise.all([
+  const [current, previous, search, previousSearch, inquiryRelay] = await Promise.all([
     describe(ctx, release, days),
     baseline && describe(ctx, baseline, days),
     searchSeries(ctx, release, days),
     baseline && searchSeries(ctx, baseline, days),
+    relayReport(ctx, release, days),
   ])
   const scope = previous && (current.url === previous.url ? 'same-url' : 'different-url')
   const delta = elapsed && previous && scope === 'same-url' ? {
@@ -62,7 +64,7 @@ const results: Command = async (ctx, input) => {
     source: 'trowel-receipts',
     coverage: 'recorded-receipts-only',
     inquiryCoverage,
-    inquiryRelay: { state: 'unavailable', reason: 'no-installation-event-authority' },
+    inquiryRelay,
     days: days ?? null,
     elapsed,
     interpretation: days ? 'Receipt counts start at publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :

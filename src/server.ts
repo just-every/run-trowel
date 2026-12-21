@@ -1,5 +1,6 @@
 import { storageReady } from './trowel/readiness.ts'
 import { expireLeads } from './trowel/leads/retention.ts'
+import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
 import { trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
@@ -31,7 +32,12 @@ function noTransform(response: Response): Response {
 
 export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async scheduled(_event, env) {
-    await expireLeads({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
+    const relay = businessRelay(env)
+    try {
+      await expireLeads({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
+    } finally {
+      if (relay) await sendReports(env.DB, relay)
+    }
   },
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
@@ -44,7 +50,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     if (state) return state
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity, undefined, request => operatorAuth(runtimeBindings(env)).getSession(request))
     if (lobby) return lobby
-    const product = await trowel(request, runtimeBindings(env))
+    const product = await trowel(request, runtimeBindings(env), work => execution.waitUntil(work))
     if (product) return product
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },

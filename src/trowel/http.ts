@@ -10,14 +10,16 @@ import { requestReceiver } from './leads/delivery.ts'
 import { publicPage } from './public.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
+import { businessRelay, sendReports } from './outcomes/business-relay.ts'
 import { Invalid } from './model.ts'
 
-export async function trowel(request:Request,env:Bindings) {
+export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promise<unknown>)=>void) {
   const {pathname}=new URL(request.url)
   const business=()=>createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
     business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
     team:operatorAuth(env).businessTeam})
-  const base={db:env.DB,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
+  const relay=businessRelay(env)
+  const base={db:env.DB,inquiryRelay:!!relay,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
       if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)
@@ -35,7 +37,12 @@ export async function trowel(request:Request,env:Bindings) {
       const {displayName}=await business().publicBrand()
       return await app({...base,actor:session.operator.id},request,displayName ?? branding.name, role)
     }
-    if (/^\/(p|go|lead)\//.test(pathname)) return await publicPage({...base,actor:'visitor'},request,configuredHandoff(env))
+    if (/^\/(p|go|lead)\//.test(pathname)) {
+      const response=await publicPage({...base,actor:'visitor'},request,configuredHandoff(env))
+      // The inquiry is stored and answered whatever the relay does.
+      if (relay && pathname.startsWith('/lead/')) waitUntil?.(sendReports(env.DB,relay))
+      return response
+    }
     const response = await agentResponse(request,env,nativeCommands)
     const id = new URL(request.url).searchParams.get('revision')
     if (pathname==='/agents' && id && response?.headers.get('Content-Type')?.startsWith('text/html')) {

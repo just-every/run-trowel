@@ -36,6 +36,31 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Business inquiry reports
+
+Trowel tells the company's Run Edit Run Business about each measured, non-synthetic inquiry once. This needs `MAIL_PROVIDER=rer`, the assigned `MAIL_RELAY_URL` and its private `MAIL_API_KEY`, the same settings that send sign-in mail through the Business. Nothing else has to be switched on. With any other mail provider, a missing or invalid setting, local sign-in or demo mode, Trowel queues and sends nothing, and campaign results say `relay-not-configured`.
+
+**What is sent.** One `POST` to `events` beside the configured relay URL, authorized with the relay key. The body is `{"type":"product.lead_received","idempotency_key":"<receipt>"}`. The key is the random UUID that the capture already writes to `tw_outcome_receipts`. It is unrelated to the visitor, form, page, release or delivery. No address, choice, page, count or date leaves. The relay URL and key come only from installation settings. Redirects are not followed.
+
+**When.** The capture transaction queues the report in `tw_inquiry_reports`. The visitor is answered first, then Trowel sends what is due. The hourly schedule sends the rest, up to 10 reports in each run. A long backlog therefore clears at about 10 an hour, faster while inquiries arrive.
+
+| Relay answer | Result |
+|---|---|
+| 201 or 200 | Reported. Never sent again |
+| 409 `business_paused`, or 409 without a code | Waits |
+| 409 with any other code, or 400 | Refused. Kept, never sent again |
+| Anything else, or no answer in 10 seconds | Waits |
+
+A waiting report goes again with the same body after at least five minutes, or after a longer `Retry-After` in seconds, up to a day. One wait holds all waiting reports. Pause on `/agents`, Pause in Business and Business Stop hold reports while capture and queueing continue. They cannot recall a request already sent. Reports resume when the hold ends.
+
+**Check it.** Read `inquiryRelay` in [campaign results](src/trowel/agent/README.md#count-measured-inquiries). `answer` in `tw_inquiry_reports` keeps the last HTTP status and code for an operator. Contact erasure leaves these rows alone because they hold no contact link. Archives include them, so a restored copy repeats the same keys. Settle or remove waiting rows before connecting a copy to a different Business.
+
+**Update.** Apply `0043_inquiry_reports.sql` after 0042, before switching the Worker. The new Worker reports unhealthy without it. The migration creates an empty table. Inquiries captured earlier, or while no relay was configured, stay `localOnly` for good, because nothing recorded that they were owed to the Business.
+
+**Undo.** Put back the previous Worker on the same store and keep the table and ledger. It ignores the table, so nothing is sent. Waiting reports stay and go out with their original keys if the newer Worker returns. Inquiries captured in between stay local. Reports already recorded cannot be withdrawn from here.
+
+With the build in place, run `node --experimental-strip-types --test tests/business-relay.test.mjs tests/business-relay-worker.mjs`. The Worker, storage and schedule are real and the relay is simulated at the network edge.
+
 ## Updating to v0.1.30 with exact agent policy limits
 
 Start from signed 0.1.29 `0e28f45c3c221d2cfd7596a541a59a0e2598d27c`. [Base #986](https://github.com/runeditrun/base/blob/a4296239a5b7a8d19e17061349beafafc770cedb/modules/agent-door/ADOPTING.md#preserve-exact-policy-limits) changes only `policy-input.ts`, `policy-store.ts` and `page-style.ts` in the copied runtime since #984. Rebuild and switch the Worker and assets together. Keep the local answers, page words, pairing and read checks below. No migration or CLI change is needed. **Reload every open /agents editor before saving.**
@@ -82,7 +107,7 @@ For local rehearsal save the untouched 0.1.28 build outside the checkout. After 
 
 Start from 0.1.27 at `37aec72ac9377cd7c316c08805822f38b88f7ae4`. The Base copy record now identifies the existing owner check. Recognition does not verify ownership or grant access. Keep the signed challenge, owner sign-in, trust settings and current authority in force. Keep rer 0.2.262 and migrations through 0042. Use each version’s frozen dependencies.
 
-Before either switch, isolate reads and writes externally, including Requests, Results, audit, agents, reviews and background work. Stop alone leaves signed-in owner reads available. Preserve pauses and Stop. Keep reporting off. Drain calls and writers, reconcile original keys, bodies, attempts and receipts, and hold uncertain work without replay. Keep the current store, bindings, policy, retirements, withdrawals, suppressions, erasure journal, histories, queues, cursors and ledgers.
+Before either switch, isolate reads and writes externally, including Requests, Results, audit, agents, reviews and background work. Stop alone leaves signed-in owner reads available. Preserve pauses and Stop. Drain calls and writers, reconcile original keys, bodies, attempts and receipts, and hold uncertain work without replay. Keep the current store, bindings, policy, retirements, withdrawals, suppressions, erasure journal, histories, queues, cursors and ledgers.
 
 Switch the Worker and assets together. To undo, restore the complete signed 0.1.27 build on that same store. Its source record cannot advertise the native owner check. Leave new owner checks pending. Never bypass a challenge. On return to 0.1.28 refresh discovery, check readiness and reconcile the original releases, experiment counts and enforcement before restoring previously authorized traffic. Keep isolation on any mismatch.
 
@@ -131,7 +156,7 @@ Start from the matched 0.1.24 build at `32ba388e8af2e3837bdbf0138e44fee89b7a0796
 
 Any DNT or Sec-GPC value of 1, including in combined headers, prefetch in Purpose or Sec-Purpose and the presence of X-Trowel-Check suppress measurement. New ordinary forms carry a compact random request key. Only a measurable presentation adds the m- prefix. A refused presentation omits it so a later headerless POST stays unmeasured. A refusal on the winning POST suppresses the count even if the original page was measured. These rules cover unchanged forms. Form references cannot authenticate a visitor or distinguish fabricated traffic. The public handler rejects an explicit `synthetic` field. Never use live forms for tests.
 
-Campaign reporting uses existing sensitive read authority. Business Stop cuts off delegated access while public intake continues locally. [Mail configuration](src/modules/mail/README.md) authorises no product events. The [signed decision feed](src/modules/agent-door/relay.ts) serves audit reads. The installation has no verified event grant binding this Business, sender and relay to a revocable installation identity. No event is queued, posted or retried. Never derive that authority from a mail key, request field, agent session or approval. Keep missing evidence unknown.
+Campaign reporting uses existing sensitive read authority. Business Stop cuts off delegated access while public intake continues locally. The [signed decision feed](src/modules/agent-door/relay.ts) serves audit reads. This version reported nothing to the Business. Later versions send [Business inquiry reports](#business-inquiry-reports) for new captures only. Keep missing evidence unknown.
 
 ### Retained return
 

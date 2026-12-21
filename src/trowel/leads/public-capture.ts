@@ -1,5 +1,6 @@
 import { Invalid, type Context, type Release } from '../model.ts'
 import { receiptHash } from '../outcomes/receipts.ts'
+import { queueReport } from '../outcomes/business-relay.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
 
@@ -132,6 +133,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
       SELECT ?,'lead',?,? WHERE ${fresh}
       ${assigned ? 'AND EXISTS (SELECT 1 FROM tw_experiment_visits WHERE form_hash=? AND goal_receipt=form_hash)' : ''}`)
       .bind(release.id, reportId, now, id, delivery, ...(assigned ? [formHash] : [])))
+    if (ctx.inquiryRelay) steps.push(queueReport(ctx, release.id, reportId))
   }
   const accepted = ctx.db.prepare(`SELECT 1 ${active} AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`)
     .bind(...args, id)

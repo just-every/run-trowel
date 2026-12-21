@@ -6,7 +6,7 @@ import { autonomousPolicy, heldPolicy } from './agent-signing.mjs'
 import { access, holdReport, inquiries, withheld } from './inquiry-fixture.mjs'
 import { split } from './split-fixture.mjs'
 
-test('only the winning measured form counts, with no authority inferred from mail',async t=>{
+test('only the winning measured form counts and reaches the Business once',async t=>{
   const site = await inquiries(t)
   const {form,submit,report,receipts,list,rebind,call,page,selection} = site
   const fields = await form()
@@ -33,6 +33,8 @@ test('only the winning measured form counts, with no authority inferred from mai
   const text = JSON.stringify(result)
   for (const key of [id,fields.email,fields.request,item.id,stored.delivery_id]) assert.ok(!text.includes(key))
   assert.doesNotMatch(text,/assessmentRef|replyRef|deliveryId|receipt_hash/)
+  await site.until({state:'reporting',reported:1,waiting:0})
+  assert.deepEqual([...site.relay.recorded],[id])
   const restore = await rebind(['MAIL_API_KEY','MAIL_RELAY_URL'])
   await submit(fields)
   const other = await form()
@@ -42,6 +44,8 @@ test('only the winning measured form counts, with no authority inferred from mai
   const both = await receipts()
   assert.equal(new Set(both).size,2)
   assert.ok(both.includes(id))
+  // Captured without a relay, so it stays local after the relay returns.
+  assert.deepEqual(await site.business(),{state:'reporting',reason:null,reported:1,waiting:0,refused:0,localOnly:1})
   assert.equal(await checks(site).change('erase',{...selection,id:item.id}),303)
   await rebind([])
   await submit(fields)
@@ -56,10 +60,12 @@ test('only the winning measured form counts, with no authority inferred from mai
   assert.deepEqual(await receipts(),both)
   assert.equal(await report(),2)
   assert.equal((await call('campaign.results',{releaseId:restored.id},undefined,access)).current.counts.leads,0)
+  await site.scheduled()
+  assert.deepEqual(site.relay.calls.map(call=>call.body.idempotency_key),[id])
 })
 
 test('refusal, prefetch and checks cannot be upgraded by a later submission',async t=>{
-  const {form,submit,report,receipts,list} = await inquiries(t)
+  const {form,submit,report,receipts,list,relay,scheduled} = await inquiries(t)
   const refusals = [{DNT:'1'},{'Sec-GPC':'1'},{DNT:'0, 1'},{'Sec-GPC':'1, 0'},
     {Purpose:'PREFETCH'},{'Sec-Purpose':'Prefetch;prerender'},{'X-Trowel-Check':'verify'}]
   for (const headers of refusals) {
@@ -70,6 +76,8 @@ test('refusal, prefetch and checks cannot be upgraded by a later submission',asy
   assert.equal((await list()).items.length,refusals.length)
   assert.equal(await report(),0)
   assert.deepEqual(await receipts(),[])
+  await scheduled()
+  assert.deepEqual(relay.calls,[])
 })
 
 test('aggregate reads keep their own scope, policy, audit and Business Stop',async t=>{
@@ -90,7 +98,7 @@ test('aggregate reads keep their own scope, policy, audit and Business Stop',asy
   const {inquiryRelay,inquiryCoverage} = await call(name,selection,undefined,access)
   assert.equal(inquiryCoverage,tool.outputSchema.properties.inquiryCoverage.const)
   assert.match(inquiryCoverage,/DNT, GPC, prefetch, verification and splits/)
-  assert.deepEqual(inquiryRelay,{state:'unavailable',reason:'no-installation-event-authority'})
+  assert.deepEqual(inquiryRelay,{state:'reporting',reason:null,reported:0,waiting:0,refused:0,localOnly:0})
   await call(name,selection,403,{scope:'trowel:lead:read'})
   await call(name,{releaseId:randomUUID()},'record_unavailable',access)
   await submit(await form())
@@ -115,7 +123,7 @@ test('aggregate reads keep their own scope, policy, audit and Business Stop',asy
   await stop()
   await rebind([])
   await call(name,selection,401,other)
-  // Business Stop closes delegated access. Independent public capture stays local.
+  // Business Stop closes delegated access. Public capture continues and its report is held.
   await submit(await form())
   assert.equal((await receipts()).length,2)
   await call(name,selection,401,other)
@@ -164,8 +172,8 @@ test('an ordinary form retains a presentation refusal across restart and a heade
   assert.deepEqual(await receipts(),[id])
 })
 
-test('a discarded public reply and caller-supplied relay fields confer no authority',async t=>{
-  const {request,origin,page,form,submit,receipts,report,rebind,list} = await inquiries(t)
+test('a discarded public reply and caller-supplied relay fields never reach the relay',async t=>{
+  const {request,origin,page,form,submit,receipts,report,rebind,list,resend,relay} = await inquiries(t)
   const fields = {...await form(),type:'product.lead_received',idempotency_key:randomUUID(),
     relay:'https://untrusted.example.invalid/api/managed-mail/events',marketing:'on'}
   const response = await request(origin+'/lead/'+page.revision,{
@@ -179,6 +187,8 @@ test('a discarded public reply and caller-supplied relay fields confer no author
   assert.notEqual(winners[0],fields.idempotency_key)
   await submit(fields)
   assert.deepEqual(await receipts(),winners)
+  await resend()
+  assert.deepEqual([...relay.recorded],winners)
   assert.equal((await list()).items.length,1)
   assert.equal(await report(),1)
 })

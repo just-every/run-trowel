@@ -72,6 +72,8 @@ export interface Context {
   qualificationAgent?: { sponsor:string, agentId:string, operationId:string }
   goalDestination?: string
   requestReceiver?: string
+  /** This installation has a Business relay, so measured inquiries are queued for it. */
+  inquiryRelay?: boolean
   origin: string
   actor: string
   now: string

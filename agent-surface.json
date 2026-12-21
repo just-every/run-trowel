@@ -1106,15 +1106,47 @@
             "type": "object",
             "properties": {
               "state": {
-                "const": "unavailable"
+                "enum": [
+                  "reporting",
+                  "held",
+                  "unavailable"
+                ]
               },
               "reason": {
-                "const": "no-installation-event-authority"
+                "enum": [
+                  "relay-not-configured",
+                  "business-stopped",
+                  "agents-paused",
+                  "business-paused",
+                  "relay-refused-sender",
+                  "relay-unavailable",
+                  null
+                ]
+              },
+              "reported": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "waiting": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "refused": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "localOnly": {
+                "type": "integer",
+                "minimum": 0
               }
             },
             "required": [
               "state",
-              "reason"
+              "reason",
+              "reported",
+              "waiting",
+              "refused",
+              "localOnly"
             ],
             "additionalProperties": false
           },

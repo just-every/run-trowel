@@ -38,6 +38,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   const post = (path, body, headers) => request(origin + path, {method:'POST', body:JSON.stringify(body),
     headers:{origin, 'Content-Type':'application/json', ...headers}})
   const database = async () => (await hosted.preparation()).database('DB')
+  const scheduled = async () => (await hosted.preparation()).scheduled()
   if (localOwner) return {request,origin,cookie,database}
   const {issuer, installationId, kid, pair, business} = keys
   async function settingsRevision(rev, detached = false) {
@@ -118,7 +119,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     const {policy} = await policyEnvelope(context,JSON.parse(source),{seq:revision,revision,...options},source)
     return policy
   }
-  return {signedSource, stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {signedSource, stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database, scheduled}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args

@@ -112,15 +112,20 @@ test('retained .26 to .25 and back, including erasure and refusals written under
 
 test('retained .25 and .26 share local counts and never upgrade refused or legacy forms',async t=>{
   const {site,swap,old}=await retained(t,inquiries)
-  const {form,submit,call,selection,receipts,list}=site
-  const report=()=>call('campaign.results',selection,undefined,campaign)
+  const {form,submit,call,selection,receipts,list,until,resend,relay}=site
+  // The older build has no Business reports. Compare the local counts here.
+  const report=async()=>{
+    const {inquiryRelay,...local}=await call('campaign.results',selection,undefined,campaign)
+    assert.ok(inquiryRelay)
+    return local
+  }
   const refused=await form({DNT:'1'})
   const measured=await form()
   await submit(measured)
   const before=await report()
   assert.equal(before.current.counts.leads,1)
-  assert.equal(before.inquiryRelay.state,'unavailable')
   const ids=await receipts()
+  await until({state:'reporting',reported:1,waiting:0})
   await swap(old)
   const legacy={...refused,request:randomUUID()} // pre-.25 UUID carries no presentation choice
   for (const fields of [refused,legacy,measured]) await submit(fields)
@@ -140,4 +145,7 @@ test('retained .25 and .26 share local counts and never upgrade refused or legac
   await submit(fresh)
   assert.equal((await list()).items.length,5)
   assert.equal((await report()).current.counts.leads,2)
+  await resend()
+  assert.deepEqual(relay.calls.map(({body})=>body.idempotency_key).sort(),await receipts())
+  assert.equal((await site.business()).reported,2)
 })

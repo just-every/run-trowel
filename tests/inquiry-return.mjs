@@ -29,7 +29,7 @@ test('0.1.24 → candidate → 0.1.24 → candidate retains local winners and de
     await call('campaign.results',selection,401,retired)
     const result = await read()
     assert.equal(result.current.counts.leads,count)
-    assert.equal(result.inquiryRelay?.state,build===old ? undefined : 'unavailable')
+    assert.equal(result.inquiryRelay?.state,build===old ? undefined : 'reporting')
     assert.equal(!!(await discovery(access))[0].outputSchema.properties?.inquiryCoverage,build!==old)
   }
   const original = await form()
@@ -76,6 +76,11 @@ test('0.1.24 → candidate → 0.1.24 → candidate retains local winners and de
   assert.deepEqual(await receipts(),three)
   assert.equal((await read()).current.counts.leads,3)
   assert.equal((await list()).items.length,7)
+  // Only the inquiry captured by this build is the Business's to know. Nothing
+  // either earlier build counted is reported, before or after the return.
+  await site.resend()
+  assert.deepEqual([...site.relay.recorded],pair.filter(id=>id!==first[0]))
+  assert.deepEqual(await site.business(),{state:'reporting',reason:null,reported:1,waiting:0,refused:0,localOnly:2})
   const erased = await (await database()).prepare('SELECT email,delivery_id FROM lead_receipts WHERE id=?').bind(item.id).first()
   assert.deepEqual(erased,{email:null,delivery_id:null})
 

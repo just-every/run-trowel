@@ -6,6 +6,7 @@ import type { Command } from '../model.ts'
 import { replyMail } from '../leads/reply/mail.ts'
 import { requestReceiver } from '../leads/delivery.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
+import { businessRelay } from '../outcomes/business-relay.ts'
 import { maxBodyBytes, privateQualificationCalls } from './qualification-wire.ts'
 import { answers, unpairedAnswers } from './answers.ts'
 import { firstPage, instructions } from './guidance.ts'
@@ -63,7 +64,7 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   const business = trust(bindings)
   return createAgentDoor({
     limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB,
-    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), replyMail(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
+    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), replyMail(bindings), !!businessRelay(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
     instructions,
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),

@@ -4,7 +4,9 @@
 
 Agents can use the visitor question itself as the heading and title of an authored page. A refused proposal names every cited field and phrase to correct at once, and a refused object argument lists its members. The agent guide and launch prompt cover the whole path from an empty installation to measured visits and inquiries. An installation without a Business connection says so at `/mcp`.
 
-No migration, scope or policy change. 0.1.30 still serves these pages but refuses an edit that keeps a question heading on authored copy.
+A company using the Business mail relay now sees Trowel's inquiries in its Business. Trowel reports each new measured inquiry once, with no contact details. Campaign results show how many were reported, what waits and why.
+
+Apply 0043 after 0042 before switching the Worker. Refresh tools/list, because inquiryRelay has new states and counts. Inquiries captured before the update are never reported. No scope or policy change. 0.1.30 still serves question headings but refuses an edit that keeps one on authored copy. Follow OPERATIONS.md for Business inquiry reports and undo.
 
 ## 0.1.30 — 2026-12-21
 

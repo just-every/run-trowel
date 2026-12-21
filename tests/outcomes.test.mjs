@@ -10,13 +10,14 @@ function fixture(t) {
   t.after(() => sql.close())
   sql.exec('CREATE TABLE tw_releases (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
   sql.exec('CREATE TABLE tw_revisions (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
-  sql.exec(readFileSync(new URL('../migrations/core/0021_observations.sql', import.meta.url), 'utf8'))
-  sql.exec(readFileSync(new URL('../migrations/core/0023_outcomes.sql', import.meta.url), 'utf8'))
+  for (const name of ['0019_agent_door', '0021_observations', '0023_outcomes', '0028_business_settings', '0043_inquiry_reports']) {
+    sql.exec(readFileSync(new URL('../migrations/core/' + name + '.sql', import.meta.url), 'utf8'))
+  }
 
   const db = {
     prepare(query) {
       const statement = sql.prepare(query)
-      return {
+      const bound = {
         bind(...args) {
           return {
             async run() {
@@ -33,6 +34,7 @@ function fixture(t) {
           }
         },
       }
+      return { ...bound, ...bound.bind() }
     },
   }
   const previous = {

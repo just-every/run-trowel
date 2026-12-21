@@ -86,7 +86,7 @@ function allows(role: Role | null, required: Role): role is Role {
 
 export function agentRegistry(
   commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>,
-  goalDestination?: string, requestReceiver?: string, mail?: ReplyMail,
+  goalDestination?: string, requestReceiver?: string, mail?: ReplyMail, inquiryRelay = false,
 ): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const access = agentAccess(commands)
   const requiredRoles = new Map<string, Role>()
@@ -158,7 +158,7 @@ export function agentRegistry(
             ? { qualificationAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(confirmationScope)
             ? { confirmationSponsor: current.person.id } : {}),
-          db: current.db, origin: current.origin, goalDestination, requestReceiver, actor: current.actor.label, now: new Date(current.now()).toISOString(),
+          db: current.db, origin: current.origin, goalDestination, requestReceiver, inquiryRelay, actor: current.actor.label, now: new Date(current.now()).toISOString(),
         })
         invocations.set(context, current)
         try {

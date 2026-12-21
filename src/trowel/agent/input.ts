@@ -4,6 +4,7 @@ import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
 import { bases, criterion, decisions, definition, coverage, findings, supportsDecision } from '../leads/qualification.ts'
 import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qualification.ts'
 import { inquiryCoverage } from '../outcomes/receipts.ts'
+import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
 
@@ -75,7 +76,8 @@ export const campaignOutput: JsonSchemaObject = {
     source: { const: 'trowel-receipts' },
     coverage: { const: 'recorded-receipts-only' },
     inquiryCoverage: { const: inquiryCoverage },
-    inquiryRelay: closed({ state: { const: 'unavailable' }, reason: { const: 'no-installation-event-authority' } }),
+    inquiryRelay: closed({ state: { enum: [...relayStates] }, reason: { enum: [...relayReasons, null] },
+      reported: inquiries, waiting: inquiries, refused: inquiries, localOnly: inquiries }),
     current: closed({
       releaseId: token, revisionId: token, url: { type:'string' },
       publishedAt: { type:'string' }, verifiedAt: { type:['string','null'] },

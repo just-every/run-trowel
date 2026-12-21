@@ -56,8 +56,8 @@ Never repeat the action or change policy to collect. Check the original release 
 For [local inquiry counts](src/trowel/agent/README.md#count-measured-inquiries), use
 `trowel.campaign.results` with the original release ID under `trowel:campaign:read`.
 Report `current.counts.leads` with `inquiryCoverage` as measured non-synthetic captures only.
-A refusal leaves the count unknown. Check `inquiryRelay` and keep receipts local.
-Never forward or backfill them. Capture establishes neither delivery nor reading.
+A refusal leaves the count unknown. Read `inquiryRelay` for how many of them the Business has recorded,
+what waits and why. Trowel sends those reports itself. Never forward or backfill them. Capture establishes neither delivery nor reading.
 Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
 and the selected receipt’s current receiver. Wait for an active send. For an uncertain delivery,
 give the owner the private `ownerPath` for verification. Only with `trowel:lead:confirm` and a delegated
