@@ -115,7 +115,7 @@ test('role loss, rejected approval, both Pauses, Business Stop, withdrawal and r
   assert.equal(calls.length,0)
 })
 
-test('a competing policy change or suppression during domain verification stops dispatch',async t=>{
+test('Pause, consent withdrawal or suppression during domain verification stop dispatch',async t=>{
   const site = await fixture(t)
   const {qualified,edge,send,messages,post,cookie} = site
   const {args,item} = await qualified()
@@ -125,6 +125,15 @@ test('a competing policy change or suppression during domain verification stops 
   }
   await send(args,'revision_conflict')
   assert.equal((await post('/agents/api/pause',{paused:false},{cookie})).status,200)
+  const withdrawn = {...access,consent:'withdraw-at-dispatch'}
+  edge.verify = async () => {
+    // Leave the policy revision unchanged so only the withdrawn consent can block this claim.
+    await site.adopt(autonomousPolicy(),{revision:1,revoked:{agents:[],consents:[withdrawn.consent]}})
+    return Response.json(edge.domain)
+  }
+  await send(fresh(args),'revision_conflict',withdrawn)
+  await send(fresh(args),401,withdrawn)
+  assert.equal((await site.status(await site.target(item))).disposition,'none')
   edge.verify = async () => {
     await site.suppress(item)
     return Response.json(edge.domain)

@@ -60,7 +60,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "dd88e0f5aebddff807a443fd899a3c6e3d75b9ad1eebf35eac0685be81fccb82",
+      "sha256": "c66dedbd7a44300bc852b9aef705444e8a4ccc46b3d92a25b5f780b68c3fe7d3",
       "executable": false
     },
     "agent-surface.json": {
@@ -2276,7 +2276,7 @@
       "executable": false
     },
     "src/trowel/lead-view.ts": {
-      "sha256": "0be1b0f34cdbbd2b1238caa394aad415324eaa9d12975510107baed905a809ec",
+      "sha256": "a8b807654b5b67c50119f9ddcd28e0475848b157986671c13872a9dd6d5ff1eb",
       "executable": false
     },
     "src/trowel/leads/checks.ts": {
@@ -2700,7 +2700,7 @@
       "executable": false
     },
     "tests/reply-policy.mjs": {
-      "sha256": "f509d1008df7397524716cf346ab484bf53fea08347ec40ec90125075a50635d",
+      "sha256": "70be736892fb309066b85f77db85b900d77d14b1a7ac070160b64c29b90b1f75",
       "executable": false
     },
     "tests/reply-reversal.mjs": {

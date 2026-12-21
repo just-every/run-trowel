@@ -78,9 +78,10 @@ function delivery(row: RequestRow, releaseId: string, window: CheckWindow, now: 
   const check = row.reference ? `<p>Processor check by ${e(row.verifier)} at ${e(row.checkedAt)} · ${e(row.checked)}.</p>` : ''
   if (row.confirmation) return `<p>Processor confirmed ${row.confirmation==='received'?'receipt':'nonreceipt'}.
     Attempt ${e(row.attempt)} · Recorded by ${e(row.actor)} at ${e(row.started)}.</p>${check}`
-  if (row.delivery !== 'uncertain') return `<small>Delivery ${e(row.delivery)}</small>`
+  if (row.delivery === 'captured') return '<small>Processor handoff · no attempt</small>'
+  if (row.delivery !== 'uncertain') return `<small>Processor handoff · ${e(row.delivery)}</small>`
   const fields = {releaseId,id:row.id,attempt:row.attempt,latest:row.latest,generation:row.generation,windowVersion:window.version}
-  const details = `<p><b>Delivery uncertain</b> · Attempt ${e(row.attempt)} at ${e(row.started)}</p>
+  const details = `<p><b>Processor handoff · uncertain</b> · Attempt ${e(row.attempt)} at ${e(row.started)}</p>
     <p>Processor ${e(row.endpoint)}<br>Delivery ID <code>${e(row.deliveryId)}</code></p>
     ${row.reference ? `${check}
       <p>${checkStatus(row,now)}</p>
