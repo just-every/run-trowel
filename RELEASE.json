@@ -1,7 +1,7 @@
 {
-  "version": "0.1.29",
-  "previousVersion": "0.1.28",
-  "publicReleaseNotes": "Delegated reads now require matching Business settings and policy. Trowel rechecks authority before returning data. Approved rereads require both the original and current credentials. Collecting a matching completed mutation under the same policy revision counts the effect once.",
+  "version": "0.1.30",
+  "previousVersion": "0.1.29",
+  "publicReleaseNotes": "Trowel checks the original JSON for exact integer limits and duplicate names on owner saves and signed policy deliveries. The rebuilt editor preserves the entered text. The agent guide explains how to check a lost reply and when a completed action can be collected at the daily limit.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -47,5 +47,5 @@
     "0042_reply_recovery.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Keep rer 0.2.262, both frozen locks, existing permissions and migrations through 0042. Isolate traffic and drain calls. Deliver matching signed settings before policy and refresh tools/list. Follow OPERATIONS.md for reconciliation and isolated undo to 0.1.28."
+  "agentUpdateInstructions": "Keep rer 0.2.262, both frozen locks and migrations through 0042. Isolate reads and writes externally even under Stop. Switch Worker and assets together and reload all editors. Older clients can lose digits before submission. Hold affected approvals, actions and paid reads. Follow OPERATIONS.md for reconciliation and isolated undo to 0.1.29."
 }
