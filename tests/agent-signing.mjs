@@ -7,7 +7,10 @@ export function canonical(value) {
  return JSON.stringify(value);
 }
 export async function signJws(privateKey, kid, typ, payload) {
- const input = [Buffer.from(JSON.stringify({ alg: 'ES256', typ, kid })).toString('base64url'), Buffer.from(JSON.stringify(payload)).toString('base64url')].join('.');
+ return signRawJws(privateKey, kid, typ, JSON.stringify(payload));
+}
+async function signRawJws(privateKey, kid, typ, source) {
+ const input = [Buffer.from(JSON.stringify({ alg: 'ES256', typ, kid })).toString('base64url'), Buffer.from(source).toString('base64url')].join('.');
  const signature = await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, new TextEncoder().encode(input));
  return `${input}.${Buffer.from(signature).toString('base64url')}`;
 }
@@ -29,7 +32,7 @@ export const heldPolicy = () => ({ schema: 'rer-agent-policy/1', catalogue: CATA
 // A revision is immutable evidence. Reuse its signature when a helper caller
 // refreshes that revision, including after rejected intermediate proposals.
 const revisionSignatures = new WeakMap();
-export async function policyEnvelope(context, document, { paused = false, revoked, revision = context.revision + 1, seq = context.seq + 1, ...overrides } = {}) {
+export async function policyEnvelope(context, document, { paused = false, revoked, revision = context.revision + 1, seq = context.seq + 1, ...overrides } = {}, documentSource) {
  const iat = seconds(context.now);
  const claims = {
   business: context.business, revision, document_sha256: createHash('sha256').update(canonical(document)).digest('hex'),
@@ -40,7 +43,9 @@ export async function policyEnvelope(context, document, { paused = false, revoke
  if (document !== null && !signatures.has(key)) signatures.set(key, signJws(context.signer.privateKey, context.signer.kid, 'rer-agent-policy-revision+jwt', claims));
  const revision_signature = document === null ? null : await signatures.get(key);
  const payload = { v: 1, iss: context.signer.issuer, aud: context.origin, sub: context.signer.installationId, business: context.business, seq, revision, paused, catalogue: CATALOGUE, document, revision_signature, iat, exp: iat + 300, ...(revoked === undefined ? {} : { revoked }), ...overrides };
- return { payload, policy: await signJws(context.signer.privateKey, context.signer.kid, 'rer-agent-policy+jwt', payload) };
+ const source = documentSource === undefined ? JSON.stringify(payload)
+  : JSON.stringify(payload).replace('"document":' + JSON.stringify(document), () => '"document":' + documentSource);
+ return { payload, policy: await signRawJws(context.signer.privateKey, context.signer.kid, 'rer-agent-policy+jwt', source) };
 }
 export async function renewalEnvelope(context, adopted) {
  const iat = seconds(context.now), payload = { ...adopted, iat, exp: iat + 300 };

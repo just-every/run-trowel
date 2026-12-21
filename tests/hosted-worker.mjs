@@ -7,12 +7,14 @@ import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from 
 import surface from '../agent-surface.json' with {type:'json'}
 
 export const receiver = 'https://receiver.example.invalid/request'
-export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply, mail, meter, checkPairing = false} = {}) {
+export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply, mail, meter, checkPairing = false, localOwner = false} = {}) {
   const person = {email:'owner@example.invalid', sub:'owner'}
   const keys = await ownerKeys(process.cwd(), {}, person)
+  const owner = localOwner ? {OWNER_EMAIL:person.email,SETUP_TOKEN:keys.token}
+    : ownerBindings(keys, {native:{}, email:person.email})
   const hosted = await serveHosted(process.cwd(), {
     wrangler, fixturePreparation, meter,
-    bindings: {...ownerBindings(keys, {native:{}, email:person.email}), MAIL_PROVIDER:'none', ...mail?.bindings,
+    bindings: {...owner, MAIL_PROVIDER:'none', ...mail?.bindings,
       ...(deliveries && {TROWEL_REQUEST_RECEIVER:receiver})},
     async outboundService(request) {
       if (mail && !request.url.startsWith(hosted.origin+'/p/') && request.url!==receiver) return mail.fetch(request)
@@ -35,6 +37,8 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   assert.equal(failure, undefined)
   const post = (path, body, headers) => request(origin + path, {method:'POST', body:JSON.stringify(body),
     headers:{origin, 'Content-Type':'application/json', ...headers}})
+  const database = async () => (await hosted.preparation()).database('DB')
+  if (localOwner) return {request,origin,cookie,database}
   const {issuer, installationId, kid, pair, business} = keys
   async function settingsRevision(rev, detached = false) {
     const iat = seconds()
@@ -108,8 +112,13 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     assert.equal(feed.more,false)
     return feed.decisions
   }
-  const database = async () => (await hosted.preparation()).database('DB')
-  return {stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  // Sign the original text against a revision for its parsed value. A rejection
+  // must come from the wire check, even when the rounded digest matches.
+  async function signedSource(source, revision, options) {
+    const {policy} = await policyEnvelope(context,JSON.parse(source),{seq:revision,revision,...options},source)
+    return policy
+  }
+  return {signedSource, stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args

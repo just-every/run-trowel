@@ -36,6 +36,28 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Exact agent policy limits
+
+Local rehearsal on 2026-12-21T09:10:59Z from `0e28f45c3c221d2cfd7596a541a59a0e2598d27c`. [Base #986](https://github.com/runeditrun/base/blob/a4296239a5b7a8d19e17061349beafafc770cedb/modules/agent-door/ADOPTING.md#preserve-exact-policy-limits) changes only `policy-input.ts`, `policy-store.ts` and `page-style.ts` in the copied runtime since #984. Rebuild and switch the Worker and assets together. Keep the local answers, page words, pairing and read checks below. No migration or CLI change is needed. **Reload every open /agents editor before saving.**
+
+Hold affected approvals, actions and paid reads while checking the original text, currency, native units, revision, usage and receipts privately. Old tabs, clients and signers can round or discard duplicate names before delivery. Neither a valid signature nor a digest can recover those digits or prove the units. Check the source before display, hashing and serialization. Never infer a correction, convert, round, reissue or replay. Leave uncertain work held. Paid AI caps remain unenforced.
+
+**Worked checks on disposable storage**
+
+1. As the local owner, put the following raw body to `PUT /agents/api/policy` with the same-origin session and JSON content type. In the editor paste just the document. Saving applies immediately.
+
+   ```json
+   {"document":{"schema":"rer-agent-policy/1","catalogue":"rer-agent-classes/1","rules":[{"id":"all","class":"*","do":"autonomous"},{"id":"payment","class":"money","seed":"trowel","do":"blocked","max_per_day":{"amount":250e-1,"currency":"USD"}}],"spend":{"none":true}}}
+   ```
+
+2. Expect 200. Read back with `GET /agents/api/policy`. The amount is 25 and saving the equivalent 25 leaves the revision unchanged. Repeat with `max`. Exact 0, 1 and 8589934592 still pass. Existing monetary comparisons and units stay unchanged.
+3. For a paired installation deliver matching signed settings first. Use the original document text in the signed payload and the canonical document digest in its revision signature. Send `{"policy":"<original compact JWS>"}` to `POST /api/rer/agent-policy`. On 200 check adopted sequence and revision and match `Rer-Adopted-Policy-Sha256` to SHA-256 of the entire original compact string. Paired owner PUT remains closed.
+4. On both paths try `1e-400`, `1.0000000000000000001`, `8589934591.9999999` or adjacent `"amount":17,"\u0061mount":25`. Previously parsing could yield 0, 1, 8589934592 or the last value. Now expect 400 `policy_document_invalid` at `$.rules[1].max_per_day.amount` or `$.rules[1].max.amount`, even with a matching rounded digest. No new receipt, policy change or event. The prior policy remains active.
+
+**Isolated undo and return.** Drain work and externally block all paths, including owner saves, signed control deliveries, approval execution, MCP, queues and scheduled work. Pause and Stop alone cannot isolate older builds. Keep them set. If necessary restore the complete parent Worker, assets and copy records together under that block. Allow only a private health probe. Keep the same origin, bindings and current storage including settings, exclusions, withdrawals, histories, holds, receipts, usage, erasures and migration ledger. Never rewind. Return to the matched rebuilt files, reload editors and reconcile the retained evidence, pairing, authority and native checks before reopening only previously authorized paths. Keep discrepancies isolated.
+
+Save the untouched parent dist outside the checkout. After rebuilding, run `TROWEL_POLICY_PARENT_DIST=/path/to/parent/dist node --test tests/policy-input-worker.mjs` with local Playwright Chromium (set `CHROMIUM_PATH` for a system binary). The test compares browser request bytes, signed receipts and retained D1 records, then checks rejection, Pause and withdrawals after return. Run the four focused Worker files listed under v0.1.29 for read and action protections. The local D1 meter captured 45 distinct statements across setup, draft and policy calls. `rer size --statements` measured maxima of 6 FROM items and depth 30. These small synthetic stores establish neither production scale nor the accuracy of older clients or live provider accounting.
+
 ## Updating to v0.1.29
 
 Start from signed 0.1.28 (`1fb909b7459f940caf68aa3659d3ded00a354489`). Keep the eleven Worker files in [Base #984](https://github.com/runeditrun/base/blob/1435e2eb2884e97153e736e4d038c153f3d0a8d8/modules/agent-door/ADOPTING.md#pairing-and-read-authority) together. From the recorded `modules/agent-door` at `8f6d62fa569828ad87d1a920e490cfd1cd3a4f39`, the pipeline also needs the matching `audit.ts` from `24e6ce5140a323c5caf5308c82c0aac4ebe01c6d` for daily usage. Keep Trowel’s acknowledged answers and page words, local effects and responses, native owner check, trust and challenge, request and result scopes and small-cell protections. Keep rer 0.2.262 and the existing migration ledger through 0042.
