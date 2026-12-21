@@ -22,8 +22,8 @@ export async function inquiries(t,wrangler) {
   const receipts = async () => (await (await database()).prepare(
     "SELECT receipt_hash FROM tw_outcome_receipts WHERE kind='lead' ORDER BY receipt_hash"
   ).all()).results.map(row=>row.receipt_hash)
-  async function form() {
-    const html = await (await request(page.url)).text()
+  async function form(headers={}) {
+    const html = await (await request(page.url,{headers})).text()
     const key = html.match(/name="request" value="([^"]+)"/)[1]
     return {release:page.id,request:key,email:'buyer@example.invalid',consent:'on'}
   }

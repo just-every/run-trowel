@@ -61,6 +61,7 @@ const results: Command = async (ctx, input) => {
   return {
     source: 'trowel-receipts',
     coverage: 'recorded-receipts-only',
+    inquiryRelay: { state: 'unavailable', reason: 'no-installation-event-authority' },
     days: days ?? null,
     elapsed,
     interpretation: days ? 'Receipt counts start at publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :

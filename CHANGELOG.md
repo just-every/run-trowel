@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.25 — 2026-12-21
+
+Ordinary inquiry forms retain measurement refusals when submission headers change. Campaign results now explain why Business reporting is unavailable.
+
+Keep migration 0039, grants and sender settings. Refresh tools/list and check inquiryRelay in trowel.campaign.results. Never backfill. See OPERATIONS.md for rollback to v0.1.24.
+
 ## 0.1.24 — 2026-12-21
 
 Trowel gives each new measured public inquiry a random local report receipt. Repeated privacy headers respect any refusal. Business relay reporting remains unavailable.

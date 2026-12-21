@@ -36,6 +36,22 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.25
+
+Retain migration 0039 and the current policy, grants and mail configuration. Ordinary public forms now carry a measurement refusal in the random request reference (UUIDv8) when presented under DNT, GPC, prefetch or verification. Only a regular UUIDv4 presentation can count on the ordinary path. A POST refusal always wins. The marker suppresses measurement for an unchanged form across restarts. It cannot authenticate a visitor or prevent fabricated submissions. Split forms still require their own eligible assignment. Contact erasure preserves the aggregate.
+
+### Why reporting stays local
+
+The [delivery contract](SEED-COMMAND-CONTRACT.md#mail-declarations-own-host-and-managed) provisions mail settings. The [sender](src/modules/mail/src/adapters/rer/index.mjs) supports mail submission. The [signed feed](src/modules/agent-door/relay.ts) serves audit reads. Neither the seed nor pinned rer 0.2.247 exposes a checkable event grant linking the active tool sender and trusted relay to this Business and installation. We need that binding, its revocation and rotation semantics, and the supported way to authenticate an event. Do not infer those from mail configuration, a signed agent read or a URL supplied by a caller. Missing or ambiguous authority leaves no queue, outbound attempt or historical work to replay.
+
+The confirmed wire contract is `POST /api/managed-mail/events` with only `type` equal to `product.lead_received` and an independent random `idempotency_key` (1–96 ASCII letters, digits, underscores or hyphens, no 13 consecutive digits). An authorized implementation must retain the same winning key across uncertainty and rotation within one installation. HTTP 201 means accepted and 200 duplicate. A paused 409 must hold separately from a terminal key conflict. Status alone cannot distinguish them. Obtain the documented response discriminator before handling either. Business receipt day in UTC may differ from capture day. No relay acceptance, pause, retry, rotation or remote counts have been verified.
+
+### Check and reverse on retained storage
+
+After building, run `node --test tests/inquiry-worker.mjs`. Set `TROWEL_V024_DIST` to the absolute dist directory of the unchanged a35c5c9a build and run `node --test tests/inquiry-return.mjs`. These journeys use disposable storage and intercept outbound requests. Compare the [same original release](src/trowel/agent/README.md#count-measured-inquiries) before and after each switch.
+
+To reverse, restore the 0.1.24 Worker on the same database and retain the erasure journal and receipts. Refresh discovery. That version omits `inquiryRelay` and can count an outstanding refused form if its first POST lacks the refusal header. On return refresh discovery and compare again. Never reconstruct counts from intake or submit old forms to verify a switch.
+
 ## Updating to v0.1.24
 
 Keep 0039, current grants and sender settings. No migration or backfill runs. For each new measured public submission the winning capture writes one random UUID into the local outcome ledger's existing `receipt_hash` field. Old entries keep their hashes. The intake receipt still prevents replay after erasure. A split requires a valid measured presentation. The local count survives contact erasure and does not expose the random value through [campaign results](src/trowel/agent/README.md#count-measured-inquiries).

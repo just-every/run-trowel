@@ -1,7 +1,7 @@
 {
-  "version": "0.1.24",
-  "previousVersion": "0.1.23",
-  "publicReleaseNotes": "Trowel gives each new measured public inquiry a random local report receipt. Repeated privacy headers respect any refusal. Business relay reporting remains unavailable.",
+  "version": "0.1.25",
+  "previousVersion": "0.1.24",
+  "publicReleaseNotes": "Ordinary inquiry forms retain measurement refusals when submission headers change. Campaign results now explain why Business reporting is unavailable.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -44,5 +44,5 @@
     "0039_lead_replies.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Keep migration 0039 and existing grants. Refresh tools/list and read local inquiry counts with trowel.campaign.results. No backfill or sender changes. See OPERATIONS.md for the reporting boundary and rollback to v0.1.23."
+  "agentUpdateInstructions": "Keep migration 0039, grants and sender settings. Refresh tools/list and check inquiryRelay in trowel.campaign.results. Never backfill. See OPERATIONS.md for rollback to v0.1.24."
 }

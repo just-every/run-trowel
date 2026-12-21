@@ -62,6 +62,9 @@ test('aggregate reads keep their own scope, policy, audit and Business Stop',asy
   const name = 'campaign.results'
   const tool = (await discovery(access)).find(tool=>tool.name==='trowel.'+name)
   assert.match(tool.description,/measured inquiries/)
+  assert.match(tool.description,/inquiryRelay/)
+  const {inquiryRelay} = await call(name,selection,undefined,access)
+  assert.deepEqual(inquiryRelay,{state:'unavailable',reason:'no-installation-event-authority'})
   await call(name,selection,403,{scope:'trowel:lead:read'})
   await call(name,{releaseId:randomUUID()},'record_unavailable',access)
   await submit(await form())
@@ -101,4 +104,48 @@ test('split measurement requires an eligible assignment and keeps the local tota
   await item.withdraw()
   await item.retry()
   assert.deepEqual(await site.receipts(),recorded)
+})
+
+test('an ordinary form retains a presentation refusal across restart and a headerless POST',async t=>{
+  const {form,submit,report,receipts,list,rebind,call,selection} = await inquiries(t)
+  const forms = []
+  for (const headers of [{DNT:'1'},{'Sec-GPC':'1'},{Purpose:'prefetch'},
+    {'Sec-Purpose':'Prefetch;prerender'},{'X-Trowel-Check':'verify'}]) {
+    forms.push(await form(headers))
+  }
+  const regular = await form()
+  assert.equal((await call('campaign.results',selection,undefined,access)).current.counts.visits,1)
+  assert.deepEqual(await receipts(),[])
+  const restore = await rebind(['MAIL_API_KEY','MAIL_RELAY_URL'])
+  for (const fields of forms) await submit(fields)
+  await restore()
+  for (const fields of forms) await submit(fields)
+  assert.equal((await list()).items.length,forms.length)
+  assert.equal(await report(),0)
+  await submit(regular)
+  const [id] = await receipts()
+  assert.match(id,/^[A-Za-z0-9_-]{1,96}$/)
+  assert.doesNotMatch(id,/\d{13}/)
+  await rebind([])
+  await submit(regular)
+  assert.deepEqual(await receipts(),[id])
+})
+
+test('a discarded public reply and caller-supplied relay fields confer no authority',async t=>{
+  const {request,origin,page,form,submit,receipts,report,rebind,list} = await inquiries(t)
+  const fields = {...await form(),type:'product.lead_received',idempotency_key:randomUUID(),
+    relay:'https://untrusted.example.invalid/api/managed-mail/events',marketing:'on'}
+  const response = await request(origin+'/lead/'+page.revision,{
+    method:'POST',headers:{origin},body:new URLSearchParams(fields),
+  })
+  // Discard the first reply without consulting its status or contents.
+  await response.body?.cancel()
+  await rebind([])
+  const winners = await receipts()
+  assert.equal(winners.length,1)
+  assert.notEqual(winners[0],fields.idempotency_key)
+  await submit(fields)
+  assert.deepEqual(await receipts(),winners)
+  assert.equal((await list()).items.length,1)
+  assert.equal(await report(),1)
 })

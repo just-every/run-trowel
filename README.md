@@ -48,7 +48,7 @@ In **Requests**, open any release and expand **Agent recording window**. An owne
 
 ### How many inquiries did a page receive?
 
-The [manager guide](src/trowel/agent/README.md#count-measured-inquiries) shows how to read measured submissions by original release. Requests can contain additional inquiries from visitors who declined measurement. Trowel keeps counts locally. [Business event reporting is unavailable](OPERATIONS.md#updating-to-v0124).
+The [manager guide](src/trowel/agent/README.md#count-measured-inquiries) shows how to read measured submissions by original release. Requests can contain additional inquiries from visitors who declined measurement. Trowel keeps counts locally. Check `inquiryRelay` in campaign results for the [Business reporting limit](OPERATIONS.md#updating-to-v0125).
 
 ### Which inquiries fit the offer?
 

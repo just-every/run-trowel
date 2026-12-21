@@ -355,8 +355,7 @@ Compare each page's `window` and `reports` using the coverage checks below. The 
 2. Take the original release ID from the publication result. With separate workspace read authority you can also find it in `trowel.workspace.read({view:"releases"})`. Check the URL and revision, especially after a rollback.
 3. Call `trowel.campaign.results({releaseId})`. Check `source` is `trowel-receipts`, `coverage` is `recorded-receipts-only` and `current.releaseId` matches. Read `current.counts.leads`. For example, if it rises from 4 to 5 while visits rise by 12, report one additional measured inquiry on that release. Two submissions by one person may both count. A retry of the same form counts at most once.
 4. If a read is lost, repeat the read under current authority. Never resubmit the form. Privacy choices and split participation limit coverage. Erasing contact details leaves the aggregate intact. Qualification, permission to market and delivery each need separate evidence.
-
-The [Business relay contract](../../../OPERATIONS.md#updating-to-v0124) is missing. Keep counts local. Do not forward a report, receipt or change in totals as a product event.
+5. Read `inquiryRelay` in that same result. With `state: "unavailable"` and `reason: "no-installation-event-authority"`, report “One more measured submission locally. Business reporting unavailable.” The [installation grant](../../../OPERATIONS.md#updating-to-v0125) is missing. An older Worker may omit the field. Neither result supports a Business count of zero. Never forward totals, receipts or differences, or request a new sender. A Business receipt day could differ from the UTC capture day.
 
 ## Choose the next private edit
 

@@ -1,6 +1,6 @@
 import { Invalid, type Context, type Release } from '../model.ts'
 import { receiptHash } from '../outcomes/receipts.ts'
-import { measuredRequest, requestKey } from './form.ts'
+import { measuredRequest, ordinaryMeasurement, requestKey } from './form.ts'
 import { emailAddress } from './email.ts'
 
 export async function submittedForm(request: Request) {
@@ -120,7 +120,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
       }
     }
   }
-  if (measure && (!start || assigned)) {
+  if (measure && (start ? assigned : ordinaryMeasurement(request))) {
     // The winning insert already deduplicates the submission. Keep the local
     // count independent of the form hash, delivery and experiment identifiers.
     // Only the winner persists its random receipt in this transaction.

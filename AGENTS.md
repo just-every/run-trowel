@@ -51,7 +51,8 @@ Never repeat the action or change policy to collect. Check the original release 
 `trowel.lead.requests`, only under existing authority. Otherwise ask the owner privately.
 For [local inquiry counts](src/trowel/agent/README.md#count-measured-inquiries), use
 `trowel.campaign.results` with the original release ID under `trowel:campaign:read`.
-Report `current.counts.leads` as measured submissions only. Business event relay is unavailable.
+Report `current.counts.leads` as measured submissions only. Check `inquiryRelay` for availability.
+Keep counts local when unavailable or absent. Never forward or backfill receipts.
 Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
 and the selected receipt’s current receiver. Wait for an active send. For an uncertain delivery,
 give the owner the private `ownerPath` for verification. Only with `trowel:lead:confirm` and a delegated
