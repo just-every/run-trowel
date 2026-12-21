@@ -1,3 +1,5 @@
+import { suppressInquiry } from './reply/suppression.ts'
+import { replyHistory } from './reply/history.ts'
 import { reply } from './reply/send.ts'
 import { replyStatus } from './reply/status.ts'
 import { assessment, qualifyByAgent, qualification } from './qualification.ts'
@@ -172,6 +174,8 @@ async function handoff(ctx: Context, input: Input) {
 }
 
 export const commands: Record<string, Command> = {
+  'lead.suppress': suppressInquiry,
+  'lead.reply_history': replyHistory,
   'lead.reply': reply,
   'lead.reply_status': replyStatus,
   'lead.assessment': assessment,

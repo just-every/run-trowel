@@ -5,6 +5,7 @@ import { withinRetention } from '../retention.ts'
 import { activeOwner } from '../window.ts'
 import { notice } from '../form.ts'
 import { mailbox, lease, type ReplyMail } from './mail.ts'
+import { refused, type Evidence } from './refusal.ts'
 import { blockId } from './suppression.ts'
 
 export interface ReplyAgent {
@@ -13,6 +14,8 @@ export interface ReplyAgent {
   operationId:string
   key:string|null
   consent?:string
+  suppress?:boolean
+  recover?:boolean
   mail?:ReplyMail
 }
 
@@ -25,11 +28,11 @@ export const source = `FROM lead_reply_routes t
   ${latestQualification}
   JOIN lead_reply_namespace n ON n.id=1`
 
-interface Row {
+interface Row extends Evidence {
   email:string|null, salt:string, invalid:number, erased:number, retained:number,
   currentId:string|null, live:number, native:number, version:number, decision:string,
-  disposition:string|null, started:number|null, attemptedVersion:number|null,
-  callHash:string|null, providerId:string|null, senderRef:string|null
+  started:number|null, attemptedVersion:number|null,
+  callHash:string|null, senderRef:string|null
 }
 
 export function disposition(state:string|null, started:number|null, now:number) {
@@ -38,14 +41,15 @@ export function disposition(state:string|null, started:number|null, now:number) 
 
 // Never put an address, provider identifier, private message or submission ID
 // into a tool result, target or policy fact. Only the projection crosses MCP.
-export async function selection(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail) {
+export async function selection(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {
   const now = Date.now()
   const row = await db.prepare(`SELECT r.email,n.salt,t.invalid,t.lead_id IS NULL AS erased,
       (${withinRetention}) AS retained,route.current_id AS currentId,live.action<>'unpublish' AS live,
       f.notice=? AND original.action<>'unpublish' AS native,
       COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
       a.disposition,a.started_at AS started,a.version AS attemptedVersion,a.call_hash AS callHash,
-      a.provider_id AS providerId,a.sender_ref AS senderRef
+      a.delivery_id AS deliveryId,a.answer_hash AS answerHash,a.attempt,
+      a.refused_status AS refusedStatus,a.retry_at AS retryAt,a.provider_id AS providerId,a.sender_ref AS senderRef
     ${source} LEFT JOIN lead_replies a ON a.lead_id=r.id
     WHERE t.release_id=? AND t.reference=? AND ${activeOwner}`)
     .bind(new Date(now).toISOString(),notice,input.releaseId,input.replyRef,sponsor).first<Row>()
@@ -54,12 +58,18 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
   const block = email && await blockId(row.salt,email)
   const suppressed = block && await db.prepare('SELECT 1 FROM lead_reply_suppressions WHERE digest=?').bind(block).first()
   const state = row.retained ? disposition(row.disposition,row.started,now) : 'unavailable'
+  const retry = recover && row.retained && refused(row)
+  const waiting = retry && row.retryAt! > now
   const eligibility = row.erased ? 'erased' : !row.retained ? 'expired' : !email ? 'address_unavailable' :
-    suppressed ? 'suppressed' : state!=='none' ? 'already_attempted' : !row.live ? 'retired' :
-    row.decision!=='qualified' ? 'not_qualified' : !mail ? 'sender_unavailable' : 'eligible'
+    suppressed ? 'suppressed' : state!=='none' && !retry ? 'already_attempted' : !row.live ? 'retired' :
+    row.decision!=='qualified' ? 'not_qualified' : waiting ? 'backoff' : !mail ? 'sender_unavailable' :
+    retry && state==='rejected' ? 'correction_required' : 'eligible'
   const sender = await mail?.fingerprint
-  const precondition = await digest(JSON.stringify([input.releaseId,input.replyRef,row.currentId,row.version,sender]))
+  const precondition = await digest(JSON.stringify([input.releaseId,input.replyRef,row.currentId,row.version,sender,
+    ...(row.deliveryId ? [row.salt,row.deliveryId,state,row.retryAt,eligibility] : [])]))
   const result = {
+    attempt:row.retained ? row.attempt : null,
+    retryAfter:retry ? new Date(row.retryAt!).toISOString() : null,
     eligibility, precondition, version:row.retained ? row.version : 0,
     decision:row.retained ? row.decision : 'unknown', disposition:state,
     attemptedVersion:row.retained ? row.attemptedVersion : null,
@@ -72,7 +82,7 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
 export async function replyStatus(ctx:Context, input:Input) {
   if (!ctx.replyAgent) throw new Invalid('Reply authority required',403)
   const {sponsor,mail} = ctx.replyAgent
-  const {row,email,sender,result} = await selection(ctx.db,input,sponsor,mail)
+  const {row,email,sender,result} = await selection(ctx.db,input,sponsor,mail,ctx.replyAgent.recover)
   if (input.checkDelivery===true && mail && email && result.disposition==='accepted' &&
       sender===row.senderRef && row.providerId) {
     result.delivery = await mail.delivery(row.providerId,email)
@@ -80,12 +90,14 @@ export async function replyStatus(ctx:Context, input:Input) {
   return result
 }
 
-export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail) {
-  const selected = await selection(db,input,sponsor,mail)
-  const {result} = selected
+export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {
+  const selected = await selection(db,input,sponsor,mail,recover)
+  const {result,row,sender} = selected
+  const answer = await digest(JSON.stringify([row.salt,input.replyRef,String(input.text).trim().replace(/\s+/g,' ')]))
   if (input.version!==result.version || input.precondition!==result.precondition ||
-      !['eligible','sender_unavailable'].includes(result.eligibility)) {
+      !['eligible','correction_required','sender_unavailable'].includes(result.eligibility) ||
+      result.disposition==='rejected' && row.answerHash===answer && row.senderRef===sender) {
     throw new Invalid('Reply unavailable, already attempted or superseded. Check lead.reply_status.',409)
   }
-  return selected
+  return {...selected,answer}
 }

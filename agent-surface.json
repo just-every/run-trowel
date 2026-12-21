@@ -429,6 +429,62 @@
       ]
     },
     {
+      "id": "lead.reply_history",
+      "tool": "trowel.lead.reply_history",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "replyRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        },
+        "attempt": 1
+      },
+      "target": {
+        "kind": "inquiry",
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.suppress",
+      "tool": "trowel.lead.suppress",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "replyRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "target": {
+        "kind": "inquiry",
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "destructive"
+        }
+      ]
+    },
+    {
       "id": "lead.handoff",
       "tool": "trowel.lead.handoff",
       "args": {
@@ -2240,6 +2296,99 @@
       }
     },
     {
+      "name": "trowel.lead.reply_history",
+      "scope": "trowel:lead:recover",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "replyRef": {
+            "type": "string",
+            "pattern": "^reply-[a-f0-9]{32}$"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "releaseId",
+          "replyRef",
+          "attempt"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "attempt": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999999999999999
+                  },
+                  "callHash": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "startedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 40
+                  },
+                  "disposition": {
+                    "enum": [
+                      "accepted",
+                      "uncertain",
+                      "rejected",
+                      "rate_limited",
+                      "sending"
+                    ]
+                  }
+                },
+                "required": [
+                  "attempt",
+                  "version",
+                  "callHash",
+                  "startedAt",
+                  "disposition"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "trowel.lead.reply_status",
       "scope": "trowel:lead:reply",
       "readOnly": true,
@@ -2275,8 +2424,34 @@
       "outputSchema": {
         "type": "object",
         "properties": {
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retryAfter": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "eligibility": {
             "enum": [
+              "correction_required",
+              "backoff",
               "eligible",
               "not_qualified",
               "sender_unavailable",
@@ -2362,6 +2537,8 @@
           }
         },
         "required": [
+          "attempt",
+          "retryAfter",
           "eligibility",
           "precondition",
           "version",
@@ -2409,6 +2586,49 @@
       },
       "outputSchema": {
         "type": "object"
+      }
+    },
+    {
+      "name": "trowel.lead.suppress",
+      "scope": "trowel:lead:suppress",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "destructive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "replyRef": {
+            "type": "string",
+            "pattern": "^reply-[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "releaseId",
+          "replyRef"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "const": "suppressed"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
       }
     },
     {

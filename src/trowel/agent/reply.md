@@ -62,14 +62,57 @@ if (matched && state.disposition === 'accepted') {
 | Missing or different hash, `none`, `unavailable` | No attributable attempt established. Check for a hold or erasure. Never repeat a write to find out. |
 | `sending` | Wait. The claim becomes uncertain after 60 seconds if unfinished. |
 | `uncertain` | Resend may have committed. Keep on hold. Have the owner check the private dispatch ID, time and provider records. |
-| `rate_limited` or `rejected` | Report the refusal. Even a definite rejection consumes this receipt's single attempt. |
+| `rate_limited` or `rejected` | Keep the original result. Follow the recovery procedure below only under separate standing authority. |
 | `accepted` | The provider returned an ID. The receiving server may still reject mail. |
 | `delivered` | Resend reported delivery to the receiving mail server. This proves neither inbox placement nor reading, signup or sale. |
-| `bounced`, `complained`, `suppressed` | Stop. Ask the owner to apply address suppression in Requests and check the provider record privately. |
+| `bounced`, `complained`, `suppressed` | Stop. Use the complaint procedure below. Have the owner verify the provider record privately. |
 | `unconfirmed` | No verified delivery outcome on this read. A missing, mismatched, delayed or inaccessible record cannot prove nonreceipt. |
 
 The optional lookup is a sensitive read and an external request to a known provider. It reports only a matching current event. It stores no event history. A local read always reports delivery as unconfirmed. The provider may retain records longer than Trowel.
 
-`eligible` covers local prerequisites. The provider checks the sender at dispatch. `sender_unavailable` requires installation review. An erased, expired, suppressed, changed or missing address cannot be supplied or replaced. Respect page retirement and fresh qualification edits. A correction never resets the one-attempt limit. Do not change keys, widen grants, create another receipt or use handoff to work around any hold.
+`eligible` covers local prerequisites. The provider checks the sender at dispatch. `sender_unavailable` requires installation review. An erased, expired, suppressed, changed or missing address cannot be supplied or replaced. Respect page retirement and fresh qualification edits. A qualification edit never clears an earlier attempt. Do not change keys, widen grants, create another receipt or use handoff to work around any hold.
 
-See [setup, limits and reversal](../../../OPERATIONS.md#updating-to-v0123).
+## Handle a complaint or opt-out
+
+Stop contact immediately. Match the authorised complaint to the exact original receipt and release as above. With separate `trowel:lead:read` and `trowel:lead:suppress` you can select `item.replyRef` without send authority. Stop the example above at `target`. You need no positive assessment, active sender or provider check. The native request must retain its unchanged address. If the complaint cannot be matched privately, refer it to the owner. Never search by address.
+
+Under owner-sponsored suppression authority and company policy for sensitive and destructive work, save this action privately and call once before erasure.
+
+```js
+const stop = {...target, idempotency_key: crypto.randomUUID()}
+const block = await trowel.lead.suppress(stop)
+if (block.status !== 'suppressed') throw Error('Keep contact on hold')
+```
+
+This permanently blocks the case-insensitive mailbox across all releases and future submissions. It cannot recall a claimed message. There is no undo. The native owner can still use **Requests → Permanently suppress replies**. Keep related work on hold while a decision is pending. After a lost result check the original decision or, with reply scope, read `reply_status` for `suppressed`. Keep the same key and arguments for authorised collection. A conflict alone proves nothing. Handle other systems and aliases separately.
+
+## Recover a refused attempt
+
+The first trial answer received a definitive refusal. You have verified a corrected answer privately. Refresh discovery. In addition to reply authority you need literal `trowel:lead:recover` for a new attempt. This scope alone lists the sensitive local read `trowel.lead.reply_history`. Each recovery still spends a new external action under current policy. Never reuse an approval or retry automatically.
+
+Read `reply_status` again under both scopes. Check the latest attempt number and saved key hash as above. If another manager has acted, use `reply_history({...target, attempt: 1})` for the original record. A null record proves nothing. Never act on a superseded refusal. A `backoff` means wait until at least `retryAfter` UTC and read again. No timer sends a message. Keep `already_attempted`, uncertainty, acceptance and missing evidence closed.
+
+Recheck qualification, the original offer and wanted follow-up. Stop for any complaint, opt-out or unresolved contact issue. For example, given the original `action` and its `expected` hash above, this is a separate decision after a fresh read.
+
+```js
+const latest = await trowel.lead.reply_status(target)
+if (latest.attempt !== 1 || latest.callHash !== expected ||
+    latest.attemptedVersion !== action.version || latest.decision !== 'qualified')
+  throw Error('Reconcile before proceeding')
+const correction = latest.disposition === 'rejected' && latest.eligibility === 'correction_required'
+const waited = latest.disposition === 'rate_limited' && latest.eligibility === 'eligible'
+if (!correction && !waited) throw Error('Keep this attempt closed')
+const next = {
+  ...target, version: latest.version, precondition: latest.precondition,
+  text: correction ? 'Trials are available by request. Which dates would suit your team?' : action.text,
+  idempotency_key: crypto.randomUUID()
+}
+// Save next privately. Proceed only for an independently verified, authorised answer.
+const outcome = await trowel.lead.reply(next)
+const current = await trowel.lead.reply_status(target)
+const original = await trowel.lead.reply_history({...target, attempt: 1})
+```
+
+Compare attempt 2 with the hash of the new key. Report each disposition separately. An unchanged answer with only whitespace edits cannot correct a rejection from the same sender. A changed answer or installation sender is only a technical check. Verify the underlying problem was fixed. On a conflict or lost result stop and read again. The previous key can only identify previous work.
+
+See [recovery and reversal](../../../OPERATIONS.md#inquiry-recovery-and-complaints) and [sender setup](../../../OPERATIONS.md#updating-to-v0123).

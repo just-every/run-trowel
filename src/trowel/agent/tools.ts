@@ -3,13 +3,13 @@ import {
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import type { ReplyMail } from '../leads/reply/mail.ts'
-import { isReply, replyScope, replySummary, replyTarget } from './reply.ts'
+import { replyContext, replyPermission, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
-import { replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
+import { suppressionOutput, historyOutput, replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -126,10 +126,10 @@ export function agentRegistry(
       ...definition,
       name: fullName,
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
-      scope: isReply(name) ? replyScope :
+      scope: replyPermission(name) ?? (
         name === 'lead.confirm' ? confirmationScope :
         name === 'lead.assessment' || name === 'lead.qualify' ? qualificationScope :
-        name === 'lead.qualification' || name === splitQuality ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope,
+        name === 'lead.qualification' || name === splitQuality ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope),
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
       untrusted: true,
       ...(access.stepUp?.includes(name) ? { proof: 'native', proofKind: 'step_up' } : {}),
@@ -153,9 +153,7 @@ export function agentRegistry(
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
           ...(!definition.readOnly && { agentWrite: agentWriter(ctx) }),
-          ...((isReply(name) || name === 'lead.requests') && current.role === 'owner' && current.scopes.includes(replyScope)
-            ? { replyAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId,
-                key:current.idempotencyKey, consent:current.consent, mail } } : {}),
+          ...(current.role === 'owner' && replyContext(name,current,mail)),
           ...(current.role === 'owner' && current.scopes.includes(qualificationScope)
             ? { qualificationAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(confirmationScope)
@@ -192,7 +190,8 @@ export function agentRegistry(
     }
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema,
-      outputSchema: name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
+      outputSchema: name==='lead.suppress' ? suppressionOutput : name==='lead.reply_history' ? historyOutput :
+        name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
         name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
         name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {
@@ -206,7 +205,7 @@ export function agentRegistry(
         if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
       },
-      ...(isReply(name) ? {target:replyTarget} : {}),
+      ...(replyPermission(name) ? {target:replyTarget} : {}),
       ...(exactRelease ? {
         async target(input, ctx) { return { kind: 'release', id: (await release(input, ctx)).id } },
         async summary(input, ctx) {
@@ -221,6 +220,11 @@ export function agentRegistry(
         },
       } : !readOnly ? {
         async summary(input, ctx) {
+          if (name === 'lead.suppress') return {
+            target:{id:String(input.replyRef)},
+            items:['Permanently suppress replies to this address across all releases. No undo.',
+              'Original release '+input.releaseId],
+          }
           if (name === 'lead.reply') {
             try { return await replySummary(input,ctx,mail) }
             catch (error) { refusal(error) }

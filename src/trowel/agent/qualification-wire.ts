@@ -14,11 +14,14 @@ function protect(bytes: Uint8Array) {
   if (rpc?.method !== 'tools/call' || !params) return bytes
   const name = String(params.name)
   const split = name === 'trowel.experiment.qualification'
+  const suppress = name === 'trowel.lead.suppress'
+  const history = name === 'trowel.lead.reply_history'
   const reply = name === 'trowel.lead.reply'
   const status = name === 'trowel.lead.reply_status'
-  if (!split && !reply && !status && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.assessment') return bytes
-  const write = reply || name === 'trowel.lead.qualify'
-  const schema = reply ? schemas['lead.reply'] : status ? schemas['lead.reply_status'] :
+  if (!suppress && !history && !split && !reply && !status && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.assessment') return bytes
+  const write = suppress || reply || name === 'trowel.lead.qualify'
+  const schema = suppress ? schemas['lead.suppress'] : history ? schemas['lead.reply_history'] :
+    reply ? schemas['lead.reply'] : status ? schemas['lead.reply_status'] :
     split ? schemas['experiment.qualification'] : write ? schemas['lead.qualify'] : schemas['lead.assessment']
   const args = params.arguments
   let changed = false

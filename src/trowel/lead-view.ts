@@ -43,7 +43,7 @@ function replyDetails(row:RequestRow,releaseId:string) {
     action('leads/suppress','Permanently suppress replies',{releaseId,id,replyRef},true)
   return `<details><summary>Inquiry reply · ${e(label)}${row.suppressed?' · suppressed':''}</summary>
     <p>Match the approval to <code>${e(replyRef)}</code> and the current decision.</p>
-    ${row.replyStarted ? `<p>Decision ${row.replyVersion} · ${new Date(row.replyStarted).toISOString()}<br>
+    ${row.replyStarted ? `<p>Attempt ${row.replyAttempt} · Decision ${row.replyVersion} · ${new Date(row.replyStarted).toISOString()}<br>
       Dispatch <code>${e(row.replyId)}</code> · Resend <code>${e(row.providerId ?? 'no receipt')}</code></p>
       <p>Check with Resend privately. Keep uncertain results on hold. Never repeat a send to check.</p>` : ''}
     ${control}</details>`
