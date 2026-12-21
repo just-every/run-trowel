@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.29 — 2026-12-21
+
+Delegated reads now require matching Business settings and policy. Trowel rechecks authority before returning data. Approved rereads require both the original and current credentials. Collecting a matching completed mutation under the same policy revision counts the effect once.
+
+Keep rer 0.2.262, both frozen locks, existing permissions and migrations through 0042. Isolate traffic and drain calls. Deliver matching signed settings before policy and refresh tools/list. Follow OPERATIONS.md for reconciliation and isolated undo to 0.1.28.
+
 ## 0.1.28 — 2026-12-21
 
 Self-host setup can now recognize Trowel’s existing native owner check. The signed challenge and owner sign-in are still required. This edition also updates runtime and build dependencies.

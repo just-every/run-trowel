@@ -1,7 +1,7 @@
 {
-  "version": "0.1.28",
-  "previousVersion": "0.1.27",
-  "publicReleaseNotes": "Self-host setup can now recognize Trowel’s existing native owner check. The signed challenge and owner sign-in are still required. This edition also updates runtime and build dependencies.",
+  "version": "0.1.29",
+  "previousVersion": "0.1.28",
+  "publicReleaseNotes": "Delegated reads now require matching Business settings and policy. Trowel rechecks authority before returning data. Approved rereads require both the original and current credentials. Collecting a matching completed mutation under the same policy revision counts the effect once.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -47,5 +47,5 @@
     "0042_reply_recovery.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Keep rer 0.2.262, permissions and migrations through 0042. Install from the frozen lockfile. Follow OPERATIONS.md for isolation and retained return to 0.1.27."
+  "agentUpdateInstructions": "Keep rer 0.2.262, both frozen locks, existing permissions and migrations through 0042. Isolate traffic and drain calls. Deliver matching signed settings before policy and refresh tools/list. Follow OPERATIONS.md for reconciliation and isolated undo to 0.1.28."
 }
