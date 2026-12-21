@@ -63,8 +63,9 @@ Keep unknowns held. Read `trowel.lead.requests`
 again before any separately authorised retry. Keep delivery IDs out of MCP.
 For a native lead split, take the exact experiment ID from `trowel.experiment.list` and check
 `trowel.experiment.results`. With an owner sponsor and both `trowel:experiment:read` and
-`trowel:lead:quality`, read `trowel.experiment.qualification({id})`. Report each arm’s qualified,
-ruled out and unknown counts per attributed submission, unattributed intake separately and the read time.
+`trowel:lead:quality`, read `trowel.experiment.qualification({id})`. Compare each report.cohort arm’s qualifiedRate,
+qualified and unresolved counts over all matureAssignments. Include cutoff, asOf and unattributed intake.
+Keep all-window submission counts separate. Never infer unique people, query attribution or a winner.
 Check offer wording and unavailable evidence. Refresh after corrections. Use `trowel.lead.qualification`
 under owner-sponsored quality authority only for the original releases as a whole.
 Keep unknowns separate. Release totals include inquiries outside the split and cannot establish sales or choose a winner.

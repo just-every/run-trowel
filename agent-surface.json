@@ -1783,6 +1783,183 @@
               {
                 "type": "object",
                 "properties": {
+                  "cohort": {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "const": "assignment_window"
+                      },
+                      "assignmentWindowSeconds": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "cutoff": {
+                        "type": "string",
+                        "format": "date-time",
+                        "maxLength": 40
+                      },
+                      "coverage": {
+                        "const": "All assignment windows expiring by cutoff, even without exposure. One qualified submission suffices. Otherwise any unknown makes the assignment unresolved, including unavailable links. Ruled out requires every attributed submission ruled out. No submission means no attributed inquiry. Unattributed intake stays separate. Decisions are current at asOf. Windows can repeat for one person."
+                      },
+                      "control": {
+                        "type": "object",
+                        "properties": {
+                          "releaseId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                          },
+                          "revisionId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+                          },
+                          "matureAssignments": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "matureExposed": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "matureConverted": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "immatureAssignments": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "qualified": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "ruledOut": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unresolved": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unresolvedUnavailable": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Subset of unresolved with unavailable evidence."
+                          },
+                          "noSubmission": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "qualifiedRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Qualified assignments divided by all mature assignments. Null without mature assignments."
+                          }
+                        },
+                        "required": [
+                          "releaseId",
+                          "revisionId",
+                          "matureAssignments",
+                          "matureExposed",
+                          "matureConverted",
+                          "immatureAssignments",
+                          "qualified",
+                          "ruledOut",
+                          "unresolved",
+                          "unresolvedUnavailable",
+                          "noSubmission",
+                          "qualifiedRate"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "treatment": {
+                        "type": "object",
+                        "properties": {
+                          "releaseId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+                          },
+                          "revisionId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+                          },
+                          "matureAssignments": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "matureExposed": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "matureConverted": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "immatureAssignments": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "qualified": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "ruledOut": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unresolved": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unresolvedUnavailable": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Subset of unresolved with unavailable evidence."
+                          },
+                          "noSubmission": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "qualifiedRate": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "Qualified assignments divided by all mature assignments. Null without mature assignments."
+                          }
+                        },
+                        "required": [
+                          "releaseId",
+                          "revisionId",
+                          "matureAssignments",
+                          "matureExposed",
+                          "matureConverted",
+                          "immatureAssignments",
+                          "qualified",
+                          "ruledOut",
+                          "unresolved",
+                          "unresolvedUnavailable",
+                          "noSubmission",
+                          "qualifiedRate"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "unit",
+                      "assignmentWindowSeconds",
+                      "cutoff",
+                      "coverage",
+                      "control",
+                      "treatment"
+                    ],
+                    "additionalProperties": false
+                  },
                   "offerText": {
                     "enum": [
                       "same",
@@ -1902,6 +2079,7 @@
                   }
                 },
                 "required": [
+                  "cohort",
                   "offerText",
                   "startedAt",
                   "finishedAt",

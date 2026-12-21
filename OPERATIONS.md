@@ -36,6 +36,16 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.27
+
+Start from 0.1.26 at `9d499e093bbb2a6d4103ef5817a96d33531d2765`. Keep rer 0.2.262 paired with each build and retain migrations through 0042. This read adds no migration, backfill, binding or authority. Leave grants, policy and both pauses unchanged.
+
+Before either switch isolate traffic and drain in-flight calls and writers. Preserve the current store, migration ledger, erasure journal, withdrawals, suppressions, review and approval queues and audit. Switch the complete Worker and assets together. Refresh `tools/list` and check the [manager comparison](src/trowel/agent/README.md#compare-one-experiment) under existing authority.
+
+For reversal restore the .26 build on the retained store. Its split qualification arms report submissions only. Withhold mature qualification rates until return. Never reconstruct them from totals or reuse a cached comparison. Restore .27 on that same store, refresh discovery and read again. Match original releases, revisions and mature counts to experiment results at the same cutoff. Expect current corrections and unavailable evidence after erasure. Leave pending work under its existing policy. Keep traffic isolated if reconciliation fails.
+
+For a local rehearsal build both versions separately. Set `TROWEL_V026_DIST` to the absolute path of the untouched .26 dist directory. From the built .27 checkout run `node --test tests/cohort-return.mjs` against disposable storage.
+
 ## Inquiry recovery and complaints
 
 Update to 0.1.26 from 0.1.25 at `f995d13c6bef9ca970f4af6b4aff3088da0067f4`. Use this section for the return to .25. Keep the paired 0.2.262 runtime, withdrawal handling and migrations 0039–0041 intact. Drain old writers and approvals, retain the latest trusted journal and apply `0042_reply_recovery.sql` once before switching Workers. No sender activation or grant changes occur on migration.

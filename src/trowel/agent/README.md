@@ -147,11 +147,20 @@ Use an active owner sponsor and both scopes above. Leave decision access ungrant
 const {status, asOf, report} = await trowel.experiment.qualification({id})
 ```
 
-For example, a manager might report “At 14:00 UTC we had two attributed inquiries. Control had one unknown and treatment had one ruled out. Neither had a recorded fit. The third inquiry was qualified before the split and appears only in release totals. Control could still have zero or one fit. The offers differed and the sample is too small to choose a winner.”
+For a running or finished split, compare `report.cohort.control` with `report.cohort.treatment` from the same read. A null report means `not_started` or `unsupported`. Only native explicit-consent lead experiments qualify. A refusal leaves the comparison unknown.
 
-- A null report means `not_started` or `unsupported`. Only native explicit-consent lead experiments qualify. For running or finished tests, `acceptedInquiries` equals both arm totals plus `unattributedInquiries`. Never assign the latter to control.
-- Each arm’s `total` counts credited submissions, including repeat visits and shortened windows. Use that denominator for qualification, separate from mature assignment rates. Zero submissions gives no rate. `unavailable` is part of `unknown`. It covers missing capture links, including v0.1.19, withdrawal, expiry and erasure. Other unknowns include cases awaiting assessment and explicit uncertainty.
-- `startedAt` and `finishedAt` describe the trial. Decisions reflect the latest retained version at `asOf`, even after close. `offerText` compares the original offer wording only. Matching words cannot establish equivalent terms. Report how much remains unresolved. Missing reviews may be selective. No causal inference, sales credit, contact, decisions or traffic changes follow.
+| At 14:00 UTC | Mature assignments | Qualified | Unresolved | All ruled out | No attributed submission | Qualified rate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 10 | 1 | 2 | 1 | 6 | 10% |
+| Treatment | 12 | 2 | 4 | 0 | 6 | 16.7% |
+
+Control might have three qualified submissions, two in the same mature window and one in a window cut short by finish. Only one window counts toward the rate. Report the unresolved counts alongside the rates. With four unresolved treatment windows and uneven review, these figures cannot choose a winner.
+
+- Match each original `releaseId` and `revisionId` to `experiment.results`. A window lasts `assignmentWindowSeconds`. Its expiry must fall on or before `cohort.cutoff`, which is `asOf` while running and `finishedAt` after close. A shortened window stays in `immatureAssignments`. Separate running reads can straddle expiry.
+- The denominator includes **all** `matureAssignments`, even those without recorded exposure. Check `matureExposed` and `matureConverted` for coverage. Each converted assignment counts once. Any retained fit qualifies it. Otherwise one unknown leaves it unresolved, even alongside a negative decision. Only unanimous negatives count as `ruledOut`. The remaining mature windows are `noSubmission`. A zero denominator gives a null `qualifiedRate`.
+- `unresolvedUnavailable` is the subset of unresolved assignments missing evidence through absent consent links, older captures, withdrawal, expiry or erasure. Other unknowns include unassessed and explicitly uncertain cases. Never reconstruct a link. `unattributedInquiries` belongs to neither arm. Report it separately even when zero.
+- The outer `report.control` and `report.treatment` count **submissions** across all windows. Their totals plus unattributed intake equal `acceptedInquiries`. Keep `unavailable` within `unknown`. Never divide submission or lifetime release counts by mature assignments.
+- Decisions reflect the latest retained version at `asOf`, including corrections after close. Check `offerText` for different or unavailable wording. Matching words cannot establish equivalent terms. Windows can repeat across visits by one person. Infer no query attribution, unique people, causal lift or sales. The experiment decision stays separate.
 - After approval of a held read, collect with the same arguments and `requestState`. Recheck after edits and discard stale results. Stop on withdrawal, Pause or Stop. Keep small counts private.
 
 ## Compare owner qualification

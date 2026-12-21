@@ -58,7 +58,13 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  ${leads?`<p>${r.acceptedInquiries} accepted in total, including ${r.unattributedInquiries} unattributed.
  The rate counts each assignment with an accepted inquiry once.</p>
  ${quality && quality.report ? `<section class="stack"><h4>Split qualification · ${criterion}</h4>
- <p>Attributed submissions only · ${e(quality.asOf)} · Original offer wording: ${quality.report.offerText}</p>
+ <p>Mature assignments through ${e(quality.report.cohort.cutoff)} · Decisions as of ${e(quality.asOf)}</p>
+ ${[quality.report.cohort.control,quality.report.cohort.treatment].map((arm,i)=>`<div><b>${i?'Treatment':'Control'}</b>
+ ${arm.qualified} qualified / ${arm.matureAssignments} mature (${arm.qualifiedRate===null?'no rate':(100*arm.qualifiedRate).toFixed(1)+'%'})
+ <small>${arm.unresolved} unresolved (${arm.unresolvedUnavailable} with unavailable evidence), ${arm.ruledOut} ruled out,
+ ${arm.noSubmission} without attributed submissions. ${arm.immatureAssignments} immature excluded.</small></div>`).join('')}
+ <p>${e(quality.report.cohort.coverage)}</p>
+ <p>Attributed submissions across all windows · ${e(quality.asOf)} · Original offer wording: ${quality.report.offerText}</p>
  ${[quality.report.control,quality.report.treatment].map((counts,i)=>`<div><b>${i?'Treatment':'Control'}</b>
  ${qualificationSummary(counts)}<small>${counts.unavailable} unknown due to unavailable evidence</small></div>`).join('')}
  <details><summary>How to read these counts</summary><p>${e(quality.report.coverage)}</p>

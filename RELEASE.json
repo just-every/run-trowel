@@ -1,7 +1,7 @@
 {
-  "version": "0.1.26",
-  "previousVersion": "0.1.25",
-  "publicReleaseNotes": "Managers can permanently suppress inquiry replies after a complaint or opt-out. Separate recovery authority allows a fresh attempt after a proven refusal and correction or backoff. Accepted, uncertain and legacy attempts stay closed.",
+  "version": "0.1.27",
+  "previousVersion": "0.1.26",
+  "publicReleaseNotes": "Managers can compare the share of mature assignments with at least one qualified inquiry in a native lead split. The report separates unresolved assignments, unattributed intake and all-window submissions.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -47,5 +47,5 @@
     "0042_reply_recovery.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Drain writers and apply 0042 after 0041. Keep rer 0.2.262 and existing grants. Refresh tools/list. Use trowel:lead:suppress with the original release and replyRef. Recovery requires both trowel:lead:recover and trowel:lead:reply, fresh status and a new decision. Never retry automatically. Follow OPERATIONS.md for retained return to 0.1.25."
+  "agentUpdateInstructions": "Keep rer 0.2.262, migrations through 0042 and existing permissions. Refresh tools/list. With an owner sponsor and both trowel:experiment:read and trowel:lead:quality, use experiment.qualification report.cohort. See OPERATIONS.md for retained return to 0.1.26."
 }

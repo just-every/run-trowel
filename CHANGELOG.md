@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.27 — 2026-12-21
+
+Managers can compare the share of mature assignments with at least one qualified inquiry in a native lead split. The report separates unresolved assignments, unattributed intake and all-window submissions.
+
+Keep rer 0.2.262, migrations through 0042 and existing permissions. Refresh tools/list. With an owner sponsor and both trowel:experiment:read and trowel:lead:quality, use experiment.qualification report.cohort. See OPERATIONS.md for retained return to 0.1.26.
+
 ## 0.1.26 — 2026-12-21
 
 Managers can permanently suppress inquiry replies after a complaint or opt-out. Separate recovery authority allows a fresh attempt after a proven refusal and correction or backoff. Accepted, uncertain and legacy attempts stay closed.

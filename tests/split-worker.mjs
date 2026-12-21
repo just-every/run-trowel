@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { assessment, checks, requestFixture } from './hosted-worker.mjs'
 import { manager, no, yes } from './delegated-qualification.mjs'
@@ -41,6 +42,7 @@ test('one split only, current corrections, unmeasured intake, withdrawal and exp
   assert.equal(before.offerText,'different')
   assert.doesNotMatch(JSON.stringify(before),/new teams/)
   const html = await site.view('/app?revision='+page.revision+'&tab=results')
+  assert.match(html,/Mature assignments through[\s\S]*Attributed submissions across all windows/)
   assert.match(html,/Split qualification · fit-v1[\s\S]*Release qualification · fit-v1/)
   assert.deepEqual(before.control,{releaseId:page.id,total:1,qualified:0,ruledOut:0,unknown:1,unavailable:0})
   assert.deepEqual(before.treatment,{releaseId:other.id,total:1,qualified:0,ruledOut:1,unknown:0,unavailable:0})
@@ -80,7 +82,7 @@ test('one split only, current corrections, unmeasured intake, withdrawal and exp
 test('dual access on discovery, direct calls and fresh held reads',async t=>{
   const site = await requestFixture(t)
   const {call,connect,discovery,request,post,origin,cookie,adopt,database} = site
-  const {id,start} = await split(site)
+  const {id,start} = await split(site,1)
   const item = await (await start())()
   const args = {id}
   const visible = async grant => (await discovery(grant)).some(tool=>tool.name===name)
@@ -107,6 +109,7 @@ test('dual access on discovery, direct calls and fresh held reads',async t=>{
   const rpc = await connect(both)
   const params = {name,arguments:args}
   const {result:pending} = await (await rpc('tools/call',params)).json()
+  assert.equal(pending.structuredContent,undefined)
   const meta = pending._meta
   const approval = meta['com.runeditrun/approval'] ?? meta['com.runeditrun/error']?.approval
   const path = '/agents/api/approvals/'+approval.id
@@ -115,11 +118,20 @@ test('dual access on discovery, direct calls and fresh held reads',async t=>{
   const collect = async (client=rpc) => (await (await client('tools/call',{...params,requestState:pending.requestState})).json()).result
   const {fields,save} = assessment(site)
   assert.equal(await save(await fields(item),'qualified'),303)
-  assert.equal((await collect()).structuredContent.report.control.qualified,1)
+  await wait(1100)
+  const collected = await collect()
+  assert.equal(collected.structuredContent.report.control.qualified,1)
+  assert.equal(collected.structuredContent.report.cohort.control.qualified,1)
+  const receipt = collected._meta['com.runeditrun/receipt']
+  assert.equal(receipt.approval_id,approval.id)
   assert.ok(!(await collect(await connect({scope:'trowel:experiment:read'})))?.structuredContent)
   assert.ok(!(await collect(await connect({scope:'trowel:lead:quality'})))?.structuredContent)
   assert.equal(await checks(site).change('erase',{id:item.id,releaseId:item.releaseId}),303)
   assert.equal((await collect()).structuredContent.report.control.unavailable,1)
+  const refreshed = await collect()
+  assert.deepEqual(refreshed._meta['com.runeditrun/receipt'],receipt)
+  assert.equal(refreshed.structuredContent.report.cohort.control.qualified,0)
+  assert.equal(refreshed.structuredContent.report.cohort.control.unresolvedUnavailable,1)
   const audit = await db.prepare("SELECT row,evidence FROM agent_door_audit WHERE json_extract(row,'$.tool')=?").bind(name).all()
   assert.ok(audit.results.length)
   const text = JSON.stringify([audit.results,pending,await site.decisions()])

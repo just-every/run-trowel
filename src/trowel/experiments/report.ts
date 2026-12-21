@@ -1,6 +1,12 @@
 import type { Context } from '../model.ts'
 import type { Arm, Config } from './store.ts'
 
+// ?1 is the experiment id and ?2 the read time in milliseconds. Publication
+// closes native forms, so windows cut short at finish can never mature.
+export const leadCutoff = `COALESCE((
+  SELECT unixepoch(json_extract(finished,'$.at'),'subsec')*1000 FROM tw_experiments WHERE id=?1
+),?2)`
+
 interface ArmCounts {
   assignments: number
   exposedAssignments: number
@@ -97,11 +103,7 @@ export async function localReport(
 ) {
   // Use assignment windows as units. Visit-level rates would treat repeat visits as independent.
   const converted = metric === 'clicks' ? 'clicks' : 'completions'
-  // Unlike a signed trial, a form cannot complete after finish. A window
-  // cut short by publication must never become a full sample later.
-  const cutoff = metric === 'leads' ? `COALESCE((
-    SELECT unixepoch(json_extract(finished,'$.at'),'subsec')*1000 FROM tw_experiments WHERE id=?1
-  ),?2)` : '?2'
+  const cutoff = metric === 'leads' ? leadCutoff : '?2'
   const query = ctx.db.prepare(`
     WITH units AS (
       SELECT a.arm, a.expires_at <= ${cutoff} AS mature, COUNT(v.exposed_at) AS exposures, COUNT(v.clicked_at) AS clicks, COUNT(v.goal_receipt) AS completions

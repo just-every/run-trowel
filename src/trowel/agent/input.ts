@@ -2,7 +2,7 @@ import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
 import { bases, criterion, decisions, definition, coverage, findings, supportsDecision } from '../leads/qualification.ts'
-import { splitCoverage, interpretation } from '../experiments/qualification.ts'
+import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qualification.ts'
 import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
@@ -90,10 +90,21 @@ const arm = closed({
   releaseId:releaseKey, total:inquiries, qualified:inquiries, ruledOut:inquiries, unknown:inquiries,
   unavailable:{...inquiries,description:'Subset of unknown without a retained eligible link.'},
 })
+const cohortArm = closed({
+  releaseId:releaseKey, revisionId:token, matureAssignments:inquiries, matureExposed:inquiries,
+  matureConverted:inquiries, immatureAssignments:inquiries, qualified:inquiries, ruledOut:inquiries,
+  unresolved:inquiries, unresolvedUnavailable:{...inquiries,description:'Subset of unresolved with unavailable evidence.'},
+  noSubmission:inquiries,
+  qualifiedRate:{type:['number','null'],minimum:0,maximum:1,description:'Qualified assignments divided by all mature assignments. Null without mature assignments.'},
+})
 export const experimentQualityOutput = closed({
   criterion:{const:criterion}, definition:{const:definition}, asOf:datetime,
   status:{enum:['unsupported','not_started','running','finished']},
   report:{anyOf:[{type:'null'},closed({
+    cohort:closed({
+      unit:{const:'assignment_window'}, assignmentWindowSeconds:inquiries, cutoff:datetime,
+      coverage:{const:cohortCoverage}, control:cohortArm, treatment:cohortArm,
+    }),
     offerText:{enum:['same','different','unavailable'],description:'Exact original offer wording only. Matching text cannot establish equivalent terms.'},
     startedAt:datetime, finishedAt:{anyOf:[datetime,{type:'null'}]},
     acceptedInquiries:inquiries, unattributedInquiries:inquiries, control:arm, treatment:arm,
