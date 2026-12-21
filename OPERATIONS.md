@@ -36,6 +36,14 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.28
+
+Start from 0.1.27 at `37aec72ac9377cd7c316c08805822f38b88f7ae4`. The Base copy record now identifies the existing owner check. Recognition does not verify ownership or grant access. Keep the signed challenge, owner sign-in, trust settings and current authority in force. Keep rer 0.2.262 and migrations through 0042. Use each version’s frozen dependencies.
+
+Before either switch, isolate reads and writes externally, including Requests, Results, audit, agents, reviews and background work. Stop alone leaves signed-in owner reads available. Preserve pauses and Stop. Keep reporting off. Drain calls and writers, reconcile original keys, bodies, attempts and receipts, and hold uncertain work without replay. Keep the current store, bindings, policy, retirements, withdrawals, suppressions, erasure journal, histories, queues, cursors and ledgers.
+
+Switch the Worker and assets together. To undo, restore the complete signed 0.1.27 build on that same store. Its source record cannot advertise the native owner check. Leave new owner checks pending. Never bypass a challenge. On return to 0.1.28 refresh discovery, check readiness and reconcile the original releases, experiment counts and enforcement before restoring previously authorized traffic. Keep isolation on any mismatch.
+
 ## Updating to v0.1.27
 
 Start from 0.1.26 at `9d499e093bbb2a6d4103ef5817a96d33531d2765`. Keep rer 0.2.262 paired with each build and retain migrations through 0042. This read adds no migration, backfill, binding or authority. Leave grants, policy and both pauses unchanged.

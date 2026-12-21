@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.28 — 2026-12-21
+
+Self-host setup can now recognize Trowel’s existing native owner check. The signed challenge and owner sign-in are still required. This edition also updates runtime and build dependencies.
+
+Keep rer 0.2.262, permissions and migrations through 0042. Install from the frozen lockfile. Follow OPERATIONS.md for isolation and retained return to 0.1.27.
+
 ## 0.1.27 — 2026-12-21
 
 Managers can compare the share of mature assignments with at least one qualified inquiry in a native lead split. The report separates unresolved assignments, unattributed intake and all-window submissions.

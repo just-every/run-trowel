@@ -72,7 +72,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "af0b1b961792cb241076ece3c7f9386742fac811f850d8ce86b38bdd2cbd9f87",
+      "sha256": "50c4c710cfb502752dc1a95c6f5322dce5511bec26958644b2f90d57aca11843",
       "executable": false
     },
     "BASELINE.md": {
@@ -80,7 +80,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9e7486326a253b073b03ff4fbc6b030fd8570475d0674f667d08472f9b8c22b8",
+      "sha256": "3c6cba27a3cd34a6d1c8d65edda82f0ddccbe211ba798bd27b116ba38bbc4941",
       "executable": false
     },
     "CONTRACT.md": {
@@ -328,11 +328,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7f6da45f0d6a964ed8f1fabb8f3edfac1ea889ea60fc6eed8b826cfeb2245536",
+      "sha256": "577a0d050b1d9f7e01babe36611247fbe73070101bd45eb8758ca86dd900cbc9",
       "executable": false
     },
     "package.json": {
-      "sha256": "644915db48000d086846b54b367a075acd673f49523dd1670bfefab550562614",
+      "sha256": "9698c03b3d106d039fba088fb24fd40d2dc8c1ec56edc70a5264dfe3d529e1bd",
       "executable": false
     },
     "packaging.json": {
@@ -340,7 +340,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "e8950cf47978d6e6fc5dc8992fc1546ea9bc2bbe43605be98e42d958d65df58f",
+      "sha256": "655882e52560082428e53507ef33274356667cf53e135dc516215f44c1892a52",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -404,7 +404,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "d712a0bdf560f3244d1a18e036925ce8cf994fd480d68fd61e1e067a17f0ee7c",
+      "sha256": "2134f35a05c189fec61c965623849821997a472c08f4faf14b6835b00023e26f",
       "executable": false
     },
     "rer-project.json": {
@@ -584,7 +584,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "249d303f0ba7612791469a20795bc939a1412cbc726914205a46b76a0da060db",
+      "sha256": "b51f8a0c5140345d3e745271bb18fafae86d578b95379913a195e3e59a53d8bd",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -1320,11 +1320,11 @@
       "executable": false
     },
     "src/modules/mail/package.json": {
-      "sha256": "b6e2d1e285c44deffbec6ae94ab67599d8dda0aaa548066c415ec94418ffbd30",
+      "sha256": "02accbd24c710047cab06463766f2f42574ce881011ee78bcfc3b5fd7b61f153",
       "executable": false
     },
     "src/modules/mail/pnpm-lock.yaml": {
-      "sha256": "4b8846fd11bb799afabcb07e44e9a3297086144ef18521fcfc458718233941e6",
+      "sha256": "69a94c76edcf685dcb6b62bf092c22ad5f8786d4d402383e9ae9197d7fafa2f3",
       "executable": false
     },
     "src/modules/mail/README.md": {

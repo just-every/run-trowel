@@ -1,7 +1,7 @@
 {
-  "version": "0.1.27",
-  "previousVersion": "0.1.26",
-  "publicReleaseNotes": "Managers can compare the share of mature assignments with at least one qualified inquiry in a native lead split. The report separates unresolved assignments, unattributed intake and all-window submissions.",
+  "version": "0.1.28",
+  "previousVersion": "0.1.27",
+  "publicReleaseNotes": "Self-host setup can now recognize Trowel’s existing native owner check. The signed challenge and owner sign-in are still required. This edition also updates runtime and build dependencies.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -47,5 +47,5 @@
     "0042_reply_recovery.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Keep rer 0.2.262, migrations through 0042 and existing permissions. Refresh tools/list. With an owner sponsor and both trowel:experiment:read and trowel:lead:quality, use experiment.qualification report.cohort. See OPERATIONS.md for retained return to 0.1.26."
+  "agentUpdateInstructions": "Keep rer 0.2.262, permissions and migrations through 0042. Install from the frozen lockfile. Follow OPERATIONS.md for isolation and retained return to 0.1.27."
 }
