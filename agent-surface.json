@@ -1044,7 +1044,7 @@
             "const": "recorded-receipts-only"
           },
           "inquiryCoverage": {
-            "const": "Measured non-synthetic public form captures only, once per accepted request. DNT, GPC, prefetch, verification and splits without eligible participation can leave intake unmeasured. Earlier receipts retain their original coverage. A count proves neither delivery nor reading."
+            "const": "Measured non-synthetic public form captures only, once per accepted request. DNT, GPC, prefetch, verification and splits without eligible participation can leave intake unmeasured. Outstanding ordinary forms from 0.1.24 count only toward intake. Earlier receipts retain their original coverage. A count proves neither delivery nor reading."
           },
           "inquiryRelay": {
             "type": "object",

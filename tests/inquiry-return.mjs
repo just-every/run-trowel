@@ -39,7 +39,14 @@ test('0.1.24 → candidate → 0.1.24 → candidate retains local winners and de
   assert.match(first[0],/^[a-f0-9]{64}$/)
   const declined = await form()
   await submit(declined,{DNT:'1'})
+  // Older ordinary forms have no evidence of the presentation choice.
+  const legacy = [await form({DNT:'1'}),await form()]
   await change('dist',1)
+  for (const fields of legacy) {
+    await submit(fields)
+    await submit(fields)
+    assert.deepEqual(await receipts(),first)
+  }
   await submit(original)
   await submit(declined)
   assert.deepEqual(await receipts(),first)
@@ -54,11 +61,10 @@ test('0.1.24 → candidate → 0.1.24 → candidate retains local winners and de
   const {items:[item]} = await list()
   assert.equal(await checks(site).change('erase',{...selection,id:item.id}),303)
   await change(old,2)
-  await submit(current)
-  await submit(declined)
-  // Old code cannot interpret an unmeasured presentation. Even a first
+  for (const fields of [original,declined,...legacy]) await submit(fields)
+  // Old code cannot interpret either new presentation. Even a first
   // POST with no privacy headers must fail closed during reversal.
-  for (const fields of [refused,outstanding]) await submit(fields,{},400)
+  for (const fields of [current,refused,outstanding]) await submit(fields,{},400)
   assert.deepEqual(await receipts(),pair)
   const reverted = await form()
   await submit(reverted)
@@ -66,10 +72,10 @@ test('0.1.24 → candidate → 0.1.24 → candidate retains local winners and de
   assert.equal(three.length,3)
   assert.equal(three.filter(id=>id.length===64).length,2)
   await change('dist',3)
-  for (const fields of [original,declined,refused,outstanding,current,reverted]) await submit(fields)
+  for (const fields of [...legacy,original,declined,refused,outstanding,current,reverted]) await submit(fields)
   assert.deepEqual(await receipts(),three)
   assert.equal((await read()).current.counts.leads,3)
-  assert.equal((await list()).items.length,5)
+  assert.equal((await list()).items.length,7)
   const erased = await (await database()).prepare('SELECT email,delivery_id FROM lead_receipts WHERE id=?').bind(item.id).first()
   assert.deepEqual(erased,{email:null,delivery_id:null})
 

@@ -1,6 +1,6 @@
 import { Invalid, type Context, type Release } from '../model.ts'
 import { receiptHash } from '../outcomes/receipts.ts'
-import { measuredRequest, ordinaryMeasurement, requestKey, unmeasuredRequest } from './form.ts'
+import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
 
 export async function submittedForm(request: Request) {
@@ -44,7 +44,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   // Unassigned control forms keep the ordinary UUID. A measured form must
   // resolve its full, release-bound reference to a presented visit below.
   const assigned = start !== null && !!request && measuredRequest.test(request)
-  const ordinary = !!request && (requestKey.test(request) || (!start && unmeasuredRequest.test(request)))
+  const ordinary = !!request && (requestKey.test(request) || (!start && ordinaryRequest.test(request)))
   if (!request || (!assigned && !ordinary) || answers('request').length !== 1) {
     throw new Invalid('Open the current page to send a request')
   }
