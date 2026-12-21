@@ -3,6 +3,7 @@ import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modul
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
 import { bases, criterion, decisions, definition, coverage, findings, supportsDecision } from '../leads/qualification.ts'
 import { splitCoverage, interpretation } from '../experiments/qualification.ts'
+import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
 
@@ -62,6 +63,22 @@ const list = closed(paging, Object.keys(paging))
 
 const releaseKey = { type:'string', pattern:requestKey.source }
 const inquiries = { type:'integer', minimum:0 }
+// Describe the local inquiry count without changing the search report contract.
+export const campaignOutput: JsonSchemaObject = {
+  type: 'object',
+  properties: {
+    source: { const: 'trowel-receipts' },
+    coverage: { const: 'recorded-receipts-only' },
+    inquiryCoverage: { const: inquiryCoverage },
+    inquiryRelay: closed({ state: { const: 'unavailable' }, reason: { const: 'no-installation-event-authority' } }),
+    current: closed({
+      releaseId: token, revisionId: token, url: { type:'string' },
+      publishedAt: { type:'string' }, verifiedAt: { type:['string','null'] },
+      counts: closed({ visits: inquiries, clicks: inquiries, leads: inquiries, goals: inquiries }),
+    }),
+  },
+  required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'current'],
+}
 export const qualificationOutput = closed({
   criterion:{const:criterion}, definition:{const:definition}, coverage:{const:coverage},
   releases:{type:'array', minItems:1, maxItems:2, items:closed({

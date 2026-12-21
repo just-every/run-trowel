@@ -46,6 +46,10 @@ In **Requests**, open any release and expand **Agent recording window**. An owne
 
 [Verify the exact attempt privately](OPERATIONS.md#delegate-one-verified-answer) before delegating. Read the UTC deadline on the request. Contact retention may shorten it. If the answer changes, expires or conflicts, withdraw it and check again with the processor. Leave any uncertainty on hold. This setting grants no permission to record, send or retry.
 
+### How many inquiries did a page receive?
+
+The [manager guide](src/trowel/agent/README.md#count-measured-inquiries) shows how to read measured submissions by original release. Requests can contain additional inquiries from visitors who declined measurement. Trowel keeps counts locally. Check `inquiryRelay` in campaign results for the [Business reporting limit](OPERATIONS.md#updating-to-v0125).
+
 ### Which inquiries fit the offer?
 
 In **Requests**, open the original release, including an older one if needed. Match the exact request ID and capture time. Two inquiries from one address can have different answers. Under **fit-v1**, choose **Qualified** only when the business has verified both that the stated need fits this offer and that the requester wants follow-up. Choose **Ruled out** if either is known to be false. Leave incomplete evidence **Unknown**. Submission, marketing permission and delivery alone establish neither condition.

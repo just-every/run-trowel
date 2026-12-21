@@ -13,6 +13,7 @@ With all scopes and an autonomous policy, an active installation owner sees 31 t
 | List experiments and read results | `trowel:experiment:read` | Editor |
 | Prepare a split | `trowel:experiment:write` | Editor |
 | Start or finish a split | `trowel:experiment:manage` | Owner |
+| [Count measured inquiries by release](#count-measured-inquiries) | `trowel:campaign:read` | Editor |
 | Read request status without contacts | `trowel:lead:read` | Editor |
 | [Answer one qualified inquiry and read disposition](reply.md) | `trowel:lead:reply` | Owner |
 | Assess or correct one retained inquiry | `trowel:lead:qualify` | Owner |
@@ -352,6 +353,14 @@ Use `trowel.search.observations` with `view: "evidence"`, `site`, `kind: "organi
 Select up to 365 days, including both endpoints. Omit `device` or `country` only for reports without that dimension. Read up to 10 pages at a time in slug order and pass `next` as `after` until null. Each URL needs an eligible report inside the window and a current published route. Missing pages have unknown traffic.
 
 Compare each page's `window` and `reports` using the coverage checks below. The dates describe the URL, even before its current revision. Two pages can appear in the same search, so their impressions cannot establish a property total. Read the chosen report by `id` and check the live copy with `trowel.page.preview` using the page’s `revisionId`. For a private proposal use that ID as `previous`, the page’s `slug` and the selected report ID as `observationId`. Check the new preview’s `expected` against the page’s `releaseId`.
+
+## Count measured inquiries
+
+1. Refresh `tools/list` under existing `trowel:campaign:read` authority. Find `trowel.campaign.results` and check its output schema. This sensitive read follows current policy. For a hold or lost answer follow [receipt recovery](#recover-a-missing-reply). Collect only after known approval with the original arguments and `requestState`. Pending or refused reads leave the count unknown. Stop on Pause, Stop or loss of authority.
+2. Use the original release ID from publication. With separate workspace read authority you can also find it in `trowel.workspace.read({view:"releases"})`. Check the URL and revision, especially after a rollback.
+3. Call `trowel.campaign.results({releaseId})`. Check `source` is `trowel-receipts`, `coverage` is `recorded-receipts-only` and `current.releaseId` matches. Read `current.counts.leads` with `inquiryCoverage`. A rise from 4 to 5 over the same window means one additional measured non-synthetic capture. Distinct requests from one person can both count. A retry counts at most once.
+4. A zero means no measured submissions recorded in that window. Privacy signals and split eligibility can leave accepted inquiries unmeasured. Never infer a refusal count from that gap. Erasing contact details leaves the aggregate intact. Qualification, marketing permission, delivery and actual reading each need separate evidence.
+5. Check `inquiryRelay`. With `state: "unavailable"` and `reason: "no-installation-event-authority"`, mark Business reporting unavailable. Older builds may omit the field. Neither case establishes a remote zero. [Keep receipts local](../../../OPERATIONS.md#updating-to-v0125). Never forward counts, replay forms or change policy to recover evidence.
 
 ## Choose the next private edit
 

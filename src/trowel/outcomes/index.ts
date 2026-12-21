@@ -1,5 +1,5 @@
 import { field, Invalid, type Command, type Context, type Release } from '../model.ts'
-import { loadRelease, summary } from './receipts.ts'
+import { inquiryCoverage, loadRelease, summary } from './receipts.ts'
 import { searchSeries } from './search.ts'
 
 export { record, summary } from './receipts.ts'
@@ -61,6 +61,8 @@ const results: Command = async (ctx, input) => {
   return {
     source: 'trowel-receipts',
     coverage: 'recorded-receipts-only',
+    inquiryCoverage,
+    inquiryRelay: { state: 'unavailable', reason: 'no-installation-event-authority' },
     days: days ?? null,
     elapsed,
     interpretation: days ? 'Receipt counts start at publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :

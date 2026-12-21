@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.25 — 2026-12-21
+
+Campaign results identify measured inquiry captures by original release. New local counts use independent random receipts. Ordinary forms carry measurement refusals through submission. Business event reporting remains unavailable.
+
+Keep the matched 0.1.24 runtime, migrations through 0041 and current grants. Refresh tools/list. Check current.counts.leads, inquiryCoverage and inquiryRelay in trowel.campaign.results. Never backfill. Follow OPERATIONS.md for retained return.
+
 ## 0.1.24 — 2026-12-21
 
 Agents can collect the original receipt for an approved operation under current authority. Pending and refused calls withhold report values and receipts. Approval events show only the relevant classes.

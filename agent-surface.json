@@ -1035,7 +1035,103 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "source": {
+            "const": "trowel-receipts"
+          },
+          "coverage": {
+            "const": "recorded-receipts-only"
+          },
+          "inquiryCoverage": {
+            "const": "Measured non-synthetic public form captures only, once per accepted request. DNT, GPC, prefetch, verification and splits without eligible participation can leave intake unmeasured. Earlier receipts retain their original coverage. A count proves neither delivery nor reading."
+          },
+          "inquiryRelay": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "const": "unavailable"
+              },
+              "reason": {
+                "const": "no-installation-event-authority"
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "current": {
+            "type": "object",
+            "properties": {
+              "releaseId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+              },
+              "revisionId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+              },
+              "url": {
+                "type": "string"
+              },
+              "publishedAt": {
+                "type": "string"
+              },
+              "verifiedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "visits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "clicks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leads": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "goals": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "visits",
+                  "clicks",
+                  "leads",
+                  "goals"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "releaseId",
+              "revisionId",
+              "url",
+              "publishedAt",
+              "verifiedAt",
+              "counts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "source",
+          "coverage",
+          "inquiryCoverage",
+          "inquiryRelay",
+          "current"
+        ]
       }
     },
     {

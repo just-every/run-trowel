@@ -9,7 +9,7 @@ import { loopbackOrigin } from '../publishing.ts'
 import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
-import { replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
+import { campaignOutput, replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -192,7 +192,8 @@ export function agentRegistry(
     }
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema,
-      outputSchema: name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
+      outputSchema: name === 'campaign.results' ? campaignOutput :
+        name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
         name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
         name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {

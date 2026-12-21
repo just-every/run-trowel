@@ -1,6 +1,6 @@
 import { Invalid, type Context, type Release } from '../model.ts'
 import { receiptHash } from '../outcomes/receipts.ts'
-import { measuredRequest, requestKey } from './form.ts'
+import { measuredRequest, ordinaryMeasurement, requestKey, unmeasuredRequest } from './form.ts'
 import { emailAddress } from './email.ts'
 
 export async function submittedForm(request: Request) {
@@ -30,6 +30,8 @@ export async function submittedForm(request: Request) {
 // The split can serve a historical release. Resolve its authority at capture
 // time, in the same transaction as the lead and its optional attribution.
 export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean) {
+  // The public endpoint only accepts native inquiries. Never promote a labelled test.
+  if (form.has('synthetic')) throw new Invalid('Use the public request form')
   const request = form.get('request')
   const answers = (name: string) => form.getAll(name)
   if (form.get('release') !== release.id || answers('release').length !== 1) {
@@ -42,7 +44,8 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   // Unassigned control forms keep the ordinary UUID. A measured form must
   // resolve its full, release-bound reference to a presented visit below.
   const assigned = start !== null && !!request && measuredRequest.test(request)
-  if (!request || (!assigned && !requestKey.test(request)) || answers('request').length !== 1) {
+  const ordinary = !!request && (requestKey.test(request) || (!start && unmeasuredRequest.test(request)))
+  if (!request || (!assigned && !ordinary) || answers('request').length !== 1) {
     throw new Invalid('Open the current page to send a request')
   }
   if (answers('email').length !== 1 || answers('consent').join(',') !== 'on' || answers('consent').length !== 1) {
@@ -56,7 +59,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   if (handoff.length > 1 || (handoff.length && handoff[0] !== 'on')) throw new Invalid('Check receiver consent')
   const email = emailAddress(form.get('email'))
   const id = await receiptHash(release.id, 'lead', 'capture:' + request)
-  const outcome = await receiptHash(release.id, 'lead', request)
+  const formHash = assigned ? await receiptHash(release.id, 'lead', request) : null
   const delivery = crypto.randomUUID()
   const now = Date.parse(ctx.now)
   let active = `FROM lead_forms f JOIN tw_releases r ON r.id=f.release_id
@@ -70,14 +73,14 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   } else {
     active += ` AND json_extract(e.started,'$.id')=? AND json_extract(e.config,'$.metric')='leads'`
     args.push(start)
-    if (assigned) {
+    if (formHash) {
       active += ` AND EXISTS (
         SELECT 1 FROM tw_experiment_visits v JOIN tw_experiment_assignments a
           ON a.experiment_id=v.experiment_id AND a.id=v.assignment_id
         WHERE v.experiment_id=e.id AND v.form_hash=? AND v.exposed_at IS NOT NULL
           AND json_extract(e.config,'$.' || a.arm || 'ReleaseId')=r.id
       )`
-      args.push(outcome)
+      args.push(formHash)
     } else {
       active += ` AND json_extract(e.config,'$.controlReleaseId')=r.id`
     }
@@ -97,7 +100,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
 
   // Only the insert that won the request key has this delivery ID. A retry
   // cannot add measurement to a previously unmeasured or erased request.
-  const fresh = 'EXISTS (SELECT 1 FROM lead_receipts WHERE id=? AND delivery_id=?)'
+  const fresh = 'EXISTS (SELECT 1 FROM lead_receipts WHERE id=? AND delivery_id=? AND synthetic=0 AND erased_at IS NULL)'
   const steps = [capture]
   if (start) {
     steps.push(ctx.db.prepare(`UPDATE tw_experiments SET accepted_inquiries=accepted_inquiries+1
@@ -109,22 +112,26 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
           AND EXISTS (SELECT 1 FROM tw_experiment_assignments a
             WHERE a.experiment_id=tw_experiment_visits.experiment_id AND a.id=tw_experiment_visits.assignment_id
               AND a.withdrawn=0 AND a.expires_at>unixepoch('subsec')*1000)`)
-        .bind(outcome, outcome, now, id, delivery))
+        .bind(formHash, formHash, now, id, delivery))
       // The preceding update must have credited this exact fresh capture.
       // A retry (including after an upgrade) cannot supply a missing link.
       if (answers('qualityConsent').length === 1 && form.get('qualityConsent') === 'fit-v1') {
         steps.push(ctx.db.prepare(`INSERT INTO tw_experiment_inquiries(experiment_id,visit_id,lead_id)
           SELECT experiment_id,id,? FROM tw_experiment_visits
           WHERE form_hash=? AND goal_receipt=form_hash AND changes()=1 AND ${fresh}`)
-          .bind(id, outcome, id, delivery))
+          .bind(id, formHash, id, delivery))
       }
     }
   }
-  if (measure && (!start || assigned)) {
-    steps.push(ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
+  if (measure && (start ? assigned : ordinaryMeasurement.test(request))) {
+    // The winning insert already deduplicates the submission. Keep the local
+    // count independent of the form hash, delivery and experiment identifiers.
+    // Only the winner persists its random receipt in this transaction.
+    const reportId = crypto.randomUUID()
+    steps.push(ctx.db.prepare(`INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
       SELECT ?,'lead',?,? WHERE ${fresh}
       ${assigned ? 'AND EXISTS (SELECT 1 FROM tw_experiment_visits WHERE form_hash=? AND goal_receipt=form_hash)' : ''}`)
-      .bind(release.id, outcome, now, id, delivery, ...(assigned ? [outcome] : [])))
+      .bind(release.id, reportId, now, id, delivery, ...(assigned ? [formHash] : [])))
   }
   const accepted = ctx.db.prepare(`SELECT 1 ${active} AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`)
     .bind(...args, id)

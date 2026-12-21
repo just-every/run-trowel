@@ -1,5 +1,7 @@
 import { Invalid, type Context, type Release } from '../model.ts'
 
+export const inquiryCoverage = 'Measured non-synthetic public form captures only, once per accepted request. DNT, GPC, prefetch, verification and splits without eligible participation can leave intake unmeasured. Earlier receipts retain their original coverage. A count proves neither delivery nor reading.'
+
 type Kind = 'visit' | 'click' | 'lead' | 'goal'
 type Counts = { visits: number; clicks: number; leads: number; goals: number }
 

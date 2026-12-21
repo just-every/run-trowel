@@ -36,6 +36,24 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.25
+
+Start from the matched 0.1.24 build at `32ba388e8af2e3837bdbf0138e44fee89b7a0796`. Keep rer 0.2.262 and both runtime copies together. Coming from an older version, complete [the 0.1.24 isolation and reconciliation procedure](#updating-to-v0124) first. Retain migrations 0039 through 0041, policy, grants, mail settings, suppressions, retirements and closed holds. This update adds no migration, sender or backfill.
+
+### Local measurement and authority
+
+[Read by original release](src/trowel/agent/README.md#count-measured-inquiries). The first valid submission to win the intake key determines measurement. In the same D1 batch the winning measured, non-synthetic capture writes an independent random UUID to `tw_outcome_receipts.receipt_hash`. Previous hashes stay in place. Contact erasure preserves the aggregate and the intake key that prevents retries. An eligible split needs a measured presentation and an active assignment at attribution. Leaving removes the private fit link and blocks new attribution. The release retains earlier counts.
+
+Any DNT or Sec-GPC value of 1, including in combined headers, prefetch in Purpose or Sec-Purpose and the presence of X-Trowel-Check suppress measurement. A refused ordinary presentation carries a compact random request key so a later headerless POST stays unmeasured. A refusal on the winning POST suppresses the count even if the original page was measured. These rules cover unchanged forms. Form references cannot authenticate a visitor or distinguish fabricated traffic. The public handler rejects an explicit `synthetic` field. Never use live forms for tests.
+
+Campaign reporting uses existing sensitive read authority. Business Stop cuts off delegated access while public intake continues locally. [Mail configuration](src/modules/mail/README.md) authorises no product events. The [signed decision feed](src/modules/agent-door/relay.ts) serves audit reads. The installation has no verified event grant binding this Business, sender and relay to a revocable installation identity. No event is queued, posted or retried. Never derive that authority from a mail key, request field, agent session or approval. Keep missing evidence unknown.
+
+### Retained return
+
+Before either switch isolate traffic and drain writers. Preserve the current store, migration ledger, erasure journal, both approval queues, reply evidence and all withdrawals. For reversal put back the matched 0.1.24 build on that store. Its discovery lacks the new coverage and relay fields. It rejects compact keys, including outstanding refused forms. It also misses some combined headers and cannot carry a presentation refusal forward. Forms issued by 0.1.24 use the same UUID format for both choices, so a missing header at submission cannot reveal an earlier refusal even after upgrading. Keep affected public routes isolated where these limits would compromise privacy. Correct forward if safe operation cannot be established.
+
+On return check ledger hashes, current authority, Stop, erasures and denials before reopening. Refresh discovery and compare the same release and window across builds. Never rewind data, reopen a hold, infer delivery, resubmit a form or rebuild counts from intake. For local verification save the exact 0.1.24 build separately, build this version and run `TROWEL_V024_DIST=/absolute/path/to/old/dist node --test --test-concurrency=1 tests/inquiry-worker.mjs tests/inquiry-return.mjs`. These tests exercise the built Workers on disposable synthetic data with outbound traffic intercepted.
+
 ## Updating to v0.1.24
 
 This procedure takes precedence over all earlier return instructions. Start from 0.1.23 at `71157a3cb93555d917c7a95e88dbdca8c159e952`. Keep public rer 0.2.262, both runtime copies and the edition adapters together. The peeled Base tag `rer-v0.2.262` is `8f6d62fa569828ad87d1a920e490cfd1cd3a4f39`. The npm tarball SHA-256 is `152e875591ad7f33c04b2039752db351be82cf5014455c72f97c05a2f8386f35`.

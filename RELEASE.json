@@ -1,7 +1,7 @@
 {
-  "version": "0.1.24",
-  "previousVersion": "0.1.23",
-  "publicReleaseNotes": "Agents can collect the original receipt for an approved operation under current authority. Pending and refused calls withhold report values and receipts. Approval events show only the relevant classes.",
+  "version": "0.1.25",
+  "previousVersion": "0.1.24",
+  "publicReleaseNotes": "Campaign results identify measured inquiry captures by original release. New local counts use independent random receipts. Ordinary forms carry measurement refusals through submission. Business event reporting remains unavailable.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -46,5 +46,5 @@
     "0041_agent_saved_authority.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Isolate the door and drain all writers before applying 0040 then 0041 after 0039. Switch the Worker and rer together. Refresh MCP instructions. Keep the original arguments and approval handle. Never reopen closed holds or replay uncertain work. Follow OPERATIONS.md for reconciliation and return."
+  "agentUpdateInstructions": "Keep the matched 0.1.24 runtime, migrations through 0041 and current grants. Refresh tools/list. Check current.counts.leads, inquiryCoverage and inquiryRelay in trowel.campaign.results. Never backfill. Follow OPERATIONS.md for retained return."
 }

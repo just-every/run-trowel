@@ -55,6 +55,20 @@ test('request capture and measurement commit once, including after a failed writ
   assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,1)
 })
 
+test('a failed inquiry count rolls back the capture and reply route together',async t=>{
+  const {db,submit,count}=await setup(t)
+  const leads=()=>db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n
+  const totals=()=>[count('lead_receipts'),count('lead_reply_routes'),leads()]
+  db.sql.exec(`CREATE TRIGGER refuse_report BEFORE INSERT ON tw_outcome_receipts
+    WHEN NEW.kind='lead' BEGIN SELECT RAISE(ABORT,'report unavailable'); END`)
+  await assert.rejects(submit(),/report unavailable/)
+  assert.deepEqual(totals(),[0,0,0])
+  db.sql.exec('DROP TRIGGER refuse_report')
+  assert.equal((await submit()).status,200)
+  assert.equal((await submit()).status,200)
+  assert.deepEqual(totals(),[1,1,1])
+})
+
 test('retirement rejects a paused submit and rollback preserves the authorized receiver',async t=>{
   const {ctx,db,release,submit,form,count}=await setup(t)
   db.sql.prepare('INSERT INTO lead_destinations VALUES (?,?,?,?,?)').run(release.id,'crm','https://crm.example.com/requests',7,1)
