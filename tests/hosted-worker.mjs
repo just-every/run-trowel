@@ -42,6 +42,14 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     jti:randomUUID(), iat, exp:iat+300, rev:1, values:{}, logo:null, team:null,
   })
   assert.equal((await post('/api/rer/business-settings', {settings})).status, 200)
+  async function detach() {
+    const now = seconds()
+    const settings = await signJws(pair.privateKey,kid,'rer-business-settings+jwt',{
+      v:1,iss:issuer,aud:origin,sub:installationId,business,email:person.email,owner_id:person.sub,
+      jti:randomUUID(),iat:now,exp:now+300,rev:2,values:{},logo:null,team:null,detached:true,
+    })
+    assert.equal((await post('/api/rer/business-settings',{settings})).status,200)
+  }
   const context = {origin, person, business, surface, signer:{issuer, installationId, kid, privateKey:pair.privateKey},
     agentId:'writer', consent:'trial', seq:0, revision:0}
   async function adopt(document, options) {
@@ -89,7 +97,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     return feed.decisions
   }
   const database = async () => (await hosted.preparation()).database('DB')
-  return {call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {call, rpc, connect, discovery, decisions, detach, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args

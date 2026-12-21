@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.24 — 2026-12-21
+
+Trowel gives each new measured public inquiry a random local report receipt. Repeated privacy headers respect any refusal. Business relay reporting remains unavailable.
+
+Keep migration 0039 and existing grants. Refresh tools/list and read local inquiry counts with trowel.campaign.results. No backfill or sender changes. See OPERATIONS.md for the reporting boundary and rollback to v0.1.23.
+
 ## 0.1.23 — 2026-12-20
 
 Managers with separate reply authority can answer a qualified inquiry once and check what the mail provider accepted or delivered. Owners can suppress future replies to an address in Requests.

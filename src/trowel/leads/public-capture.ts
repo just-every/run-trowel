@@ -56,7 +56,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   if (handoff.length > 1 || (handoff.length && handoff[0] !== 'on')) throw new Invalid('Check receiver consent')
   const email = emailAddress(form.get('email'))
   const id = await receiptHash(release.id, 'lead', 'capture:' + request)
-  const outcome = await receiptHash(release.id, 'lead', request)
+  const outcome = assigned ? await receiptHash(release.id, 'lead', request) : null
   const delivery = crypto.randomUUID()
   const now = Date.parse(ctx.now)
   let active = `FROM lead_forms f JOIN tw_releases r ON r.id=f.release_id
@@ -70,7 +70,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   } else {
     active += ` AND json_extract(e.started,'$.id')=? AND json_extract(e.config,'$.metric')='leads'`
     args.push(start)
-    if (assigned) {
+    if (outcome) {
       active += ` AND EXISTS (
         SELECT 1 FROM tw_experiment_visits v JOIN tw_experiment_assignments a
           ON a.experiment_id=v.experiment_id AND a.id=v.assignment_id
@@ -97,7 +97,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
 
   // Only the insert that won the request key has this delivery ID. A retry
   // cannot add measurement to a previously unmeasured or erased request.
-  const fresh = 'EXISTS (SELECT 1 FROM lead_receipts WHERE id=? AND delivery_id=?)'
+  const fresh = 'EXISTS (SELECT 1 FROM lead_receipts WHERE id=? AND delivery_id=? AND synthetic=0 AND erased_at IS NULL)'
   const steps = [capture]
   if (start) {
     steps.push(ctx.db.prepare(`UPDATE tw_experiments SET accepted_inquiries=accepted_inquiries+1
@@ -121,10 +121,14 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     }
   }
   if (measure && (!start || assigned)) {
+    // The winning insert already deduplicates the submission. Keep the local
+    // count independent of the form hash, delivery and experiment identifiers.
+    // Only the winner persists its random receipt in this transaction.
+    const reportId = crypto.randomUUID()
     steps.push(ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
       SELECT ?,'lead',?,? WHERE ${fresh}
       ${assigned ? 'AND EXISTS (SELECT 1 FROM tw_experiment_visits WHERE form_hash=? AND goal_receipt=form_hash)' : ''}`)
-      .bind(release.id, outcome, now, id, delivery, ...(assigned ? [outcome] : [])))
+      .bind(release.id, reportId, now, id, delivery, ...(assigned ? [outcome] : [])))
   }
   const accepted = ctx.db.prepare(`SELECT 1 ${active} AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`)
     .bind(...args, id)

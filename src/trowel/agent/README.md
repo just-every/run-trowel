@@ -349,6 +349,15 @@ Select up to 365 days, including both endpoints. Omit `device` or `country` only
 
 Compare each page's `window` and `reports` using the coverage checks below. The dates describe the URL, even before its current revision. Two pages can appear in the same search, so their impressions cannot establish a property total. Read the chosen report by `id` and check the live copy with `trowel.page.preview` using the page’s `revisionId`. For a private proposal use that ID as `previous`, the page’s `slug` and the selected report ID as `observationId`. Check the new preview’s `expected` against the page’s `releaseId`.
 
+## Count measured inquiries
+
+1. Refresh `tools/list`. Use the company's existing `trowel:campaign:read` delegation for `trowel.campaign.results`. The sensitive read follows the current policy, including review. Stop on refusal, Pause, Stop, withdrawal or retirement. Never change policy to recover a read.
+2. Take the original release ID from the publication result. With separate workspace read authority you can also find it in `trowel.workspace.read({view:"releases"})`. Check the URL and revision, especially after a rollback.
+3. Call `trowel.campaign.results({releaseId})`. Check `source` is `trowel-receipts`, `coverage` is `recorded-receipts-only` and `current.releaseId` matches. Read `current.counts.leads`. For example, if it rises from 4 to 5 while visits rise by 12, report one additional measured inquiry on that release. Two submissions by one person may both count. A retry of the same form counts at most once.
+4. If a read is lost, repeat the read under current authority. Never resubmit the form. Privacy choices and split participation limit coverage. Erasing contact details leaves the aggregate intact. Qualification, permission to market and delivery each need separate evidence.
+
+The [Business relay contract](../../../OPERATIONS.md#updating-to-v0124) is missing. Keep counts local. Do not forward a report, receipt or change in totals as a product event.
+
 ## Choose the next private edit
 
 1. Read `trowel.campaign.results` for each release with the same `days` (1–365). Receipt counts start at the publication instant. Provider windows start on the next UTC date because the publication date can contain traffic from both revisions. Without `days`, receipts cover the release lifetime and `search.reports` shows the latest 100 applicable intervals, including before and across publication. Check `truncated`, `reportedThrough` and `lagDays`.

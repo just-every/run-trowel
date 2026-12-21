@@ -36,6 +36,22 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Updating to v0.1.24
+
+Keep 0039, current grants and sender settings. No migration or backfill runs. For each new measured public submission the winning capture writes one random UUID into the local outcome ledger's existing `receipt_hash` field. Old entries keep their hashes. The intake receipt still prevents replay after erasure. A split requires a valid measured presentation. The local count survives contact erasure and does not expose the random value through [campaign results](src/trowel/agent/README.md#count-measured-inquiries).
+
+### Business reporting boundary
+
+The [pinned mail adapter](src/modules/mail/src/adapters/rer/index.mjs) accepts a mail send URL and returns mail acceptance on HTTP 202. The [agent decision feed](src/modules/agent-door/relay.ts) handles signed audit pulls. Neither grants a Worker permission to publish product events. The missing contract must identify a trusted relay origin and an event-authorized sender bound to the running Business and installation, including how to check revocation and distinguish rotation from reassignment. Do not derive that authority from a form, mail settings, reply permission or an agent session.
+
+No event is queued or posted. A future integration would need to send only `type` set to `product.lead_received` and an independent random `idempotency_key` to `POST /api/managed-mail/events`. It must preserve the same key on uncertain retries within the installation, distinguish 201 acceptance from 200 duplicate and stop on 409 conflict. Never export the local ledger or replay prior captures.
+
+### Check and reverse
+
+After building, run `node --test tests/inquiry-worker.mjs`. For the retained storage test, set `TROWEL_V023_DIST` to the absolute path of the unchanged 71157a3 build's dist directory and run `node --test tests/inquiry-reversal.mjs`. Both use synthetic storage and intercept outbound traffic.
+
+To reverse, return the Worker to 0.1.23 on the same database. Keep receipts, erasure journal, reply history and policy. That version writes form-derived hashes again and lacks the combined privacy header fix. Compare the same original release's counts before and after the switch and again on return. Do not rebuild counts from intake.
+
 ## Updating to v0.1.23
 
 Apply `0039_lead_replies.sql` after 0038 before switching Workers. It adds private references for existing retained native submissions. It sends nothing. Keep replies off unless the company already authorises this use. Existing credentials, consent choices, grants and limits stay in force.

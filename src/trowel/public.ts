@@ -21,8 +21,10 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
   if (kind === 'lead' ? request.method !== 'POST' : !['GET','POST'].includes(request.method)) {
     return new Response(null, { status: 405 })
   }
-  const allowed = request.headers.get('Sec-GPC') !== '1' && request.headers.get('DNT') !== '1' &&
-    !request.headers.get('Sec-Purpose')?.includes('prefetch') && !request.headers.has('X-Trowel-Check')
+  // Fetch can combine repeated fields. A refusal in any value wins.
+  const refuses = (name: string) => request.headers.get(name)?.split(',').some(value => value.trim() === '1')
+  const allowed = !refuses('Sec-GPC') && !refuses('DNT') &&
+    !request.headers.get('Sec-Purpose')?.toLowerCase().includes('prefetch') && !request.headers.has('X-Trowel-Check')
   if (kind === 'go' && request.method === 'POST') return experimentClick(ctx, request, key, allowed, handoff)
   if (kind === 'lead') {
     if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
