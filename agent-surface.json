@@ -1339,17 +1339,20 @@
               "goal": {
                 "type": "string",
                 "maxLength": 500,
-                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "The visitor-safe action to count, such as Repair request."
               },
               "cta": {
                 "type": "string",
                 "maxLength": 100,
-                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "With href lead: Send request, Request information, Contact us or Get in touch, or a cited Ask about … label. With a link: Learn more, View offer, Visit site, Get details or Continue, or a cited reading action such as Explore …."
               },
               "href": {
                 "type": "string",
                 "maxLength": 2048,
-                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "\"lead\" for the built-in inquiry form on the page, or one HTTPS destination."
               }
             },
             "required": [
@@ -1369,12 +1372,14 @@
               "title": {
                 "type": "string",
                 "maxLength": 250,
-                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "The observation query as a question, or authored words with support."
               },
               "heading": {
                 "type": "string",
                 "maxLength": 300,
-                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "The observation query as a question, or authored words with support."
               },
               "answer": {
                 "type": "string",
@@ -1387,7 +1392,8 @@
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
               },
               "indexed": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "true lets search engines index the page. false adds noindex."
               }
             },
             "required": [
@@ -1468,7 +1474,7 @@
               "citations"
             ],
             "additionalProperties": false,
-            "description": "For authored copy, cite complete consecutive sentences of the site read for each field. Use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: a an the and or in on at for by with of to into from around across through as your you our we my its it this that these those is are do does how what which where when why who see view explore discover browse read learn find meet look inside take closer details information ask about inquire"
+            "description": "For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query as a question. Elsewhere use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: a an the and or in on at for by with of to into from around across through as your you our we my its it this that these those is are do does how what which where when why who see view explore discover browse read learn find meet look inside take closer details information ask about inquire"
           },
           "rationale": {
             "type": "string",
@@ -3053,11 +3059,13 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "The expected value from release.prepare. null when nothing is live at this address."
           },
           "operation": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$",
+            "description": "A new ID you choose for this one publication. Keep it to recognise the release later."
           }
         },
         "required": [

@@ -28,8 +28,9 @@ export async function observeSite(ctx: Context, input: Input): Promise<Observati
   const day = capturedAt.slice(0, 10)
   const question = field(input, 'question', 250)
   const assertion = field(fact, 'assertion', 2000)
-  if (!/\S\?$/.test(question) || /<\s*[!/?a-z]/i.test(question + '\n' + assertion)) {
-    throw new Invalid('Supply one plain text visitor question and a quotation')
+  if (!/\S\?$/.test(question)) throw new Invalid('End the visitor question with a question mark')
+  if (/<\s*[!/?a-z]/i.test(question + '\n' + assertion)) {
+    throw new Invalid('Supply the visitor question and quotation as plain text')
   }
   const body = {
     siteRead: { companySite: site.href, assertion },

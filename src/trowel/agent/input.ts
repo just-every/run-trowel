@@ -41,10 +41,15 @@ const fact = closed({
 } satisfies Record<keyof Fact, JsonSchema>)
 const brief = closed({
   audience: text(500), channel: text(500), offer: text(2000), fact,
-  goal: text(500), cta: text(100), href: text(2048),
+  goal: { ...text(500), description: 'The visitor-safe action to count, such as Repair request.' },
+  cta: { ...text(100), description: 'With href lead: Send request, Request information, Contact us or Get in touch, or a cited Ask about … label. With a link: Learn more, View offer, Visit site, Get details or Continue, or a cited reading action such as Explore ….' },
+  href: { ...text(2048), description: '"lead" for the built-in inquiry form on the page, or one HTTPS destination.' },
 } satisfies Record<keyof Brief, JsonSchema>)
 const copy = closed({
-  title: text(250), heading: text(300), answer: text(2000), description: text(2000), indexed: { type: 'boolean' },
+  title: { ...text(250), description: 'The observation query as a question, or authored words with support.' },
+  heading: { ...text(300), description: 'The observation query as a question, or authored words with support.' },
+  answer: text(2000), description: text(2000),
+  indexed: { type: 'boolean', description: 'true lets search engines index the page. false adds noindex.' },
 } satisfies Record<keyof Copy, JsonSchema>)
 const support = {
   ...closed({
@@ -55,7 +60,7 @@ const support = {
       cta: { anyOf: [text(2000), { type: 'null' }] },
     }),
   }, ['topic']),
-  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. Use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: ' + editorial,
+  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query as a question. Elsewhere use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: ' + editorial,
 }
 
 const paging = { after: text(200), limit: { type:'integer', minimum:1, maximum:100 } }
@@ -178,7 +183,11 @@ export const schemas = {
   }, ['support', 'requestReceiver', 'omitGoalReference']),
   'page.preview': closed({ revisionId: token }),
   'release.prepare': closed({ revisionId: token }),
-  'release.publish': closed({ revisionId: token, expected: nullableToken, operation: token }),
+  'release.publish': closed({
+    revisionId: token,
+    expected: { ...nullableToken, description: 'The expected value from release.prepare. null when nothing is live at this address.' },
+    operation: { ...token, description: 'A new ID you choose for this one publication. Keep it to recognise the release later.' },
+  }),
   'release.verify': closed({ releaseId: token }),
   'release.rollback': closed({ releaseId: token, expected: token, operation: token }),
   'release.unpublish': closed({ expected: token, operation: token }),
@@ -199,6 +208,18 @@ export const schemas = {
   'workspace.version': closed({}),
   'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources']}, ...paging },
     ['revisionId','view','after','limit']),
+}
+
+/** The door names a refused top-level argument. List the members of an object argument so it can be corrected. */
+export function members(argument: unknown): string | null {
+  for (const schema of Object.values(schemas) as JsonSchemaObject[]) {
+    const nested = typeof argument === 'string' && Object.hasOwn(schema.properties ?? {}, argument) ? schema.properties![argument] : undefined
+    if (typeof nested !== 'object' || !nested.properties) continue
+    const required: string[] = Array.isArray(nested.required) ? nested.required : []
+    const optional = Object.keys(nested.properties).filter(key => !required.includes(key))
+    return argument + ' needs ' + required.join(', ') + (optional.length ? '. Optional ' + optional.join(', ') : '') + '. No other members.'
+  }
+  return null
 }
 
 function webUrl(value: unknown, relative = false): boolean {

@@ -4,4 +4,4 @@ Run the [private setup](README.md) or use the declared setup fields in `rer-setu
 
 If you have only copy, use the [agent workflow](src/trowel/agent/README.md) to save it privately and open **Editorial drafts** in the signed-in workspace. When preparing a sourced revision, obtain the actual offer and an exact supporting quotation. Keep the source URL and read time. For an authorised search report, also retain the dates, metric definitions and coverage. Never put contact lists, credentials or report exports into the source repository.
 
-An agent can work through `/mcp` using the existing company connection. People control policy and Pause in the agent settings. Check current state before retrying any publication.
+An agent can work through `/mcp` using the existing company connection. Without one, `/mcp` refuses every agent. Start with [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). People control policy and Pause in the agent settings. Check current state before retrying any publication.

@@ -13,6 +13,8 @@ pnpm exec rer dev
 
 Open the private `RER_OPEN` address on that computer. Development suppresses email. Keep this address, configuration and exports private. Stop with `pnpm exec rer dev --stop`. For a deployment use the [operations guide](OPERATIONS.md).
 
+An agent can connect at `/mcp` once the installation is connected to a Business. It then follows [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). Until then the signed-in owner can make and publish pages in the app.
+
 ## Save copy before you have a source
 
 Ask your paired agent to save the proposed title, text and any open questions as an editorial draft. Sign in and open **Editorial drafts** in the workspace. Select a saved version to see its copy, notes, author and time. The agent can use the latest ID to save an edit and send back a private link. Earlier versions remain available.

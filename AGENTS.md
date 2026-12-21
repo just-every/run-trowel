@@ -32,6 +32,10 @@ Use the [archive and restore procedure](OPERATIONS.md) with the latest journal a
 
 ## Work on Trowel
 
+For a first page follow [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry).
+An agent can use `/mcp` only after the owner connects the installation to a Business. A fresh `rer dev`
+copy has no agent credential. There the signed-in owner works in the app.
+
 Before you have evidence, save editorial copy privately with `trowel.change.save_draft` under
 `trowel:change:write`. Supply `draft` with a title, body and optional notes. Set `previous` to null
 for a first save. Read the returned ID with `trowel.page.read_draft` under `trowel:page:read`.

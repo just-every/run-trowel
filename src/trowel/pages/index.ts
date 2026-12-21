@@ -1,6 +1,6 @@
 import { Invalid, field } from '../model.ts'
 import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../model.ts'
-import { readSupport } from './support.ts'
+import { normalized, questions, readSupport } from './support.ts'
 
 export { renderPage } from './render.ts'
 
@@ -41,6 +41,7 @@ function captureTime(input: Input): string {
 
 const externalActions = ['learn more', 'view offer', 'visit site', 'get details', 'continue']
 const leadActions = ['send request', 'request information', 'contact us', 'get in touch']
+const labels = (actions: string[]) => actions.map(action => '“' + action[0]!.toUpperCase() + action.slice(1) + '”').join(', ')
 
 function readBrief(input: Input): Brief {
   const evidence = record(input.fact, 'fact')
@@ -67,23 +68,19 @@ function checkAction({ href, cta, fact }: Brief, support?: CopySupport) {
   const action = cta.toLowerCase()
   if (support?.citations.cta) {
     const intent = href === 'lead' ? /^(?:ask|inquire) about / : /^(?:view|see|explore|discover|browse|read|learn about) /
-    if (!intent.test(action)) throw new Invalid('Use “Ask about” for requests or a reading action such as “Explore” for links')
+    if (!intent.test(action)) throw new Invalid('Start a cited button with “Ask about” or “Inquire about” for a request form, or a reading action such as “Explore” for a link. For a standard label set citations.cta to null.')
     return
   }
   if (href === 'lead') {
     if (!leadActions.includes(action) && !(quoted && /^request\b/i.test(cta))) {
-      throw new Invalid('Choose a supported request label such as “Get in touch”')
+      throw new Invalid('Choose a request label: ' + labels(leadActions) + '.')
     }
   } else {
     const quotedAction = quoted && /^(?:start|try|book|schedule|request|sign up|register|download|join)\b/i.test(cta)
     if (!externalActions.includes(action) && !quotedAction) {
-      throw new Invalid('The CTA needs a matching source assertion or a label such as “Learn more”')
+      throw new Invalid('Choose a link label: ' + labels(externalActions) + ', or quote the action the source offers.')
     }
   }
-}
-
-function normalized(value: string): string {
-  return value.trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
 export const titleLimit = 250
@@ -110,13 +107,13 @@ function checkQuotation({ title, heading, answer, description }: Copy, observati
   const { assertion } = brief.fact
   if (brief.offer !== assertion) throw new Invalid('Use the complete source assertion for the offer or supply support for authored copy')
   const query = normalized(observation.query).replace(/\?+$/, '').trimEnd()
-  const questions = [query + '?', 'looking for ' + query + '?', 'what should i know about ' + query + '?']
-  if (!query || !questions.includes(normalized(heading))) {
+  const asked = questions(observation.query)
+  if (!asked.includes(normalized(heading))) {
     throw new Invalid('Use the observation query as a question, or ask “Looking for [query]?”')
   }
   if (answer !== assertion) throw new Invalid('Use the complete source assertion for the answer')
   for (const value of [title, description]) {
-    if (value !== assertion && normalized(value) !== query && !questions.includes(normalized(value))) {
+    if (value !== assertion && normalized(value) !== query && !asked.includes(normalized(value))) {
       throw new Invalid('Use the observation question or complete source assertion in the page metadata')
     }
   }

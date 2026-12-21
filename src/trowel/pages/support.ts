@@ -12,6 +12,14 @@ const token = /[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*|[^\s]/gu
 const words = (text: string) => text.toLowerCase().match(token) ?? []
 const contains = (source: string[], phrase: string[]) =>
   source.some((_, i) => phrase.every((word, j) => source[i+j] === word))
+const excerpt = (text: string) => '“' + (text.length > 80 ? text.slice(0, 79) + '…' : text) + '”'
+
+export const normalized = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
+// The recorded question asserts nothing, so any page may ask it back.
+export function questions(query: string) {
+  const topic = normalized(query).replace(/\?+$/, '').trimEnd()
+  return topic ? [topic + '?', 'looking for ' + topic + '?', 'what should i know about ' + topic + '?'] : []
+}
 
 export function citedFields({ copy, brief, support }: Revision) {
   const fields = [
@@ -72,22 +80,28 @@ function informational(text: string, topic: string, quote: string) {
   return parts.some(w => prompts.has(w)) && parts.every(w => framing.has(w) || /^[.,?!:—–|]$/.test(w))
 }
 
-function checkWords(name: string, text: string, source: string) {
-  const cited = words(source)
+function checkWords(name: string, text: string, quote: string, open: string, terms: string | null) {
+  const cited = words(open)
   const phrases: string[][] = []
   let phrase: string[] = []
   for (const part of words(text)) {
     if (connectors.has(part) || /^[.,!?;:—–|&]$/.test(part)) {
       phrase = []
     } else {
-      if (!/^\p{L}/u.test(part)) throw new Invalid('Keep numbers, symbols and terms in their complete source wording in ' + name)
+      if (!/^\p{L}/u.test(part)) throw new Invalid('In ' + name + ', ' + excerpt(part) + ' needs its complete source passage. Leave out numbers and symbols or use the whole passage.')
       if (!phrase.length) phrases.push(phrase)
       phrase.push(part)
     }
   }
-  if (!phrases.length || phrases.some(group => !contains(cited, group))) {
-    throw new Invalid('Use phrases from the cited passage and editorial words in ' + name + '. Keep qualified terms together.')
-  }
+  if (!phrases.length) throw new Invalid('In ' + name + ', name something from the cited passage.')
+  const unsupported = phrases.find(group => !contains(cited, group))
+  if (!unsupported) return
+  const phraseText = excerpt(unsupported.join(' '))
+  throw new Invalid(terms && contains(words(quote), unsupported)
+    ? 'In ' + name + ', ' + phraseText + ' belongs to the terms. Use everything from ' + excerpt(terms) + ' to the end of the quotation, or leave it out.' +
+      (name === 'cta' ? ' A standard label such as “Send request” or “Learn more” needs no citation (null).' : '')
+    : 'In ' + name + ', ' + phraseText + ' is not a phrase in the cited passage. Use its exact words with editorial words between them' +
+      (name === 'heading' || name === 'title' ? ', or ask the recorded question itself.' : '.'))
 }
 
 export function readSupport(input: Input, read: Observation | null, query: string, brief: Brief, copy: Copy): CopySupport {
@@ -103,23 +117,35 @@ export function readSupport(input: Input, read: Observation | null, query: strin
   if (topic) checkTopic(topic, query, assertion)
   const { start, locate } = sentences(assertion)
   const terms = assertion.slice(start) || null
-  function cite(name: keyof CopySupport['citations'], value: string) {
+  const asked = questions(query)
+  function check(name: keyof CopySupport['citations'], value: string) {
     const quote = field(supplied, name, 2000)
     const index = locate(quote)
-    if (index === undefined) throw new Invalid('Cite complete consecutive sentences from the exact site read for ' + name)
+    if (index === undefined) throw new Invalid('For ' + name + ', cite complete consecutive sentences from the exact site read.')
     const end = index + quote.length
     if (terms && value.endsWith(terms) && end === assertion.length && index <= start) {
       const rest = value.slice(0, -terms.length)
       if (!rest) return quote
-      if (!/[.!?]\s+$/.test(rest)) throw new Invalid('Keep the original terms in separate sentences in ' + name)
+      if (!/[.!?]\s+$/.test(rest)) throw new Invalid('In ' + name + ', keep the original terms in separate sentences.')
       value = rest
     } else if (terms && name === 'answer') {
-      throw new Invalid('End the answer with the complete terms, starting at the first qualified sentence, and cite them')
+      throw new Invalid('End the answer with the complete terms, from ' + excerpt(terms) + ' to the end of the quotation, and cite them.')
     }
+    if ((name === 'heading' || name === 'title') && asked.includes(normalized(value))) return quote
     if (!topic || !informational(value, topic, quote)) {
-      checkWords(name, value, assertion.slice(index, Math.min(start,end)))
+      checkWords(name, value, quote, assertion.slice(index, Math.max(index, Math.min(start,end))), terms)
     }
     return quote
+  }
+  // Report every field at once so one correction can settle them all.
+  const problems: string[] = []
+  function cite(name: keyof CopySupport['citations'], value: string) {
+    try { return check(name, value) }
+    catch (error) {
+      if (!(error instanceof Invalid)) throw error
+      problems.push(error.message)
+      return ''
+    }
   }
   const citations = Object.freeze({
     heading: cite('heading', copy.heading),
@@ -129,6 +155,7 @@ export function readSupport(input: Input, read: Observation | null, query: strin
     description: cite('description', copy.description),
     cta: supplied.cta === null ? null : cite('cta', brief.cta),
   })
+  if (problems.length) throw new Invalid(problems.join(' '))
   return Object.freeze({ siteReadId: read.id, companySite: read.siteRead.companySite, question: read.query,
     ...(topic && { topic }), terms, citations })
 }

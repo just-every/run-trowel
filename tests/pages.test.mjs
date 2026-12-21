@@ -154,12 +154,20 @@ test('authored copy keeps a cited offer, complete qualifications and a native re
   const archive = await readArchive({version:1,campaign:page.slug,selectedRevisionId:page.id,
     sources:[],revisions:[{revision:page,html}],releases:[]},page.slug)
   assert.deepEqual(archive.revisions[0].revision,page)
+  // The searcher's own question can head the page that answers it.
+  const question = 'Beginner pottery lessons?'
+  Object.assign(draft.copy, {heading:question,title:question})
+  Object.assign(draft.support.citations, {heading:terms,title:assertion,answer:assertion})
+  const asked = makeRevision(draft, {...observation, query:'beginner pottery lessons'}, null, actor, now, read)
+  assert.ok(renderPage(asked,origin).includes('<h1>'+question+'</h1>'))
 })
 
 test('authored fields cannot borrow an unsupported claim, drop a condition or change provenance', () => {
   for (const edit of [
     d => { d.copy.heading = 'Unlimited studio time' },
     d => { d.copy.title = 'Free wheel throwing' },
+    d => { d.copy.heading = 'Can my team try the workspace for free?' },
+    d => { d.brief.offer = observation.query + '?' },
     d => { d.copy.description = '2 sessions at $30' },
     d => { d.copy.answer = d.copy.answer.replace('may book up to','get') },
     d => { d.copy.answer = d.copy.answer.replace('not ','') },

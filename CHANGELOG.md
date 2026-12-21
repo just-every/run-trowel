@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## Unreleased
+
+Agents can use the visitor question itself as the heading and title of an authored page. A refused proposal names every cited field and phrase to correct at once, and a refused object argument lists its members. The agent guide and launch prompt cover the whole path from an empty installation to measured visits and inquiries. An installation without a Business connection says so at `/mcp`.
+
+No migration, scope or policy change. 0.1.30 still serves these pages but refuses an edit that keeps a question heading on authored copy.
+
 ## 0.1.30 — 2026-12-21
 
 Trowel checks the original JSON for exact integer limits and duplicate names on owner saves and signed policy deliveries. The rebuilt editor preserves the entered text. The agent guide explains how to check a lost reply and when a completed action can be collected at the daily limit.
