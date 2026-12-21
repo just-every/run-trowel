@@ -14,7 +14,7 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
     if (step.id==='release.publish') {
       const key=html.match(/name="request" value="([^"]+)"/)[1]
       const receipt=await request(origin+'/lead/'+result.revision,{method:'POST',headers:{origin},
-        body:new URLSearchParams({release,request:key,email:'visitor@example.invalid',consent:'on'})})
+        body:new URLSearchParams({release,request:key,email:'visitor-'+crypto.randomUUID()+'@example.invalid',consent:'on'})})
       assert.equal(receipt.status,200)
     }
   }
@@ -39,6 +39,8 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
     assert.equal(result.delivery,'unconfirmed')
     assert.equal(result.decision,'qualified')
   }
+  if (step.tool==='trowel.lead.reply_history') assert.deepEqual(result,{record:null})
+  if (step.tool==='trowel.lead.suppress') assert.deepEqual(result,{status:'suppressed'})
   if (step.tool==='trowel.lead.reply') assert.deepEqual(result,{disposition:'sender_unavailable',delivery:'unconfirmed'})
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')

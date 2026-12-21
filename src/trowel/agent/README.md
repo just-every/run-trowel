@@ -6,7 +6,7 @@ Business issues a scoped credential for the installation’s `/mcp` resource. Co
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 31 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 33 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 | Work | Scope | Minimum native role |
 | --- | --- | --- |
@@ -16,6 +16,8 @@ With all scopes and an autonomous policy, an active installation owner sees 31 t
 | [Count measured inquiries by release](#count-measured-inquiries) | `trowel:campaign:read` | Editor |
 | Read request status without contacts | `trowel:lead:read` | Editor |
 | [Answer one qualified inquiry and read disposition](reply.md) | `trowel:lead:reply` | Owner |
+| [Read a numbered reply attempt](reply.md#recover-a-refused-attempt) | `trowel:lead:recover` plus `trowel:lead:reply` for a fresh send | Owner |
+| [Permanently suppress inquiry replies](reply.md#handle-a-complaint-or-opt-out) | `trowel:lead:suppress` | Owner |
 | Assess or correct one retained inquiry | `trowel:lead:qualify` | Owner |
 | Compare one native lead experiment | `trowel:experiment:read` and `trowel:lead:quality` | Owner |
 | Read release qualification totals | `trowel:lead:quality` | Owner |

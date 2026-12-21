@@ -81,6 +81,10 @@ Check its `replyRef` with `trowel.lead.reply_status`. Only for an eligible, qual
 with `trowel.lead.reply`, the current version and precondition and a random UUIDv4 key. No marketing,
 personal details or promises. Read status after a lost result. Hold uncertain outcomes.
 Provider acceptance alone gives no proof of delivery. Never retry to check.
+With additional `trowel:lead:recover`, reconcile numbered attempts with `trowel.lead.reply_history`.
+Only after a definite refusal, verified correction or elapsed backoff and fresh status, authorise a new call separately.
+For a complaint or opt-out, stop contact and use `trowel.lead.suppress` with `trowel:lead:suppress` on the exact
+release and replyRef before erasure. This blocks the address permanently across releases.
 Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 

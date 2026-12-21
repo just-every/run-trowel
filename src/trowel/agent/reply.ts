@@ -4,7 +4,25 @@ import { footer, subject, type ReplyMail } from '../leads/reply/mail.ts'
 import type { Input } from '../model.ts'
 
 export const replyScope = 'trowel:lead:reply'
-export const isReply = (name:string) => name==='lead.reply' || name==='lead.reply_status'
+export const recoveryScope = 'trowel:lead:recover'
+export const suppressionScope = 'trowel:lead:suppress'
+export function replyPermission(name:string) {
+  if (name==='lead.reply' || name==='lead.reply_status') return replyScope
+  if (name==='lead.suppress') return suppressionScope
+  if (name==='lead.reply_history') return recoveryScope
+}
+
+export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail) {
+  const suppress = ctx.scopes.includes(suppressionScope)
+  const permission = replyPermission(name)
+  if (name==='lead.requests' ? !suppress && !ctx.scopes.includes(replyScope) :
+      !permission || !ctx.scopes.includes(permission)) return {}
+  return {replyAgent:{
+    sponsor:ctx.person.id,agentId:ctx.agent.id,operationId:ctx.operationId,
+    key:ctx.idempotencyKey,consent:ctx.consent,suppress,recover:ctx.scopes.includes(recoveryScope),
+    ...(permission===replyScope && {mail}),
+  }}
+}
 
 export async function replyTarget(input:Input,ctx:ToolContext) {
   const row = await ctx.db.prepare('SELECT reference FROM lead_reply_routes WHERE release_id=? AND reference=?')
@@ -14,8 +32,9 @@ export async function replyTarget(input:Input,ctx:ToolContext) {
 }
 
 export async function replySummary(input:Input,ctx:ToolContext,mail?:ReplyMail) {
-  await prepared(ctx.db,input,ctx.person.id,mail)
+  const {result} = await prepared(ctx.db,input,ctx.person.id,mail,ctx.scopes.includes(recoveryScope))
   return {target:{id:String(input.replyRef)}, items:[
+    ...(result.attempt ? ['New attempt after '+result.disposition+' on attempt '+result.attempt] : []),
     'One email to the original submitter · Resend · Cannot be recalled',
     'Original release '+input.releaseId, 'fit-v1 version '+input.version,
     'Selection '+input.precondition, subject, String(input.text), footer,

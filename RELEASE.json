@@ -1,7 +1,7 @@
 {
-  "version": "0.1.25",
-  "previousVersion": "0.1.24",
-  "publicReleaseNotes": "Campaign results identify measured inquiry captures by original release. New local counts use independent random receipts. Ordinary forms carry measurement refusals through submission. Business event reporting remains unavailable.",
+  "version": "0.1.26",
+  "previousVersion": "0.1.25",
+  "publicReleaseNotes": "Managers can permanently suppress inquiry replies after a complaint or opt-out. Separate recovery authority allows a fresh attempt after a proven refusal and correction or backoff. Accepted, uncertain and legacy attempts stay closed.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -43,8 +43,9 @@
     "0038_experiment_inquiries.sql",
     "0039_lead_replies.sql",
     "0040_agent_review_version.sql",
-    "0041_agent_saved_authority.sql"
+    "0041_agent_saved_authority.sql",
+    "0042_reply_recovery.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Keep the matched 0.1.24 runtime, migrations through 0041 and current grants. Refresh tools/list. Check current.counts.leads, inquiryCoverage and inquiryRelay in trowel.campaign.results. Never backfill. Follow OPERATIONS.md for retained return."
+  "agentUpdateInstructions": "Drain writers and apply 0042 after 0041. Keep rer 0.2.262 and existing grants. Refresh tools/list. Use trowel:lead:suppress with the original release and replyRef. Recovery requires both trowel:lead:recover and trowel:lead:reply, fresh status and a new decision. Never retry automatically. Follow OPERATIONS.md for retained return to 0.1.25."
 }

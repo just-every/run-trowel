@@ -117,8 +117,14 @@ const outcomes = ['accepted','uncertain','rejected','rate_limited']
 export const replyOutput = closed({
   disposition:{enum:[...outcomes,'sender_unavailable']}, delivery:{const:'unconfirmed'},
 })
+const attempt = {type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}
+export const suppressionOutput = closed({status:{const:'suppressed'}})
+export const historyOutput = closed({record:{anyOf:[{type:'null'},closed({
+  attempt,version,callHash:precondition,startedAt:datetime,disposition:{enum:[...outcomes,'sending']},
+})]}})
 export const replyStatusOutput = closed({
-  eligibility:{enum:['eligible','not_qualified','sender_unavailable','already_attempted',
+  attempt:{anyOf:[attempt,{type:'null'}]},retryAfter:{anyOf:[datetime,{type:'null'}]},
+  eligibility:{enum:['correction_required','backoff','eligible','not_qualified','sender_unavailable','already_attempted',
     'suppressed','address_unavailable','retired','expired','erased']},
   precondition, version, decision, disposition:{enum:[...outcomes,'none','sending','unavailable']},
   attemptedVersion:{anyOf:[version,{type:'null'}]}, startedAt:{anyOf:[datetime,{type:'null'}]},
@@ -127,6 +133,8 @@ export const replyStatusOutput = closed({
 })
 
 export const schemas = {
+  'lead.suppress': closed(replyTarget),
+  'lead.reply_history': closed({...replyTarget,attempt}),
   'lead.reply_status': closed({...replyTarget,checkDelivery:{type:'boolean'}},['checkDelivery']),
   'lead.reply': closed({...replyTarget,version,precondition,
     text:{type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$',

@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.26 — 2026-12-21
+
+Managers can permanently suppress inquiry replies after a complaint or opt-out. Separate recovery authority allows a fresh attempt after a proven refusal and correction or backoff. Accepted, uncertain and legacy attempts stay closed.
+
+Drain writers and apply 0042 after 0041. Keep rer 0.2.262 and existing grants. Refresh tools/list. Use trowel:lead:suppress with the original release and replyRef. Recovery requires both trowel:lead:recover and trowel:lead:reply, fresh status and a new decision. Never retry automatically. Follow OPERATIONS.md for retained return to 0.1.25.
+
 ## 0.1.25 — 2026-12-21
 
 Campaign results identify measured inquiry captures by original release. New local counts use independent random receipts. Ordinary forms carry measurement refusals through submission. Business event reporting remains unavailable.

@@ -164,6 +164,8 @@ test('signed Business access carries an observation through a guarded, replay-sa
       text:'Thanks for asking. Trials are available. Which dates work for you?'}, ['sensitive','external']],
     ['lead.reply_status', {...release,replyRef:from('lead.requests','/items/0/replyRef'),checkDelivery:true},
       ['sensitive','external'],'lead.delivery_readback'],
+    ['lead.reply_history', {...release,replyRef:from('lead.requests','/items/0/replyRef'),attempt:1}, ['sensitive']],
+    ['lead.suppress', {...release,replyRef:from('lead.requests','/items/0/replyRef')}, ['sensitive','destructive']],
     ['lead.handoff', {...release,id:from('lead.requests','/items/0/id'),receiver:'https://receiver.example.invalid/request'}, ['sensitive','external']],
     ['lead.confirm', {attemptRef:'check-00000000-0000-4000-8000-000000000000'}, ['sensitive']],
     ['campaign.results', release, ['sensitive']],
@@ -195,7 +197,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['release.unpublish', {expected:from('experiment.finish','/publishedReleaseId'),operation:from('experiment.finish','/publishedReleaseId')},
       ['live','external','destructive'], 'trial.unpublish'],
   ].map(([name, args, classes, id=name]) => ({ id, tool: 'trowel.' + name, args,
-    ...(name.startsWith('lead.reply') ? {target:{kind:'inquiry',id:from('lead.requests','/items/0/replyRef')}} : {}),
+    ...(name.startsWith('lead.reply') || name==='lead.suppress' ? {target:{kind:'inquiry',id:from('lead.requests','/items/0/replyRef')}} : {}),
     expect: classes.map(risk => ({ class: risk })) }))
   const surface = agentSurface(commands, { witness, journey, verification:{
     journey:'tests/agent-journey.mjs',
@@ -213,7 +215,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     return tools
   }
   const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:')))
-  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:lead:reply','trowel:page:read','']) {
+  for (const scope of ['trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:lead:reply','trowel:lead:recover','trowel:lead:suppress','trowel:page:read','']) {
     await discover({scope}, surface.tools.filter(tool => tool.scope === scope && tool.name !== 'trowel.experiment.qualification'))
   }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')

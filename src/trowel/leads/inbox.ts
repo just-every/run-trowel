@@ -15,7 +15,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const now = Date.parse(ctx.now)
   const pageQuery = ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.marketing,
       t.reference AS replyRef,t.invalid,answer.disposition,answer.started_at AS replyStarted,
-      answer.version AS replyVersion,answer.delivery_id AS replyId,answer.provider_id AS providerId,
+      answer.attempt AS replyAttempt,answer.version AS replyVersion,answer.delivery_id AS replyId,answer.provider_id AS providerId,
       q.version,q.decision,q.recorded_at AS recordedAt,
       r.assessment_ref AS assessmentRef,q.agent_id AS agentId,q.sponsor,q.fit,q.follow_up AS followUp,q.basis,
       ${status} AS delivery, ${confirmation} AS confirmation, CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
@@ -36,7 +36,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
     .bind(now, now, ctx.requestReceiver ?? null, releaseId, ctx.now, receipt, receipt, (page-1)*50)
   type Row = {id:string,email:string,capturedAt:string,marketing:number,delivery:string,
       replyRef:string|null,invalid:number,disposition:string|null,replyStarted:number|null,
-      replyVersion:number|null,replyId:string|null,providerId:string|null,
+      replyAttempt:number|null,replyVersion:number|null,replyId:string|null,providerId:string|null,
       assessmentRef:string|null,agentId:string|null,sponsor:string|null,fit:string|null,followUp:string|null,basis:string|null,
       version:number|null,decision:'qualified'|'ruled_out'|'unknown'|null,recordedAt:number|null,
       confirmation:string|null,attempt:number|string|null,latest:number|null,started:string|null,actor:string|null,

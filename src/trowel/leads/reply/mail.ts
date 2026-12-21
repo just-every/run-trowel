@@ -1,3 +1,4 @@
+import { reconsider } from './refusal.ts'
 import type { Bindings } from '../../../auth.server.ts'
 import { createMailSender } from '../../../modules/mail/index.mjs'
 import { digest } from '../../revisions.ts'
@@ -52,7 +53,8 @@ export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}) {
   if (env.AUTH_LOCAL!=='false' || env.RER_DEMO==='1' || env.MAIL_PROVIDER!=='resend' ||
       !apiKey || !domain || !requestKey.test(domain) || !from) return
   try {
-    const sender = createMailSender({provider:'resend',mode:'production',apiKey},{timeoutMilliseconds:10000})
+    const config = {provider:'resend',mode:'production',apiKey} as const
+    createMailSender(config) // validate installation at selection
     return {
       fingerprint: digest(JSON.stringify(['resend',domain,from])),
       async verified() {
@@ -62,12 +64,24 @@ export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}) {
       },
       async send(deliveryId:string, to:string, text:string) {
         try {
+          // Per-call capture, including under concurrent sends. The pinned
+          // adapter still owns transport, validation and outcome classification.
+          let status = 0, delay:string|null = null
+          const sender = createMailSender(config,{timeoutMilliseconds:10000,async fetch(url,init) {
+            const response = await fetch(url,init)
+            status = response.status
+            delay = response.headers.get('Retry-After')
+            return response
+          }})
           const result = await sender.send({deliveryId,from,to:[to],subject,text:text+'\n\n'+footer})
           if (result.status==='accepted' && result.providerMessageId && requestKey.test(result.providerMessageId)) {
             return { disposition:'accepted', providerId:result.providerMessageId }
           }
-          if (result.status==='rate_limited' || result.status==='rejected' && result.code!=='idempotency_conflict') {
-            return { disposition:result.status, providerId:null }
+          if (result.status==='rate_limited' && status===429 ||
+              result.status==='rejected' && result.code==='provider_rejected' &&
+              status>=400 && status<500 && ![408,409,429].includes(status)) {
+            return { disposition:result.status, providerId:null, refusedStatus:status,
+              retryAt:reconsider(status,delay,Date.now()) }
           }
         } catch { /* A lost response may hide a commit. */ }
         return { disposition:'uncertain', providerId:null }

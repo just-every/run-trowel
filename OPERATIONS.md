@@ -36,6 +36,31 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Inquiry recovery and complaints
+
+Update to 0.1.26 from 0.1.25 at `f995d13c6bef9ca970f4af6b4aff3088da0067f4`. Use this section for the return to .25. Keep the paired 0.2.262 runtime, withdrawal handling and migrations 0039–0041 intact. Drain old writers and approvals, retain the latest trusted journal and apply `0042_reply_recovery.sql` once before switching Workers. No sender activation or grant changes occur on migration.
+
+The [manager guide](src/trowel/agent/reply.md) replaces the single-attempt rule below. Existing reply-only grants still have one attempt. Refresh discovery. An owner sponsor can separately delegate `trowel:lead:suppress` for permanent address suppression or `trowel:lead:recover` for numbered local history. A fresh send after refusal requires both recovery and reply scopes. Use separate read authority for intake. Approvals and reviews may contain the intended answer. Keep personal details out. Respond to any complaint or opt-out by stopping contact and recording suppression before erasure. A provider event read alone makes no local change.
+
+**Evidence and limits**
+
+- On .25, 429 and 422 produced `rate_limited` and `rejected` respectively. Even with a new key and current status another attempt conflicted. The stored labels do not preserve the delay header or a fingerprint for comparing corrections. Do not infer a particular error from an old rejection, backfill proof or unlock old rows.
+- For new submissions, require agreement between the pinned Resend adapter and the HTTP status of that POST. A 429 has a local minimum wait of 60 seconds. Respect longer Retry-After seconds or HTTP dates. Ordinary 4xx refusals require a changed normalised answer or sender and any applicable wait. An invalid delay keeps the attempt held. A 408, any 409 including an idempotency conflict, redirect, malformed success, timeout, network loss, 5xx or expired claim cannot establish nonacceptance. Even a bounce after acceptance never permits a second send.
+- One atomic claim checks current authority and the exact prior attempt after domain verification. Each claim advances the trusted restore checkpoint. Keep the latest attempt in `lead_replies` and prior refusals in `lead_reply_history`. Protect both with the namespace and suppression ledger. The private ledger includes salted answer fingerprints, refusal codes and deadlines. Erasure removes both attempt records and contact links while retaining suppression. The inbox shows the latest attempt. Use the original key hash and numbered local history to reconcile a lost result. Never automate retries.
+
+**Return to .25 with retained storage**
+
+Isolate and drain writers. Freeze recovery, clear the optional reply binding and reconcile both decision queues, pending blocks, uncertain outcomes, withdrawals and retirements. Keep closed work closed. Restore the complete .25 build at the same origin with the same migrated database, ledger, journal and policy. No down migration or snapshot rewind. Check the new tools are absent, prior claims remain spent and owner suppression and erasure work. Use Requests for new complaints. On return to .26 check migration hashes, Stop, Pause, queues and sponsor authority, confirm suppressions and refresh tool discovery and status. Re-enable replies only under separate company authority. Confirm local measurement refusals and original release counts before reopening. For earlier versions also follow the [form isolation](#retained-return) and [door isolation](#updating-to-v0124) procedures below.
+
+**Local evidence** (2026-12-21T01:54:25Z). All 49 focused checks and 6,848 installed conformance points passed. Two managers racing to recover one refusal produced one new simulated POST. Lost responses preserved the refusal and acceptance separately. The .26 → .25 → .26 switch retained both suppression paths, erasure, retired access, local counts and the one-acceptance limit. Neither a .25 throttle nor a .25 rejection gained recovery evidence. The separate [legacy form rehearsal](#retained-return) passed with the original .24 Worker.
+
+Save the unmodified .25 build outside the checkout first. With the candidate built, run the following on synthetic storage. The backoff test waits over a minute. Only the network edge substitutes provider responses. These checks establish no live provider acceptance, delivery, quotas or operational readiness.
+
+```sh
+TROWEL_V025_DIST=/path/to/saved/dist node --experimental-strip-types --test --test-concurrency=3 tests/agent.test.mjs tests/discovery-worker.mjs tests/door-upgrade.test.mjs tests/reply-{worker,delivery,policy,recovery,backoff,evidence,complaint,return}.mjs tests/inquiry-worker.mjs tests/lead-publication.test.mjs tests/queue-worker.mjs tests/receipt-worker.mjs
+node node_modules/@runeditrun/rer/cli/agent-door.mjs .
+```
+
 ## Updating to v0.1.25
 
 Start from the matched 0.1.24 build at `32ba388e8af2e3837bdbf0138e44fee89b7a0796`. Keep rer 0.2.262 and both runtime copies together. Coming from an older version, complete [the 0.1.24 isolation and reconciliation procedure](#updating-to-v0124) first. Retain migrations 0039 through 0041, policy, grants, mail settings, suppressions, retirements and closed holds. This update adds no migration, sender or backfill.

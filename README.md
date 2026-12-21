@@ -68,6 +68,8 @@ Yes, after [enabling the verified sender](OPERATIONS.md#updating-to-v0123). Give
 
 Open **Requests → Inquiry reply** to match an approval or check the original dispatch. Acceptance by Resend leaves delivery unconfirmed. Keep uncertain results on hold. Choose **Permanently suppress replies** for a request to stop future replies to that address across the installation. Suppress before erasing if the requester has withdrawn contact permission. Mail in flight cannot be recalled.
 
+Delegate permanent complaint handling separately with `trowel:lead:suppress`. For a definitively refused inquiry, add `trowel:lead:recover` to reply authority only when company policy allows a new attempt after correction or backoff. See the [manager procedure](src/trowel/agent/reply.md#recover-a-refused-attempt) and [operational limits](OPERATIONS.md#inquiry-recovery-and-complaints).
+
 An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. General campaign or leads CSV move-in remains a contract target.
 
 The agent works under the company’s existing role, policy and Pause settings. With delegated authority it can publish and verify, run a consented split and use [request counts and approved handoffs](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request) to inform the next edit. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.
