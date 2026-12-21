@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.24 — 2026-12-21
+
+Agents can collect the original receipt for an approved operation under current authority. Pending and refused calls withhold report values and receipts. Approval events show only the relevant classes.
+
+Isolate the door and drain all writers before applying 0040 then 0041 after 0039. Switch the Worker and rer together. Refresh MCP instructions. Keep the original arguments and approval handle. Never reopen closed holds or replay uncertain work. Follow OPERATIONS.md for reconciliation and return.
+
 ## 0.1.23 — 2026-12-20
 
 Managers with separate reply authority can answer a qualified inquiry once and check what the mail provider accepted or delivered. Owners can suppress future replies to an address in Requests.

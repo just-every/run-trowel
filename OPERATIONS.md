@@ -1,10 +1,10 @@
 # Trowel operations
 
-Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 dev just-every/run-trowel`.
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.262 dev just-every/run-trowel`.
 It clones Trowel, installs dependencies, sets up a local owner and starts the app.
 For later runs, enter `run-trowel` and run `rer dev`. Run first-party operations
 from the checkout root. `rer VERB` below means
-`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.247 VERB`, matching Trowel's pin
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.262 VERB`, matching Trowel's pin
 in `package.json`. See [local commands](RUN-LOCALLY.md) and the
 [command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
 
@@ -35,6 +35,19 @@ Sign in at `/agents`. Follow **Older approvals** and **Older reviews** independe
 v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door from Base `3964f76b29405d0099b0c2f28637044201cf0b04` with its copy record, Trowel registry, routes and source lock. This includes #964 scoped discovery, #965 queue navigation and #967 sponsor filtering. No migration, grant, policy, binding or dependency change is required.
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
+
+## Updating to v0.1.24
+
+This procedure takes precedence over all earlier return instructions. Start from 0.1.23 at `71157a3cb93555d917c7a95e88dbdca8c159e952`. Keep public rer 0.2.262, both runtime copies and the edition adapters together. The peeled Base tag `rer-v0.2.262` is `8f6d62fa569828ad87d1a920e490cfd1cd3a4f39`. The npm tarball SHA-256 is `152e875591ad7f33c04b2039752db351be82cf5014455c72f97c05a2f8386f35`.
+
+1. Freeze new work. Account for [both queues](#finding-older-approvals-and-reviews), outstanding decisions and retries. Isolate all door traffic at ingress outside the Worker, including direct and alternate origins, MCP, person pages and APIs, policy and relay routes. Stop scheduled, queued and embedded callers too. Drain every old writer and in-flight approval, delivery and reply. Never approve to drain. Keep an authoritative backup, ledger and current erasure journal. Preserve withdrawals arriving during isolation for reconciliation before reopening.
+2. Verify the ledger through unchanged 0039. The 0019 schema already includes installer grants and access revocations, and 0028–0030 supply Business settings and people. Base 0050 is for Business opens, outside this door. Confirm the review table lacks `version`. Apply `0040_agent_review_version.sql` (Base 0051) then `0041_agent_saved_authority.sql` (0052) once, including on fresh installs. Check the review counter and withdrawal, retirement, policy, forget and Stop triggers. Discard old review snapshots. Existing reviews start at version zero with their original marks.
+3. Reconcile unbound Business holds closed as `approval_unbound`, including older MCP holds with consent. Never backfill authority, renew a deadline or reopen a claim. Treat executing, uncertain and lost outcomes as possible effects. Use the original operation, native record, audit, saved receipt and independent delivery evidence. Keep unresolved work held. Preserve existing reply scope, suppressions, erasures, usage and retirement records. No key changes, resends or replay.
+4. Switch all writers together. Verify ledger hashes, sponsor and scope restrictions, Pause, Stop, token retirements, consent withdrawals, both queues and the [collection rules](src/trowel/agent/README.md#recover-a-missing-reply). Reconcile the current signed policy and outstanding withdrawals before selectively reopening. A D1 guard orders the local claim against locally recorded withdrawals. It cannot cancel an external effect already claimed.
+
+**Return with retained data.** Isolate and drain again. Keep the migrated store, ledger, bindings, journal and all evidence. The old door can disclose facts and does not enforce saved authority. Keep it unreachable even under Pause or Business Stop, including from local clients and background processes. Only serve independently verified compatible paths from the previous build behind an external allowlist. Keep retention and erasure protections active. If isolation or compatibility cannot be proved, stay closed and correct forward. Never rewind schema, restore old state, replay work or revive a closed hold. Recheck the complete matched installation before restoring access.
+
+For a local rehearsal, build the exact .23 source separately and save its dist. Build .24 and check the deployment specification. Run `node --test tests/door-upgrade.test.mjs` and `TROWEL_V023_DIST=/path/to/old/dist node --test tests/door-return.mjs`. The latter exercises only health on .23. The production path is `src/trowel/http.ts` → `src/trowel/agent/index.ts` → `src/modules/agent-door` and its sibling revocation handler. Run `node node_modules/@runeditrun/rer/cli/agent-door.mjs .` for the installed verifier and `node --experimental-strip-types --test tests/receipt-worker.mjs tests/reply-policy.mjs` for retained access and native claim checks.
 
 ## Updating to v0.1.23
 
@@ -184,7 +197,7 @@ use the pinned CLI to generate Trowel's offline plan:
 rer deploy --dry-run --json
 ```
 
-Version 0.2.247 builds locally and uses Base's `local-plan` for Trowel's
+Version 0.2.262 builds locally and uses Base's `local-plan` for Trowel's
 `deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
 `"providerChecked": false`. The plan makes zero provider requests. Hosted
 readiness still requires an owner-authorized deployment and evidence of upload

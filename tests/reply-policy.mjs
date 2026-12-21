@@ -88,24 +88,27 @@ test('role loss, rejected approval, both Pauses, Business Stop, withdrawal and r
   const local = await hold(fresh(args))
   const pause = paused => post('/agents/api/pause',{paused},{cookie})
   assert.equal((await pause(true)).status,200)
-  assert.equal((await local()).code,'agents_paused')
+  await send(fresh(args),'agents_paused')
+  assert.equal((await local()).code,'approval_authority_lost')
   assert.deepEqual(await discovery(access),[])
   assert.equal((await pause(false)).status,200)
   const remote = await hold(fresh(args))
   await adopt(held,{paused:true})
   await send(fresh(args),'agents_paused')
-  assert.equal((await remote()).code,'agents_paused')
+  assert.equal((await remote()).code,'approval_authority_lost')
   await adopt(held)
   const stop = await hold(fresh(args))
-  await db.prepare('UPDATE bs_settings SET stopped=1').run()
+  await site.stop()
   await send(fresh(args),401)
   await stop('approve',403)
   await db.prepare('UPDATE bs_settings SET stopped=0').run()
-  assert.equal((await stop('reject')).state,'rejected')
+  assert.equal((await stop('reject')).code,'sponsor_unavailable')
+  assert.equal((await stop()).state,'refused')
   const withdraw = {...access,consent:'withdrawn'}
   const withdrawn = await hold(fresh(args),withdraw)
   await adopt(held,{revoked:{agents:[],consents:['withdrawn']}})
-  assert.equal((await withdrawn('approve',409)).code,'approval_expired')
+  const closed = await withdrawn()
+  assert.deepEqual([closed.state,closed.code,closed.approvals],['refused','approval_authority_lost',[]])
   await send(fresh(args),401,withdraw)
   const retired = await hold(fresh(args))
   assert.equal((await post('/agents/api/agents/writer/revoke',{},{cookie})).status,200)
@@ -140,4 +143,28 @@ test('Pause, consent withdrawal or suppression during domain verification stop d
   }
   await send(fresh(args),'revision_conflict')
   assert.equal(messages.length,0)
+})
+
+test('retiring the original bearer during domain verification rolls back the native claim',async t=>{
+  const site = await fixture(t)
+  const {args} = await site.qualified()
+  const db = await site.database()
+  for (const mode of ['autonomous','approval']) {
+    const auth = {...access,jti:randomUUID(),exp:Math.floor(Date.now()/1000)+240}
+    await site.adopt(policy(mode))
+    const input = fresh(args)
+    site.edge.verify = async () => {
+      await site.retire(auth)
+      return Response.json(site.edge.domain)
+    }
+    if (mode==='approval') {
+      const decide = await site.hold(input,auth)
+      const result = await decide()
+      assert.deepEqual([result.state,result.code],['refused','approval_authority_lost'])
+      await site.send(input,'approval_authority_lost')
+    } else await site.send(input,'unauthenticated',auth)
+    await site.send(input,401,auth)
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM lead_replies').first('n'),0)
+    assert.equal(site.messages.length,0)
+  }
 })

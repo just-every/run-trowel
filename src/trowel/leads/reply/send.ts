@@ -47,7 +47,7 @@ export async function reply(ctx:Context, input:Input) {
     ON CONFLICT DO NOTHING`)
     .bind(operationId,sponsor,agentId,hash,now,id,sender,input.releaseId,input.replyRef,email,notice,row.currentId,
       input.version,row.salt,block,sponsor,agentId,sponsor,operationId,agent.consent)
-  await commitOnce(ctx.db,claim,'Reply authority or request changed. Check lead.reply_status.')
+  await commitOnce(ctx,claim,'Reply authority or request changed. Check lead.reply_status.')
 
   const outcome = Date.now()-now < lease/2 ? await mail.send(id,email,input.text as string)
     : {disposition:'uncertain',providerId:null}

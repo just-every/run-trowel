@@ -66,6 +66,7 @@ export interface Release {
 }
 export interface Context {
   db: D1Database
+  agentWrite?: (effect: D1PreparedStatement, dependents?: D1PreparedStatement[]) => Promise<D1Result[]>
   replyAgent?: import('./leads/reply/status.ts').ReplyAgent
   confirmationSponsor?: string
   qualificationAgent?: { sponsor:string, agentId:string, operationId:string }

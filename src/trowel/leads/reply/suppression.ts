@@ -22,7 +22,7 @@ export async function suppress(ctx:Context, form:URLSearchParams) {
   const saved = ctx.db.prepare(`INSERT INTO lead_reply_suppressions(digest,recorded_at,actor)
     SELECT ?,?,? ${query} AND r.email=? AND n.salt=? ON CONFLICT DO NOTHING`)
     .bind(await blockId(row.salt,row.email),Date.now(),ctx.actor,...args,row.email,row.salt)
-  await commitOnce(ctx.db,saved,'Already suppressed or unavailable. Refresh Requests.')
+  await commitOnce(ctx,saved,'Already suppressed or unavailable. Refresh Requests.')
   return releaseId
 }
 

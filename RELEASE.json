@@ -1,7 +1,7 @@
 {
-  "version": "0.1.23",
-  "previousVersion": "0.1.22",
-  "publicReleaseNotes": "Managers with separate reply authority can answer a qualified inquiry once and check what the mail provider accepted or delivered. Owners can suppress future replies to an address in Requests.",
+  "version": "0.1.24",
+  "previousVersion": "0.1.23",
+  "publicReleaseNotes": "Agents can collect the original receipt for an approved operation under current authority. Pending and refused calls withhold report values and receipts. Approval events show only the relevant classes.",
   "migrations": [
     "0001_owner.sql",
     "0002_outbox.sql",
@@ -41,8 +41,10 @@
     "0036_lead_check_windows.sql",
     "0037_delegated_qualification.sql",
     "0038_experiment_inquiries.sql",
-    "0039_lead_replies.sql"
+    "0039_lead_replies.sql",
+    "0040_agent_review_version.sql",
+    "0041_agent_saved_authority.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Apply 0039 after 0038 and refresh tools/list. Replies stay off without a verified Resend domain and explicit trowel:lead:reply under an active owner sponsor. With separate intake read access, select the original receipt in lead.requests. Check lead.reply_status before and after lead.reply. Keep uncertain results on hold. Follow OPERATIONS.md before reverting to v0.1.22. Retain all migrations, suppressions and history."
+  "agentUpdateInstructions": "Isolate the door and drain all writers before applying 0040 then 0041 after 0039. Switch the Worker and rer together. Refresh MCP instructions. Keep the original arguments and approval handle. Never reopen closed holds or replay uncertain work. Follow OPERATIONS.md for reconciliation and return."
 }

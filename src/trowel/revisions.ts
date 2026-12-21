@@ -1,3 +1,4 @@
+import { run } from './write.ts'
 import { field, Invalid, type Context, type Input, type Revision } from './model.ts'
 import { draftSource } from './observations/store.ts'
 import { object } from './observations/validate.ts'
@@ -57,8 +58,8 @@ export async function propose(ctx: Context, input: Input) {
   const html = renderPage(next, ctx.origin)
   const hash = await digest(html)
   const guard = evidenceGuard(next)
-  const saved = await ctx.db.prepare('INSERT INTO tw_revisions(id,slug,body,html,digest) SELECT ?,?,?,?,? WHERE ' + guard.sql)
-    .bind(next.id, next.slug, JSON.stringify(next), html, hash, ...guard.args).run()
+  const saved = await run(ctx, ctx.db.prepare('INSERT INTO tw_revisions(id,slug,body,html,digest) SELECT ?,?,?,?,? WHERE ' + guard.sql)
+    .bind(next.id, next.slug, JSON.stringify(next), html, hash, ...guard.args))
   if (!saved.meta.changes) throw new Invalid('Site read is stale. Check the latest quotation and update the citations.', 409)
   return { revision: next, digest: hash, changes: diff(previous, next) }
 }

@@ -1,3 +1,4 @@
+import { run } from '../write.ts'
 import { field, Invalid, type Command, type Context, type Input } from '../model.ts'
 import { publish, release } from '../publishing.ts'
 import { evidenceGuard, revision, staleEvidence } from '../revisions.ts'
@@ -59,12 +60,12 @@ async function start(ctx: Context, input: Input) {
   const { id, config } = await requireExperiment(ctx, field(input, 'id'))
   if (!arm(config, expected)) throw new Invalid('Expected release must be an arm', 409)
   const { slug, guards } = await checkPlan(ctx, config)
-  await ctx.db.prepare(`
+  await run(ctx, ctx.db.prepare(`
     UPDATE tw_experiments SET started=?
     WHERE id=? AND started IS NULL AND EXISTS (SELECT 1 FROM tw_routes WHERE slug=? AND current_id=?)
       AND NOT EXISTS (SELECT 1 FROM tw_experiments WHERE url=? AND started IS NOT NULL AND finished IS NULL)
       AND ${guards.map(g => g.sql).join(' AND ')}
-  `).bind(JSON.stringify({ ...receipt(ctx), expected }), id, slug, expected, config.url, ...guards.flatMap(g => g.args)).run()
+  `).bind(JSON.stringify({ ...receipt(ctx), expected }), id, slug, expected, config.url, ...guards.flatMap(g => g.args)))
   const current = await requireExperiment(ctx, id)
   if (current.finished || current.started?.expected !== expected) {
     throw new Invalid('Review the current live release and experiment before starting', 409)

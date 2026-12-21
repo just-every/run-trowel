@@ -1,3 +1,4 @@
+import { run } from './write.ts'
 import { field, Invalid, type Context, type Input } from './model.ts'
 import { keys, object } from './observations/validate.ts'
 import { digest } from './revisions.ts'
@@ -21,10 +22,14 @@ export async function saveDraft(ctx:Context, input:Input) {
   const id = await digest(JSON.stringify(['editorial',ctx.actor,previous,title,body,notes]))
   // A duplicate retains its original timestamp. A competing edit with the
   // same predecessor cannot replace the winner, even on concurrent saves.
-  await ctx.db.prepare(`INSERT INTO tw_editorial_drafts(id,previous,title,body,notes,actor,created_at)
-    VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(id,previous,title,body,notes,ctx.actor,ctx.now).run()
-  const entry = await ctx.db.prepare('SELECT id,previous,actor,created_at AS createdAt FROM tw_editorial_drafts WHERE id=?')
+  const read = () => ctx.db.prepare('SELECT id,previous,actor,created_at AS createdAt FROM tw_editorial_drafts WHERE id=?')
     .bind(id).first<Entry>()
+  let entry = await read()
+  if (!entry) {
+    await run(ctx, ctx.db.prepare(`INSERT INTO tw_editorial_drafts(id,previous,title,body,notes,actor,created_at)
+      VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(id,previous,title,body,notes,ctx.actor,ctx.now))
+    entry = await read()
+  }
   if (!entry) throw new Invalid('Draft has a newer version',409)
   return { ...entry, kind:'editorial', path:draftPath(id) }
 }

@@ -36,12 +36,23 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   const post = (path, body, headers) => request(origin + path, {method:'POST', body:JSON.stringify(body),
     headers:{origin, 'Content-Type':'application/json', ...headers}})
   const {issuer, installationId, kid, pair, business} = keys
-  const iat = seconds()
-  const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
-    v:1, iss:issuer, aud:origin, sub:installationId, business, email:person.email, owner_id:person.sub,
-    jti:randomUUID(), iat, exp:iat+300, rev:1, values:{}, logo:null, team:null,
-  })
-  assert.equal((await post('/api/rer/business-settings', {settings})).status, 200)
+  async function settingsRevision(rev, detached = false) {
+    const iat = seconds()
+    const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
+      v:1, iss:issuer, aud:origin, sub:installationId, business, email:person.email, owner_id:person.sub,
+      jti:randomUUID(), iat, exp:iat+300, rev, values:{}, logo:null, team:null, ...(detached && {detached}),
+    })
+    assert.equal((await post('/api/rer/business-settings', {settings})).status, 200)
+  }
+  await settingsRevision(1)
+  const stop = () => settingsRevision(2, true)
+  async function retire({jti, exp}) {
+    const iat = seconds()
+    const revocation = await signJws(pair.privateKey, kid, 'rer-agent-access-revocation+jwt', {
+      iss:issuer, aud:origin, installation_id:installationId, business, token_id:jti, token_exp:exp, iat, exp:iat+120,
+    })
+    assert.equal((await post('/api/rer/agent-access/revoke', {revocation})).status,200)
+  }
   const context = {origin, person, business, surface, signer:{issuer, installationId, kid, privateKey:pair.privateKey},
     agentId:'writer', consent:'trial', seq:0, revision:0}
   async function adopt(document, options) {
@@ -89,7 +100,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     return feed.decisions
   }
   const database = async () => (await hosted.preparation()).database('DB')
-  return {call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
+  return {stop, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args

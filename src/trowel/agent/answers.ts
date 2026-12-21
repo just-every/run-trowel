@@ -1,6 +1,6 @@
 import type { AnswerEntry } from '../../modules/agent-door/index.ts'
 
-const reconcile = 'For an unresolved earlier call, keep its key and arguments. Check with an authorized read or the owner. Do not repeat the action or switch keys.'
+const reconcile = 'This refusal covers only this call. For an unresolved earlier call, keep its key and arguments. Check with an authorized read or the owner. Do not repeat the action or switch keys.'
 
 /** Trowel's own refusal codes, added to the door's table. A throw site's message names the record. */
 export const answers: Record<string, AnswerEntry> = {

@@ -1,3 +1,4 @@
+import { write } from './write.ts'
 import type { FinishReceipt } from './experiments/store.ts'
 import { notice, withoutLeadEnvelope } from './leads/form.ts'
 import { decorateLabel } from '../modules/demo/label.mjs'
@@ -49,7 +50,7 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
   const move = ctx.db.prepare(`INSERT INTO tw_routes(slug,current_id)
     SELECT slug,id FROM tw_releases WHERE id=? ON CONFLICT(slug) DO UPDATE SET current_id=excluded.current_id`)
     .bind(result.id)
-  const steps = [insert]
+  const steps: D1PreparedStatement[] = []
   if (expected) {
     // A normal release on this slug supersedes the split. A finish records
     // the original arm and a separate, newly published release atomically.
@@ -93,7 +94,7 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
         SELECT id,? FROM tw_releases WHERE id=?`).bind(notice, result.id))
     }
   }
-  await ctx.db.batch(steps)
+  await write(ctx, insert, steps)
   const row = await ctx.db.prepare('SELECT * FROM tw_releases WHERE operation=?').bind(operation).first<Stored>()
   if (!row && guard.args.length && await staleEvidence(ctx, page)) throw new Invalid('Site read is stale. Review a new proposal before publishing.', 409)
   if (!row) throw new Invalid('The live version changed. Review the current release first.', 409)
@@ -136,7 +137,7 @@ export async function verify(ctx: Context, input: Input) {
     WHERE id=? AND json_extract(body,'$.verifiedAt') IS NULL AND ${confirmed}`).bind(ctx.now, body.id, checkId)
   const follow = ctx.db.prepare(`INSERT OR IGNORE INTO tw_followup(release_id,due_at)
     SELECT ?,? WHERE ${confirmed}`).bind(body.id, new Date(Date.parse(ctx.now)+7*86400000).toISOString(), checkId)
-  await ctx.db.batch(action === 'unpublish' ? [check, update] : [check, update, follow])
+  await write(ctx, check, action === 'unpublish' ? [update] : [update, follow])
   const outcome = await ctx.db.prepare('SELECT outcome FROM tw_checks WHERE id=?').bind(checkId).first<string>('outcome')
   return { release: (await release(ctx, body.id)).body, outcome, status, digest: hash, checkedAt: ctx.now,
     scope: action === 'unpublish' ? 'route-removal' : 'served-artifact', claimAccuracy: 'unverified' }

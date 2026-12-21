@@ -223,7 +223,8 @@ test('sponsor loss, review, blocking, Pause, Business Stop and consent revocatio
   const pause = paused => site.post('/agents/api/pause',{paused},{cookie})
   assert.equal((await pause(true)).status,200)
   assert.deepEqual(await discovery(grant),[])
-  assert.equal((await local.decide()).code,'agents_paused')
+  await submit(fresh(),'agents_paused')
+  assert.equal((await local.decide()).code,'approval_authority_lost')
   assert.equal((await pause(false)).status,200)
   const demoted = await hold(fresh(),sponsor)
   await db.prepare("UPDATE oa_operators SET role='admin' WHERE id='second'").run()
@@ -238,15 +239,18 @@ test('sponsor loss, review, blocking, Pause, Business Stop and consent revocatio
   await adopt(held,{paused:true})
   assert.deepEqual(await discovery(grant),[])
   await submit(fresh(),'agents_paused')
-  assert.equal((await paused.decide()).code,'agents_paused')
+  assert.equal((await paused.decide()).code,'approval_authority_lost')
   await adopt(held)
   const stopped = await hold(fresh())
-  await db.prepare('UPDATE bs_settings SET stopped=1').run()
+  await site.stop()
   await submit(fresh(),401)
   const {revision,summary_sha256} = stopped.approval
   assert.equal((await site.post(stopped.path+'/approve',{revision,summary_sha256},{cookie})).status,403)
   await db.prepare('UPDATE bs_settings SET stopped=0').run()
-  assert.equal((await stopped.decide('reject')).state,'rejected')
+  for (const action of ['reject','approve']) {
+    const closed = await stopped.decide(action)
+    assert.deepEqual([closed.state,closed.code],['refused','sponsor_unavailable'])
+  }
   const revised = await hold(fresh())
   const blocked = autonomousPolicy()
   blocked.rules.push({id:'block',class:'sensitive',do:'blocked'})
@@ -259,8 +263,9 @@ test('sponsor loss, review, blocking, Pause, Business Stop and consent revocatio
   const expired = await site.post(revoked.path+'/approve',{
     revision:revoked.approval.revision,summary_sha256:revoked.approval.summary_sha256,
   },{cookie})
-  assert.equal(expired.status,409)
-  assert.equal((await expired.json()).code,'approval_expired')
+  assert.equal(expired.status,200)
+  const {approval:withdrawn} = await expired.json()
+  assert.deepEqual([withdrawn.state,withdrawn.code,withdrawn.approvals],['refused','approval_authority_lost',[]])
   await call('lead.qualify',fresh(),401,{...sponsor,consent:'withdrawn'})
   await call('lead.qualify',fresh(),401,{...grant,iat:seconds()-400,exp:seconds()-1})
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM lead_qualifications').first('n'),0)

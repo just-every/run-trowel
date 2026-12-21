@@ -1,3 +1,4 @@
+import { returning } from '../write.ts'
 import { Invalid, type Context, type Input } from '../model.ts'
 import { requestKey } from './form.ts'
 import { activeOwner, validVersion } from './window.ts'
@@ -54,7 +55,7 @@ export async function assessment(ctx: Context, input: Input) {
 async function record(ctx: Context, releaseId: string, reference: string, version: number, decision: string, evidence?: Evidence) {
   const agent = evidence ? ctx.qualificationAgent : undefined
   if (evidence && !agent) throw new Invalid('Qualification authority required',403)
-  const saved = await ctx.db.prepare(`INSERT INTO lead_qualifications
+  const saved = await returning<{version:number}>(ctx, ctx.db.prepare(`INSERT INTO lead_qualifications
       (lead_id,version,criterion,decision,recorded_at,sponsor,agent_id,operation_id,fit,follow_up,basis)
     SELECT r.id,?,?,?,?,?,?,?,?,?,?
     FROM lead_receipts r ${latestQualification}
@@ -64,7 +65,7 @@ async function record(ctx: Context, releaseId: string, reference: string, versio
     RETURNING version`)
     .bind(version+1,criterion,decision,Date.parse(ctx.now),agent?.sponsor ?? ctx.actor,
       agent?.agentId ?? null,agent?.operationId ?? null,evidence?.fit ?? null,evidence?.followUp ?? null,evidence?.basis ?? null,
-      releaseId,reference,ctx.now,version,decision,agent?.sponsor ?? ctx.actor).first<{version:number}>()
+      releaseId,reference,ctx.now,version,decision,agent?.sponsor ?? ctx.actor))
   if (!saved) throw new Invalid('Request unavailable or decision unchanged. Reopen Requests before correcting.',409)
   return saved.version
 }

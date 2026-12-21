@@ -1,3 +1,4 @@
+import { run } from '../write.ts'
 import { Invalid, field } from '../model.ts'
 import type { Context, Input, Observation } from '../model.ts'
 import { instant, keys, maybeUrl, number, source, text, url, window } from './validate.ts'
@@ -33,10 +34,16 @@ export function observationInsert(ctx: Context, record: Observation) {
     .bind(record.id, JSON.stringify(record))
 }
 
+// Both kinds of observations are immutable and addressed by their content.
+export async function saveObservation(ctx: Context, record: Observation) {
+  if (await ctx.db.prepare('SELECT 1 FROM tw_observations WHERE id=?').bind(record.id).first()) return
+  await run(ctx, observationInsert(ctx, record))
+}
+
 export async function importObservation(ctx: Context, input: Input): Promise<Observation> {
   const body = observationBody(input)
   const record = { id: await digest(['observation', body]), ...body }
-  await observationInsert(ctx, record).run()
+  await saveObservation(ctx, record)
   return record
 }
 

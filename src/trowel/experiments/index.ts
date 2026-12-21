@@ -1,3 +1,4 @@
+import { run } from '../write.ts'
 import { Invalid } from '../model.ts'
 import type { Command, Context, Input } from '../model.ts'
 import { localReport } from './report.ts'
@@ -24,10 +25,10 @@ export async function prepare(ctx: Context, input: Input) {
   let saved = await findExperiment(ctx, id)
   if (!saved) {
     await verifyPair(ctx, config)
-    await ctx.db.prepare(`
+    await run(ctx, ctx.db.prepare(`
       INSERT INTO tw_experiments (id, url, config, prepared) VALUES (?, ?, ?, ?)
       ON CONFLICT(id) DO NOTHING
-    `).bind(id, config.url, body, JSON.stringify(receipt(ctx))).run()
+    `).bind(id, config.url, body, JSON.stringify(receipt(ctx))))
     saved = await requireExperiment(ctx, id)
   }
   if (JSON.stringify(saved.config) !== body) throw new Invalid('Experiment id already has a different configuration', 409)

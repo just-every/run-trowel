@@ -1,7 +1,7 @@
 import { field, Invalid, type Context, type Input, type Observation } from '../model.ts'
 import { crawlable, requireUrl, urlLimit } from '../sites/urls.ts'
 import { verified } from '../sites/index.ts'
-import { digest, observationInsert } from './store.ts'
+import { digest, saveObservation } from './store.ts'
 import { instant, keys, object } from './validate.ts'
 
 function pageUrl(input: Input, name: string) {
@@ -39,6 +39,6 @@ export async function observeSite(ctx: Context, input: Input): Promise<Observati
     impressions: null, clicks: null,
   }
   const record = { id: await digest(['site-read', body]), ...body }
-  await observationInsert(ctx, record).run()
+  await saveObservation(ctx, record)
   return record
 }

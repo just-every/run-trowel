@@ -85,23 +85,27 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
     ON d.release_id = r.release_id AND d.id = r.destination_id
     WHERE r.release_id = ? AND r.id = ? AND r.erased_at IS NULL AND d.enabled = 1 AND ${withinRetention}
       ${consent}`
-  const [ , claim, data ] = await ctx.db.batch<{ id: number } | Payload>([
-    expire(ctx, releaseId, id, now),
-    ctx.db.prepare(`
+  if (ctx.agentWrite && !await ctx.db.prepare(`SELECT 1 ${eligible} AND (${blockingAttempt}) IS NULL`)
+    .bind(releaseId, id, ctx.now, ...args).first()) return
+  const insert = ctx.db.prepare(`
       INSERT INTO lead_attempts (release_id, lead_id, event_key, actor, started_at, expires_at, outcome)
       SELECT r.release_id, r.id, ?, ?, ?, ?, 'sending'
       ${eligible}
         AND (${blockingAttempt}) IS NULL
       ON CONFLICT (lead_id, event_key) DO NOTHING
       RETURNING id
-    `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now, ...args),
-    ctx.db.prepare(`
+    `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now, ...args)
+  const read = ctx.db.prepare(`
       SELECT r.delivery_id AS deliveryId, r.email, r.marketing, r.synthetic, d.endpoint
       ${eligible}
     `).bind(releaseId, id, ctx.now, ...args)
-  ])
-  const attempt = claim?.results[0]
-  const payload = data?.results[0]
+  // A prior send, including an expired lease, blocks the agent. The owner
+  // inbox settles expired leases independently during reconciliation.
+  const [claim, data] = ctx.agentWrite
+    ? await ctx.agentWrite(insert, [read])
+    : (await ctx.db.batch([expire(ctx, releaseId, id, now), insert, read])).slice(1)
+  const attempt = claim?.results[0] as { id:number } | undefined
+  const payload = data?.results[0] as Payload | undefined
   if (!attempt || !('id' in attempt) || !payload || !('endpoint' in payload)) return
 
   const result = await send(payload, expiresAt)

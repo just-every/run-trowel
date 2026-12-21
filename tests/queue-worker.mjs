@@ -169,7 +169,16 @@ async function checkDecisions(site, read, expected, paths) {
   const hidden = async queue => db.prepare('SELECT id FROM agent_door_'+queue+' ORDER BY rowid DESC LIMIT 1').first('id')
   assert.equal((await read(detail(await hidden('approvals')))).status,403)
   assert.equal((await mark(await hidden('reviews'))).status,403)
-  await db.prepare('UPDATE bs_settings SET stopped=1').run()
+  async function checkExact() {
+    const {approval} = await (await decide(exact,evidence)).json()
+    assert.equal(approval.state,'executed')
+    assert.deepEqual(approval.approvals.map(mark=>mark.person),[owner])
+  }
+  await checkExact()
+  await db.prepare("UPDATE oa_operators SET status='inactive' WHERE id='editor'").run()
+  const {approval:lost} = await (await decide(changed,stale)).json()
+  assert.deepEqual([lost.state,lost.code],['refused','sponsor_unavailable'])
+  await site.stop()
   for (const queue of queues) assert.deepEqual(await (await read(paths[queue])).json(),{[queue]:[]})
   assert.equal((await decide(exact,evidence)).status,403)
   assert.equal((await mark(reviewId)).status,403)
@@ -178,14 +187,11 @@ async function checkDecisions(site, read, expected, paths) {
   await (await database()).prepare('UPDATE bs_settings SET stopped=0').run()
   await rebind([])
 
-  for (let i=0; i<2; i++) {
-    const {approval} = await (await decide(exact,evidence)).json()
-    assert.equal(approval.state,'executed')
-    assert.deepEqual(approval.approvals.map(mark=>mark.person),[owner])
-  }
+  const resumed = await database()
+  assert.equal(await resumed.prepare("SELECT count(*) AS n FROM agent_door_approvals WHERE state='refused' AND json_extract(result,'$.code')='sponsor_unavailable'").first('n'),401)
+  await checkExact()
   const {review} = await (await mark(reviewId)).json()
-  assert.deepEqual([review.state,review.marked_by],['reviewed',owner])
-  await (await database()).prepare("UPDATE oa_operators SET status='inactive' WHERE id='editor'").run()
+  assert.deepEqual([review.state,review.marked_by,review.version],['reviewed',owner,1])
   const {approval} = await (await decide(changed,stale)).json()
   assert.deepEqual([approval.state,approval.code],['refused','sponsor_unavailable'])
 }

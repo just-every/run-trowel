@@ -6,6 +6,7 @@ import type { ReplyMail } from '../leads/reply/mail.ts'
 import { isReply, replyScope, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { loopbackOrigin } from '../publishing.ts'
+import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
 import { replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
@@ -151,6 +152,7 @@ export function agentRegistry(
       async run(input, ctx) {
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
+          ...(!definition.readOnly && { agentWrite: agentWriter(ctx) }),
           ...((isReply(name) || name === 'lead.requests') && current.role === 'owner' && current.scopes.includes(replyScope)
             ? { replyAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId,
                 key:current.idempotencyKey, consent:current.consent, mail } } : {}),
