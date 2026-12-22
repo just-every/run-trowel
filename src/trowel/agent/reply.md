@@ -37,7 +37,7 @@ Keep this exact call, acting identity and time privately before proceeding. The 
 const result = await trowel.lead.reply(action)
 ```
 
-The Worker resolves one original address internally. It uses a fixed subject and appends an automated assistant disclosure. Supply only plain text up to 2,000 characters with line feeds. Omit addresses, personal information and secrets. Reviewers and approvers can see the exact answer. It can remain in private decision history after contact erasure.
+The Worker resolves one original address internally. It uses a fixed subject and appends an automated assistant disclosure. Supply only plain text up to 2,000 characters with line feeds. Omit addresses, personal information and secrets. Reviewers and approvers can see the exact answer. A held reply keeps the text only until it has run, was refused or timed out. Erasing the contact finds saved calls by the inquiry's ID and the address, not by a name in the text.
 
 Company policy evaluates one sensitive record and one external recipient classified as new. Autonomous authority executes directly. Review executes and opens a review. For prior approval, wait for the exact decision in `/agents`. The owner can match the reference and version in **Requests → Inquiry reply**. Approval can send immediately. Collect an approved result with the unchanged arguments and original key only under current authority. Refusals describe this call alone. On Pause, Stop, revocation or sponsor loss stop all work under that grant.
 

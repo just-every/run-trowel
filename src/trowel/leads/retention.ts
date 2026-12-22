@@ -1,4 +1,5 @@
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
+import { heldCallErasure } from '../../modules/agent-door/index.ts'
 import { lease } from './reply/mail.ts'
 import { Invalid, type Context } from '../model.ts'
 
@@ -24,10 +25,12 @@ async function journal(ctx: Context) {
 }
 
 export async function eraseLead(ctx: Context, releaseId: string, id: string) {
-  const existing = await ctx.db.prepare('SELECT erased_at FROM lead_receipts WHERE release_id=? AND id=?')
-    .bind(releaseId, id).first<{erased_at: string | null}>()
+  const existing = await ctx.db.prepare('SELECT erased_at,email FROM lead_receipts WHERE release_id=? AND id=?')
+    .bind(releaseId, id).first<{erased_at: string | null, email: string | null}>()
   if (!existing) throw new Invalid('Lead receipt unavailable', 404)
   if (existing.erased_at) return
+  // What names this person in calls that wait for approval and in saved answers.
+  const named = [id, existing.email].filter(value => value !== null)
   const now = Date.parse(ctx.now)
   const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
     WHERE lead_id=? AND outcome='sending' AND expires_at<=?`).bind(id, now)
@@ -38,7 +41,7 @@ export async function eraseLead(ctx: Context, releaseId: string, id: string) {
   const update = ctx.db.prepare(redact + ' WHERE release_id=? AND id=? AND erased_at IS NULL')
     .bind(ctx.now, ctx.actor, releaseId, id)
   try {
-    await ctx.db.batch([expire, guard, ...await journal(ctx), update,
+    await ctx.db.batch([expire, guard, ...await journal(ctx), update, ...heldCallErasure(ctx.db, named),
       ctx.db.prepare('DELETE FROM rer_erasure_guard')])
   } catch (error) {
     if (error instanceof Error && /CHECK constraint failed: value=1/.test(error.message)) {

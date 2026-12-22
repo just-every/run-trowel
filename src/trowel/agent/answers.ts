@@ -21,6 +21,11 @@ export const answers: Record<string, AnswerEntry> = {
     }
     return { ...answer, message: [answer.message, ...words].filter(Boolean).join(' ') }
   },
+  // Erasing one person closes a waiting call that names others too. Their stops must not get lost with it.
+  subject_erased: {
+    message: doorAnswers.subject_erased.message,
+    next: `${doorAnswers.subject_erased.next} Only trowel.lead.record_stop still needs them: send all of its stops again as new work. A stop keeps no contact record.`,
+  },
   authority_widening_forbidden: {
     message: "This call would widen another person's access, which an agent cannot do.",
     next: "Stay within existing access. Do not seek wider permissions to recover a result.",
@@ -39,6 +44,7 @@ export const unpairedAnswers: Record<string, AnswerEntry> = {
 /** What an agent does about a native Trowel refusal, by its HTTP status. */
 export const nativeNext = {
   invalid: `Correct what the message names to match the tool's inputSchema (tools/list shows it) for new work. ${reconcile}`,
+  large: 'Send it in parts that fit, each as its own plan with its own idempotency_key. Keep a page variant with its goals and results in one part. Repeat the heading line of a file in every part.',
   forbidden: `Respect the current scope and sponsor limits. ${reconcile}`,
   conflict: `The record changed or is in a state that does not allow this. Read its current state with an authorised read tool (for a draft, trowel.page.read_draft names the newer version in next). ${reconcile}`,
 } as const

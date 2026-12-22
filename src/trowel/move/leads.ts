@@ -1,6 +1,7 @@
 import { field, Invalid, type Context } from '../model.ts'
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
-import { date, encoder, list, object, sha256, string } from './input.ts'
+import { heldCallErasure } from '../../modules/agent-door/index.ts'
+import { date, fits, list, object, sha256, string } from './input.ts'
 
 export const leadLimit = 5000
 
@@ -38,7 +39,7 @@ interface Parsed {
 
 function csvText(value: unknown): string {
   const csv = string(value, 'lead CSV', 512_000)
-  if (encoder.encode(csv).length > 512_000) throw new Invalid('Lead CSV exceeds the size limit', 413)
+  fits(csv, 512_000, 'Lead CSV')
   return csv
 }
 
@@ -235,6 +236,7 @@ export async function eraseImported(ctx: Context, email: string) {
     .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email), ctx.now, ctx.actor, email.trim())
   const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
     "WHERE email <> '' AND lower(email) = lower(?)").bind(email.trim())
-  const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db), mark, erase])
+  const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db),
+    ...heldCallErasure(ctx.db, [email]), mark, erase])
   return results.at(-1)!.meta.changes
 }

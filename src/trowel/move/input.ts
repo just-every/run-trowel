@@ -51,8 +51,14 @@ export function date(value: string): boolean {
 
 export function json(value: unknown, bytes: number, label: string): string {
   const body = JSON.stringify(value)
-  if (encoder.encode(body).byteLength > bytes) throw new Invalid(label + ' exceeds the size limit', 413)
+  fits(body, bytes, label)
   return body
+}
+
+/** One answer names the size and the limit, so that the sender can split the file once. */
+export function fits(text: string, bytes: number, label: string) {
+  const size = encoder.encode(text).byteLength
+  if (size > bytes) throw new Invalid(`${label} is ${size} bytes. At most ${bytes} fit in one plan`, 413)
 }
 
 export async function sha256(value: string): Promise<string> {

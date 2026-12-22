@@ -133,10 +133,19 @@ test('an approved search report records every row once', async t => {
   assert.equal((await post(pending+'/approve',{revision:ask.revision,summary_sha256:ask.summary_sha256},{cookie})).status,200)
   assert.equal((await call('page.import_apply',apply,undefined,scope)).staged,2)
   await call('page.import_apply',{campaign:'trial',planId,undo:true},'approval_required',scope)
+  // Settled, the call lets go of the file. One that waits closes when the owner erases somebody in it.
+  const holding = async email => (await (await site.database()).prepare(`SELECT id FROM agent_door_approvals
+    WHERE instr(saved||coalesce(result,''),?)>0`).bind(email).all()).results.length
+  assert.equal(await holding('one@example.invalid'),0)
+  const waits = {campaign:'later',kind:'leads',leads:{...leads,namespace:'later'},idempotency_key:'waits'}
+  await call('page.import_plan',waits,'approval_required',scope)
+  assert.equal(await holding('one@example.invalid'),1)
   await adopt(autonomousPolicy())
   // A person the owner erased stays out of every later file, even where nobody has sent an inquiry yet.
   const erased = await request(origin+'/app/move?leads',{method:'POST',headers:{origin,cookie},body:new URLSearchParams({erase:'ONE@example.invalid'})})
   assert.match(await erased.text(),/1 imported records erased/)
+  await call('page.import_plan',waits,'subject_erased',scope)
+  assert.equal(await holding('one@example.invalid'),0)
   const again = await call('page.import_plan',{campaign:'other',kind:'leads',leads:{...leads,namespace:'sheet'}},undefined,scope)
   assert.deepEqual([again.review.eligible,again.review.erased],[1,1])
   // The largest report with the longest shared text exceeds one database value if that text is repeated for each row.

@@ -64,6 +64,7 @@ function refusal(error: unknown): never {
       case 422: throw new ToolRefusal('invalid_arguments', error.message, { next: nativeNext.invalid })
       case 403: throw new ToolRefusal('forbidden', error.message, { next: nativeNext.forbidden })
       case 404: throw new ToolRefusal('record_unavailable', error.message)
+      case 413: throw new ToolRefusal('invalid_arguments', error.message, { next: nativeNext.large })
       case 409: throw new ToolRefusal('revision_conflict', error.message, { next: nativeNext.conflict })
     }
   }

@@ -1,4 +1,5 @@
 import { storageReady } from './trowel/readiness.ts'
+import { expireReplayCalls } from './modules/agent-door/index.ts'
 import { expireLeads } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
 import { optOutRelay } from './trowel/leads/stops/relay.ts'
@@ -34,20 +35,18 @@ function noTransform(response: Response): Response {
 
 export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async scheduled(_event, env) {
-    const relay = businessRelay(env), optOuts = optOutRelay(env)
-    try {
-      await expireLeads({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
-    } finally {
-      try {
-        if (relay) await sendReports(env.DB, relay)
-      } finally {
-        if (optOuts) {
-          await shareStops(env.DB, optOuts)
-          await settleReplies(env.DB, optOuts)
-        }
-        await expireStops(env.DB)
-      }
-    }
+    const db = env.DB, relay = businessRelay(env), optOuts = optOutRelay(env)
+    // What must be forgotten goes first. One failure holds up nothing else and is still reported.
+    const work = [
+      () => expireLeads({ db, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' }),
+      () => expireStops(db),
+      () => expireReplayCalls({ options: { db }, now: Date.now }),
+      ...(relay ? [() => sendReports(db, relay)] : []),
+      ...(optOuts ? [() => shareStops(db, optOuts), () => settleReplies(db, optOuts)] : []),
+    ]
+    const errors: unknown[] = []
+    for (const run of work) await run().catch(error => errors.push(error))
+    if (errors.length) throw errors[0]
   },
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)

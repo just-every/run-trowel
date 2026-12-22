@@ -101,7 +101,7 @@ Mail the relay accepted can still end refused in its queue. The schedule checks 
 
 ### Through the company's own mail provider
 
-There is no shared list. Give an owner-sponsored agent the literal scope `trowel:lead:stops`. No existing credential has it and no wildcard includes it. The agent reads new stops with `trowel.lead.stops` and records those of other tools with `trowel.lead.record_stop`, as in [the agent guide](src/trowel/agent/README.md#carry-stops-between-tools). Reading returns email addresses, so set company policy for sensitive work first. A call held for approval keeps the addresses it names in the private decision history.
+There is no shared list. Give an owner-sponsored agent the literal scope `trowel:lead:stops`. No existing credential has it and no wildcard includes it. The agent reads new stops with `trowel.lead.stops` and records those of other tools with `trowel.lead.record_stop`, as in [the agent guide](src/trowel/agent/README.md#carry-stops-between-tools). Reading returns email addresses, so set company policy for sensitive work first. A call held for approval keeps the addresses it names until it has run, was refused or timed out. Erasing one of these people closes it, and all of its stops must be recorded again. An approved `trowel.lead.stops` keeps its answer until the time the request had, so that the agent can collect it.
 
 ### In Requests
 

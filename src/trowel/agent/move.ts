@@ -3,7 +3,7 @@ import type { Command, Input } from '../model.ts'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext } from '../../modules/agent-door/index.ts'
 import { commands } from '../move/index.ts'
 import { confirmLeadCsv, leadLimit, readLeadPlan, type LeadPlan } from '../move/leads.ts'
-import { noteLimit, pageLimit, type reviewSource } from '../move/source.ts'
+import { noteLimit, pageLimit, readSource, sourceLimit, type reviewSource } from '../move/source.ts'
 
 const object = (properties: Record<string, JsonSchema>, optional: string[] = [], description?: string): JsonSchemaObject => ({
   type: 'object', properties, required: Object.keys(properties).filter(key => !optional.includes(key)), additionalProperties: false,
@@ -16,7 +16,7 @@ const count = { type: ['integer', 'null'], minimum: 0 }
 const day = { type: 'string', format: 'date' }
 
 const campaign = text(500, 'For leads, the slug of the new page. For pages, any stable name.')
-const csv = text(512_000, 'The whole file, unchanged.')
+const csv = text(512_000, 'The whole file, unchanged. Split a larger one by rows and repeat its heading line in every part.')
 const source = object({
   provider: { enum: ['unbounce', 'instapage'] },
   pages: list(object({
@@ -74,11 +74,11 @@ export const moveCommands: Record<string, Command> = {
   },
 }
 
-/** The records one plan brings, as a company's limits count them. A faulty lead file never reaches a person. */
+/** The records one plan brings, as a company's limits count them. A faulty or too large file never reaches a person. */
 async function planned({ kind, source, leads }: Input) {
   if (kind === 'leads') return (await readLeadPlan(leads)).parsed.total || 1
-  const { pages, history, notes } = (source ?? {}) as { pages?: unknown[]; history?: unknown[]; notes?: unknown[] }
-  return (pages?.length ?? 0) + (history?.length ?? 0) + (notes?.length ?? 0) || 1
+  const { pages, history, notes } = readSource(source)
+  return pages.length + history.length + (notes?.length ?? 0)
 }
 /** The records one apply or undo touches, and the live pages that visitors to an old address start or stop reaching. */
 async function touched({ planId, campaign, csv, undo }: Input, { db }: Pick<ToolContext, 'db'>) {
@@ -98,10 +98,10 @@ const standard = (measure: number): ClassAndFacts => ({ class: 'standard', facts
 const sensitive = (kind: string, measure: number): ClassAndFacts => ({ class: 'sensitive', facts: { kind, measure } })
 const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 const old = (n: number) => some(n, 'old page, result or note', 'old pages, results and notes')
-const kept = 'This request keeps the file, also after the decision.'
+const kept = 'This request keeps the file until it is settled.'
 export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
   'page.import_plan': {
-    description: `Plan what comes over from the previous product, without publishing or sending. kind "source" takes up to ${pageLimit} old page variants in one call with their HTML, goals and results, and up to ${noteLimit} notes from the company's own sheet, together under 1 MB. kind "leads" takes one lead CSV of up to ${leadLimit} rows as the product exported it. Read the counts, gaps and rejected rows, then call trowel.page.import_apply with the planId. The same file makes the same plan.`,
+    description: `Plan what comes over from the previous product, without publishing or sending. kind "source" takes up to ${pageLimit} old page variants in one call with their HTML, goals and results, and up to ${noteLimit} notes from the company's own sheet, together at most ${sourceLimit} bytes. kind "leads" takes one lead CSV of up to ${leadLimit} rows as the product exported it. Read the counts, gaps and rejected rows, then call trowel.page.import_apply with the planId. The same file makes the same plan.`,
     inputSchema: object({ campaign, kind: { enum: ['source', 'leads'] }, source, leads }, ['source', 'leads']),
     outputSchema: { type: 'object' },
     classes: ['standard', 'sensitive'],

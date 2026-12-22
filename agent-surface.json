@@ -3443,7 +3443,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512000,
-            "description": "The whole file, unchanged."
+            "description": "The whole file, unchanged. Split a larger one by rows and repeat its heading line in every part."
           },
           "undo": {
             "type": "boolean"
@@ -3748,7 +3748,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 512000,
-                "description": "The whole file, unchanged."
+                "description": "The whole file, unchanged. Split a larger one by rows and repeat its heading line in every part."
               }
             },
             "required": [

@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { autonomousPolicy, seconds } from './agent-signing.mjs'
 import { assessment, checks, requestFixture } from './hosted-worker.mjs'
 import { manager, grant, yes, no, clear } from './delegated-qualification.mjs'
+import { maxBodyBytes } from '../src/trowel/agent/qualification-wire.ts'
 
 const names = ['trowel.lead.assessment','trowel.lead.qualify']
 const policy = () => {
@@ -37,7 +38,7 @@ test('only explicit delegation identifies the exact private assessment, independ
   assert.notEqual(target.assessmentRef,(await select(other)).assessmentRef)
   const args = await prepare(first,yes)
   assert.equal(args.version,1)
-  const oversized = {name:names[1],arguments:{...args,notes:'x'.repeat(1048576)}}
+  const oversized = {name:names[1],arguments:{...args,notes:'x'.repeat(maxBodyBytes)}}
   assert.equal((await site.rpc('tools/call',oversized,grant)).status,413)
   assert.equal((await site.post('/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:oversized})).status,401)
   assert.equal((await read(target)).recordedBy,'owner')

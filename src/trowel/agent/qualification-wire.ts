@@ -4,7 +4,9 @@ import { schemas } from './input.ts'
 // before native validation. Do not let them become a channel for case notes.
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const trace = /^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/
-export const maxBodyBytes = 1048576
+// The largest call is a page import. Its 1.5 MB (move/source.ts) arrive as up to 3.9 MB
+// from a client that writes accents, other alphabets and angle brackets as \uXXXX.
+export const maxBodyBytes = 4 * 1048576
 
 function protect(bytes: Uint8Array) {
   let rpc
