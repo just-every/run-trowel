@@ -5,6 +5,7 @@ const day = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'n
 const count = (n:number|null)=>n==null?'Unknown':n.toLocaleString('en-US')
 
 export function report(o:Observation,position?:number|null) {
+  position ??= o.position ?? null
   const range = day.formatRange(new Date(o.start),new Date(o.end)).replace(/\s*–\s*/g,'–')
   return `<p>${e(o.source)} · ${range} · ${count(o.impressions)} impressions · ${count(o.clicks)} clicks${position==null?'':' · avg position '+count(position)}</p>
     <p class="sub">${e(o.coverage)}</p>`

@@ -7,6 +7,7 @@ import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
+import { reportRowLimit } from '../observations/store.ts'
 
 const text = (maxLength: number) => ({
   type: 'string', maxLength, pattern: '^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$',
@@ -15,6 +16,8 @@ const token = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$' }
 const nullableToken = { anyOf: [token, { type: 'null' }] }
 const datetime = { type: 'string', format: 'date-time', maxLength: 40 }
 const date = { anyOf: [datetime, { type: 'string', format: 'date', maxLength: 10 }] }
+const calendar = { type: 'string', format: 'date', maxLength: 10 }
+const position = { type: ['number', 'null'], minimum: 1, description: 'Average search position as reported.' }
 const count = { type: ['integer', 'null'], minimum: 0, maximum: Number.MAX_SAFE_INTEGER }
 
 function closed(properties: Record<string, JsonSchema>, optional: string[] = []): JsonSchemaObject {
@@ -24,7 +27,7 @@ function closed(properties: Record<string, JsonSchema>, optional: string[] = [])
 const observationFilters = {
   id: text(64), query: text(500), url: text(2048), source: text(2048),
   limit: { type: 'integer', minimum: 1, maximum: 100 }, after: text(80),
-  view: { enum: ['evidence', 'pages', 'runs'] },
+  view: { enum: ['evidence', 'pages', 'runs', 'ranked'] },
   start: { type: 'string', format: 'date' }, end: { type: 'string', format: 'date' },
   site: text(160), provider: text(160), kind: text(160),
   property: text(2048), method: text(160), country: text(3), device: text(160),
@@ -35,8 +38,15 @@ const results = closed({
 }, ['previousReleaseId', 'days'])
 const observation = closed({
   query: text(500), url: text(2048), source: text(2048), capturedAt: datetime,
-  start: date, end: date, impressions: count, clicks: count, coverage: text(2000),
-} satisfies Record<keyof Omit<Observation, 'id' | 'siteRead'>, JsonSchema>)
+  start: date, end: date, impressions: count, clicks: count, position, coverage: text(2000),
+} satisfies Record<keyof Omit<Observation, 'id' | 'siteRead'>, JsonSchema>, ['position'])
+const report = closed({
+  source: text(2048), capturedAt: datetime, coverage: text(2000),
+  start: { ...calendar, description: 'First day of the report. A row can carry its own.' }, end: calendar,
+  rows: { type: 'array', minItems: 1, maxItems: reportRowLimit, items: closed({
+    query: text(500), url: text(2048), impressions: count, clicks: count, position, start: calendar, end: calendar,
+  }, ['position', 'start', 'end']) },
+})
 const fact = closed({
   assertion: text(2000), source: text(2048), capturedAt: datetime,
 } satisfies Record<keyof Fact, JsonSchema>)
@@ -170,6 +180,7 @@ export const schemas = {
   'lead.confirm': closed({ attemptRef:{type:'string',pattern:'^check-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'} }),
   'lead.handoff': closed({ releaseId:token, id:token, receiver:text(2048) }),
   'search.snapshot_import': observation,
+  'search.report_import': report,
   'search.observations': closed(observationFilters, Object.keys(observationFilters)),
   'change.save_draft': closed({
     draft: closed({ title:text(300), body:text(12000), notes:text(2000) }, ['notes']),
@@ -208,8 +219,8 @@ export const schemas = {
   'campaign.results': results,
   'search.compare': results,
   'workspace.version': closed({}),
-  'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources']}, ...paging },
-    ['revisionId','view','after','limit']),
+  'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources','pages']}, start: calendar, end: calendar, ...paging },
+    ['revisionId','view','start','end','after','limit']),
 }
 
 /** The door names a refused top-level argument. List the members of an object argument so it can be corrected. */
@@ -240,6 +251,10 @@ export function validateInput(name: string, schema: JsonSchemaObject, input: Inp
   if (!validateSchema(schema, input)) throw new ToolRefusal('invalid_arguments', `The arguments do not match the inputSchema of trowel.${name}.`)
   if (name === 'lead.qualify' && !supportsDecision(input)) {
     throw new ToolRefusal('invalid_arguments', 'The decision must match both fit-v1 findings. Unverified evidence requires two unknowns.')
+  }
+  if (name === 'search.report_import') {
+    const broken = (input.rows as Input[]).findIndex(row => !webUrl(row.url))
+    if (broken >= 0) throw new ToolRefusal('invalid_arguments', `Argument rows[${broken}].url must be an http or https address without a user name or password.`, { field: `rows[${broken}].url` })
   }
   if (name === 'search.snapshot_import') {
     if (!webUrl(input.url)) throw new ToolRefusal('invalid_arguments', 'Argument url must be an http or https address without a user name or password.', { field: 'url' })

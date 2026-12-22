@@ -1,5 +1,6 @@
 import { field, Invalid, type Context, type Input } from '../model.ts'
 import { workspace } from '../workspace.ts'
+import { livePages } from './pages.ts'
 
 // Each index stays under the same scope as its detail read. Only these fixed
 // projections enter SQL. Row order survives a new insertion between pages.
@@ -27,9 +28,14 @@ export async function history(ctx: Context, input: Input, view: keyof typeof ind
 }
 
 export function workspaceRead(ctx: Context, input: Input) {
+  if (input.view !== 'pages' && (input.start !== undefined || input.end !== undefined)) throw new Invalid('Dates belong to the pages view')
   if (input.view === 'revisions' || input.view === 'releases' || input.view === 'sources') {
     if (input.revisionId !== undefined) throw new Invalid('Choose a history view or a revision summary')
     return history(ctx, input, input.view)
+  }
+  if (input.view === 'pages') {
+    if (input.revisionId !== undefined) throw new Invalid('Choose the pages view or a revision summary')
+    return livePages(ctx, input)
   }
   if (input.limit !== undefined || input.after !== undefined) throw new Invalid('Choose a history view for pagination')
   return workspace(ctx, input.revisionId ? field(input,'revisionId') : undefined)

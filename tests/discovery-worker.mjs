@@ -231,5 +231,5 @@ test('current native access on populated D1 through role change, Stop and restar
     await list(independent,editable)
   } else await restart()
   await retained()
-  t.diagnostic('Owner 33, editor 18, member 0. Retained refusal, split and confirmation with one simulated POST.')
+  t.diagnostic('Owner 34, editor 19, member 0. Retained refusal, split and confirmation with one simulated POST.')
 })

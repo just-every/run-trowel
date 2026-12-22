@@ -78,6 +78,7 @@ function revision(value: unknown): Revision {
       end: string(observation.end, 'observation end', 100),
       impressions: counter(observation.impressions),
       clicks: counter(observation.clicks),
+      ...(typeof observation.position === 'number' && { position: counter(observation.position)! }),
       coverage: string(observation.coverage, 'coverage', 4096),
     },
     ...(input.support !== undefined && { support: support(input.support) }),
