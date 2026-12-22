@@ -2864,7 +2864,7 @@
       "executable": false
     },
     "tests/open.mjs": {
-      "sha256": "f935933592ab8502bcf043f53f3a9656a373de2c6daf03d5a9cdd4d07ef6a248",
+      "sha256": "8b70655094db3101ff9b2a80b4bc0e0bc1f496ea62815ffc26d7f14cf7d2086d",
       "executable": false
     },
     "tests/outcomes.test.mjs": {

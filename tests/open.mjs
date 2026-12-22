@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { openRunSite } from './run-site.mjs'
 import { chromium } from '@playwright/test'
+import { browser as person } from './visitor.mjs'
 
 const rer=(...args)=>execFileSync('pnpm',['exec','rer',...args],{encoding:'utf8',stdio:'pipe',timeout:360000})
 let browser
@@ -38,7 +39,8 @@ try {
     await page.locator('form[action="/app/publish"] button').click()
     await page.waitForSelector('form[action="/app/verify"]')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-    const visitor=await browser.newPage({viewport:{width,height:940}})
+    // A headless browser names itself, and Trowel counts no request from one as a person.
+    const visitor=await browser.newPage({viewport:{width,height:940},userAgent:person['User-Agent']})
     const response=await visitor.goto(origin+'/p/'+slug)
     assert.equal(response.status(),200)
     assert.ok(response.headers()['x-trowel-release'])
