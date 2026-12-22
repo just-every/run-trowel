@@ -149,7 +149,7 @@ test('dual access on discovery, direct calls and fresh held reads',async t=>{
   await adopt(blocked)
   await site.call('experiment.qualification',args,'policy_blocked',both)
   const refused = await collect()
-  assert.equal(refused._meta['com.runeditrun/error'].code,'approval_authority_lost')
+  assert.equal(refused._meta['com.runeditrun/error'].code,'policy_blocked')
   assert.equal(refused._meta['com.runeditrun/receipt'],undefined)
   assert.equal(refused.structuredContent,undefined)
   await adopt(autonomousPolicy(),{paused:true})

@@ -44,3 +44,5 @@ try {
   await new Promise(resolve => worker.exitCode !== null ? resolve() : worker.once('exit', resolve))
   await rm(persist, { recursive: true, force: true })
 }
+// The same build again, with its clock moved: how long a held request waits for its person.
+await import('./long-approval.mjs')

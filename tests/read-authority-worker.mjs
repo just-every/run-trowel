@@ -126,7 +126,8 @@ test('an approved read needs both credentials and all original scopes on every p
   const first = visible(await poll(reader))
   assert.ok(first)
   withheld(await poll(credential()),'insufficient_scope')
-  withheld(await poll({...current(),consent:randomUUID()}),'approval_authority_lost')
+  // A later bearer of the same agent carries a consent of its own and collects the same approved read.
+  assert.deepEqual(visible(await poll({...current(),consent:randomUUID()})),first)
   await site.interrupt(()=>poll(reader),()=>site.retire(reader),'unauthenticated',true)
   withheld(await poll(reader),'unauthenticated')
   assert.deepEqual(visible(await poll(current())),first)
