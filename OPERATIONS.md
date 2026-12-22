@@ -63,6 +63,16 @@ A waiting report goes again with the same body after at least five minutes, or a
 
 With the build in place, run `node --experimental-strip-types --test tests/business-relay.test.mjs tests/business-relay-worker.mjs`. The Worker, storage and schedule are real and the relay is simulated at the network edge.
 
+## Updating to v0.1.33
+
+Start from signed 0.1.32 `3003dd40dcb14fb1c17ad643ba3bb49164127fa3`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, the copied agent door and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.33 as the newer version.
+
+Two scopes are new. `trowel:page:write` opens `page.import_plan` and `trowel:page:manage` opens `page.import_apply`, which also needs the owner role. No tool of 0.1.32 used either, so an existing credential sees neither tool until the owner grants the scope. Company limits on sensitive records count every row of a lead file. Check a limit before a large move, or the first file waits for approval. A request that waited keeps the lead file it carried, also after the decision, and erasing a person does not reach into it. For a company that wants no contact stored there, let the owner paste the file under **Import exports**.
+
+An old address leads visitors on only after its host name is attached to this Worker, its DNS points here, its plan is applied and its new page is live. The answer is a temporary redirect, so undoing the plan or retiring the page ends it at once. Pause and Business Stop do not end it.
+
+To undo, first decide any held `page.import_plan` or `page.import_apply`. 0.1.32 has neither tool and refuses the approval without changing a record. Point the old host names away from this Worker, because 0.1.32 answers their addresses as unavailable. Then put back the complete signed 0.1.32 Worker and assets on the same store. Imported pages, results, notes, leads and erased addresses stay stored, and 0.1.32 shows an agent none of them. Its ranked view mixes rows that name only a page, or only the total, with searches and shows the missing part as empty, so do not add its rows up. Do not import lead files on the 0.1.32 screen: it does not know which people were erased. All of it is back when 0.1.33 returns.
+
 ## Updating to v0.1.32
 
 Start from signed 0.1.31 `69ba313cd9050cdf0b5b9fc1660a3644a6bf5657`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, scopes and policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.32 as the newer version.
