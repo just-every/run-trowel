@@ -9,6 +9,7 @@ import { activeOwner } from './window.ts'
 import { confirmation, currentAttempt, status } from './state.ts'
 import { checkDeadline, confirm, usableCheck } from './checks.ts'
 import { deliver, receiver } from './delivery.ts'
+import { inquiriesBySearch, inquiryOrigin } from './searches.ts'
 import { eraseLead, withinRetention } from './retention.ts'
 
 async function capture(
@@ -123,6 +124,8 @@ function recovery(status: unknown, releaseId: string, id: string) {
 
 // Keep the contact, marketing choice and delivery identifier out of agent results.
 async function requests(ctx: Context, input: Input) {
+  if (input.view === 'searches') return inquiriesBySearch(ctx, input)
+  if (input.deals !== undefined) throw new Invalid('Supply deals with view searches')
   if (input.releaseId === undefined) {
     if (input.limit !== undefined || input.after !== undefined) throw new Invalid('Select a release to page through requests')
     return { requestReceiver: ctx.requestReceiver ?? null }
@@ -159,7 +162,7 @@ async function requests(ctx: Context, input: Input) {
       ? {attemptRef,confirmBefore:new Date(deadline).toISOString(),next:'record_confirmation'} : {}),
     receiver: consented ? form.receiver : null,
   }))
-  return { ...await deliveryStatus(ctx, {releaseId}), items, next: results.length > limit ? items.at(-1)!.id : null }
+  return { ...await deliveryStatus(ctx, {releaseId}), origin: await inquiryOrigin(ctx, releaseId), items, next: results.length > limit ? items.at(-1)!.id : null }
 }
 
 async function handoff(ctx: Context, input: Input) {

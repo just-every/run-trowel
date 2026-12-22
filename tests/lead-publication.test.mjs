@@ -7,6 +7,8 @@ import { propose } from '../src/trowel/revisions.ts'
 import { commands as search } from '../src/trowel/observations/index.ts'
 import { createPortability, readArchive } from '@runeditrun/rer/modules/portability'
 import { portabilityPolicy } from '../scripts/installer/portability.mjs'
+import { commands as leads } from '../src/trowel/leads/index.ts'
+import { accept } from '../src/trowel/leads/public-capture.ts'
 import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
 import { qualify, qualification } from '../src/trowel/leads/qualification.ts'
 import { suppress } from '../src/trowel/leads/reply/suppression.ts'
@@ -67,6 +69,57 @@ test('a failed inquiry count rolls back the capture and reply route together',as
   assert.equal((await submit()).status,200)
   assert.equal((await submit()).status,200)
   assert.deepEqual(totals(),[1,1,1])
+})
+
+test('customers are compared by the search that brought them, without calling a few a result',async t=>{
+  const {ctx,release:first}=await setup(t)
+  const page=async(query,slug,previous,expected)=>{
+    const source='https://cafe.example.com/coffee',answer='We send two sample bags.'
+    const observation=await search['search.snapshot_import'](ctx,{query,url:source,source:'Search report',
+      start:'2026-10-01',end:'2026-10-02',capturedAt:ctx.now,coverage:'One page',impressions:200,clicks:4})
+    const {revision}=await propose(ctx,{observationId:observation.id,slug,previous,rationale:'Answer the search.',
+      brief:{audience:'Cafés',channel:'Search',offer:answer,cta:'Send request',href:'lead',goal:'Sample request',
+        fact:{assertion:answer,source,capturedAt:ctx.now}},
+      copy:{title:query+'?',heading:query+'?',description:answer,answer,indexed:false}})
+    return publish(ctx,{revisionId:revision.id,expected,operation:slug+(previous??'')},'publish')
+  }
+  const ask=async(release,times)=>{
+    while (times--) await accept(ctx,release,new URLSearchParams({release:release.id,
+      request:crypto.randomUUID(),email:'buyer@example.invalid',consent:'on'}),true)
+  }
+  const read=input=>leads['lead.requests'](ctx,input)
+  const compare=(...deals)=>read({view:'searches',deals:deals.map(([release,won,lost,open])=>({releaseId:release.id,won,lost,open}))})
+  const prices=await page('Coffee prices','prices',null,null)
+  await ask(first,2)
+  await ask(prices,7)
+
+  const {origin,items}=await read({releaseId:first.id})
+  assert.deepEqual([origin.query,origin.revisionId,items.length],['Coffee samples',first.revision,2])
+  const before=await read({view:'searches'})
+  assert.equal(before.finding,'no_deals_supplied')
+  assert.deepEqual(before.searches.map(row=>[row.query,row.inquiries,row.won,row.unknown]),
+    [['Coffee prices',7,null,7],['Coffee samples',2,null,2]])
+  // Every samples inquiry was won and prices has one, yet two buyers settle nothing.
+  const early=await compare([first,2,0,0],[prices,1,4,2])
+  assert.equal(early.finding,'too_few_inquiries')
+  assert.deepEqual(early.searches.map(row=>[row.query,row.won,row.lost,row.open]),
+    [['Coffee samples',2,0,0],['Coffee prices',1,4,2]])
+  await assert.rejects(compare([first,3,0,0]),/received 2 inquiries but you supplied 3/)
+  await assert.rejects(compare([first,1,0,0],[first,1,0,0]),/listed twice/)
+
+  // A later revision answers the same search. Its customers join that search but keep their revision.
+  const later=await page('coffee samples','samples',first.revision,first.id)
+  await ask(later,10)
+  await ask(prices,5)
+  const partial=(await compare([first,2,0,0])).searches[0]
+  assert.deepEqual([partial.inquiries,partial.won,partial.unknown],[12,2,10])
+  assert.deepEqual(partial.pages.map(row=>[row.revisionId,row.inquiries,row.won]),
+    [[later.revision,10,null],[first.revision,2,2]])
+  assert.equal((await compare([first,2,0,0],[later,10,0,0],[prices,0,0,12])).finding,'no_clear_difference')
+  const settled=await compare([first,2,0,0],[later,10,0,0],[prices,0,12,0])
+  assert.equal(settled.finding,'clear_difference')
+  assert.deepEqual(settled.searches[0].above,[{query:'Coffee prices',evidence:'search_report'}])
+  assert.doesNotMatch(JSON.stringify(settled),/buyer@/)
 })
 
 test('retirement rejects a paused submit and rollback preserves the authorized receiver',async t=>{
