@@ -200,7 +200,7 @@ export function agentRegistry(
         if (name === 'lead.reply_status' && !input.checkDelivery) return classes.filter(item=>item.class!=='external')
         if (['experiment.list','page.list_drafts'].includes(name) ||
             name === 'search.observations' && input.view === 'runs' ||
-            name === 'lead.requests' && input.releaseId || name === 'workspace.read' && input.view) {
+            name === 'lead.requests' && (input.releaseId || input.view) || name === 'workspace.read' && input.view) {
           classes[0]!.facts.measure = Number(input.limit ?? 50)
         }
         if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
