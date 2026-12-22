@@ -1,8 +1,16 @@
 import { Invalid, type Context, type Input } from '../model.ts'
-import { keys, maybeUrl, number, source, text, window } from './validate.ts'
+import { choice, keys, maybeUrl, number, source, text, window } from './validate.ts'
 
+/** What a report row counts. Search Console gives each its own table, and the three never add up to one another. */
+export const subjects = ['query', 'page', 'total'] as const
+const subject = `CASE WHEN json_extract(o.body,'$.query')<>'' THEN 'query' WHEN json_extract(o.body,'$.url')<>'' THEN 'page' ELSE 'total' END`
+
+type Total = {
+  source: string, coverage: string, start: string, end: string, impressions: number | null, clicks: number | null
+  rows: number, listedImpressions: number | null, listedClicks: number | null
+}
 type Row = {
-  id: string, query: string, url: string, source: string, coverage: string, start: string, end: string, capturedAt: string
+  id: string, query: string | null, url: string | null, source: string, coverage: string, start: string, end: string, capturedAt: string
   impressions: number | null, clicks: number | null, position: number | null, country: string | null, device: string | null
   state: string | null, freshThrough: string | null
   slug: string | null, releaseId: string | null, revisionId: string | null
@@ -11,11 +19,12 @@ type Row = {
 /** Recorded search reports for a window, most impressions first, each beside the page it could improve.
  * A row is one report as its provider gave it. Nothing here is summed, averaged or prorated. */
 export async function rankedReports(ctx: Context, input: Input) {
-  keys(input, ['view', 'start', 'end', 'query', 'url', 'source', 'limit', 'after'])
+  keys(input, ['view', 'by', 'start', 'end', 'query', 'url', 'source', 'limit', 'after'])
   if (input.start === undefined || input.end === undefined) throw new Invalid('Choose start and end dates for the ranked view')
   const range = window(input)
   const limit = number(input.limit, 'limit', 1, 100) ?? 50
   const after = text(input, 'after', 64)
+  const by = input.by === undefined ? 'query' : choice(input.by, subjects, 'by')
   // Reports are immutable, so a cursor keeps its place even after a correction replaces its row.
   const anchor = after && await ctx.db.prepare("SELECT coalesce(json_extract(body,'$.impressions'),-1) AS shown FROM tw_observations WHERE id=?")
     .bind(after).first<{ shown: number }>()
@@ -25,7 +34,7 @@ export async function rankedReports(ctx: Context, input: Input) {
   const reports = `WITH confirmed AS (
       SELECT item.value id, max(r.captured) captured FROM tw_search_runs r, json_each(r.body,'$.evidence') item GROUP BY item.value
     ), reports AS (
-      SELECT o.id, o.rowid ordinal, o.body, e.body evidence, e.site,
+      SELECT o.id, o.rowid ordinal, o.body, e.body evidence, e.site, ${subject} subject,
         json_extract(o.body,'$.start') firstDay, json_extract(o.body,'$.end') lastDay,
         coalesce(c.captured,json_extract(o.body,'$.capturedAt')) confirmedAt
       FROM tw_observations o LEFT JOIN tw_search_evidence e ON e.id=o.id LEFT JOIN confirmed c ON c.id=o.id
@@ -41,9 +50,9 @@ export async function rankedReports(ctx: Context, input: Input) {
       FROM reports
     ), latest AS (SELECT *, coalesce(json_extract(body,'$.impressions'),-1) shown FROM ranked WHERE version=1)`
   const bindings = [range.end, range.start, ctx.now, ...filters.map(([, value]) => value), range.start, range.end]
-  const [rows, totals] = await ctx.db.batch<Row | { total: number, overlapping: number }>([
+  const [rows, counts, totals] = await ctx.db.batch<Row | Total | { subject: string, total: number, overlapping: number }>([
     ctx.db.prepare(reports + `
-      SELECT l.id, json_extract(l.body,'$.query') query, json_extract(l.body,'$.url') url, json_extract(l.body,'$.source') source,
+      SELECT l.id, nullif(json_extract(l.body,'$.query'),'') query, nullif(json_extract(l.body,'$.url'),'') url, json_extract(l.body,'$.source') source,
         json_extract(l.body,'$.coverage') coverage, l.firstDay start, l.lastDay AS "end", json_extract(l.body,'$.capturedAt') capturedAt,
         json_extract(l.body,'$.impressions') impressions, json_extract(l.body,'$.clicks') clicks,
         coalesce(json_extract(l.body,'$.position'),json_extract(l.evidence,'$.metrics.averagePosition')) position,
@@ -54,11 +63,21 @@ export async function rankedReports(ctx: Context, input: Input) {
       LEFT JOIN tw_routes t ON json_extract(l.body,'$.url')=? || '/p/' || t.slug
         AND EXISTS (SELECT 1 FROM tw_releases WHERE id=t.current_id AND action!='unpublish')
       LEFT JOIN tw_releases r ON r.id=t.current_id
-      WHERE l.inside AND (? IS NULL OR (l.shown,l.id)<(?,?))
+      WHERE l.inside AND l.subject=? AND (? IS NULL OR (l.shown,l.id)<(?,?))
       ORDER BY l.shown DESC, l.id DESC LIMIT ?`)
-      .bind(...bindings, ctx.origin, after, anchor ? anchor.shown : null, after, limit + 1),
-    ctx.db.prepare(reports + ` SELECT coalesce(sum(inside),0) total, coalesce(sum(NOT inside),0) overlapping FROM latest`)
+      .bind(...bindings, ctx.origin, by, after, anchor ? anchor.shown : null, after, limit + 1),
+    ctx.db.prepare(reports + ` SELECT subject, sum(inside) total, sum(NOT inside) overlapping FROM latest GROUP BY subject`)
       .bind(...bindings),
+    // The provider's own total beside what its rows add up to. A missing count leaves the sum unknown.
+    ctx.db.prepare(reports + ` SELECT json_extract(body,'$.source') source, json_extract(body,'$.coverage') coverage,
+        firstDay start, lastDay AS "end",
+        max(CASE WHEN subject='total' THEN json_extract(body,'$.impressions') END) impressions,
+        max(CASE WHEN subject='total' THEN json_extract(body,'$.clicks') END) clicks, sum(subject=?) AS rows,
+        CASE WHEN sum(subject=? AND json_extract(body,'$.impressions') IS NULL)=0 THEN sum(CASE WHEN subject=? THEN json_extract(body,'$.impressions') END) END listedImpressions,
+        CASE WHEN sum(subject=? AND json_extract(body,'$.clicks') IS NULL)=0 THEN sum(CASE WHEN subject=? THEN json_extract(body,'$.clicks') END) END listedClicks
+      FROM latest WHERE inside AND evidence IS NULL GROUP BY 1,2,3,4 HAVING sum(subject='total')=1 AND sum(subject=?)>0
+      ORDER BY lastDay DESC, firstDay LIMIT 20`)
+      .bind(...bindings, by, by, by, by, by, by),
   ])
   const found = rows!.results as Row[]
   const items = found.slice(0, limit).map(({ slug, releaseId, revisionId, country, device, state, freshThrough, ...row }) => ({
@@ -66,8 +85,14 @@ export async function rankedReports(ctx: Context, input: Input) {
     ...(state !== null && { country, device, state, freshThrough }),
     page: slug === null ? null : { slug, releaseId, revisionId },
   }))
-  return { ...range, ...totals!.results[0] as { total: number, overlapping: number }, items,
+  const counted = Object.fromEntries((counts!.results as { subject: string, total: number, overlapping: number }[])
+    .map(({ subject, ...count }) => [subject, count]))
+  const others = Object.fromEntries(Object.entries(counted).filter(([name, { total }]) => name !== by && total).map(([name, { total }]) => [name, total]))
+  return { ...range, by, total: counted[by]?.total ?? 0, overlapping: counted[by]?.overlapping ?? 0, others, items,
+    reportTotals: (totals!.results as Total[]).map(({ rows, listedImpressions, listedClicks, ...total }) =>
+      ({ ...total, listed: { rows, impressions: listedImpressions, clicks: listedClicks } })),
     next: found.length > limit ? items.at(-1)!.id : null,
-    note: 'Latest capture of each report that lies wholly inside these dates. overlapping counts reports left out because they cross them. ' +
+    note: 'Latest capture of each report that lies wholly inside these dates, for one subject: query, page or total. others counts the rows of the other two. ' +
+      'reportTotals sets the total the provider gave beside the sum of its listed rows. They differ because a provider leaves rare searches and long lists out of its rows. Quote the total, never the sum. overlapping counts reports left out because they cross them. ' +
       'Never add reports whose dates overlap. A null count or position was not reported. page is the live page at that address.' }
 }

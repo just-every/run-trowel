@@ -114,13 +114,29 @@ test('an approved search report records every row once', async t => {
   assert.equal((await post(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},{cookie})).status,200)
   assert.equal((await call('search.report_import',args)).recorded,3)
   assert.equal(await total(),3)
-  // The largest report with the longest shared text exceeds one database value if that text is repeated for each row.
   await adopt(autonomousPolicy())
+  // A held lead file is recorded whole after approval, and once.
+  const held = autonomousPolicy()
+  held.reviewers = ['sponsor']
+  held.rules.push({id:'imports',class:'sensitive',do:'approval',approver:['sponsor'],wait:'PT1H'})
+  const csv = 'Date,Email\n2026-01-02 10:00:00 UTC,one@example.invalid\n2026-01-03 10:00:00 UTC,two@example.invalid\n'
+  const leads = {namespace:'unbounce',csv,mapping:{email:'Email',createdAt:'Date'}}
+  const scope = {scope:'trowel:page:write trowel:page:manage trowel:workspace:read'}
+  const {planId} = await call('page.import_plan',{campaign:'trial',kind:'leads',leads},undefined,scope)
+  await adopt(held)
+  const apply = {campaign:'trial',planId,csv,idempotency_key:'leads'}
+  const pending = '/agents/api/approvals/'+await call('page.import_apply',apply,'approval_required',scope)
+  const {approval:ask} = await (await request(origin+pending,{headers:{cookie}})).json()
+  assert.ok(ask.summary.items.includes('Lead file of 2 lines'))
+  assert.equal((await post(pending+'/approve',{revision:ask.revision,summary_sha256:ask.summary_sha256},{cookie})).status,200)
+  assert.equal((await call('page.import_apply',apply,undefined,scope)).staged,2)
+  await adopt(autonomousPolicy())
+  // The largest report with the longest shared text exceeds one database value if that text is repeated for each row.
   const long = {...args,source:'検'.repeat(2048),coverage:'索'.repeat(500),idempotency_key:'long',
-    rows:Array.from({length:500},(_,i)=>({query:'問'.repeat(300)+i,url,impressions:i,clicks:0,position:3.5}))}
-  assert.equal((await call('search.report_import',long)).recorded,500)
+    rows:Array.from({length:1100},(_,i)=>({query:'問'.repeat(240)+i,url,impressions:i,clicks:0,position:3.5}))}
+  assert.equal((await call('search.report_import',long)).recorded,1100)
   const {items:[most]} = await call('search.observations',{view:'ranked',start:report.start,end:report.end,source:long.source,limit:1})
-  assert.deepEqual([most.query,most.source,most.coverage,most.impressions,most.position],[long.rows[499].query,long.source,long.coverage,499,3.5])
+  assert.deepEqual([most.query,most.source,most.coverage,most.impressions,most.position],[long.rows[1099].query,long.source,long.coverage,1099,3.5])
 })
 
 test('approval can send before collection, leaving an uncertain delivery on hold', async t => {

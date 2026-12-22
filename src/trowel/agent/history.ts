@@ -1,5 +1,6 @@
 import { field, Invalid, type Context, type Input } from '../model.ts'
 import { workspace } from '../workspace.ts'
+import { importedLeadCounts, importedPages } from '../move/records.ts'
 import { livePages } from './pages.ts'
 
 // Each index stays under the same scope as its detail read. Only these fixed
@@ -27,7 +28,25 @@ export async function history(ctx: Context, input: Input, view: keyof typeof ind
     next: results.length > limit ? page.at(-1)!.id : null }
 }
 
+/** What came from the previous product, page by page. It is that product's record and not a result of this one. */
+async function imports(ctx: Context, input: Input) {
+  const limit = Number(input.limit ?? 50)
+  const from = input.after === undefined ? 0 : Number(input.after)
+  if (!Number.isSafeInteger(from) || from < 0) throw new Invalid('Pass next as after')
+  const slug = input.slug === undefined ? null : field(input,'slug',80)
+  const [pages, leads] = await Promise.all([importedPages(ctx), importedLeadCounts(ctx)])
+  const chosen = pages.filter(page => !slug || page.slug === slug)
+  return {
+    items: chosen.slice(from, from+limit), next: chosen.length > from+limit ? String(from+limit) : null,
+    leads: leads.filter(set => !slug || set.campaign === slug),
+    note: 'Imported from the previous product and the company\'s own notes. None of it was measured here, so never add it to counts, results or experiments of this product. ' +
+      'Read a page\'s notes before proposing a change to it: they say what was tried and how it went. An empty result means nobody wrote one down. ' +
+      'leads are counts per month as submitted. The owner looks up one person under Import exports.',
+  }
+}
+
 export function workspaceRead(ctx: Context, input: Input) {
+  if (input.view !== 'imports' && input.slug !== undefined) throw new Invalid('A slug belongs to the imports view')
   if (input.view !== 'pages' && (input.start !== undefined || input.end !== undefined)) throw new Invalid('Dates belong to the pages view')
   if (input.view === 'revisions' || input.view === 'releases' || input.view === 'sources') {
     if (input.revisionId !== undefined) throw new Invalid('Choose a history view or a revision summary')
@@ -36,6 +55,10 @@ export function workspaceRead(ctx: Context, input: Input) {
   if (input.view === 'pages') {
     if (input.revisionId !== undefined) throw new Invalid('Choose the pages view or a revision summary')
     return livePages(ctx, input)
+  }
+  if (input.view === 'imports') {
+    if (input.revisionId !== undefined) throw new Invalid('Choose the imports view or a revision summary')
+    return imports(ctx, input)
   }
   if (input.limit !== undefined || input.after !== undefined) throw new Invalid('Choose a history view for pagination')
   return workspace(ctx, input.revisionId ? field(input,'revisionId') : undefined)

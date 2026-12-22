@@ -13,8 +13,18 @@ interface Page {
   url: string
   targetPath: string
   variant: string
-  html: string
+  html: string | null
   screenshots: { desktop: string | null; mobile: string | null }
+}
+
+/** One line of the company's own record of its searches and changes, as it wrote it. */
+export interface Note {
+  date: string | null
+  url: string | null
+  query: string | null
+  change: string | null
+  result: string | null
+  by: string | null
 }
 
 export interface Source {
@@ -22,10 +32,14 @@ export interface Source {
   pages: Page[]
   assets: Asset[]
   goals: { id: string; name: string; definition: string }[]
-  history: { variant: string; goal: string; start: string; end: string; visits: number | null; conversions: number | null }[]
+  history: { variant: string; goal: string; start: string | null; end: string; visits: number | null; conversions: number | null }[]
+  /** Absent when the plan has none, so the identity of earlier plans holds. */
+  notes?: Note[]
 }
 
 export const sourceLimit = 1_500_000
+export const pageLimit = 40
+export const noteLimit = 1000
 
 function asset(value: unknown): Asset {
   const input = object(value, 'asset')
@@ -60,8 +74,8 @@ function page(value: unknown): Page {
   const targetPath = field(input, 'targetPath', 500)
   if (!/^\/(?:[a-z0-9_-]+\/)*(?:[a-z0-9_-]+(?:\.html)?)?$/i.test(targetPath)) throw new Invalid('Check targetPath')
   const variant = field(input, 'variant', 100)
-  const html = string(input.html, 'page HTML', 480_000)
-  if (!html.trim()) throw new Invalid('A source page needs captured HTML')
+  const html = input.html == null ? null : string(input.html, 'page HTML', 480_000)
+  if (html !== null && !html.trim()) throw new Invalid('A source page needs captured HTML')
   const shots = input.screenshots == null ? {} : object(input.screenshots, 'screenshots')
   return {
     url, targetPath, variant, html,
@@ -78,13 +92,26 @@ function count(value: unknown): number | null {
   return value
 }
 
+function note(value: unknown): Note {
+  const input = object(value, 'note')
+  const optional = (name: string, max: number) => input[name] == null ? null : field(input, name, max)
+  const row = {
+    date: optional('date', 10), url: input.url == null ? null : https(input, 'url'), query: optional('query', 500),
+    change: optional('change', 1000), result: optional('result', 1000), by: optional('by', 200),
+  }
+  if (row.date !== null && !date(row.date)) throw new Invalid('Give note dates as YYYY-MM-DD')
+  if (row.query === null && row.change === null) throw new Invalid('A note needs a query or a change')
+  return row
+}
+
 export function readSource(value: unknown): Source {
   const input = object(value, 'source')
   const provider = input.provider
   if (provider !== 'unbounce' && provider !== 'instapage') throw new Invalid('Check source provider')
-  const pages = list(input.pages, 'source pages', 8).map(page)
+  const pages = list(input.pages, 'source pages', pageLimit).map(page)
+  const notes = list(input.notes ?? [], 'notes', noteLimit).map(note)
   const variants = new Set(pages.map(item => item.variant))
-  if (!pages.length || variants.size !== pages.length) throw new Invalid('Supply pages with distinct variant names')
+  if (!pages.length && !notes.length || variants.size !== pages.length) throw new Invalid('Supply pages with distinct variant names, such as "trial A" and "pricing A"')
   const assets = list(input.assets ?? [], 'source assets', 32).map(asset)
   const urls = new Set(assets.map(item => item.url))
   const paths = assets.flatMap(item => item.bundlePath ? [item.bundlePath.toLowerCase()] : [])
@@ -104,14 +131,15 @@ export function readSource(value: unknown): Source {
     const item = object(value, 'history row')
     const variant = field(item, 'variant', 100)
     const goal = field(item, 'goal', 100)
-    const start = field(item, 'start', 10)
+    // Null when the old product shows a running total and nobody knows since when.
+    const start = item.start === null ? null : field(item, 'start', 10)
     const end = field(item, 'end', 10)
-    if (!variants.has(variant) || !goalIds.has(goal) || !date(start) || !date(end) || end < start) {
+    if (!variants.has(variant) || !goalIds.has(goal) || start !== null && !date(start) || !date(end) || end < (start ?? '')) {
       throw new Invalid('Check history variant, goal and date range')
     }
     return { variant, goal, start, end, visits: count(item.visits), conversions: count(item.conversions) }
   })
-  const source: Source = { provider, pages, assets, goals, history }
+  const source: Source = { provider, pages, assets, goals, history, ...(notes.length && { notes }) }
   json(source, sourceLimit, 'Source capture')
   return source
 }
@@ -163,7 +191,7 @@ export function reviewSource(source: Source) {
   return {
     provider: source.provider,
     pages: source.pages.map(({ url, targetPath, variant, html, screenshots }) => {
-      const { assets, ...details } = inspect(html, url)
+      const { assets, ...details } = inspect(html ?? '', url)
       const captured = assets.map(item => {
         const asset = supplied.get(item.reference.url ?? '')
         return { ...item, supplied: !!asset, bundlePath: asset?.bundlePath ?? null }
@@ -192,7 +220,7 @@ export function reviewSource(source: Source) {
           ...(omittedImages ? ['Some supplied images exceeded the preview budget.'] : []),
           ...(details.responsiveSources ? ['Responsive srcset candidates require separate mapping.'] : []),
           ...(details.truncated ? ['The bounded HTML inventory omitted excess content.'] : []),
-          ...(!details.copy.length ? ['The capture carried no extractable page copy.'] : []),
+          ...(html === null ? ['No capture supplied. The old copy of this variant is not kept here.'] : !details.copy.length ? ['The capture carried no extractable page copy.'] : []),
           ...(details.scripts.length || details.embeds.length ? ['Reconfigure scripts and embeds with their authorized equivalents.'] : []),
           ...(details.forms.length ? ['Confirm privacy, fields and a live form destination before publishing.'] : []),
           'Source layout, style rules and traffic allocation require manual mapping.',
@@ -201,6 +229,7 @@ export function reviewSource(source: Source) {
     }),
     goals: source.goals,
     history: source.history,
+    ...(source.notes && { notes: source.notes }),
     gaps: [
       ...(!source.goals.length ? ['The capture supplied no goal definitions.'] : []),
       ...(!source.history.length ? ['The capture supplied no aggregate history.'] : []),

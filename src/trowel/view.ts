@@ -25,7 +25,7 @@ function ledger(a:Answers,owner:boolean,selected?:string,observation?:string){
   const state=wait?'Waiting for '+waiting:!revision?'Evidence only':counting?'Counting':live!==revision?'Previewed':action==='unpublish'?'Unpublished':
     outcome==='verified'?'Verified live':outcome==='unverified'?'Published · unverified':'Published'
   const url=list+(revision?'&amp;revision='+encodeURIComponent(revision)+(wait?'&amp;tab=changes':''):'&amp;observation='+encodeURIComponent(o.id))+'#details'
-  return `<tr class="${active?'selected':''}"><th><a ${active?'aria-current="true"':''} href="${url}">${e(o.query||o.url)}</a><small>${o.siteRead?'Company page':e(o.source)} · <span class="date">${e(o.end)}</span></small></th>
+  return `<tr class="${active?'selected':''}"><th><a ${active?'aria-current="true"':''} href="${url}">${e(o.query||o.url||'All searches in the report')}</a><small>${o.siteRead?'Company page':e(o.source)} · <span class="date">${e(o.end)}</span></small></th>
   <td data-key="Impressions">${count(o.impressions)}</td><td data-key="Clicks">${count(o.clicks)}</td><td data-key="Avg position">${count(position)}</td>
   <td>${slug?'/p/'+e(slug)+'<small>Revision '+e(revision?.slice(0,8))+'</small>':'—'}</td><td><span class="pill ${wait||outcome==='unverified'?'amber':''}">${e(state)}</span></td></tr>`
  }).join('')
@@ -83,8 +83,8 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
    if(!row)throw new Invalid('Unknown search',404)
    const o=row.o
    panel=`<aside id="details" class="card stack"><div class="spread"><h2>Search evidence</h2><a class="x" href="${close}" aria-label="Close details" data-tip="Close details">×</a></div>
-    <h3>${e(o.query||o.url)}</h3>${o.siteRead?'<p>'+e(o.source)+'</p><p>'+e(o.coverage)+'</p>':report(o,row.position)}
-    <p>Observed page · ${e(o.url)}</p>
+    <h3>${e(o.query||o.url||'All searches in the report')}</h3>${o.siteRead?'<p>'+e(o.source)+'</p><p>'+e(o.coverage)+'</p>':report(o,row.position)}
+    <p>Observed page · ${e(o.url||'not named by the report')}</p>
     ${o.siteRead||!o.query?'':`<a class="button" href="/app?new&amp;source=${e(o.id)}">Draft an answer</a>`}</aside>`
   }
   body=`<div class="${panel?(id||params.has('observation')?'answers chosen':'answers'):''}">${ledger(list,owner,closed?undefined:selected,closed?undefined:obs||undefined)}${panel}</div>`

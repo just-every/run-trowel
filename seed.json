@@ -3,7 +3,9 @@
   "name": "Trowel",
   "version": "0.1.32",
   "importScopes": [
-    "trowel:search:write"
+    "trowel:search:write",
+    "trowel:page:write",
+    "trowel:page:manage"
   ],
   "maturity": "initial",
   "category": "marketing",

@@ -79,8 +79,8 @@ Core · target · **partial**
 2. Import a historical leads CSV twice with a defined source ID mapping. The operator can see counts, duplicates and rejected rows and can confirm there was no outbound delivery.
 3. Restore the campaign in a fresh installation and render the released revision. Deploy the static bundle on a separate HTTPS host. Test the declared live form destination or external CTA there.
 
-**Evidence.** `tests/move.test.mjs`
-**Gap.** Archive and CSV adapters need integration with the operator workspace and restore workflow.
+**Evidence.** `tests/move.test.mjs`, `tests/movein-worker.mjs`
+**Gap.** Agents bring pages, results, notes and leads and can undo them. Archive restore needs integration with the operator workspace.
 
 #### PAGE-004 — Publish one revision with a verified destination
 
@@ -338,7 +338,7 @@ Agent surface · target · **partial**
 
 **Business inquiry reports.** Under BASE-DATA-004, each measured, non-synthetic native inquiry may be reported once to the installation's configured Business relay as `product.lead_received` with its random receipt as the key. No contact, page, release or delivery detail leaves. A report never delays or loses the inquiry, repeats with the same key until answered, and is held by Pause and Stop. Earlier captures are never reported. See [operation and undo](OPERATIONS.md#business-inquiry-reports) and [the synthetic Worker journey](tests/business-relay-worker.mjs).
 
-**Import scopes.** The top-level `importScopes` array in `seed.json` lists only `trowel:search:write`. The paired tools `search.snapshot_import` and `search.report_import` use this scope for both manual and historical search reports. Local search reads, comparisons, site quotations, editorial drafts and live rollback do not ingest historical records. A report import takes up to 500 rows. Archive restoration is separate from the mounted tools.
+**Import scopes.** The top-level `importScopes` array in `seed.json` lists `trowel:search:write`, `trowel:page:write` and `trowel:page:manage`. The paired tools `search.snapshot_import` and `search.report_import` use the first for both manual and historical search reports. `page.import_plan` and `page.import_apply` use the others for an incumbent's pages, results, notes and leads. Local search reads, comparisons, site quotations, editorial drafts and live rollback do not ingest historical records. A report import takes up to 1,100 rows. A row can name a query, a page, both or neither. A row with neither is the provider's total. Imported leads never reach an agent reply, inquiry count or experiment. An imported address leads visitors to its live page only while its plan is applied. Archive restoration is separate from the mounted tools.
 
 **Resources.** Scope private records to the actor and verified site. Provide `campaign/{id}/brief`, `page/{id}/revision/{revision}`, `release/{id}/receipt`, `site/{id}/audit/{run}`, `site/{id}/observations` and `change/{id}/patch`. Return revision and source identifiers. Individual lead bodies require the corresponding scoped product role and explicit selection outside the default agent reporting surface.
 

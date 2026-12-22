@@ -1,10 +1,14 @@
 import { field, Invalid, type Context } from '../model.ts'
-import { date, encoder, object, sha256, string } from './input.ts'
+import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
+import { date, encoder, list, object, sha256, string } from './input.ts'
+
+export const leadLimit = 5000
 
 interface Mapping {
-  sourceId: string
+  /** Null when the export has no ID column. Email and submitted time then identify a lead. */
+  sourceId: string | null
   email: string
-  name: string | null
+  name: string | string[] | null
   createdAt: string | null
 }
 
@@ -25,6 +29,7 @@ interface Parsed {
   rows: Lead[]
   total: number
   duplicatesInFile: number
+  datesWithoutZone: number
   unmappedColumns: number
   rejected: { row: number; reason: string }[]
 }
@@ -39,14 +44,18 @@ export async function readLeadPlan(value: unknown): Promise<{ plan: LeadPlan; pa
   const input = object(value, 'leads')
   const columns = object(input.mapping, 'lead mapping')
   const mapping = {
-    sourceId: field(columns, 'sourceId', 150),
+    sourceId: columns.sourceId == null ? null : field(columns, 'sourceId', 150),
     email: field(columns, 'email', 150),
-    name: columns.name == null ? null : field(columns, 'name', 150),
+    name: columns.name == null ? null : Array.isArray(columns.name)
+      ? list(columns.name, 'name columns', 3).map(name => field({ name }, 'name', 150)) : field(columns, 'name', 150),
     createdAt: columns.createdAt == null ? null : field(columns, 'createdAt', 150),
+  }
+  if (mapping.sourceId === null && mapping.createdAt === null) {
+    throw new Invalid('Map sourceId, or map createdAt so that email and submitted time identify each lead')
   }
   const namespace = field(input, 'namespace', 100)
   const csv = csvText(input.csv)
-  return { plan: { namespace, mapping, sha256: await sha256(csv) }, parsed: parse(csv, mapping) }
+  return { plan: { namespace, mapping, sha256: await sha256(csv) }, parsed: await parse(csv, mapping) }
 }
 
 export async function confirmLeadCsv(value: unknown, plan: LeadPlan): Promise<Parsed> {
@@ -84,44 +93,61 @@ function* records(csv: string): Generator<{ line: number; cells: string[] }> {
   }
 }
 
-function timestamp(value: string): boolean {
-  return date(value) || (date(value.slice(0, 10)) &&
-    /T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
-    value[10] === 'T' && Number.isFinite(Date.parse(value)))
+const clock = /^(\d{4}-\d{2}-\d{2})(?:[T ]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?) ?(UTC|Z|[+-]\d{2}:?\d{2})?)?$/
+
+/** The instant a source date names, or the text itself when it gives no zone. Null when it is no date. */
+function timestamp(value: string): { at: string; zoned: boolean } | null {
+  const match = clock.exec(value)
+  if (!match || !date(match[1])) return null
+  const [, day, time, zone] = match
+  if (!time) return { at: day, zoned: true }
+  if (!zone) return { at: day + ' ' + time, zoned: false }
+  const instant = Date.parse(day + 'T' + time + (/^(?:UTC|Z)$/.test(zone) ? 'Z' : zone.slice(0, 3) + ':' + zone.slice(-2)))
+  return Number.isFinite(instant) ? { at: new Date(instant).toISOString(), zoned: true } : null
 }
 
 function unsafe(value: string): boolean {
   return /^[=+\-@＝＋－＠]/u.test(value.trim()) || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(value)
 }
 
-function parse(csv: string, mapping: Mapping): Parsed {
+async function parse(csv: string, mapping: Mapping): Promise<Parsed> {
   const input = records(csv)
   const first = input.next()
   if (first.done) throw new Invalid('Lead CSV needs a header')
   const headers = first.value.cells.map(value => value.trim())
   if (headers.some(value => !value) || new Set(headers).size !== headers.length) throw new Invalid('Use unique CSV headers')
-  const columns = [mapping.sourceId, mapping.email, mapping.name, mapping.createdAt]
+  const names = mapping.name === null ? [] : [mapping.name].flat()
+  const columns = [mapping.sourceId, mapping.email, mapping.createdAt, ...names]
   const mapped = columns.filter((column): column is string => column !== null)
   if (new Set(mapped).size !== mapped.length || mapped.some(column => !headers.includes(column))) {
     throw new Invalid('Map each lead field to a distinct CSV header')
   }
   const indexes = columns.map(column => column === null ? -1 : headers.indexOf(column))
-  const result: Parsed = { rows: [], total: 0, duplicatesInFile: 0, unmappedColumns: headers.length - mapped.length, rejected: [] }
+  const result: Parsed = { rows: [], total: 0, duplicatesInFile: 0, datesWithoutZone: 0, unmappedColumns: headers.length - mapped.length, rejected: [] }
   const seen = new Set<string>()
   for (const { line, cells } of input) {
-    if (++result.total > 1000) throw new Invalid('Lead CSV is limited to 1000 data rows')
+    if (++result.total > leadLimit) throw new Invalid(`Lead CSV is limited to ${leadLimit} data rows`)
     const values = indexes.map(index => cells[index] ?? '')
-    const [sourceId, email, name, createdAt] = values.map(value => value.trim())
+    const [givenId, email, createdAt, ...parts] = values.map(value => value.trim())
+    const name = parts.filter(Boolean).join(' ')
+    const time = timestamp(createdAt)
     let reason: string | undefined
     if (cells.length !== headers.length) reason = 'Column count does not match the header'
     else if (values.some(unsafe)) reason = 'Mapped value contains a formula prefix or control character'
-    else if (!sourceId || sourceId.length > 200) reason = 'Invalid source ID'
+    else if (mapping.sourceId !== null && (!givenId || givenId.length > 200)) reason = 'Invalid source ID'
     else if (email.length > 254 || !/^[^\s@<>(),;:"\\[\]]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)) reason = 'Invalid email'
     else if (name.length > 300) reason = 'Name exceeds the limit'
-    else if (createdAt && !timestamp(createdAt)) reason = 'Invalid source date'
-    if (reason) result.rejected.push({ row: line, reason })
-    else if (seen.has(sourceId)) result.duplicatesInFile++
+    else if (createdAt && !time) reason = 'Invalid source date. Use YYYY-MM-DD, with an optional time and zone'
+    else if (mapping.sourceId === null && !time) reason = 'No submitted time to identify this lead by'
+    if (reason) {
+      result.rejected.push({ row: line, reason })
+      continue
+    }
+    // Digest a missing ID, so that erasing the address leaves none behind.
+    const sourceId = mapping.sourceId === null ? await sha256(JSON.stringify([time!.at, email.toLowerCase()])) : givenId
+    if (seen.has(sourceId)) result.duplicatesInFile++
     else {
+      if (time && !time.zoned) result.datesWithoutZone++
       seen.add(sourceId)
       result.rows.push({ sourceId, email, name: name || null, createdAt: createdAt || null })
     }
@@ -136,6 +162,7 @@ export function leadCounts(parsed: Parsed, duplicatesExisting: number) {
     duplicates: duplicatesExisting + parsed.duplicatesInFile,
     duplicatesExisting,
     duplicatesInFile: parsed.duplicatesInFile,
+    datesWithoutZone: parsed.datesWithoutZone,
     rejectedCount: parsed.rejected.length,
     rejected: parsed.rejected,
     unmappedColumns: parsed.unmappedColumns,
@@ -159,4 +186,24 @@ export function stageLeads(ctx: Context, campaign: string, planId: string, plan:
     "json_extract(value, '$.createdAt'), ?, ?, ? FROM json_each(?) WHERE true " +
     'ON CONFLICT(campaign, namespace, source_id) DO NOTHING',
   ).bind(campaign, plan.namespace, ctx.now, ctx.actor, planId, JSON.stringify(parsed.rows))
+}
+
+export function removeLeads(ctx: Context, planId: string) {
+  return ctx.db.prepare("DELETE FROM tw_move_leads WHERE plan_id = ? AND email <> ''").bind(planId)
+}
+
+/** The owner's own lookup by exact address, across every imported file. */
+export async function importedLeads(ctx: Context, email: string) {
+  const { results } = await ctx.db.prepare('SELECT campaign, namespace, email, name, source_created_at AS submitted, imported_at AS imported ' +
+    "FROM tw_move_leads WHERE email <> '' AND lower(email) = lower(?) ORDER BY source_created_at DESC LIMIT 100")
+    .bind(email.trim()).all<{ campaign: string; namespace: string; email: string; name: string | null; submitted: string | null; imported: string }>()
+  return results
+}
+
+/** Remove a person and keep the source ID alone, so the same file cannot bring them back. */
+export async function eraseImported(ctx: Context, email: string) {
+  const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
+    "WHERE email <> '' AND lower(email) = lower(?)").bind(email.trim())
+  const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db), erase])
+  return results.at(-1)!.meta.changes
 }

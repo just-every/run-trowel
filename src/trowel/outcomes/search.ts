@@ -78,8 +78,8 @@ export async function searchSeries(ctx: Context, release: Release, days?: number
   const { reportedThrough, lagDays } = summary
   return {
     query: source.query, url: source.url, releaseUrl, observationId: source.id, cohort,
-    scope: sameUrl ? 'same-url' : 'different-url', ...summary,
-    note: (sameUrl ? '' : 'The observation describes a different URL. Its source dates are context only. ') +
+    scope: sameUrl ? 'same-url' : source.url ? 'different-url' : 'no-url', ...summary,
+    note: (sameUrl ? '' : `The observation ${source.url ? 'describes a different URL' : 'names no URL, so no search row can be tied to this page'}. Its source dates are context only. `) +
       (reportedThrough ? `Latest reported day in this selection is ${reportedThrough}, ${lagDays} days before this reading.` :
         'No completed search dates in this selection.') +
       ' Provider search clicks are separate from page clicks. Coverage limits still apply.',

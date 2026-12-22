@@ -4,11 +4,13 @@ import { field } from '../model.ts'
 import { release } from '../publishing.ts'
 import { requireExperiment } from '../experiments/store.ts'
 import { digest as hash, revision } from '../revisions.ts'
+import { moveCommands, moveTools } from './move.ts'
 import { bindAgentCommands } from './tools.ts'
 
 // One installation has one workspace. Match the operator checks in the app.
 // The door independently resolves the current sponsor, company policy and Pause.
-export const nativeCommands = bindAgentCommands(commands, {
+export const nativeCommands = bindAgentCommands({ ...commands, ...moveCommands }, {
+  optionalTools: moveTools,
   discoveryRole: workspaceRole,
   async authorize(_name, _input, { person }) {
     return workspaceRole(person)

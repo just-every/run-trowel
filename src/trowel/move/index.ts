@@ -1,10 +1,11 @@
 import { field, Invalid, type Command } from '../model.ts'
+import { run, write } from '../write.ts'
 import { archiveLimit, loadArchive, readArchive, restoreSources, reviewArchive } from './archive.ts'
 import { bundle } from './bundle.ts'
 import { json, sha256 } from './input.ts'
-import { confirmLeadCsv, leadCounts, previewLeads, readLeadPlan, stageLeads, type LeadPlan } from './leads.ts'
+import { confirmLeadCsv, leadCounts, previewLeads, readLeadPlan, removeLeads, stageLeads, type LeadPlan } from './leads.ts'
 import { readSource, reviewSource, sourceLimit, type Source } from './source.ts'
-import { markApplied, savePlan, type PlanRow } from './store.ts'
+import { markApplied, markUndone, savePlan, type PlanRow } from './store.ts'
 
 // The common routes authorize the campaign and the source custody before invoking these commands.
 // Planning accepts one of source (captured pages), leads (CSV + mapping), or archive (exported JSON).
@@ -32,7 +33,7 @@ const plan: Command = async (ctx, input) => {
   throw new Invalid('Check import kind')
 }
 
-// Apply the exact plan. Resubmit the lead CSV or archive for those respective kinds.
+// Apply the exact plan, or undo it. Resubmit the lead CSV or archive for those respective kinds.
 const apply: Command = async (ctx, input) => {
   const campaign = field(input, 'campaign')
   const id = field(input, 'planId', 64)
@@ -41,16 +42,24 @@ const apply: Command = async (ctx, input) => {
     .bind(id, campaign).first<PlanRow>()
   if (!row) throw new Invalid('Move plan not found', 404)
   const receipt = { planId: id, campaign, kind: row.kind }
+  // An undone plan can be applied again. Erased contacts stay erased either way.
+  if (input.undo === true) {
+    if (row.kind === 'archive') throw new Invalid('Undo covers pages and leads, not an archive')
+    if (!row.applied_at) return { ...receipt, undone: false, removed: 0 }
+    const [, removed] = await write(ctx, markUndone(ctx, id), row.kind === 'leads' ? [removeLeads(ctx, id)] : [])
+    return { ...receipt, undone: true, removed: removed?.meta.changes ?? 0 }
+  }
   if (row.kind === 'source') {
     const draft = reviewSource(JSON.parse(row.body) as Source)
-    await markApplied(ctx, id).run()
+    if (!row.applied_at) await run(ctx, markApplied(ctx, id))
     return { ...receipt, applied: true, draft }
   }
   if (row.kind === 'leads') {
     const plan = JSON.parse(row.body) as LeadPlan
     const parsed = await confirmLeadCsv(input.csv, plan)
-    const [insert] = await ctx.db.batch([stageLeads(ctx, campaign, id, plan, parsed), markApplied(ctx, id)])
-    const staged = insert.meta.changes
+    // Under an approval the first statement must change one row, so the plan leads and its leads follow.
+    const [, insert] = row.applied_at ? [] : await write(ctx, markApplied(ctx, id), [stageLeads(ctx, campaign, id, plan, parsed)])
+    const staged = insert?.meta.changes ?? 0
     return { ...receipt, ...leadCounts(parsed, parsed.rows.length - staged), staged }
   }
   const archive = await readArchive(input.archive, campaign)

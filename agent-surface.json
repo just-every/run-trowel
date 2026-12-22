@@ -151,6 +151,83 @@
       ]
     },
     {
+      "id": "page.import_plan",
+      "tool": "trowel.page.import_plan",
+      "args": {
+        "campaign": "trial",
+        "kind": "source",
+        "source": {
+          "provider": "unbounce",
+          "pages": [
+            {
+              "url": "https://go.site.test/trial",
+              "targetPath": "/p/trial",
+              "variant": "trial A",
+              "html": "<h1>Start a trial</h1>"
+            }
+          ],
+          "notes": [
+            {
+              "date": "2025-11-04",
+              "url": "https://go.site.test/trial",
+              "change": "Price in the headline",
+              "result": "Failed"
+            }
+          ]
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "page.import_apply",
+      "tool": "trowel.page.import_apply",
+      "args": {
+        "campaign": "trial",
+        "planId": {
+          "$from": "page.import_plan",
+          "pointer": "/planId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "import.undo",
+      "tool": "trowel.page.import_apply",
+      "args": {
+        "campaign": "trial",
+        "planId": {
+          "$from": "page.import_plan",
+          "pointer": "/planId"
+        },
+        "undo": true
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "destructive"
+        }
+      ]
+    },
+    {
       "id": "change.propose",
       "tool": "trowel.change.propose",
       "args": {
@@ -3011,6 +3088,362 @@
       }
     },
     {
+      "name": "trowel.page.import_apply",
+      "scope": "trowel:page:manage",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive",
+        "destructive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-003"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "For leads, the slug of the new page. For pages, any stable name."
+          },
+          "planId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "csv": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512000,
+            "description": "The whole file, unchanged."
+          },
+          "undo": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "campaign",
+          "planId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.page.import_plan",
+      "scope": "trowel:page:write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-003"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "For leads, the slug of the new page. For pages, any stable name."
+          },
+          "kind": {
+            "enum": [
+              "source",
+              "leads"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "enum": [
+                  "unbounce",
+                  "instapage"
+                ]
+              },
+              "pages": {
+                "type": "array",
+                "maxItems": 40,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048,
+                      "description": "The old HTTPS address."
+                    },
+                    "targetPath": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "description": "The new page, such as /p/boiler-service. Visitors to url go there once it is live."
+                    },
+                    "variant": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "description": "Unique in this call, such as \"boiler-service A\"."
+                    },
+                    "html": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 480000,
+                      "description": "The published HTML. Null when nobody has it."
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "targetPath",
+                    "variant"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "One entry for each variant. Empty when the call brings only notes."
+              },
+              "goals": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "definition": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "definition"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "history": {
+                "type": "array",
+                "maxItems": 500,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "goal": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "start": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "end": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "visits": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "conversions": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "variant",
+                    "goal",
+                    "start",
+                    "end",
+                    "visits",
+                    "conversions"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The old product's totals for a variant. Null when unknown, start too."
+              },
+              "notes": {
+                "type": "array",
+                "maxItems": 1000,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 2048,
+                      "description": "The old page it concerns."
+                    },
+                    "query": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 500
+                    },
+                    "change": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 1000,
+                      "description": "What was done, in the company's words."
+                    },
+                    "result": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 1000
+                    },
+                    "by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "description": "The company's own record of searches, changes and tests. One needs a query or a change."
+              }
+            },
+            "required": [
+              "provider",
+              "pages"
+            ],
+            "additionalProperties": false
+          },
+          "leads": {
+            "type": "object",
+            "properties": {
+              "namespace": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The old product and account. Keep it for later files."
+              },
+              "mapping": {
+                "type": "object",
+                "properties": {
+                  "sourceId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 150,
+                    "description": "The ID column. Null when the file has none: email and submitted time then identify a lead."
+                  },
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 150
+                      },
+                      {
+                        "type": "array",
+                        "maxItems": 3,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 150
+                        }
+                      }
+                    ],
+                    "description": "One column, or first and last name."
+                  },
+                  "createdAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 150,
+                    "description": "The submitted time column. Needed without sourceId."
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              },
+              "csv": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512000,
+                "description": "The whole file, unchanged."
+              }
+            },
+            "required": [
+              "namespace",
+              "mapping",
+              "csv"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "campaign",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "trowel.page.list_drafts",
       "scope": "trowel:page:read",
       "readOnly": true,
@@ -3375,6 +3808,14 @@
               "ranked"
             ]
           },
+          "by": {
+            "enum": [
+              "query",
+              "page",
+              "total"
+            ],
+            "description": "For view ranked. Default query."
+          },
           "start": {
             "type": "string",
             "format": "date"
@@ -3482,19 +3923,21 @@
           "rows": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 500,
+            "maxItems": 1100,
             "items": {
               "type": "object",
               "properties": {
                 "query": {
                   "type": "string",
                   "maxLength": 500,
-                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                  "description": "Leave out when the report gives none, as in a pages table."
                 },
                 "url": {
                   "type": "string",
                   "maxLength": 2048,
-                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                  "description": "Leave out when the report gives none, as in a queries table. Never guess it."
                 },
                 "impressions": {
                   "type": [
@@ -3532,8 +3975,6 @@
                 }
               },
               "required": [
-                "query",
-                "url",
                 "impressions",
                 "clicks"
               ],
@@ -3689,8 +4130,15 @@
               "revisions",
               "releases",
               "sources",
-              "pages"
+              "pages",
+              "imports"
             ]
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+            "description": "One page of view imports."
           },
           "start": {
             "type": "string",

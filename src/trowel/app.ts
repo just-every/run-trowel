@@ -97,10 +97,12 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
   }
   if (request.method==='POST') {
     if (request.headers.get('Origin')!==ctx.origin) throw new Invalid('Invalid origin',403)
-    if (Number(request.headers.get('Content-Length'))>65536 ||
+    // Only a moved page or lead file is large.
+    const limit = pathname==='/app/move' ? 2_000_000 : 65536
+    if (Number(request.headers.get('Content-Length'))>limit ||
         !request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) throw new Invalid('Check form format')
     const text=await request.text()
-    if (text.length>65536) throw new Invalid('Form too large',413)
+    if (text.length>limit) throw new Invalid('Form too large',413)
     const form=new URLSearchParams(text)
     const args=Object.fromEntries(form)
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads'),args))

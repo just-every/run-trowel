@@ -154,6 +154,46 @@ test('previews, confirms and deduplicates historical leads with no delivery', as
   await assert.rejects(call('import_plan', { kind: 'leads', leads: { ...leads, csv: 'ID,Email,Name,Date\n"01,bad' } }), { status: 400 })
 })
 
+test('brings a whole account at once, from files without IDs, and takes it back', async t => {
+  const { call, sqlite } = setup(t)
+  const pages = ['Pricing', 'Trial'].flatMap(name => ['A', 'B'].map(letter => ({
+    url: 'https://go.example.test/' + name.toLowerCase(), targetPath: '/p/' + name.toLowerCase(), variant: name + ' ' + letter,
+    html: letter === 'A' ? '<h1>' + name + '</h1>' : null })))
+  const source = { provider: 'unbounce', pages, goals: unbounce.goals,
+    history: [{ variant: 'Pricing B', goal: 'signup', start: null, end: '2026-12-02', visits: null, conversions: 3 }],
+    notes: [{ date: '2026-02-17', url: pages[0].url, query: 'trial cost', change: 'Price in the headline', result: 'Failed', by: 'Deniz' }] }
+  const { planId, review } = await call('import_plan', { kind: 'source', source })
+  assert.match(review.pages[1].gaps.join(' '), /No capture supplied/)
+  assert.deepEqual([review.history[0].start, review.history[0].visits, review.notes[0].result], [null, null, 'Failed'])
+  await assert.rejects(call('import_plan', { kind: 'source', source: { ...source, notes: [{ date: '17/02/2026', change: 'New photo' }] } }), { status: 400 })
+  await call('import_apply', { planId })
+  assert.equal((await call('import_apply', { planId, undo: true })).undone, true)
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM tw_move_plans WHERE applied_at IS NOT NULL').get().n, 0)
+
+  const csv = 'Variant,Date Submitted,email,first,last\r\n' +
+    'a,2026-12-01 14:03:11 UTC,one@example.test,Lee,Sam\r\n' +
+    'a,2026-12-01 15:03:11 +01:00,ONE@example.test,Lee,Sam\r\n' + // the same moment in another zone
+    'b,2026-12-05 09:00:00 UTC,one@example.test,Lee,Sam\r\n' +
+    'b,2026-12-06 09:00,two@example.test,Jo,\r\n' +
+    'b,06/12/2026,three@example.test,Al,\r\n'
+  const mapping = { email: 'email', name: ['first', 'last'], createdAt: 'Date Submitted' }
+  await assert.rejects(call('import_plan', { kind: 'leads', leads: { namespace: 'unbounce', csv, mapping: { email: 'email' } } }), { status: 400 })
+  const leads = await call('import_plan', { kind: 'leads', leads: { namespace: 'unbounce', csv, mapping } })
+  assert.deepEqual([leads.review.total, leads.review.eligible, leads.review.duplicatesInFile, leads.review.datesWithoutZone], [5, 3, 1, 1])
+  assert.deepEqual(leads.review.rejected.map(row => row.row), [6]) // a day and a month nobody can tell apart
+  const count = () => sqlite.prepare('SELECT count(*) n FROM tw_move_leads').get().n
+  assert.equal((await call('import_apply', { planId: leads.planId, csv })).staged, 3)
+  assert.equal(sqlite.prepare('SELECT name FROM tw_move_leads LIMIT 1').get().name, 'Lee Sam')
+  assert.doesNotMatch(sqlite.prepare('SELECT group_concat(source_id) ids FROM tw_move_leads').get().ids, /example/)
+  // Erased contacts stay erased through a repeat, an undo and another apply.
+  sqlite.exec("UPDATE tw_move_leads SET email='', name=NULL WHERE email='two@example.test'")
+  assert.equal((await call('import_apply', { planId: leads.planId, csv })).staged, 0)
+  assert.equal((await call('import_apply', { planId: leads.planId, undo: true })).removed, 2)
+  assert.equal(count(), 1)
+  assert.equal((await call('import_apply', { planId: leads.planId, csv })).staged, 2)
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM tw_move_leads WHERE email='two@example.test'").get().n, 0)
+})
+
 function revision(id, previous = null, slug = campaign) {
   return {
     id, slug, previous, createdAt: now, actor: 'designer', rationale: 'Trial campaign',

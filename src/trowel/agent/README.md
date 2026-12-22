@@ -54,6 +54,56 @@ Every plain request for the public page counts as a visit. Send the header `DNT:
 
 A refused proposal names every cited field to correct in one answer. Fix them together and use a new key.
 
+## Move from another product
+
+This brings a company from Unbounce or Instapage, Google Search Console and its own spreadsheet. It needs `trowel:page:write`, `trowel:page:manage`, `trowel:search:write`, `trowel:search:read` and `trowel:workspace:read`, and the scopes above to publish.
+
+**Ask once.** Everything the owner alone can fetch fits in one message:
+
+- The Leads CSV of every page, all dates. Unbounce: page, **Leads**, **Download CSV**.
+- The HTML of every published variant. Unbounce exports none, so somebody opens the page and saves its source.
+- Visitors and conversions of each variant from the Page Overview, and the start of any running test.
+- Search Console, **Performance**, **Export**, CSV: 16 months, the last 28 days and the same 28 days a year ago.
+- The spreadsheet as CSV, and what its abbreviations mean.
+- Who controls the DNS of the old host name, and which ads point there.
+
+```js
+// 1. All old pages, results and notes in one call. History and dates may be null when nobody knows them.
+const plan = await trowel.page.import_plan({campaign: "unbounce-pages", kind: "source", idempotency_key: "pages-plan", source: {
+  provider: "unbounce",
+  pages: [{url: "https://go.fernside.example.org/repair/", targetPath: "/p/bike-repair", variant: "bike-repair A", html: "<!doctype html>…"}],
+  goals: [{id: "form", name: "Form sent", definition: "A conversion as Unbounce counts it"}],
+  history: [{variant: "bike-repair A", goal: "form", start: null, end: "2026-03-02", visits: 1204, conversions: 47}],
+  notes: [{date: "2025-11-04", url: "https://go.fernside.example.org/repair/", query: "bike repair cost",
+           change: "Price in the headline", result: "Failed, leads fell by half", by: "Deniz"}]
+}})
+await trowel.page.import_apply({campaign: "unbounce-pages", planId: plan.planId, idempotency_key: "pages-apply"})
+// 2. One lead file for each page. campaign is the slug of the new page.
+const leads = await trowel.page.import_plan({campaign: "bike-repair", kind: "leads", idempotency_key: "leads-plan",
+  leads: {namespace: "unbounce", csv, mapping: {sourceId: null, email: "Email", createdAt: "Date Submitted", name: ["first_name", "last_name"]}}})
+await trowel.page.import_apply({campaign: "bike-repair", planId: leads.planId, csv, idempotency_key: "leads-apply"})
+// 3. One Search Console export: its searches, its pages and its total.
+await trowel.search.report_import({source: "Google Search Console", coverage: "Web search, all devices, all countries",
+  capturedAt: "2026-03-02T08:00:00Z", start: "2024-11-01", end: "2026-02-28", idempotency_key: "search-16-months", rows: [
+    {query: "bike repair cost", impressions: 12940, clicks: 402, position: 5.2},                 // Queries.csv
+    {url: "https://fernside.example.org/repair", impressions: 30110, clicks: 911, position: 6.1}, // Pages.csv
+    {impressions: 1992042, clicks: 47872},                                                        // Chart.csv, all days
+    {impressions: 140210, clicks: 3310, start: "2025-02-01", end: "2025-02-28"}                   // Chart.csv, one month
+  ]})
+// 4. What came across.
+const imported = await trowel.workspace.read({view: "imports"})
+```
+
+- **Leads.** Send the file unchanged. Compare `total` with its rows. `rejected` names each line and why. An Unbounce file has no ID column, so email and submitted time identify a lead. Times may read `2026-03-02 14:03:11 UTC`, `+01:00` or carry no zone, which `datesWithoutZone` counts. Turn a date such as 03/04/2026 round only when the company tells you which part is the month. A row rejected for its name comes in when you plan the file again without `name`. Phone numbers, messages and other columns are not stored: say so and leave the files with the company. The CSV goes with both calls, and a held call keeps its arguments with the approval. To keep contacts away from an agent, the owner pastes the same file under **Import exports**.
+- **A running test.** Record its counts in `history` and add a note that it was closed on the day of the move, with or without a winner as the old product shows it. Never enter its visitors in an experiment here.
+- **Totals.** Search Console leaves rare searches out of its rows. Read `reportTotals` beside `listed` in `view: "ranked"`, quote the total and never add rows up. You may add the days of its chart to a month, because each day counts its own clicks and impressions. Leave `position` out of such a sum. Use `by: "page"` and `by: "total"` for the rows without a query.
+- **Check.** Run every call again with new keys: `planId` stays the same, `staged` and `recorded` are 0. `trowel.page.import_apply` with `undo: true` takes one plan back, and applying it again restores it. People who were erased stay erased. When two lead files overlap, a shared lead belongs to the plan that came first and goes with it. A search report has no undo. Send a wrong one again with null counts.
+- **New pages.** An import publishes nothing. Build each page as in [First page to first inquiry](#first-page-to-first-inquiry), from a recorded search and the company's own site, at the `targetPath` you gave.
+- **The switch.** Until the DNS moves, visitors and forms belong to the old product alone. The owner attaches the old host name to this Worker and points its DNS here. A visitor to an imported `url` then goes to its new page while that page is live, with the whole query string. Ads need no edit. An hour later ask for the lead files once more and import them with the same `namespace` and `mapping`: only new leads are added. Follow one ad address to the end. Then the old product can be closed.
+- **Afterwards.** Before you change a moved page read `trowel.workspace.read({view: "imports", slug})`. Its notes say what was tried and how it went. `view: "pages"` shows how many there are. Imported visits, conversions and leads are the old product's figures. Never add them to counts here. The owner finds or erases one old lead by address under **Import exports**.
+
+To watch an invented company do all this on a disposable store, build and run `node --test tests/movein-worker.mjs`. `node tests/movein-company.mjs <folder>` writes its files.
+
 ## Run several pages through a week
 
 This needs `trowel:search:write`, `trowel:search:read` and `trowel:workspace:read` beside the scopes above.
@@ -88,7 +138,7 @@ To watch an invented company go through such a week on a disposable store, build
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 34 tools. A native admin acts as an editor and sees 19. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 36 tools. A native admin acts as an editor and sees 20. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 **Arguments.** One `invalid_arguments` answer names up to six places to correct, as paths such as `rows[1].position`, and what fits there. A new write with an argument the tool does not declare is refused with `undeclared_arguments`. Nothing ran and the same key still works. A read still answers and names what it left out in `_notice`, so check for `_notice` before you rely on a filter. The private assessment, reply and split qualification tools drop a call with an undeclared argument whole, and then name even the arguments you sent as missing.
 
@@ -107,6 +157,8 @@ With all scopes and an autonomous policy, an active installation owner sees 34 t
 | Read release qualification totals | `trowel:lead:quality` | Owner |
 | Record a privately verified outcome | `trowel:lead:confirm` | Owner |
 | Hand off one eligible request | `trowel:lead:manage` | Owner |
+| [Plan an import from another product](#move-from-another-product) | `trowel:page:write` | Editor |
+| Apply or undo an import | `trowel:page:manage` | Owner |
 | Publish, roll back or unpublish | `trowel:release:manage` | Owner |
 
 Manage does not imply read. A direct call missing its primary scope returns HTTP 403 with `insufficient_scope`. For split qualification the primary scope is quality. Without experiment read, a quality-only caller also receives an `insufficient_scope` tool refusal. With the scope but no qualifying native role, a valid call returns `forbidden`. More scopes cannot repair that refusal. A withdrawn consent or Business Stop ends access with HTTP 401. Pause empties the list.
@@ -325,7 +377,7 @@ Stop here for editorial work. A draft ID cannot serve as an observation, page re
 
 ## Search reports and publication
 
-The top-level `importScopes` array in [seed.json](../../../seed.json) lists only `trowel:search:write`. `trowel.search.snapshot_import` records one row and `trowel.search.report_import` up to 500 rows of one report, for manual and historical reporting. Archive restore has no paired tool here. Reading retained observations and comparing results share `trowel:search:read`. Editorial saves, site quotations and proposals share `trowel:change:write`. Draft readback and revision preview share `trowel:page:read`. Restoring a verified release changes the live route under `trowel:release:manage`.
+The top-level `importScopes` array in [seed.json](../../../seed.json) lists `trowel:search:write`, `trowel:page:write` and `trowel:page:manage`. `trowel.search.snapshot_import` records one row and `trowel.search.report_import` up to 1,100 rows of one report, for manual and historical reporting. `trowel.page.import_plan` and `trowel.page.import_apply` bring pages, results, notes and leads. Archive restore has no paired tool here. Reading retained observations and comparing results share `trowel:search:read`. Editorial saves, site quotations and proposals share `trowel:change:write`. Draft readback and revision preview share `trowel:page:read`. Restoring a verified release changes the live route under `trowel:release:manage`.
 
 Read history with `trowel.search.observations`. Filter by `query`, `url`, `source` or exact `id`. Provider records also accept `site`, `provider`, `property`, `method`, `kind`, `country` and `device`. Pass the last item ID as `after` for another page of up to 100 items. Use `view: "evidence"` with `site` for structured scope, coverage and runs. This view accepts a watch or panel ID. Its `next` pages evidence only. Its `runs` preview repeats independently of that cursor. History keeps originals and corrections. A quotation stays out of both views.
 

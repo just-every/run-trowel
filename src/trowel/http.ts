@@ -7,11 +7,20 @@ import { nativeCommands } from './agent/native.ts'
 import { agentResponse } from './agent/index.ts'
 import { configuredHandoff } from './outcomes/handoff.ts'
 import { requestReceiver } from './leads/delivery.ts'
+import { movedAddress } from './move/records.ts'
 import { publicPage } from './public.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
 import { businessRelay, sendReports } from './outcomes/business-relay.ts'
 import { Invalid } from './model.ts'
+
+/** A visitor sent to this installation from an address the company used before. */
+export async function moved(request:Request,env:Bindings) {
+  if (!env.AUTH_ORIGIN || !['GET','HEAD'].includes(request.method) || new URL(request.url).host===new URL(env.AUTH_ORIGIN).host) return null
+  const location=await movedAddress({db:env.DB,origin:env.AUTH_ORIGIN,now:new Date().toISOString(),actor:'visitor'},request)
+  // Temporary, so that undoing the import or retiring the page takes effect at once.
+  return location && new Response(null,{status:302,headers:{Location:location,'Cache-Control':'no-store'}})
+}
 
 export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promise<unknown>)=>void) {
   const {pathname}=new URL(request.url)

@@ -1,7 +1,7 @@
 import { storageReady } from './trowel/readiness.ts'
 import { expireLeads } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
-import { trowel } from './trowel/http'
+import { moved, trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
@@ -48,6 +48,8 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
+    const former = await moved(request, runtimeBindings(env))
+    if (former) return former
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity, undefined, request => operatorAuth(runtimeBindings(env)).getSession(request))
     if (lobby) return lobby
     const product = await trowel(request, runtimeBindings(env), work => execution.waitUntil(work))

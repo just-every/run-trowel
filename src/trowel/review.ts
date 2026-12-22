@@ -43,8 +43,8 @@ function evidence(p:Revision,d:Detail){
  const o=p.observation,f=p.brief.fact
  return `<section><h3>${o.siteRead?'Company page':'Search evidence'}</h3>
  ${o.siteRead?`<p>${e(o.source)}</p><p>${e(o.coverage)}</p>`:report(o,d.position)}
- <details><summary>Observed page</summary>${link(o.url)}</details>
- ${citations(d,o.url)}</section>
+ ${o.url?`<details><summary>Observed page</summary>${link(o.url)}</details>
+ ${citations(d,o.url)}`:'<p>The report names no page for this search.</p>'}</section>
  <section><h3>Offer evidence</h3><blockquote>“${e(f.assertion)}”</blockquote>
  <p>${link(f.source)} · Captured ${date(f.capturedAt)}</p>
  ${citationsByField(p,d)}

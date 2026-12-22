@@ -3,7 +3,7 @@ import { e,hidden,input } from './fields.ts'
 import type { Context, Release } from './model.ts'
 import { commands } from './move/index.ts'
 import { reviewSource, type Source } from './move/source.ts'
-import type { leadCounts } from './move/leads.ts'
+import { eraseImported, importedLeads, type leadCounts } from './move/leads.ts'
 
 function screen(brand:string,title:string,content:string){
  return `${head(title+' · '+brand,'main{max-width:900px}.card p{max-width:70ch}')} ${nav(brand,true,title)}
@@ -41,27 +41,39 @@ export async function releases(ctx:Context,brand:string,requests:boolean,restore
 }
 
 type MovePlan={planId:string,kind:'source',review:ReturnType<typeof reviewSource>}|{planId:string,kind:'leads',review:ReturnType<typeof leadCounts>}
+// The owner's own lookup. A match shows where and when somebody wrote before the move.
+async function lookup(ctx:Context,email:string){
+ const found=await importedLeads(ctx,email)
+ return `<h2>${e(email)}</h2>${found.map(row=>`<div class="item"><b>${e(row.name??'No name in the file')}</b><p>${e(row.campaign)} · submitted ${e(row.submitted??'at an unknown time')} · from ${e(row.namespace)}, imported ${date(row.imported)}</p></div>`).join('')||'<p>No imported lead has this address. Requests received here are under Requests.</p>'}
+ ${found.length?`<form method="post" action="/app/move?leads">${hidden('erase',email)}<button class="secondary">Erase this person from imported leads</button></form>
+ <small>This cannot be undone. The same file cannot bring them back.</small>`:''}`
+}
 export async function moveIn(ctx:Context,brand:string,leads:boolean,data?:Record<string,string>){
  const title=leads?'Import exports':'Move in from Unbounce'
  const path='/app/move'+(leads?'?leads':'')
  const plans=await ctx.db.prepare('SELECT campaign,kind,applied_at FROM tw_move_plans WHERE applied_at IS NOT NULL ORDER BY applied_at DESC LIMIT 10')
  .all<{campaign:string,kind:string,applied_at:string}>()
  const recent=plans.results.map(p=>`<p>${e(p.campaign)} · ${e(p.kind)} · ${date(p.applied_at)}</p>`).join('')
- if(!data)return screen(brand,title,`<p>${leads?'Stage a lead CSV separately from native requests. No messages will be sent.':'Bring your own HTML capture. Review the extracted copy before staging. No account connection or publication.'}</p>
+ const find=leads?`<form method="post" class="stack" action="${path}"><h2>Find an imported lead</h2>${input('find','Email address',data?.find,'email')}<button class="secondary">Find</button></form>`:''
+ if(leads&&data?.erase)return screen(brand,title,`<p>${await eraseImported(ctx,data.erase)} imported records erased.</p>${find}`)
+ if(leads&&data?.find)return screen(brand,title,await lookup(ctx,data.find)+find)
+ if(!data)return screen(brand,title,`${find}${leads?'<h2>Import a file</h2>':''}<p>${leads?'Stage a lead CSV separately from native requests. No messages will be sent.':'Bring your own HTML capture. Review the extracted copy before staging. No account connection or publication.'}</p>
  <form method="post" class="stack" action="${path}">${input('campaign','Campaign')}
- ${leads?`${input('namespace','Source namespace')}<div class="pair">${input('sourceId','Source ID column')}${input('email','Email column')}</div>`:
+ ${leads?`${input('namespace','Source namespace')}<div class="pair">${input('sourceId','Source ID column',null,'text',false)}${input('email','Email column')}</div>
+ <div class="pair">${input('createdAt','Submitted time column',null,'text',false)}${input('name','Name column',null,'text',false)}</div>
+ <small>Without an ID column, email and submitted time identify each lead.</small>`:
  `${input('url','Original HTTPS URL',null,'url')}<div class="pair">${input('targetPath','Target path')}${input('variant','Variant')}</div>`}
- <label>${leads?'Lead CSV':'Captured HTML'}<textarea name="capture" maxlength="18000" required></textarea></label>
- <small>Small exports only. Keep the encoded form under 64 KB.</small>
+ <label>${leads?'Lead CSV':'Captured HTML'}<textarea name="capture" maxlength="480000" required></textarea></label>
+ <small>${leads?'Paste the whole file, header line included.':'One page at a time. Your agent can bring many at once.'}</small>
  <button>Review import</button></form>${recent?'<h2>Recently staged</h2>'+recent:''}`)
- const {campaign,planId,capture,sourceId,email,namespace,url,variant,targetPath}=data
+ const {campaign,planId,capture,sourceId,email,name,createdAt,namespace,url,variant,targetPath}=data
  if(planId){
   const result=await commands['page.import_apply'](ctx,{campaign,planId,csv:capture}) as {kind:string,staged?:number}
   return screen(brand,'Import staged',`<p>${e(campaign)} · ${result.kind==='leads'?e(result.staged)+' new lead records':'Page capture staged'}. Nothing published.</p>
   <a href="${path}">Review another export</a><a href="/app?new">Start a separate sourced page</a>`)
  }
  const source:Source={provider:'unbounce',pages:[{url,variant,targetPath,html:capture,screenshots:{desktop:null,mobile:null}}],assets:[],history:[],goals:[]}
- const plan=await commands['page.import_plan'](ctx,{campaign,...(leads?{kind:'leads',leads:{csv:capture,namespace,mapping:{sourceId,email}}}:{kind:'source',source})}) as MovePlan
+ const plan=await commands['page.import_plan'](ctx,{campaign,...(leads?{kind:'leads',leads:{csv:capture,namespace,mapping:{sourceId:sourceId||null,email,name:name||null,createdAt:createdAt||null}}}:{kind:'source',source})}) as MovePlan
  const summary=plan.kind==='leads'?`<p>${plan.review.total} rows · ${plan.review.eligible} eligible · ${plan.review.duplicates} duplicates · ${plan.review.rejectedCount} rejected</p>
  ${plan.review.rejected.map(r=>`<p>Row ${r.row} · ${e(r.reason)}</p>`).join('')}`:
  plan.review.pages.map(p=>`<p>${e(p.url)} → ${e(p.targetPath)} · ${e(p.variant)}</p><h3>Captured copy</h3>${p.copy.map(line=>`<p>${e(line.text)}</p>`).join('')}

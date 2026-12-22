@@ -232,6 +232,16 @@ test('one report ranks the searches to answer, then dates show what each live pa
   assert.deepEqual(done(await add(rows)), { rows: 4, recorded: 4, alreadyRecorded: 0, start: date(-3), end: date(4) })
   assert.equal(done(await add(rows)).alreadyRecorded, 4)
 
+  // A Search Console table names a query or a page, never both. Its total is more than its rows.
+  const table = { coverage: 'Export', start: date(1), end: date(4) }
+  assert.equal(done(await add([{ query: 'team size', impressions: 60, clicks: 2 }, { query: 'team rules', impressions: 30, clicks: 1 },
+    { url: url('trial'), impressions: 95, clicks: 4 }, { impressions: 140, clicks: 5 }], table)).recorded, 4)
+  const named = async by => (await ranked({ source, by })).items.filter(r => r.coverage === 'Export').map(r => [r.query, r.url, r.impressions])
+  assert.deepEqual([await named(), await named('page'), await named('total')],
+    [[['team size', null, 60], ['team rules', null, 30]], [[null, url('trial'), 95]], [[null, null, 140]]])
+  assert.deepEqual((await ranked()).reportTotals.map(r => [r.impressions, r.clicks, r.listed]), [[140, 5, { rows: 2, impressions: 90, clicks: 3 }]])
+  sql.exec("DELETE FROM tw_observations WHERE json_extract(body,'$.coverage')='Export'")
+
   // One mistyped year must not hide the real count for good.
   await call('search.snapshot_import', { ...report, query, url: url('trial'), impressions: 9000, clicks: 0, capturedAt: '2099-01-01T00:00:00Z', idempotency_key: 'typo' })
   const first = await release('trial', 0)

@@ -9,10 +9,12 @@ export async function digest(value: unknown): Promise<string> {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-export const reportRowLimit = 500
+// Search Console shows and exports at most 1,000 rows of a table. Leave room for its totals.
+export const reportRowLimit = 1100
 const observationFields = ['query', 'url', 'source', 'capturedAt', 'start', 'end', 'impressions', 'clicks', 'coverage']
 
-function observationBody(input: Input): Omit<Observation, 'id'> {
+// An empty query or url is a part the report did not name.
+function observationBody(input: Input, named = true): Omit<Observation, 'id'> {
   keys(input, [...observationFields, 'position'])
   for (const key of observationFields) {
     if (!(key in input) || input[key] === undefined) throw new Invalid('Check ' + key)
@@ -21,7 +23,7 @@ function observationBody(input: Input): Omit<Observation, 'id'> {
   const position = number(input.position, 'position', 1, Number.MAX_SAFE_INTEGER, false)
   return {
     query: input.query === '' ? '' : field(input, 'query'),
-    url: url(field(input, 'url', 2048), 'url'),
+    url: input.url === '' && !named ? '' : url(field(input, 'url', 2048), 'url'),
     source: source(input, 'source'),
     capturedAt: input.capturedAt as string,
     ...window(input),
@@ -66,7 +68,7 @@ export async function readReport(input: Input, now: string) {
     try {
       const entry = object(value, 'row')
       keys(entry, ['query', 'url', 'impressions', 'clicks', 'position', 'start', 'end'])
-      const body = observationBody({ ...report, ...entry })
+      const body = observationBody({ query: '', url: '', ...report, ...entry }, false)
       if (body.end > new Date(body.capturedAt).toISOString().slice(0, 10)) throw new Invalid('end is after capturedAt, so the report cannot cover it yet')
       const id = await digest(['observation', body])
       const cell = JSON.stringify([body.query, body.url, body.start, body.end])
@@ -98,7 +100,7 @@ export async function importReport(ctx: Context, input: Input) {
   for (const { id } of known.results) records.delete(id)
   // An approved write must change exactly one row, so the first new row leads and the rest follow in its transaction.
   const [first, ...rest] = records.values()
-  // Every row shares one source and coverage. Bind them once: repeated 500 times, long ones pass the database's 2 MB value limit.
+  // Every row shares one source and coverage. Bind them once: repeated for every row, long ones pass the database's 2 MB value limit.
   if (first) await write(ctx, observationInsert(ctx, first), rest.length ? [ctx.db.prepare(`INSERT INTO tw_observations (id, body)
     SELECT json_extract(value,'$.id'), json_replace(value,'$.source',?,'$.coverage',?) FROM json_each(?) WHERE true ON CONFLICT(id) DO NOTHING`)
     .bind(first.source, first.coverage, JSON.stringify(rest.map(row => ({ ...row, source: '', coverage: '' }))))] : [])

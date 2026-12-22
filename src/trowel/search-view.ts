@@ -14,7 +14,7 @@ export function report(o:Observation,position?:number|null) {
 function recorded(o:Observation, selected:boolean) {
   return `<div data-record="${e(o.id)}" ${selected?'':'hidden'}>
     <b data-query>${e(o.query)}</b>
-    <p>Observed page URL · ${e(o.url)}</p>
+    <p>Observed page URL · ${e(o.url||'not named by the report')}</p>
     <details><summary>Source report · read only</summary>${report(o)}</details>
   </div>`
 }

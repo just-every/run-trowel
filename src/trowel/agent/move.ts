@@ -1,0 +1,95 @@
+import type { AgentAccess } from './tools.ts'
+import type { Command, Input } from '../model.ts'
+import type { JsonSchema, JsonSchemaObject } from '../../modules/agent-door/index.ts'
+import { commands } from '../move/index.ts'
+import { leadLimit } from '../move/leads.ts'
+import { noteLimit, pageLimit, type reviewSource } from '../move/source.ts'
+
+const object = (properties: Record<string, JsonSchema>, optional: string[] = [], description?: string): JsonSchemaObject => ({
+  type: 'object', properties, required: Object.keys(properties).filter(key => !optional.includes(key)), additionalProperties: false,
+  ...(description && { description }),
+})
+const text = (maxLength: number, description?: string) => ({ type: 'string', minLength: 1, maxLength, ...(description && { description }) })
+const maybe = (maxLength: number, description?: string) => ({ type: ['string', 'null'], maxLength, ...(description && { description }) })
+const list = (items: JsonSchema, maxItems: number, description?: string) => ({ type: 'array', maxItems, items, ...(description && { description }) })
+const count = { type: ['integer', 'null'], minimum: 0 }
+const day = { type: 'string', format: 'date' }
+
+const campaign = text(500, 'For leads, the slug of the new page. For pages, any stable name.')
+const csv = text(512_000, 'The whole file, unchanged.')
+const source = object({
+  provider: { enum: ['unbounce', 'instapage'] },
+  pages: list(object({
+    url: text(2048, 'The old HTTPS address.'), targetPath: text(500, 'The new page, such as /p/boiler-service. Visitors to url go there once it is live.'),
+    variant: text(100, 'Unique in this call, such as "boiler-service A".'),
+    html: { type: ['string', 'null'], maxLength: 480_000, description: 'The published HTML. Null when nobody has it.' },
+  }, ['html']), pageLimit, 'One entry for each variant. Empty when the call brings only notes.'),
+  goals: list(object({ id: text(100), name: text(500), definition: text(2000) }), 32),
+  history: list(object({ variant: text(100), goal: text(100), start: { type: ['string', 'null'], format: 'date' }, end: day, visits: count, conversions: count }), 500,
+    'The old product\'s totals for a variant. Null when unknown, start too.'),
+  notes: list(object({
+    date: { type: ['string', 'null'], format: 'date' }, url: maybe(2048, 'The old page it concerns.'), query: maybe(500),
+    change: maybe(1000, 'What was done, in the company\'s words.'), result: maybe(1000), by: maybe(200),
+  }, ['date', 'url', 'query', 'change', 'result', 'by']), noteLimit, 'The company\'s own record of searches, changes and tests. One needs a query or a change.'),
+}, ['goals', 'history', 'notes'])
+const leads = object({
+  namespace: text(100, 'The old product and account. Keep it for later files.'),
+  mapping: object({
+    sourceId: maybe(150, 'The ID column. Null when the file has none: email and submitted time then identify a lead.'),
+    email: text(150),
+    name: { anyOf: [maybe(150), list(text(150), 3)], description: 'One column, or first and last name.' },
+    createdAt: maybe(150, 'The submitted time column. Needed without sourceId.'),
+  }, ['sourceId', 'name', 'createdAt']), csv,
+})
+
+// The agent sent the HTML, so its two rendered previews would only come back to it. A gap every page has is told once.
+type Review = ReturnType<typeof reviewSource>
+const counts = ({ pages, history, notes }: Review) => ({ addresses: new Set(pages.map(page => page.url)).size, variants: pages.length,
+  history: history.length, notes: notes?.length ?? 0 })
+function brief(review: Review) {
+  const shared = review.pages[0]?.gaps.filter(gap => review.pages.every(page => page.gaps.includes(gap))) ?? []
+  return {
+    counts: counts(review),
+    pages: review.pages.map(({ url, targetPath, variant, metadata, forms, gaps }) => ({ url, targetPath, variant, title: metadata.title,
+      formFields: forms.flatMap(form => form.fields.map(field => field.name || field.type)), gaps: gaps.filter(gap => !shared.includes(gap)) })),
+    gaps: [...shared, ...review.gaps],
+  }
+}
+export const moveCommands: Record<string, Command> = {
+  async 'page.import_plan'(ctx, input) {
+    const result = await commands['page.import_plan']!(ctx, input) as { kind: string; review: Review }
+    return result.kind === 'source' ? { ...result, review: brief(result.review) } : result
+  },
+  async 'page.import_apply'(ctx, input) {
+    const { draft, ...result } = await commands['page.import_apply']!(ctx, input) as { draft?: Review }
+    return draft ? { ...result, counts: counts(draft) } : result
+  },
+}
+
+const size = (input: Input) => {
+  const { pages, history, notes } = (input.source ?? {}) as { pages?: unknown[]; history?: unknown[]; notes?: unknown[] }
+  return (pages?.length ?? 0) + (history?.length ?? 0) + (notes?.length ?? 0) || 1
+}
+const sensitive = (kind: string, measure: number) => ({ class: 'sensitive' as const, facts: { kind, measure } })
+export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
+  'page.import_plan': {
+    description: `Plan what comes over from the previous product, without publishing or sending. kind "source" takes up to ${pageLimit} old page variants in one call with their HTML, goals and results, and up to ${noteLimit} notes from the company's own sheet, together under 1 MB. kind "leads" takes one lead CSV of up to ${leadLimit} rows as the product exported it. Read the counts, gaps and rejected rows, then call trowel.page.import_apply with the planId. The same file makes the same plan.`,
+    inputSchema: object({ campaign, kind: { enum: ['source', 'leads'] }, source, leads }, ['source', 'leads']),
+    outputSchema: { type: 'object' },
+    classes: ['standard', 'sensitive'],
+    classify: input => [{ class: 'standard', facts: { measure: 1 } }, sensitive(input.kind === 'leads' ? 'imported leads' : 'imported pages', size(input))],
+    summary: input => ({ target: { id: String(input.campaign) }, items: [input.kind === 'leads'
+      ? 'Check one lead file. Nothing is stored but its digest.' : 'Keep a private plan of old pages, results and notes'] }),
+  },
+  'page.import_apply': {
+    description: 'Apply one plan by its planId, or take it back with undo true. For leads send the same csv again. Applying twice changes nothing. Applied records are marked as imported, never count as visits, inquiries or test results here, and send nothing. Read them with trowel.workspace.read view "imports". Visitors to an old address that reaches this installation go to its new page while that page is live. Undo removes the imported leads or hides the pages and notes again.',
+    inputSchema: object({ campaign, planId: { type: 'string', pattern: '^[a-f0-9]{64}$' }, csv, undo: { type: 'boolean' } }, ['csv', 'undo']),
+    outputSchema: { type: 'object' },
+    classes: ['standard', 'sensitive', 'destructive'],
+    classify: input => [{ class: 'standard', facts: { measure: 1 } }, sensitive('imported records', 1),
+      ...(input.undo === true ? [{ class: 'destructive' as const, facts: { measure: 1 } }] : [])],
+    summary: input => ({ target: { id: String(input.planId) }, items: [
+      input.undo === true ? 'Take back this import. Nothing was published or sent by it.' : 'Record this import as history of the previous product. Nothing is published or sent.',
+      'Campaign ' + input.campaign, ...(typeof input.csv === 'string' ? [`Lead file of ${input.csv.trim().split('\n').length - 1} lines`] : [])] }),
+  },
+}

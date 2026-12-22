@@ -7,6 +7,7 @@ import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
 import { editorial } from '../pages/support.ts'
+import { subjects } from '../observations/ranked.ts'
 import { reportRowLimit } from '../observations/store.ts'
 
 const text = (maxLength: number) => ({
@@ -28,6 +29,7 @@ const observationFilters = {
   id: text(64), query: text(500), url: text(2048), source: text(2048),
   limit: { type: 'integer', minimum: 1, maximum: 100 }, after: text(80),
   view: { enum: ['evidence', 'pages', 'runs', 'ranked'] },
+  by: { enum: [...subjects], description: 'For view ranked. Default query.' },
   start: { type: 'string', format: 'date' }, end: { type: 'string', format: 'date' },
   site: text(160), provider: text(160), kind: text(160),
   property: text(2048), method: text(160), country: text(3), device: text(160),
@@ -44,8 +46,10 @@ const report = closed({
   source: text(2048), capturedAt: datetime, coverage: text(500),
   start: { ...calendar, description: 'First day of the report. A row can carry its own.' }, end: calendar,
   rows: { type: 'array', minItems: 1, maxItems: reportRowLimit, items: closed({
-    query: text(500), url: text(2048), impressions: count, clicks: count, position, start: calendar, end: calendar,
-  }, ['position', 'start', 'end']) },
+    query: { ...text(500), description: 'Leave out when the report gives none, as in a pages table.' },
+    url: { ...text(2048), description: 'Leave out when the report gives none, as in a queries table. Never guess it.' },
+    impressions: count, clicks: count, position, start: calendar, end: calendar,
+  }, ['query', 'url', 'position', 'start', 'end']) },
 })
 const fact = closed({
   assertion: text(2000), source: text(2048), capturedAt: datetime,
@@ -223,8 +227,8 @@ export const schemas = {
   'campaign.results': results,
   'search.compare': results,
   'workspace.version': closed({}),
-  'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources','pages']}, start: calendar, end: calendar, ...paging },
-    ['revisionId','view','start','end','after','limit']),
+  'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources','pages','imports']}, slug: { ...text(80), description: 'One page of view imports.' }, start: calendar, end: calendar, ...paging },
+    ['revisionId','view','slug','start','end','after','limit']),
 }
 
 /** The members of an object argument, for a call that sent something else in its place. */
@@ -257,7 +261,7 @@ export function validateInput(name: string, schema: JsonSchemaObject, input: Inp
     throw new ToolRefusal('invalid_arguments', 'The decision must match both fit-v1 findings. Unverified evidence requires two unknowns.')
   }
   if (name === 'search.report_import') {
-    const broken = (input.rows as Input[]).findIndex(row => !webUrl(row.url))
+    const broken = (input.rows as Input[]).findIndex(row => row.url !== undefined && !webUrl(row.url))
     if (broken >= 0) throw new ToolRefusal('invalid_arguments', `Argument rows[${broken}].url must be an http or https address without a user name or password.`, { field: `rows[${broken}].url` })
   }
   if (name === 'search.snapshot_import') {

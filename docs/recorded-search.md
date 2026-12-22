@@ -4,6 +4,12 @@ Choose **Record a search** on an empty workspace or **New page** on Answers. Ent
 
 Enter **Impressions** and **Search clicks** when available. Leave missing counts blank. A zero means the report measured none. Use **Coverage and limits** for the device, market and any excluded traffic.
 
+## Bring a whole export
+
+Your agent can record a complete Google Search Console export of up to 1,000 searches in one step, with its pages and its total. Google's list of searches names no page and its list of pages names no search. Trowel shows the missing part as not named and never guesses it.
+
+The total is larger than the sum of the listed searches, because Google leaves rare searches out of the list. Quote the total. For last year's figures export the same dates of last year as well. Google keeps sixteen months.
+
 ## Use a recorded search
 
 Open **Recorded search**. Check the date, short ID and full query before choosing. Expand **Source report** under the selection to check its coverage. **Add a search** switches back to manual entry.

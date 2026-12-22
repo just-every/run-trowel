@@ -1,4 +1,5 @@
 import { Invalid, type Context, type Input, type Observation, type Release, type Revision } from '../model.ts'
+import { importedPages } from '../move/records.ts'
 import { number, text, window } from '../observations/validate.ts'
 
 const day = 86400000
@@ -22,6 +23,7 @@ export async function livePages(ctx: Context, input: Input) {
   const slugs = JSON.stringify(pages.map(row => row.slug))
   const sources = JSON.stringify([...new Set(pages.map(row => row.page.brief.fact.source))])
   const now = Date.parse(ctx.now)
+  const imported = await importedPages(ctx)
   const [releases, receipts, reads, tests] = await ctx.db.batch<Record<string, unknown>>([
     ctx.db.prepare(`SELECT slug, action, body FROM tw_releases WHERE slug IN (SELECT value FROM json_each(?))
       ORDER BY julianday(json_extract(body,'$.publishedAt')), rowid`).bind(slugs),
@@ -67,6 +69,7 @@ export async function livePages(ctx: Context, input: Input) {
     }
     const later = siteReads.filter(read => read.url === source && Date.parse(read.capturedAt) > Date.parse(capturedAt))
     const latest = later[0]
+    const old = imported.filter(page => page.slug === slug)
     return {
       slug, url: current.url, releaseId: id, revisionId: page.id, publishedAt: current.publishedAt, verifiedAt: current.verifiedAt,
       firstPublishedAt: entries[0]!.release.publishedAt, query: page.observation.query, heading: page.copy.heading,
@@ -79,6 +82,7 @@ export async function livePages(ctx: Context, input: Input) {
       counts: measured(from, to, 1), before: measured(from - length, from, 0),
       splits: (tests!.results as Split[]).filter(split => entries.some(entry => entry.release.url === split.url))
         .map(({ id, startedAt, finishedAt }) => ({ id, startedAt, finishedAt })),
+      ...(old.length && { imported: { urls: old.map(page => page.url), notes: old.reduce((total, page) => total + page.notes.length, 0) } }),
       // A split can bring visitors and inquiries to a release that was replaced long before.
       releases: entries.map(entry => ({ ...entry, counts: count([entry.release.id], 1) }))
         .filter(entry => live(entry, from, to) || Object.values(entry.counts).some(Boolean)).map(({ release, until, counts }) => ({
@@ -95,6 +99,7 @@ export async function livePages(ctx: Context, input: Input) {
       'liveDays is how many of those days the page has been live so far. Compare two counts only when their liveDays match. ' +
       'leads are measured inquiries only: lead.requests also holds the unmeasured ones. null means the page was not live. ' +
       'During one of splits only visitors who joined it are counted, so these counts run low. ' +
+      'imported counts notes on what was tried on this page before it moved here: read them with view imports and its slug before changing it. ' +
       'claim shows recorded readings only. Open the source to learn whether it changed. No causal inference.',
   }
 }
