@@ -14,7 +14,9 @@ test('committed before lost acknowledgement: explicit recording only, replay, pr
   const lost = await send(item)
   assert.equal(lost.status,'uncertain')
   assert.equal((await read(item)).attemptRef,undefined)
-  assert.equal((await confirm({...unknown(),outcome:'received',notes:'private-marker'})).status,'held')
+  // The door refuses undeclared fields on a new write. A confirmation cannot carry an outcome or notes.
+  await call('lead.confirm',{...unknown(),outcome:'received',notes:'private-marker'},'undeclared_arguments',{scope})
+  assert.equal((await confirm(unknown())).status,'held')
   const fields = await form(item)
   const data = {...fields,outcome:'received'}
   assert.equal(await change('delegate',data,{origin}),303)

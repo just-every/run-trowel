@@ -73,6 +73,10 @@ test('a scoped editor can draft and preview a company page without importing sea
     idempotency_key:'propose'}
   const wrong = {...brief, fact:{...fact, source:'https://outside.example.org/'}}
   assert.equal(code(await tool('change.propose', {...args,brief:wrong,idempotency_key:'wrong'},write)), 'invalid_arguments')
+  const words = async change => JSON.parse((await tool('change.propose', {...args,...change,idempotency_key:'words'},write)).content[0].text).message
+  // One answer lists every member of an object argument, once, whatever stood in its place.
+  assert.match(await words({previous:7,brief:'text'}), /brief must be an object, not a string\..*brief needs audience, channel/)
+  assert.equal((await words({brief:undefined})).split('audience, channel').length, 2)
   const {revision} = done(await tool('change.propose', args, write))
   assert.equal(done(await tool('change.propose', args, write)).revision.id, revision.id)
   const preview = done(await tool('page.preview', {revisionId:revision.id}, read))

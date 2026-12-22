@@ -157,7 +157,9 @@ test('only the owner can change future windows, stale forms cannot reinstate wit
   assert.equal((await confirm(initial)).status,'held')
   const updated = await stored(site,correction)
   assert.equal(updated.expires_at-Date.parse(updated.checked_at),4*hour)
-  assert.equal((await confirm({...correction,outcome:'not_received',hours:24})).status,'delivered')
+  // An agent can choose neither the outcome nor the window. The refusal leaves the reference usable.
+  await call('lead.confirm',{...correction,outcome:'not_received',hours:24},'undeclared_arguments',{scope:'trowel:lead:confirm'})
+  assert.equal((await confirm(correction)).status,'delivered')
   assert.equal(posts.length,1)
   const db = await database()
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM lead_attempts').first('n'),2)

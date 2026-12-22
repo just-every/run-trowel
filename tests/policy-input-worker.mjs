@@ -128,6 +128,8 @@ test('paused policy, consent withdrawal and completed work survive isolated pare
   assert.ok(old,'Set TROWEL_POLICY_PARENT_DIST to the saved 0e28f45 build')
   const dir = await mkdtemp('.policy-return-')
   t.after(()=>rm(dir,{recursive:true,force:true}))
+  // The host enumerates modules once. Register both sets of hashed chunks at boot.
+  await cp(old+'/server/assets',dir+'/server/assets',{recursive:true})
   await cp('dist',dir,{recursive:true})
   const site = await worker(t,undefined,undefined,{wrangler:dir+'/server/wrangler.json',fixturePreparation:true})
   const draft = {title:'Retained',body:'Private evidence'}

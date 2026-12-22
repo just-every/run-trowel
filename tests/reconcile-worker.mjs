@@ -26,9 +26,9 @@ test('lost acknowledgement stays on hold until the owner checks the delivery ID'
   assert.equal((await request(origin+row.ownerPath)).status,303)
   assert.equal(await decide(fields,'received',{origin}),303)
   assert.equal(await decide(fields,'received',{origin:'https://other.invalid',cookie}),403)
-  // The door strips undeclared fields. A handoff cannot supply a decision.
-  const forged = await call('lead.handoff',{...item,outcome:'received',notes:'private-marker'})
-  assert.deepEqual(forged,lost)
+  // The door refuses undeclared fields. A handoff cannot supply a decision.
+  await call('lead.handoff',{...item,outcome:'received',notes:'private-marker'},'undeclared_arguments')
+  assert.deepEqual(await call('lead.handoff',item),lost)
   assert.equal((await read(item)).confirmation,null)
   assert.equal(posts.length,1)
   assert.equal(await decide({...fields,notes:'private-marker'},'received'),400)

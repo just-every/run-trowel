@@ -1,4 +1,5 @@
 import { doorAnswers, type AnswerEntry } from '../../modules/agent-door/index.ts'
+import type { SchemaProblem } from '../../modules/agent-door/types.ts'
 import { members } from './input.ts'
 
 const reconcile = 'This refusal covers only this call. For an unresolved earlier call, keep its key and arguments. Check with an authorized read or the owner. Do not repeat the action or switch keys.'
@@ -11,8 +12,14 @@ export const answers: Record<string, AnswerEntry> = {
   },
   invalid_arguments: fields => {
     const answer = doorAnswers.invalid_arguments(fields)
-    const needed = members(fields.field)
-    return needed ? { ...answer, message: answer.message + ' ' + needed } : answer
+    const problems = (Array.isArray(fields.problems) ? fields.problems : []) as SchemaProblem[]
+    // The door lists an object's members unless the call sent another type.
+    const words = problems.filter(({ expected }) => expected.startsWith('an object, not ')).map(({ field }) => members(field))
+    // qualification-wire.ts empties a private call that holds an undeclared name, so what it did send looks missing.
+    if (problems.every(({ reason }) => reason === 'missing') && (problems.some(({ field }) => field === 'assessmentRef' || field === 'replyRef') || problems.length === 1 && problems[0]!.field === 'id')) {
+      words.push('If you did send these, the call also held an argument this tool does not take, so all of it was dropped unread. Send only what the inputSchema lists.')
+    }
+    return { ...answer, message: [answer.message, ...words].filter(Boolean).join(' ') }
   },
   authority_widening_forbidden: {
     message: "This call would widen another person's access, which an agent cannot do.",

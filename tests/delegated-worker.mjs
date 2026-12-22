@@ -153,7 +153,7 @@ test('held decisions bind the exact version through owner edits, erasure, expiry
   const pending = []
   await submit({...args[0],idempotency_key:'buyer@example.invalid'},'idempotency_key_required')
   await submit({...args[0],idempotency_key:items[0].id},'idempotency_key_required')
-  await submit({...args[0],notes:'private-marker'},'invalid_arguments')
+  assert.match(await submit({...args[0],notes:'private-marker'},'invalid_arguments'),/dropped unread/)
   const refused = await (await site.rpc('tools/call',{name:names[1],
     arguments:{...args[0],'private-marker':'buyer@example.invalid'},_meta:{traceparent:'private-marker'}},grant)).json()
   assert.equal(refused.result._meta['com.runeditrun/error'].code,'invalid_arguments')

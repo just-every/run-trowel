@@ -3465,7 +3465,7 @@
           },
           "coverage": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 500,
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
           },
           "start": {
@@ -3646,7 +3646,7 @@
           },
           "coverage": {
             "type": "string",
-            "maxLength": 2000,
+            "maxLength": 500,
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
           }
         },

@@ -98,8 +98,10 @@ export async function importReport(ctx: Context, input: Input) {
   for (const { id } of known.results) records.delete(id)
   // An approved write must change exactly one row, so the first new row leads and the rest follow in its transaction.
   const [first, ...rest] = records.values()
+  // Every row shares one source and coverage. Bind them once: repeated 500 times, long ones pass the database's 2 MB value limit.
   if (first) await write(ctx, observationInsert(ctx, first), rest.length ? [ctx.db.prepare(`INSERT INTO tw_observations (id, body)
-    SELECT json_extract(value,'$.id'), value FROM json_each(?) WHERE true ON CONFLICT(id) DO NOTHING`).bind(JSON.stringify(rest))] : [])
+    SELECT json_extract(value,'$.id'), json_replace(value,'$.source',?,'$.coverage',?) FROM json_each(?) WHERE true ON CONFLICT(id) DO NOTHING`)
+    .bind(first.source, first.coverage, JSON.stringify(rest.map(row => ({ ...row, source: '', coverage: '' }))))] : [])
   return { rows: report.rows, recorded: records.size, alreadyRecorded: known.results.length, start: report.start, end: report.end }
 }
 

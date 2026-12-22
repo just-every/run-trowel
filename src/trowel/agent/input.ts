@@ -38,10 +38,10 @@ const results = closed({
 }, ['previousReleaseId', 'days'])
 const observation = closed({
   query: text(500), url: text(2048), source: text(2048), capturedAt: datetime,
-  start: date, end: date, impressions: count, clicks: count, position, coverage: text(2000),
+  start: date, end: date, impressions: count, clicks: count, position, coverage: text(500),
 } satisfies Record<keyof Omit<Observation, 'id' | 'siteRead'>, JsonSchema>, ['position'])
 const report = closed({
-  source: text(2048), capturedAt: datetime, coverage: text(2000),
+  source: text(2048), capturedAt: datetime, coverage: text(500),
   start: { ...calendar, description: 'First day of the report. A row can carry its own.' }, end: calendar,
   rows: { type: 'array', minItems: 1, maxItems: reportRowLimit, items: closed({
     query: text(500), url: text(2048), impressions: count, clicks: count, position, start: calendar, end: calendar,
@@ -227,7 +227,7 @@ export const schemas = {
     ['revisionId','view','start','end','after','limit']),
 }
 
-/** The door names a refused top-level argument. List the members of an object argument so it can be corrected. */
+/** The members of an object argument, for a call that sent something else in its place. */
 export function members(argument: unknown): string | null {
   for (const schema of Object.values(schemas) as JsonSchemaObject[]) {
     const nested = typeof argument === 'string' && Object.hasOwn(schema.properties ?? {}, argument) ? schema.properties![argument] : undefined

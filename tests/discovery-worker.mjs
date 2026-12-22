@@ -65,7 +65,8 @@ async function checkReconciliation(site,owner,delegated,manage,item,uncertain,fi
   const {database,origin} = site
   // The exact owner decision is session-only, even for an owner-sponsored agent.
   for (const rpc of [owner,delegated]) await direct(rpc,'lead.reconcile',{...fields,outcome:'received'},'tool_not_found',400)
-  assert.deepEqual(await direct(manage,'lead.handoff',{...item,outcome:'received'}),uncertain)
+  await direct(manage,'lead.handoff',{...item,outcome:'received'},'undeclared_arguments')
+  assert.deepEqual(await direct(manage,'lead.handoff',item),uncertain)
   const editorRole = workspaceRole({role:'admin',active:true})
   const ctx = {db:await database(),actor:'editor',origin,now:new Date().toISOString(),requestReceiver:receiver}
   const forbidden = req => assert.rejects(app(ctx,req,'Test',editorRole),{status:403,message:'Owner access required'})
