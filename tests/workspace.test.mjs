@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commands } from '../src/trowel/commands.ts'
 import { publicPage } from '../src/trowel/public.ts'
+import { visitor } from './visitor.mjs'
 import { store } from './store.mjs'
 
 const origin = 'https://trowel.example.test'
@@ -17,7 +18,7 @@ function setup(t) {
   return {
     db,
     call: (name, input = {}) => commands[name](ctx, input),
-    visit: (path, init) => publicPage(ctx, new Request(new URL(path, origin), init)),
+    visit: (path, init) => publicPage(ctx, new Request(new URL(path, origin), visitor(init))),
   }
 }
 

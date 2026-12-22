@@ -1,6 +1,6 @@
 ## Read the counts
 
-Page views, CTA clicks, form receipts and confirmed goals measure different things. A click cannot prove that a trial started. Privacy preferences can limit coverage. In **Requests** the owner can inspect a release’s contacts. **Erase contact** clears the contact details and keeps the anonymous count.
+Page views, CTA clicks, form receipts and confirmed goals measure different things. A click cannot prove that a trial started. Crawlers, link previews and other machines that show themselves are left out since 0.1.36. Do not compare older counts with newer ones. Privacy preferences can limit coverage. In **Requests** the owner can inspect a release’s contacts. **Erase contact** clears the contact details and keeps the anonymous count.
 
 ## Read a test
 

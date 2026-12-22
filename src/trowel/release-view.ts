@@ -36,10 +36,13 @@ export function totals(w:Workspace){
  const t=w.totals,active=w.current
  if(!t||!active)return ''
  const target=active.release.revision
+ const older=w.counting?.earlier,since=w.counting?.since
+ const old=older?older.visits+older.clicks+older.leads:0
  return `<div class="stack"><b>Current release · revision ${e(target.slice(0,8))}${target!==w.page?.id?' (different from selection)':''}</b>
  <dl class="metrics">${Object.entries({'Page views':t.visits,'CTA clicks':t.clicks,'Form receipts':t.leads,'Confirmed goals':t.goals})
  .map(([key,val])=>`<div><dt>${key}</dt><dd>${val.toLocaleString('en-US')}</dd></div>`).join('')}</dl>
- <small>Counts only. Privacy preferences can limit coverage. Clicks alone do not confirm completion.</small>
+ <small>Counts only. Crawlers, link previews and other machines are left out where they show it. Privacy preferences can limit coverage. Clicks alone do not confirm completion.</small>
+ ${old?`<small>Counts from ${since?'before '+date(since):'earlier versions'} (${old.toLocaleString('en-US')} here) can include machines. Do not compare them with later ones.</small>`:''}
  ${active.due_at?`<small>Next comparison · ${date(active.due_at)}</small>`:''}</div>`
 }
 export function testResults(w:Workspace,d:Detail,owner:boolean){

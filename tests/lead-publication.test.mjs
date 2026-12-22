@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { store } from './store.mjs'
 import { publicPage } from '../src/trowel/public.ts'
+import { visitor } from './visitor.mjs'
 import { publish, verify } from '../src/trowel/publishing.ts'
 import { propose } from '../src/trowel/revisions.ts'
 import { commands as search } from '../src/trowel/observations/index.ts'
@@ -33,14 +34,14 @@ async function setup(t) {
     copy:{title:ask,heading:ask,description:answer,answer,indexed:false}})
   const release=await publish(ctx,{revisionId:revision.id,expected:null,operation:'first'},'publish')
   const receive=request=>publicPage(ctx,request)
-  t.mock.method(globalThis,'fetch',(url,init)=>receive(new Request(url,init)))
+  t.mock.method(globalThis,'fetch',(url,init)=>receive(new Request(url,visitor(init))))
   assert.equal((await verify(ctx,{releaseId:release.id})).outcome,'verified')
-  const html=await (await receive(new Request(release.url))).text()
+  const html=await (await receive(new Request(release.url,visitor()))).text()
   const request=html.match(/name="request" value="([^"]+)"/)[1]
   const form=new URLSearchParams({release:release.id,request,email:'buyer@example.invalid',consent:'on'})
   const action=ctx.origin+'/lead/'+revision.id
-  const submit=(body=form)=>receive(new Request(action,{method:'POST',headers:{Origin:ctx.origin,
-    'Content-Type':'application/x-www-form-urlencoded'},body,duplex:'half'}))
+  const submit=(body=form)=>receive(new Request(action,visitor({method:'POST',headers:{Origin:ctx.origin,
+    'Content-Type':'application/x-www-form-urlencoded'},body,duplex:'half'})))
   const count=table=>db.sql.prepare('SELECT count(*) AS n FROM '+table).get().n
   return {ctx,db,release,submit,form,count}
 }
@@ -179,7 +180,7 @@ test('owner erasure and retention survive archive restore with the latest journa
   const {ctx,db,release,submit,form}=await setup(t)
   const service=await createPortability({db,policy:portabilityPolicy})
   assert.equal((await submit()).status,200)
-  const next=await publicPage(ctx,new Request(release.url))
+  const next=await publicPage(ctx,new Request(release.url,visitor()))
   form.set('request',(await next.text()).match(/name="request" value="([^"]+)"/)[1])
   form.set('email','later@example.invalid')
   assert.equal((await submit()).status,200)

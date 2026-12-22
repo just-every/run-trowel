@@ -50,9 +50,58 @@ const inquiries = await trowel.lead.requests({releaseId: live.id})
 
 Continue only when `check.outcome` is `verified`. `current.counts.visits` and `current.counts.leads` are measured visits and inquiries. `inquiries.counts.captured` also includes inquiries from visitors who declined measurement. The owner reads contacts in **Requests**. To compare pages by the customers they brought, see [Compare searches by customers](#compare-searches-by-customers). Without a report, skip step 1 and use `read.id` as `observationId`. The question is then a hypothesis.
 
-Every plain request for the public page counts as a visit. Send the header `DNT: 1` when you open it yourself. `trowel.release.verify` is never counted.
+Send the header `DNT: 1` when you open the page yourself. `trowel.release.verify` is never counted. See [What a count means](#what-a-count-means).
 
 A refused proposal names every cited field to correct in one answer. Fix them together and use a new key.
+
+## Send buyers to a form somewhere else
+
+Use this when the form or checkout is at another address. The page quotes the company's own site and links there. It needs no search report. It needs the scopes above without `trowel:search:write` and `trowel:lead:read`, and `trowel:workspace:read` to find the page again.
+
+```js
+// 1. Quote the public page that states the offer, with everything it says about terms and timing.
+const plan = "The fleet plan brings collection, repairs and a loan bike together."
+const terms = "The fleet plan is coming soon. Tell us what you need."
+const read = await trowel.change.observe_site({
+  companySite: "https://fernside.example.org/", question: "What does the fleet plan bring together?",
+  fact: {assertion: plan + " " + terms, source: "https://fernside.example.org/plans",
+         capturedAt: "2026-01-03T11:30:00.000Z"}, // when you read it
+  idempotency_key: "fleet-source"
+})
+// 2. The site read stands in for a search report. topic is the short name the offer may repeat.
+const fact = {assertion: read.siteRead.assertion, source: read.url, capturedAt: read.capturedAt}
+const page = await trowel.change.propose({
+  observationId: read.id, previous: null, slug: "fleet-plan",
+  rationale: "Buyers of the fleet plan have no page. The form is at another address.",
+  brief: {audience: "Companies with their own bikes", channel: "Direct link", goal: "Open the fleet plan form", fact,
+          offer: "A closer look at the fleet plan", cta: "Continue", href: "https://forms.example.net/fleet-plan"},
+  copy: {title: read.query, heading: read.query, answer: fact.assertion, description: fact.assertion, indexed: true},
+  support: {siteReadId: read.id, topic: "fleet plan", citations: {title: plan, heading: plan, offer: plan,
+            answer: fact.assertion, description: fact.assertion, cta: null}},
+  idempotency_key: "fleet-page"
+})
+// 3. Check the wording and the link in the preview, then publish and verify.
+const preview = await trowel.page.preview({revisionId: page.revision.id})
+const prepared = await trowel.release.prepare({revisionId: page.revision.id, idempotency_key: "fleet-prepare"})
+const live = await trowel.release.publish({revisionId: page.revision.id, expected: prepared.expected,
+  operation: "fleet-1", idempotency_key: "fleet-publish"})
+const check = await trowel.release.verify({releaseId: live.id, idempotency_key: "fleet-verify"})
+// 4. Next week, read who came and who went on. A new session finds the release with trowel.workspace.read({view: "pages"}).
+const {current, counting} = await trowel.campaign.results({releaseId: live.id})
+```
+
+`current.counts.visits` is how often people opened the page and `current.counts.clicks` how often they went on to the form. `leads` stays 0, because Trowel never sees that form: ask the tool that holds it who sent it. When `prepared.goalHandoff` is null the link goes out exactly as you wrote it, so that tool cannot tell who came from this page.
+
+- **Offer.** Words such as prices, amounts, limits and "coming soon" are terms. Quote them whole in the answer and keep them out of the offer. Without them, "A closer look at" and the `topic` always fits.
+- **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". Never promise on the button what the other address does.
+
+### What a count means
+
+- **A visit** is one opening of the page. Somebody who opens it twice counts twice, so say visits, not different people.
+- **A click** means that somebody left for the other address. It does not show that they opened, started or finished anything there. Going twice counts twice, so clicks divided by visits is not a share of people.
+- **Machines are left out.** A request counts only when it looks like a person's browser: its user agent begins like a browser's and names no crawler, link preview, uptime check, script or headless browser, it asks for HTML, and it says which languages its reader wants. Where the Cloudflare plan judges bots, that verdict counts too. The page is served to everyone, and Trowel stores nothing about who asked.
+- **What still gets through:** a machine that sends all a browser sends, such as some mail link scanners or an agent driving an ordinary browser. **Who can be missed:** somebody whose browser, extension or company proxy removes those headers, and anyone who asked not to be measured. Both make the counts estimates.
+- **From when.** `counting.since` is the first visit or click counted this way. Up to 0.1.35 machines counted too: `counting.earlier` says how much of the figure is from then. Say so when you report it, and never compare it with a later figure. `delta` is null when a comparison would do that.
 
 ## Move from another product
 
@@ -122,11 +171,13 @@ const ranked = await trowel.search.observations({view: "ranked", start: "2026-02
 const pages = await trowel.workspace.read({view: "pages", start: "2026-03-02", end: "2026-03-08"})
 ```
 
+Without dates `view: "pages"` covers the last 28 days up to today and says which. `view: "ranked"` always needs both, because it lists only reports that lie wholly inside them. Its refusal names the dates of the report recorded last.
+
 - **Choose.** Impressions show demand and nothing about fit. Pick a query only when the company's own page answers it. Pass `items[].id` as `observationId`.
 - **A correction.** Send the whole report again with the same `source`, `coverage` and dates and a later `capturedAt`. The latest capture of each row counts. A row you leave out stays, so send a wrong one again with null counts.
 - **A lost place.** Import the newest dates, then read `view: "ranked"` with the page's `url` for the new dates and again for the earlier ones. Add `by: "page"` when the report lists pages without their searches. Compare `position` and `impressions` between reports of the same `source` and `coverage`. A null position was not reported. A lower place has no recorded cause.
 - **Claims.** Open every `claim.source` again. Record what you read with `trowel.change.observe_site`. `claim.laterRead` then shows the newest recorded reading of that source and `sameWording` whether it is word for word the same. Another `question` can quote another passage, so compare the two before you propose a corrected revision from the new reading.
-- **Before and after.** Compare `counts` with `before` only when their `liveDays` match. A new page, one that was offline for a while or a week that is not over has fewer. null means the page was not live. A page that is offline now is not listed. During a split listed in `splits` only visitors who joined it are counted. Read it with `trowel.experiment.results`.
+- **Before and after.** Compare `counts` with `before` only when their `liveDays` match and `counting` shows nothing `earlier` in either. A new page, one that was offline for a while or a week that is not over has fewer. null means the page was not live. A page that is offline now is not listed. During a split listed in `splits` only visitors who joined it are counted. Read it with `trowel.experiment.results`.
 - **Inquiries.** `counts.leads` covers measured inquiries in the dates, across every release of the page. For each of `releases`, `trowel.lead.requests({releaseId})` lists them with `capturedAt`, including those from visitors who declined measurement. An inquiry leaves the list when its contact is erased or expires, at most 30 days after it arrived. `trowel.lead.qualification` counts the ones the company judged to fit.
 - **Too early.** For a changed page call `trowel.search.compare` with `days`. `elapsed: false` or a null `delta` means there is no result yet. Without `days` it compares release lifetimes of different length, which settles nothing.
 

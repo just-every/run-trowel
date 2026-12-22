@@ -4,7 +4,10 @@ import { store } from './store.mjs'
 import { publish, verify } from '../src/trowel/publishing.ts'
 import { digest } from '../src/trowel/revisions.ts'
 import { publicPage } from '../src/trowel/public.ts'
-import { summary } from '../src/trowel/outcomes/index.ts'
+import { visitor } from './visitor.mjs'
+import { commands, summary } from '../src/trowel/outcomes/index.ts'
+import { livePages } from '../src/trowel/agent/pages.ts'
+import { rankedReports } from '../src/trowel/observations/ranked.ts'
 
 test('A stale public response stays unverified. Reconcile, count the action, replace, restore and retire.',async t=>{
   const db=store()
@@ -13,7 +16,8 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   const slug='wholesale'
   for (const id of ['first','second']) {
     const html='<h1>Can I order '+(id==='first'?'wholesale?':'a wholesale sample?')+'</h1>'
-    const body={id,slug,brief:{href:'https://orders.example.org/sample'}}
+    const fact={assertion:'Samples are free.',source:'https://press.example.org/samples',capturedAt:'2026-11-20T08:00:00Z'}
+    const body={id,slug,brief:{href:'https://orders.example.org/sample',fact},copy:{heading:'Wholesale'},observation:{query:'wholesale',siteRead:{assertion:fact.assertion}}}
     await db.prepare('INSERT INTO tw_revisions(id,slug,body,html,digest) VALUES(?,?,?,?,?)')
       .bind(id,slug,JSON.stringify(body),html,await digest(html)).run()
   }
@@ -24,13 +28,49 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   t.after(()=>{ globalThis.fetch=oldFetch })
   globalThis.fetch=async()=>new Response('old version',{headers:{'X-Trowel-Release':release.id}})
   assert.equal((await check()).outcome,'unverified')
-  globalThis.fetch=async(url,init)=>publicPage(ctx,new Request(url,init))
+  globalThis.fetch=async(url,init)=>publicPage(ctx,new Request(url,visitor(init)))
   assert.equal((await check()).outcome,'verified')
   assert.equal((await check()).outcome,'verified')
   assert.equal((await summary(ctx,release)).visits,0)
   assert.equal((await fetch(release.url)).status,200)
   assert.equal((await fetch(ctx.origin+'/go/first')).headers.get('Location'),'https://orders.example.org/sample')
   assert.deepEqual(await summary(ctx,release),{visits:1,clicks:1,leads:0,goals:0})
+  // A machine that says or shows it gets the same page and link, and counts as nobody.
+  const agent=name=>({headers:{'User-Agent':name}}), without=header=>({headers:{[header]:''}})
+  const judged=botManagement=>Object.assign(new Request(release.url,visitor()),{cf:{botManagement}})
+  const machines=[
+    agent('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/143.0.0.0 Safari/537.36'),
+    agent('Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)'),
+    agent('Mozilla/5.0+(compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)'),
+    agent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/143.0.0.0 Safari/537.36'),
+    agent('curl/8.5.0'),agent(''),without('Accept-Language'),{headers:{Accept:'*/*'}},
+  ]
+  for (const init of machines) {
+    assert.equal((await fetch(release.url,init)).status,200)
+    assert.equal((await fetch(ctx.origin+'/go/first',init)).status,303)
+  }
+  for (const verdict of [{score:99,verifiedBot:true},{score:29,verifiedBot:false}]) assert.equal((await publicPage(ctx,judged(verdict))).status,200)
+  assert.deepEqual(await summary(ctx,release),{visits:1,clicks:1,leads:0,goals:0})
+  // People with a phone called Cubot, and requests that Cloudflare did not judge or judged human.
+  const people=[new Request(release.url,visitor(agent('Mozilla/5.0 (Linux; Android 13; CUBOT KINGKONG 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'))),
+    judged({score:0,verifiedBot:false}),judged({score:30,verifiedBot:false})]
+  for (const person of people) assert.equal((await publicPage(ctx,person)).status,200)
+  assert.equal((await summary(ctx,release)).visits,4)
+  // Counts from before the rule stay in the figure, and the figure says so.
+  const report=async()=>(await commands['campaign.results'](ctx,{releaseId:release.id})).counting
+  const since=new Date(ctx.now).toISOString()
+  assert.deepEqual([(await report()).since,(await report()).earlier],[since,{visits:0,clicks:0,leads:0}])
+  await db.prepare("INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at) VALUES(?,'visit',?,?)")
+    .bind(release.id,'0'.repeat(64),Date.parse(ctx.now)-86400000).run()
+  assert.deepEqual([(await report()).since,(await report()).earlier],[since,{visits:1,clicks:0,leads:0}])
+  // Without dates the pages view takes the last 28 days and says so. One date alone names the other.
+  const pages=await livePages(ctx,{view:'pages'})
+  assert.deepEqual([pages.start,pages.end],['2026-10-25','2026-11-21'])
+  assert.match(pages.note,/last 28 days up to today, 2026-11-21/)
+  assert.deepEqual([pages.items[0].counts.visits,pages.items[0].counting.since,pages.items[0].counting.earlier.visits],[5,since,1])
+  await assert.rejects(livePages(ctx,{view:'pages',start:'2026-11-01'}),/Send end too/)
+  await assert.rejects(livePages(ctx,{view:'pages',end:'2026-11-01'}),/Send start too/)
+  await assert.rejects(rankedReports(ctx,{view:'ranked'}),/Send start and end too.*No report is recorded yet/)
   const next=await publish(ctx,{revisionId:'second',expected:release.id,operation:'publish-second'},'publish')
   assert.equal((await publish(ctx,args,'publish')).id,release.id)
   assert.equal((await check()).outcome,'superseded')

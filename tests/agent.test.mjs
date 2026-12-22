@@ -5,6 +5,7 @@ import { autonomousPolicy } from './agent-signing.mjs'
 import { installation, installEditor, origin, agentSurface, code, done } from './agent-installation.mjs'
 import { nativeCommands } from '../src/trowel/agent/native.ts'
 import { publicPage } from '../src/trowel/public.ts'
+import { visitor as person } from './visitor.mjs'
 
 const observation = {
   query: 'trial', url: 'https://site.test/trial', source: 'Search Console',
@@ -98,7 +99,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
   const oldFetch=globalThis.fetch
   t.after(()=>{globalThis.fetch=oldFetch})
   const ctx={origin, actor:'visitor', now:new Date().toISOString(), db:state.env.DB}
-  globalThis.fetch=(url,init)=>publicPage(ctx,new Request(url,init))
+  globalThis.fetch=(url,init)=>publicPage(ctx,new Request(url,person(init)))
   const { send, adopt, tool, call, cookie, sql, commands } = state
 
   assert.equal(await send('/app', undefined, { cookie }), null)

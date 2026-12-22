@@ -1260,7 +1260,7 @@
             "const": "recorded-receipts-only"
           },
           "inquiryCoverage": {
-            "const": "Measured non-synthetic public form captures only, once per accepted request. DNT, GPC, prefetch, verification and splits without eligible participation can leave intake unmeasured. Outstanding ordinary forms from 0.1.24 count only toward intake. Earlier receipts retain their original coverage. A count proves neither delivery nor reading."
+            "const": "Measured non-synthetic public form captures only, once per accepted request. DNT, GPC, prefetch, verification and splits without eligible participation can leave intake unmeasured. So can a request that shows it is a machine. Outstanding ordinary forms from 0.1.24 count only toward intake. Earlier receipts retain their original coverage. A count proves neither delivery nor reading."
           },
           "inquiryRelay": {
             "type": "object",
@@ -1307,6 +1307,100 @@
               "waiting",
               "refused",
               "localOnly"
+            ],
+            "additionalProperties": false
+          },
+          "counting": {
+            "type": "object",
+            "properties": {
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The first visit or click counted with machines left out."
+              },
+              "earlier": {
+                "type": "object",
+                "properties": {
+                  "visits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "clicks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leads": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "visits",
+                  "clicks",
+                  "leads"
+                ],
+                "additionalProperties": false,
+                "description": "The part of the counts from before since. It can include machines."
+              },
+              "previous": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "since": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The first visit or click counted with machines left out."
+                      },
+                      "earlier": {
+                        "type": "object",
+                        "properties": {
+                          "visits": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "clicks": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "leads": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "visits",
+                          "clicks",
+                          "leads"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The part of the counts from before since. It can include machines."
+                      }
+                    },
+                    "required": [
+                      "since",
+                      "earlier"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "since",
+              "earlier",
+              "previous",
+              "note"
             ],
             "additionalProperties": false
           },
@@ -1378,6 +1472,7 @@
           "coverage",
           "inquiryCoverage",
           "inquiryRelay",
+          "counting",
           "current"
         ]
       }
@@ -4163,7 +4258,8 @@
           },
           "start": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "View ranked needs start and end and has no default: it lists reports that lie wholly inside both."
           },
           "end": {
             "type": "string",
@@ -4488,7 +4584,8 @@
           "start": {
             "type": "string",
             "format": "date",
-            "maxLength": 10
+            "maxLength": 10,
+            "description": "For view pages. Send it with end, or leave out both for the last 28 days up to today."
           },
           "end": {
             "type": "string",

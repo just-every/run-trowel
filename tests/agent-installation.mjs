@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
 import { accessToken, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
+import { browser } from './visitor.mjs'
 import { createAuthHandler } from '../src/modules/operator-auth/index.mjs'
 
 // Resolve the intact foundation's bundler-style imports under Node stripping.
@@ -123,7 +124,7 @@ async function installation(t, setupCommands, file) {
     return payload.result ?? { status: response.status, error: payload.error }
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'trowel.' + name, arguments: args, _meta, requestState }, overrides)
-  const get = (path, headers) => trowel(req(path, undefined, headers), env)
+  const get = (path, headers) => trowel(req(path, undefined, { ...browser, ...headers }), env)
   return { send, adopt, tool, call, cookie, sql, commands, env, get }
 }
 

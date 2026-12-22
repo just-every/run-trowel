@@ -160,7 +160,7 @@ export async function localReport(
     confidenceLevel: 1 - alpha,
     method: `Simultaneous anytime Hoeffding bounds on mature assignment ${metric === 'clicks' ? 'click' : totals ? 'accepted inquiry' : 'confirmed goal'} rates. The difference is treatment minus control.`,
     coverage: (totals ? 'Accepted inquiries include unmeasured requests. Only consented, unexpired exposures can receive credit. Windows cut short by publication never mature. ' : '') +
-      'Eligible first-party assignments only. An assignment matures at expiry. The rate includes all mature assignments, including those with no recorded exposure. Repeat visitors across windows may limit independence.',
+      'Eligible first-party assignments only. A request that shows it is a machine takes none, as counting.since in campaign.results dates it. An assignment matures at expiry. The rate includes all mature assignments, including those with no recorded exposure. Repeat visitors across windows may limit independence.',
     ...summary, control: measured('control', summary.control), treatment: measured('treatment', summary.treatment),
   }
 }

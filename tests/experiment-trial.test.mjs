@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { installation, installEditor, origin, code, done } from './agent-installation.mjs'
+import { browser } from './visitor.mjs'
 import { nativeCommands } from '../src/trowel/agent/native.ts'
 import { digest } from '../src/trowel/experiments/receipts.ts'
 import { configuredHandoff, readHandoff } from '../src/trowel/outcomes/handoff.ts'
@@ -54,7 +55,7 @@ async function setup(t, destination = href, publicGoal = goal) {
     assignmentWindowSeconds:60, minimumSamplePerArm:10 }
   const results = async () => done(await tool('experiment.results', { id }, editor))
   const post = (path, fields, headers) => trowel(new Request(origin + path, { method:'POST',
-    body:new URLSearchParams(fields), headers:{ origin, ...headers } }), env)
+    body:new URLSearchParams(fields), headers:{ origin, ...browser, ...headers } }), env)
   const send = async (fields, changes={}) => {
     const { releaseId, clickId, goal:name, occurredAt, eventId, timestamp } = fields
     const signature = createHmac('sha256', env.TROWEL_GOAL_SECRET)
@@ -81,7 +82,7 @@ test('a consented experiment attributes a delayed trial to the exposed arm, incl
   assert.ok(pendingPage.includes('name="start" value="' + started.id + '"'))
   const consent = { start:started.id, consent:'granted', assignmentId:randomUUID(), visitId:randomUUID() }
   const show = (fields=consent, headers) => post('/p/trial?utm_source=search',fields,headers)
-  for (const headers of [{ DNT:'1' }, { 'Sec-GPC':'1' }, { 'Sec-Purpose':'prefetch' }]) {
+  for (const headers of [{ DNT:'1' }, { 'Sec-GPC':'1' }, { 'Sec-Purpose':'prefetch' }, { 'User-Agent':'curl/8.5.0' }]) {
     assert.doesNotMatch(await (await show(consent,headers)).text(), /clickId|participate/)
   }
   assert.equal((await show(consent,{origin:'https://other.test'})).status,403)
@@ -417,7 +418,7 @@ test('an in-flight form cannot cross a guarded finish or a superseding rollback'
       controller.close()
     } },{highWaterMark:0})
     const response = trowel(new Request(origin+form.path,{ method:'POST',body,duplex:'half',
-      headers:{origin,'Content-Type':'application/x-www-form-urlencoded'} }),env)
+      headers:{origin,...browser,'Content-Type':'application/x-www-form-urlencoded'} }),env)
     await waiting.promise
     return async () => {
       resume.resolve()

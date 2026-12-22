@@ -55,6 +55,18 @@ export function window(input: Input) {
   return { start, end }
 }
 
+/** The dates a call chose, or the last 28 days up to today. One date alone is a mistake, not a choice. */
+export function recentWindow(input: Input, now: string) {
+  const chosen = input.start !== undefined || input.end !== undefined
+  if (chosen) {
+    const missing = input.start === undefined ? 'start' : input.end === undefined ? 'end' : null
+    if (missing) throw new Invalid(`Send ${missing} too, as YYYY-MM-DD, or leave out both dates for the last 28 days`)
+    return { chosen, ...window(input) }
+  }
+  const end = now.slice(0, 10)
+  return { chosen, start: new Date(Date.parse(end) - 27 * 86400000).toISOString().slice(0, 10), end }
+}
+
 export function number(value: unknown, name: string, min = 0, max = Number.MAX_SAFE_INTEGER, integer = true): number | null {
   if (value == null) return null
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {

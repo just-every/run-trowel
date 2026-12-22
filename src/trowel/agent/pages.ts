@@ -1,6 +1,7 @@
 import { Invalid, type Context, type Input, type Observation, type Release, type Revision } from '../model.ts'
 import { importedPages } from '../move/records.ts'
-import { number, text, window } from '../observations/validate.ts'
+import { counting, countingNote } from '../outcomes/receipts.ts'
+import { number, recentWindow, text } from '../observations/validate.ts'
 
 const day = 86400000
 const kinds = { visit: 'visits', click: 'clicks', lead: 'leads', goal: 'goals' } as const
@@ -10,8 +11,7 @@ type Entry = { slug: string, action: string, release: Release, from: number, unt
 
 /** Every live page with its claim and what it brought between two dates, whichever release was live then. */
 export async function livePages(ctx: Context, input: Input) {
-  if (input.start === undefined || input.end === undefined) throw new Invalid('Choose start and end dates for the pages view')
-  const range = window(input)
+  const { chosen, ...range } = recentWindow(input, ctx.now)
   const from = Date.parse(range.start), to = Date.parse(range.end) + day, length = to - from
   if (length > 365 * day) throw new Invalid('Choose at most 365 days')
   const limit = number(input.limit, 'limit', 1, 100) ?? 50
@@ -24,6 +24,7 @@ export async function livePages(ctx: Context, input: Input) {
   const sources = JSON.stringify([...new Set(pages.map(row => row.page.brief.fact.source))])
   const now = Date.parse(ctx.now)
   const imported = await importedPages(ctx)
+  const rule = await counting(ctx, 'slug', pages.map(row => row.slug), [[from, to], [from - length, from]])
   const [releases, receipts, reads, tests] = await ctx.db.batch<Record<string, unknown>>([
     ctx.db.prepare(`SELECT slug, action, body FROM tw_releases WHERE slug IN (SELECT value FROM json_each(?))
       ORDER BY julianday(json_extract(body,'$.publishedAt')), rowid`).bind(slugs),
@@ -69,6 +70,7 @@ export async function livePages(ctx: Context, input: Input) {
     }
     const later = siteReads.filter(read => read.url === source && Date.parse(read.capturedAt) > Date.parse(capturedAt))
     const latest = later[0]
+    const { since, earlier: [earlier, earlierBefore] } = rule(slug)
     const old = imported.filter(page => page.slug === slug)
     return {
       slug, url: current.url, releaseId: id, revisionId: page.id, publishedAt: current.publishedAt, verifiedAt: current.verifiedAt,
@@ -80,6 +82,7 @@ export async function livePages(ctx: Context, input: Input) {
           sameWording: latest.siteRead!.assertion === assertion } : null,
       },
       counts: measured(from, to, 1), before: measured(from - length, from, 0),
+      counting: { since, earlier, earlierBefore },
       splits: (tests!.results as Split[]).filter(split => entries.some(entry => entry.release.url === split.url))
         .map(({ id, startedAt, finishedAt }) => ({ id, startedAt, finishedAt })),
       ...(old.length && { imported: { urls: old.map(page => page.url), notes: old.reduce((total, page) => total + page.notes.length, 0) } }),
@@ -95,11 +98,13 @@ export async function livePages(ctx: Context, input: Input) {
     ...range, elapsed: to <= Date.parse(ctx.now),
     previous: { start: new Date(from - length).toISOString().slice(0, 10), end: new Date(from - day).toISOString().slice(0, 10) },
     items, next: live.results.length > limit ? items.at(-1)!.slug : null,
-    note: 'UTC dates. counts covers these dates and before covers the same number of days just before them, across every release of the page. ' +
+    note: (chosen ? '' : `No dates were sent, so these are the last 28 days up to today, ${range.end}. Send start and end for others, and with after send these two. `) +
+      'UTC dates. counts covers these dates and before covers the same number of days just before them, across every release of the page. ' +
       'liveDays is how many of those days the page has been live so far. Compare two counts only when their liveDays match. ' +
       'leads are measured inquiries only: lead.requests also holds the unmeasured ones. null means the page was not live. ' +
       'During one of splits only visitors who joined it are counted, so these counts run low. ' +
       'imported counts notes on what was tried on this page before it moved here: read them with view imports and its slug before changing it. ' +
+      'In counting, earlier belongs to counts and earlierBefore to before. ' + countingNote + ' ' +
       'claim shows recorded readings only. Open the source to learn whether it changed. No causal inference.',
   }
 }

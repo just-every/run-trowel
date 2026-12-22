@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { serveHosted } from '../node_modules/@runeditrun/rer/cli/hosted-output.mjs'
 import { bootstrapOwner, hostedRequest, ownerBindings, ownerKeys, ownerSession } from '../node_modules/@runeditrun/rer/cli/hosted-owner.mjs'
 import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
+import { visitor } from './visitor.mjs'
 import surface from '../agent-surface.json' with {type:'json'}
 
 export const receiver = 'https://receiver.example.invalid/request'
@@ -31,7 +32,9 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   })
   t.after(() => hosted.close())
   const {origin} = hosted
-  const request = hostedRequest(hosted)
+  const direct = hostedRequest(hosted)
+  // Whoever opens a public page here is a person unless the test says otherwise.
+  const request = (url, init) => direct(url, /^\/(?:p|go|lead)\//.test(new URL(url).pathname) ? visitor(init) : init)
   const {cookie, failure} = await ownerSession(await bootstrapOwner({hosted, request, native:{},
     path:'/auth/bootstrap', claimToken:keys.token}))
   assert.equal(failure, undefined)

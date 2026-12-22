@@ -32,7 +32,8 @@ const observationFilters = {
   limit: { type: 'integer', minimum: 1, maximum: 100 }, after: text(80),
   view: { enum: ['evidence', 'pages', 'runs', 'ranked'] },
   by: { enum: [...subjects], description: 'For view ranked. Default query.' },
-  start: { type: 'string', format: 'date' }, end: { type: 'string', format: 'date' },
+  start: { type: 'string', format: 'date', description: 'View ranked needs start and end and has no default: it lists reports that lie wholly inside both.' },
+  end: { type: 'string', format: 'date' },
   site: text(160), provider: text(160), kind: text(160),
   property: text(2048), method: text(160), country: text(3), device: text(160),
   watch: text(160), panel: text(160),
@@ -86,6 +87,10 @@ const list = closed(paging, Object.keys(paging))
 const releaseKey = { type:'string', pattern:requestKey.source }
 const inquiries = { type:'integer', minimum:0 }
 // Describe the local inquiry count without changing the search report contract.
+const countingRule = {
+  since: { type: ['string', 'null'], description: 'The first visit or click counted with machines left out.' },
+  earlier: { ...closed({ visits: inquiries, clicks: inquiries, leads: inquiries }), description: 'The part of the counts from before since. It can include machines.' },
+} satisfies Record<string, JsonSchema>
 export const campaignOutput: JsonSchemaObject = {
   type: 'object',
   properties: {
@@ -94,13 +99,14 @@ export const campaignOutput: JsonSchemaObject = {
     inquiryCoverage: { const: inquiryCoverage },
     inquiryRelay: closed({ state: { enum: [...relayStates] }, reason: { enum: [...relayReasons, null] },
       reported: inquiries, waiting: inquiries, refused: inquiries, localOnly: inquiries }),
+    counting: closed({ ...countingRule, previous: { anyOf: [{ type: 'null' }, closed(countingRule)] }, note: { type: 'string' } }),
     current: closed({
       releaseId: token, revisionId: token, url: { type:'string' },
       publishedAt: { type:'string' }, verifiedAt: { type:['string','null'] },
       counts: closed({ visits: inquiries, clicks: inquiries, leads: inquiries, goals: inquiries }),
     }),
   },
-  required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'current'],
+  required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'counting', 'current'],
 }
 export const qualificationOutput = closed({
   criterion:{const:criterion}, definition:{const:definition}, coverage:{const:coverage},
@@ -268,7 +274,8 @@ export const schemas = {
   'campaign.results': results,
   'search.compare': results,
   'workspace.version': closed({}),
-  'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources','pages','imports']}, slug: { ...text(80), description: 'One page of view imports.' }, start: calendar, end: calendar, ...paging },
+  'workspace.read': closed({ revisionId:token, view:{enum:['revisions','releases','sources','pages','imports']}, slug: { ...text(80), description: 'One page of view imports.' },
+    start: { ...calendar, description: 'For view pages. Send it with end, or leave out both for the last 28 days up to today.' }, end: calendar, ...paging },
     ['revisionId','view','slug','start','end','after','limit']),
 }
 

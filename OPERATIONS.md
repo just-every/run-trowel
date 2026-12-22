@@ -119,6 +119,14 @@ To undo, put back the previous Worker on the same store and keep the table and l
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 
+## Updating to v0.1.36
+
+Start from signed 0.1.35 `07a74280177c4b0ddf643287ca1783b1cfc743aa`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.273, the frozen lock, every scope and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.36 as the newer version.
+
+Visits, clicks and measured inquiries now leave out requests that say or show they are a machine, in a running split too. Expect lower figures from the switch on. Earlier counts stay as they were and can include machines. A visit or click counted under the new rule has a `receipt_hash` that begins with `people-` in `tw_outcome_receipts`. That is all that is stored: no user agent, address or bot score. `counting` in `trowel.campaign.results` and `trowel.workspace.read` shows from when the new rule holds for a page and how much of a figure is older. A split that ran across the switch holds both kinds, and `counting.since` of its releases dates the change. Finish it and start a new one when that matters.
+
+To undo, put back the complete signed 0.1.35 Worker and assets on the same store. There is nothing to undo in the database. 0.1.35 counts machines again and reads the newer receipts as ordinary ones. When you go forward again, everything up to its last visit or click shows as `earlier`. A retry of the same split visit across the undo can count twice.
+
 ## Updating to v0.1.35
 
 Start from signed 0.1.34 `c2c23cb954c38c6d16a3c658c37bcb78ba2903ed`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together. rer 0.2.273, the frozen lock and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.35 as the newer version.
@@ -262,7 +270,7 @@ Start from the matched 0.1.24 build at `32ba388e8af2e3837bdbf0138e44fee89b7a0796
 
 [Read by original release](src/trowel/agent/README.md#count-measured-inquiries). The first valid submission to win the intake key determines measurement. In the same D1 batch the winning measured, non-synthetic capture writes an independent random UUID to `tw_outcome_receipts.receipt_hash`. Previous hashes stay in place. Contact erasure preserves the aggregate and the intake key that prevents retries. An eligible split needs a measured presentation and an active assignment at attribution. Leaving removes the private fit link and blocks new attribution. The release retains earlier counts.
 
-Any DNT or Sec-GPC value of 1, including in combined headers, prefetch in Purpose or Sec-Purpose and the presence of X-Trowel-Check suppress measurement. New ordinary forms carry a compact random request key. Only a measurable presentation adds the m- prefix. A refused presentation omits it so a later headerless POST stays unmeasured. A refusal on the winning POST suppresses the count even if the original page was measured. These rules cover unchanged forms. Form references cannot authenticate a visitor or distinguish fabricated traffic. The public handler rejects an explicit `synthetic` field. Never use live forms for tests.
+Any DNT or Sec-GPC value of 1, including in combined headers, prefetch in Purpose or Sec-Purpose and the presence of X-Trowel-Check suppress measurement. So does a request that says or shows it is a machine: see [What a count means](src/trowel/agent/README.md#what-a-count-means). The rule is in `src/trowel/outcomes/machines.ts`. New ordinary forms carry a compact random request key. Only a measurable presentation adds the m- prefix. A refused presentation omits it so a later headerless POST stays unmeasured. A refusal on the winning POST suppresses the count even if the original page was measured. These rules cover unchanged forms. Form references cannot authenticate a visitor or distinguish fabricated traffic. The public handler rejects an explicit `synthetic` field. Never use live forms for tests.
 
 Campaign reporting uses existing sensitive read authority. Business Stop cuts off delegated access while public intake continues locally. The [signed decision feed](src/modules/agent-door/relay.ts) serves audit reads. This version reported nothing to the Business. Later versions send [Business inquiry reports](#business-inquiry-reports) for new captures only. Keep missing evidence unknown.
 

@@ -1,9 +1,9 @@
 import { field, Invalid, type Command, type Context, type Release } from '../model.ts'
-import { inquiryCoverage, loadRelease, summary } from './receipts.ts'
+import { counting, countingNote, inquiryCoverage, loadRelease, summary, type Earlier } from './receipts.ts'
 import { relayReport } from './business-relay.ts'
 import { searchSeries } from './search.ts'
 
-export { record, summary } from './receipts.ts'
+export { counting, countingNote, record, summary } from './receipts.ts'
 export { recordSignedGoal, type GoalConfig } from './goals.ts'
 
 async function describe(ctx: Context, release: Release, days?: number) {
@@ -15,6 +15,20 @@ async function describe(ctx: Context, release: Release, days?: number) {
     verifiedAt: release.verifiedAt,
     counts: await summary(ctx, release, days),
   }
+}
+
+async function rule(ctx: Context, release: Release, days?: number) {
+  const from = days ? Date.parse(release.publishedAt) : 0, to = days ? from + days * 86400000 : 8.64e15
+  const { since, earlier: [earlier] } = (await counting(ctx, 'id', [release.id], [[from, to]]))(release.id)
+  // A finished window reads the same whatever is counted after it.
+  return { since: since && Date.parse(since) < to ? since : null, earlier: earlier! }
+}
+
+/** Two figures can be set side by side only when all of both were counted by the same rule. */
+function sameRule(...sides: { counts: Earlier, earlier: Earlier }[]) {
+  const total = ({ visits, clicks, leads }: Earlier) => visits + clicks + leads
+  return sides.every(({ earlier }) => !total(earlier)) ||
+    sides.every(({ counts, earlier }) => total(counts) && total(counts) === total(earlier))
 }
 
 const results: Command = async (ctx, input) => {
@@ -34,18 +48,21 @@ const results: Command = async (ctx, input) => {
   const complete = (value: Release) => days === undefined ||
     Date.parse(ctx.now) >= Date.parse(value.publishedAt) + days * 86400000
   const elapsed = complete(release) && (!baseline || complete(baseline))
-  const [current, previous, search, previousSearch, inquiryRelay] = await Promise.all([
+  const [current, previous, search, previousSearch, inquiryRelay, currentRule, previousRule] = await Promise.all([
     describe(ctx, release, days),
     baseline && describe(ctx, baseline, days),
     searchSeries(ctx, release, days),
     baseline && searchSeries(ctx, baseline, days),
     relayReport(ctx, release, days),
+    rule(ctx, release, days),
+    baseline && rule(ctx, baseline, days),
   ])
   const scope = previous && (current.url === previous.url ? 'same-url' : 'different-url')
+  const comparable = !previous || sameRule({ ...current, ...currentRule }, { ...previous, ...previousRule! })
   const delta = elapsed && previous && scope === 'same-url' ? {
-    visits: current.counts.visits - previous.counts.visits,
-    clicks: current.counts.clicks - previous.counts.clicks,
-    leads: current.counts.leads - previous.counts.leads,
+    visits: comparable ? current.counts.visits - previous.counts.visits : null,
+    clicks: comparable ? current.counts.clicks - previous.counts.clicks : null,
+    leads: comparable ? current.counts.leads - previous.counts.leads : null,
     goals: current.counts.goals - previous.counts.goals,
   } : null
   const selected = search.window, prior = previousSearch?.window
@@ -67,6 +84,8 @@ const results: Command = async (ctx, input) => {
     inquiryRelay,
     days: days ?? null,
     elapsed,
+    counting: { ...currentRule, previous: previousRule, note: countingNote +
+      (comparable ? '' : ' Here one release was counted before that and the other after, at least in part, so delta gives no difference for visits, clicks and leads.') },
     interpretation: days ? 'Receipt counts start at publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :
       'Lifetime totals by release. Exposure periods may differ. No causal inference.',
     current,
