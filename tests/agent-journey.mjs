@@ -41,6 +41,18 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
   }
   if (step.tool==='trowel.lead.reply_history') assert.deepEqual(result,{record:null})
   if (step.tool==='trowel.lead.suppress') assert.deepEqual(result,{status:'suppressed'})
+  if (step.tool==='trowel.lead.record_stop') {
+    // The journey can run again on one store. A repeat records nobody twice.
+    assert.equal(result.recorded+result.alreadyStopped,1)
+    assert.deepEqual(result.invalid,[])
+  }
+  if (step.tool==='trowel.lead.stops') {
+    // Each visitor stopped here, and one other person elsewhere whose address Trowel never held.
+    assert.equal(result.items.filter(item=>item.source==='mailing-list' && item.email===null).length,1)
+    const own = result.items.filter(item=>item.source==='trowel')
+    assert.ok(own.length && own.every(item=>item.email?.startsWith('visitor-')))
+    assert.equal(result.items.length,own.length+1)
+  }
   if (step.tool==='trowel.lead.reply') assert.deepEqual(result,{disposition:'sender_unavailable',delivery:'unconfirmed'})
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')

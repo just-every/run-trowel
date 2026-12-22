@@ -1,0 +1,61 @@
+// The company's mail relay as its contract describes it, at the network edge.
+// Nothing is sent. https://app.runeditrun.com/agents/mail-relay.md
+import assert from 'node:assert/strict'
+
+const key = 'test-only-relay-key', base = 'https://relay.example.invalid/api/managed-mail/'
+const refuse = (status,code,reason) => Response.json({code,...(reason && {reason})},{status})
+const person = email => email.toLowerCase()
+
+export function mailRelay() {
+  const messages = [], calls = [], optedOut = new Map(), outcomes = new Map()
+  const relay = {
+    messages, calls, optedOut, outcomes, outside:'on', signed:true,
+    /** People who confirmed the newsletter. A new stop ends that, as the contract says. */
+    subscribed:new Set(),
+    bindings:{MAIL_PROVIDER:'rer',MAIL_FROM:'owner@example.invalid',MAIL_API_KEY:key,MAIL_RELAY_URL:base+'send'},
+    /** Set per door. Answers in place of the relay, before it did anything. */
+    instead:{},
+    /** Doors whose answer is lost after the relay did its work. */
+    lose:new Set(),
+    /** A stop told to the relay by another tool or by its own link. */
+    stop(email) {
+      optedOut.set(person(email),(optedOut.get(person(email)) ?? 0)+1)
+      relay.subscribed.delete(person(email))
+    },
+    asked:door=>calls.filter(call=>call.door===door).map(call=>call.body),
+    async fetch(request) {
+      assert.equal(request.method,'POST')
+      assert.ok(request.url.startsWith(base),request.url)
+      assert.equal(request.headers.get('authorization'),'Bearer '+key)
+      const door = request.url.slice(base.length), body = await request.json()
+      calls.push({door,body})
+      const early = await relay.instead[door]?.(body)
+      if (early) return early
+      const answer = doors[door](body)
+      return relay.lose.has(door) ? new Response(null,{status:504}) : answer
+    },
+  }
+  const doors = {
+    events:()=>Response.json({status:'recorded'},{status:201}),
+    send(mail) {
+      // Without this field the relay takes an app's mail for sign-in mail, which opt-outs do not hold.
+      assert.ok(mail.listUnsubscribe,'an answer to an enquiry is outside mail')
+      assert.match(mail.messageKey,/^[A-Za-z0-9._:-]{1,200}$/)
+      if (optedOut.has(person(mail.to))) return refuse(403,'business_mail_recipient_opted_out')
+      if (relay.outside!=='on') return refuse(403,'business_mail_recipient_forbidden','outside_mail_off')
+      if (!relay.signed) return refuse(409,'business_mail_domain_unsigned')
+      const messageId = '<'+mail.messageKey.replace(':','.')+'@relay.example.invalid>'
+      messages.push(mail)
+      outcomes.set(messageId,{messageId,outcome:'accepted'})
+      return Response.json({accepted:true,queued:true,messageId},{status:202})
+    },
+    'outside/status':({emails=[],messageIds=[]})=>Response.json({outside:relay.outside,
+      opted_out:emails.filter(email=>optedOut.has(person(email))),invalid:[],
+      sends:messageIds.flatMap(id=>outcomes.get(id) ?? [])}),
+    'outside/opt-outs'({emails}) {
+      emails.forEach(relay.stop)
+      return Response.json({})
+    },
+  }
+  return relay
+}

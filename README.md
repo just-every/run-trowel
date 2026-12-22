@@ -72,6 +72,10 @@ Open **Requests → Inquiry reply** to match an approval or check the original d
 
 Delegate permanent complaint handling separately with `trowel:lead:suppress`. For a definitively refused inquiry, add `trowel:lead:recover` to reply authority only when company policy allows a new attempt after correction or backoff. See the [manager procedure](src/trowel/agent/reply.md#recover-a-refused-attempt) and [operational limits](OPERATIONS.md#inquiry-recovery-and-complaints).
 
+### What if someone tells another of our tools to stop?
+
+Trowel does not write to them. If the company sends through the Run Edit Run mail relay, Trowel asks the relay before each reply and gives it each new stop once, so your other tools on that relay stop too. With your own mail provider, let an agent carry stops both ways under `trowel:lead:stops`. **Requests → Inquiry reply** shows whom they told, and whether they have written in again since. Then you decide. See [stops across the company's tools](OPERATIONS.md#stops-across-the-companys-tools).
+
 An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. General campaign or leads CSV move-in remains a contract target.
 
 The agent works under the company’s existing role, policy and Pause settings. With delegated authority it can publish and verify, run a consented split and use [request counts and approved handoffs](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request) to inform the next edit. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.

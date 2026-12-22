@@ -138,7 +138,7 @@ To watch an invented company go through such a week on a disposable store, build
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 36 tools. A native admin acts as an editor and sees 20. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 38 tools. A native admin acts as an editor and sees 20. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 **Arguments.** One `invalid_arguments` answer names up to six places to correct, as paths such as `rows[1].position`, and what fits there. A new write with an argument the tool does not declare is refused with `undeclared_arguments`. Nothing ran and the same key still works. A read still answers and names what it left out in `_notice`, so check for `_notice` before you rely on a filter. The private assessment, reply and split qualification tools drop a call with an undeclared argument whole, and then name even the arguments you sent as missing.
 
@@ -152,6 +152,7 @@ With all scopes and an autonomous policy, an active installation owner sees 36 t
 | [Answer one qualified inquiry and read disposition](reply.md) | `trowel:lead:reply` | Owner |
 | [Read a numbered reply attempt](reply.md#recover-a-refused-attempt) | `trowel:lead:recover` plus `trowel:lead:reply` for a fresh send | Owner |
 | [Permanently suppress inquiry replies](reply.md#handle-a-complaint-or-opt-out) | `trowel:lead:suppress` | Owner |
+| [Carry stops between the company's tools](#carry-stops-between-tools) | `trowel:lead:stops` | Owner |
 | Assess or correct one retained inquiry | `trowel:lead:qualify` | Owner |
 | Compare one native lead experiment | `trowel:experiment:read` and `trowel:lead:quality` | Owner |
 | Read release qualification totals | `trowel:lead:quality` | Owner |
@@ -280,6 +281,32 @@ For a [missing reply](#recover-a-missing-reply) keep the original key. A saved r
 ## Answer a qualified inquiry
 
 Use the [worked manager guide](reply.md) to match an exact request, check eligibility, reply through the verified sender and read disposition, including after a lost result. A reply requires its own scope. Aggregate reports, handoff and qualification grant no contact authority.
+
+## Carry stops between tools
+
+A company that sends through the Run Edit Run mail relay needs none of this. There Trowel gives and asks by itself. With its own mail provider the company has a list in each tool, and an agent with `trowel:lead:stops` keeps them together.
+
+```js
+// Out: everyone recorded since your last run. Use an early date the first time.
+let page = await trowel.lead.stops({since: lastRun})
+const nextRun = page.nextSince
+for (;;) {
+  for (const stop of page.items) {
+    if (stop.email && stop.source !== 'mailing-list') await mailingList.unsubscribe(stop.email)
+  }
+  if (!page.next) break
+  page = await trowel.lead.stops({after: page.next})
+}
+// In: everyone who left the other tool. Send the same people again without harm.
+const result = await trowel.lead.record_stop({
+  source: 'mailing-list', stops: [{email: 'left@example.org', stoppedAt: '2026-03-01T10:00:00Z'}],
+  idempotency_key: crypto.randomUUID()
+})
+```
+
+Save `nextRun` only after both halves worked. `source` is where the person said it, so a stop never travels in a circle. `email` is null when Trowel does not hold the address. Report those people as not carried over. Trowel keeps no address from `record_stop`, so carry a stop between two other tools directly. `result.invalid` lists positions without a usable address or with a time in the future, and those were not recorded. Leave out `stoppedAt` when the other tool does not know it. Never record someone who only bounced or did not answer. There is no undo.
+
+`trowel.lead.reply_status` shows `stop` for one inquiry, with `wroteAgain` when the person came back after stopping. Trowel still does not answer. Tell the owner.
 
 ## Compare one experiment
 

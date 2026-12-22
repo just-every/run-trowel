@@ -61,6 +61,21 @@
       "adapters": [
         "src/trowel/leads/reply/mail.ts"
       ]
+    },
+    {
+      "id": "run-edit-run-mail-relay",
+      "required": false,
+      "why": "With the company's mail relay in place of Resend, answer a qualified request, ask whether a person opted out and pass on each stop once",
+      "data": [
+        "Original submission email",
+        "Fixed subject, plain reply and automated assistant disclosure",
+        "Opaque dispatch and relay message IDs",
+        "Email of a person who told Trowel to stop"
+      ],
+      "adapters": [
+        "src/trowel/leads/reply/relay-mail.ts",
+        "src/trowel/leads/stops/relay.ts"
+      ]
     }
   ],
   "env": [],

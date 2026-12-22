@@ -1,4 +1,4 @@
-import { suppressed } from './reply/suppression.ts'
+import { stopsFor } from './stops/store.ts'
 import { disposition } from './reply/status.ts'
 import { latestQualification, qualificationQuery, type QualificationCounts } from './qualification.ts'
 import { field, Invalid, type Context } from '../model.ts'
@@ -50,9 +50,9 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const counts = snapshot[1]!.results[0] as QualificationCounts | undefined
   const window = snapshot[2]!.results[0] as CheckWindow
   const visible = results.slice(0,50)
-  const held = await suppressed(ctx,visible)
+  const stops = await stopsFor(ctx.db,visible.map(row=>row.email ?? ''))
   return { counts, window, now, publication: publication.body, more: results.length > 50,
-    results:visible.map((row,i)=>({...row,suppressed:held[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
+    results:visible.map((row,i)=>({...row,stop:stops[i] ?? null,suppressed:!!stops[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
 }
 
 export async function reconcile(ctx: Context, form: URLSearchParams, action: 'record'|'delegate'|'withdraw') {

@@ -63,6 +63,58 @@ A waiting report goes again with the same body after at least five minutes, or a
 
 With the build in place, run `node --experimental-strip-types --test tests/business-relay.test.mjs tests/business-relay-worker.mjs`. The Worker, storage and schedule are real and the relay is simulated at the network edge.
 
+## Stops across the company's tools
+
+A person who tells the company to stop is not written to again by Trowel, whichever tool they told. How Trowel hears of it depends on how the company sends mail. Sign-in mail and owner notices stay outside all of this.
+
+### Through the Run Edit Run mail relay
+
+This needs `MAIL_PROVIDER=rer`, `MAIL_API_KEY`, `MAIL_FROM` as a bare address and a `MAIL_RELAY_URL` ending `/api/managed-mail/send`, on an HTTPS origin with local sign-in off. Inquiry replies then go through the relay and need no Resend domain. The owner turns on **Mail to customers and prospects** once in Run Edit Run under Settings > Domain. No agent can. A relay URL under `/api/managed-mail/domain/` reaches only the owner, so inquiry replies stay `sender_unavailable`.
+
+By the [relay's contract](https://app.runeditrun.com/agents/mail-relay.md) an answer to an enquiry is mail to a person outside the company. Trowel sends it as that and never as list mail, sign-in mail or a receipt. The relay sets the sender, the footer and the unsubscribe link. If the person writes back, that mail goes to the company's support address or the owner, because Trowel reads no mail.
+
+**A stop told to Trowel** goes to `outside/opt-outs` beside the relay URL once, right after it is recorded. The hourly schedule sends what is left, up to five in each run. A repeat would count as a new stop there and end a subscription the person has since confirmed. So before every attempt Trowel asks `outside/status`, and after a lost answer it repeats only when the relay says the person is not on its list.
+
+| `relay` | Meaning |
+|---|---|
+| `waiting` | Owed to the relay. Trowel tries again after five minutes or the relay's `Retry-After` |
+| `given` | The relay has it |
+| `unconfirmed` | An answer was lost and the relay already had an older opt-out for this person, or 30 days passed after a lost attempt. It is not sent again. Check the person in Run Edit Run |
+| `refused` | The relay cannot use the address. Tell the other tools yourself |
+| `not_given` | Trowel did not pass it on: recorded before this version, while no relay was configured, or unanswered for 30 days without an attempt |
+
+Pause does not hold a stop. Business Stop does, because it ends the connection. A waiting stop keeps its address until the relay has it, for 30 days at most, even when the contact is erased meanwhile. Without the address the person's wish could not be passed on.
+
+**A stop told to another tool** holds the reply here. Trowel asks the relay about the person before each reply leaves. No answer, or an incomplete one, holds the reply and spends nothing.
+
+| Refusal | What happens |
+|---|---|
+| `recipient_opted_out`, or `reason: opted_out` after the send | Final for this person. Trowel records the stop with source `mail-relay` |
+| `outside_mail_off` | The owner has not turned on mail to people outside the company. Nothing is spent |
+| `domain_unsigned` | The company's domain is not signed. Nothing is spent |
+| `relay_refused_sender` | The key was stopped or replaced. Nothing is spent |
+| `recipient_invalid` | The relay cannot use the address |
+| `relay_unanswered` | Nobody said whether this person may be written to. Try later |
+| `rate_limited` | The relay's own limits, handled as in [recovery](#inquiry-recovery-and-complaints) |
+
+Mail the relay accepted can still end refused in its queue. The schedule checks accepted replies for two days and records an opt-out it finds.
+
+### Through the company's own mail provider
+
+There is no shared list. Give an owner-sponsored agent the literal scope `trowel:lead:stops`. No existing credential has it and no wildcard includes it. The agent reads new stops with `trowel.lead.stops` and records those of other tools with `trowel.lead.record_stop`, as in [the agent guide](src/trowel/agent/README.md#carry-stops-between-tools). Reading returns email addresses, so set company policy for sensitive work first. A call held for approval keeps the addresses it names in the private decision history.
+
+### In Requests
+
+**Inquiry reply** shows whom the person told, when, and whether the relay has it. If they wrote in again after they stopped, it says so and Trowel still does not answer. You decide whether to write to them from your own mailbox. If they tell you again to stop, record it there.
+
+### Update and undo
+
+Apply `0044_lead_stops.sql` after 0043 before switching the Worker. It adds one empty table. The new Worker reports unhealthy without it. Earlier stops keep blocking replies here and read `not_given`. Trowel never sends them to the relay, because the person may have confirmed a subscription since and a late stop would end it. Read them with `trowel.lead.stops` and decide yourself which other tools to tell. An address that was erased or expired cannot be recovered.
+
+To undo, put back the previous Worker on the same store and keep the table and ledger. It ignores the table, still blocks every recorded stop, and cannot reply through the relay. Waiting stops stay and go out if the newer Worker returns. Stops recorded in between are not passed on. An opt-out the relay has taken cannot be undone from here or there.
+
+With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
+
 ## Updating to v0.1.33
 
 Start from signed 0.1.32 `3003dd40dcb14fb1c17ad643ba3bb49164127fa3`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, the copied agent door and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.33 as the newer version.
@@ -210,14 +262,14 @@ Apply `0039_lead_replies.sql` after 0038 before switching Workers. It adds priva
 ### Enable one reply per inquiry
 
 1. For an authorised installation, choose the existing **Resend** mail provider. Verify the company's sending domain with Resend and set `MAIL_FROM` to a monitored company mailbox on that exact domain. Use a bare address with a lowercase domain. This is also the installation's sign-in sender. Check existing sign-in requirements before changing it. Disable provider click and open tracking for this use.
-2. Keep `MAIL_API_KEY` in the installation secret store. The adapter needs permission to send email and read that domain. Optional delivery checks require permission to retrieve the sent email. A sending-only credential cannot verify the domain. If the available permissions exceed company policy, leave replies off. Put the verified domain UUID in **Verified Resend domain ID for inquiry replies** (`TROWEL_REPLY_DOMAIN_ID`). Clear this setting to disable replies while preserving sign-in. Local auth, demo, missing configuration, other providers and the managed relay cannot send inquiry replies.
+2. Keep `MAIL_API_KEY` in the installation secret store. The adapter needs permission to send email and read that domain. Optional delivery checks require permission to retrieve the sent email. A sending-only credential cannot verify the domain. If the available permissions exceed company policy, leave replies off. Put the verified domain UUID in **Verified Resend domain ID for inquiry replies** (`TROWEL_REPLY_DOMAIN_ID`). Clear this setting to disable replies while preserving sign-in. Local auth, demo, missing configuration and other providers cannot send inquiry replies. With the company's mail relay follow [stops across the company's tools](#stops-across-the-companys-tools) in place of steps 1, 2, 4 and 5.
 3. Refresh `tools/list`. Give an active owner-sponsored agent explicit `trowel:lead:reply` only for this job. Use separate intake read authority for selection. Follow the [manager guide](src/trowel/agent/reply.md). A standing autonomous rule permits direct execution. If policy requires approval, check the exact release, reply reference, current fit-v1 version and complete plain answer against **Requests** before deciding in **Agent access**. For review after execution, verify the outcome there. The agent remains the recorded actor.
 4. Each send checks `GET /domains/{id}` on `https://api.resend.com` for the exact verified sending domain. One durable claim allows at most one `POST /emails` through Base mail with a unique dispatch ID. It carries the installation sender, one original address, fixed subject and plain message including an automated assistant disclosure. The provider receives no receipt, assessment, marketing or tracking fields. Optional `GET /emails/{id}` checks the provider ID, sender, recipient, subject and last event. All three paths refuse redirects. Resend quotas, charges, retention and suppression policies apply. There is no failover.
 5. Match the private dispatch and provider IDs in **Requests → Inquiry reply** with Resend's activity for the same sender and time. An accepted response alone establishes no delivery. An unfinished claim becomes uncertain after 60 seconds. Report any unresolved case privately. Even a rejection consumes the single attempt. A withdrawal or Pause blocks future dispatch but cannot recall an already claimed message.
 
 ### Retention and withdrawal
 
-For a do-not-contact request, complaint, bounce or provider suppression, use **Permanently suppress replies** in Requests before erasure. This blocks matches across releases and later captures, using case-insensitive comparison of the entire mailbox. Aliases need separate suppression. Trowel does not synchronise provider suppression lists. Provider event checks are read-only. Correct qualification separately when the evidence changes. Manage any other mail systems independently.
+For a do-not-contact request, complaint, bounce or provider suppression, use **Permanently suppress replies** in Requests before erasure. This blocks matches across releases and later captures, using case-insensitive comparison of the entire mailbox. Aliases need separate suppression. Trowel does not synchronise provider suppression lists. Provider event checks are read-only. Correct qualification separately when the evidence changes. For the company's other mail tools see [stops across the company's tools](#stops-across-the-companys-tools).
 
 The shorter of 30 days and the captured destination's retention applies. The reply ledger keeps the decision version, acting agent, sponsor, operation, hashed call key, time, sender fingerprint, disposition and private dispatch and provider IDs. Erasure removes this ledger with the address and unlinks the reply reference. An in-flight claim can delay erasure for up to 60 seconds. Retry erasure after it settles. Audit and decision records retain opaque references. Approval and review history can include answer text, so exclude personal details and secrets. Suppression keeps a salted address digest, operator and time under private custody to prevent recontact. Include the salt and suppression ledger in protected backups. Follow the provider's deletion process separately.
 

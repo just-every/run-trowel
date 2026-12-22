@@ -61,7 +61,7 @@ if (matched && state.disposition === 'accepted') {
 | --- | --- |
 | Missing or different hash, `none`, `unavailable` | No attributable attempt established. Check for a hold or erasure. Never repeat a write to find out. |
 | `sending` | Wait. The claim becomes uncertain after 60 seconds if unfinished. |
-| `uncertain` | Resend may have committed. Keep on hold. Have the owner check the private dispatch ID, time and provider records. |
+| `uncertain` | The provider may have committed. Keep on hold. Have the owner check the private dispatch ID, time and provider records. |
 | `rate_limited` or `rejected` | Keep the original result. Follow the recovery procedure below only under separate standing authority. |
 | `accepted` | The provider returned an ID. The receiving server may still reject mail. |
 | `delivered` | Resend reported delivery to the receiving mail server. This proves neither inbox placement nor reading, signup or sale. |
@@ -84,7 +84,20 @@ const block = await trowel.lead.suppress(stop)
 if (block.status !== 'suppressed') throw Error('Keep contact on hold')
 ```
 
-This permanently blocks the case-insensitive mailbox across all releases and future submissions. It cannot recall a claimed message. There is no undo. The native owner can still use **Requests → Permanently suppress replies**. Keep related work on hold while a decision is pending. After a lost result check the original decision or, with reply scope, read `reply_status` for `suppressed`. Keep the same key and arguments for authorised collection. A conflict alone proves nothing. Handle other systems and aliases separately.
+This permanently blocks the case-insensitive mailbox across all releases and future submissions. It cannot recall a claimed message. There is no undo. The native owner can still use **Requests → Permanently suppress replies**. Keep related work on hold while a decision is pending. After a lost result check the original decision or, with reply scope, read `reply_status` for `suppressed`. Keep the same key and arguments for authorised collection. A conflict alone proves nothing. Handle aliases separately. If the company sends through its Run Edit Run mail relay, Trowel passes the stop on by itself and `stop.relay` in `reply_status` says how far it got. Otherwise [carry it to the other tools](README.md#carry-stops-between-tools).
+
+## When the relay holds a reply
+
+Through the relay, Trowel asks about the person right before a reply leaves, also after an approval. A refusal names the reason and nothing was sent.
+
+| Code or `reason` | What to do |
+| --- | --- |
+| `recipient_opted_out`, `opted_out` | They told another of the company's tools to stop. Final. Never write to them from any tool. |
+| `relay_unanswered` | Nobody said whether you may write. Read `reply_status` later and make a new call with a new key. |
+| `outside_mail_off`, `domain_unsigned`, `relay_refused_sender` | The owner has something to settle at the relay. The inquiry keeps its answer. Tell the owner once, then make a new call. |
+| `recipient_invalid` | Refer the inquiry to the owner. |
+
+`checkDelivery: true` reports `handed_on` when the relay passed the mail on, `suppressed` when the person opted out while it was queued, and `refused` for another refusal there. None of them is proof that it arrived. If `stop.wroteAgain` is true, the person came back after stopping. Tell the owner, who decides.
 
 ## Recover a refused attempt
 

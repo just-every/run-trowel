@@ -1,0 +1,27 @@
+import { ToolRefusal } from '../../../modules/agent-door/index.ts'
+import type { Standing } from '../stops/relay.ts'
+
+const unspent = 'Nothing was sent and the inquiry keeps its one answer. '
+const words: Record<Exclude<Standing,'allowed'>, [code:string, message:string, next:string]> = {
+  opted_out: ['recipient_opted_out',
+    'This person told another of the company’s tools to stop. The company’s mail relay holds their opt-out, so nothing was sent.',
+    'This is final. Do not write to this person again from any tool. trowel.lead.reply_status shows the stop.'],
+  outside_mail_off: ['outside_mail_off',
+    'The company has not switched on mail to people outside the company at its mail relay, so nothing was sent.',
+    unspent+'Ask the owner to switch it on, then call again with fresh reply_status values and a new key.'],
+  recipient_invalid: ['recipient_invalid',
+    'The company’s mail relay cannot use this person’s address, so nothing was sent.',
+    'Refer the inquiry to the owner. Do not supply another address.'],
+  relay_refused_sender: ['relay_refused_sender',
+    'The company’s mail relay no longer accepts this installation’s key, so nothing was sent.',
+    unspent+'Ask the owner to check the mail connection, then call again with fresh reply_status values and a new key.'],
+  relay_unanswered: ['relay_unanswered',
+    'The company’s mail relay did not say whether this person may be written to, so nothing was sent.',
+    unspent+'Call again later with fresh reply_status values and a new key. No answer is not permission.'],
+}
+
+/** Why the relay's answer keeps this reply here. Thrown before anything is claimed. */
+export function held(standing:Exclude<Standing,'allowed'>) {
+  const [code,message,next] = words[standing]
+  return new ToolRefusal(code,message,{next})
+}

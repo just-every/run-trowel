@@ -1,6 +1,8 @@
 import { storageReady } from './trowel/readiness.ts'
 import { expireLeads } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
+import { optOutRelay } from './trowel/leads/stops/relay.ts'
+import { expireStops, settleReplies, shareStops } from './trowel/leads/stops/share.ts'
 import { moved, trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
@@ -32,11 +34,19 @@ function noTransform(response: Response): Response {
 
 export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async scheduled(_event, env) {
-    const relay = businessRelay(env)
+    const relay = businessRelay(env), optOuts = optOutRelay(env)
     try {
       await expireLeads({ db: env.DB, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' })
     } finally {
-      if (relay) await sendReports(env.DB, relay)
+      try {
+        if (relay) await sendReports(env.DB, relay)
+      } finally {
+        if (optOuts) {
+          await shareStops(env.DB, optOuts)
+          await settleReplies(env.DB, optOuts)
+        }
+        await expireStops(env.DB)
+      }
     }
   },
   async fetch(request, env, execution) {

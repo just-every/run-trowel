@@ -10,7 +10,7 @@ import { loopbackOrigin } from '../publishing.ts'
 import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, type Role } from './catalogue.ts'
-import { campaignOutput, suppressionOutput, historyOutput, replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
+import { campaignOutput, recordStopOutput, stopsOutput, suppressionOutput, historyOutput, replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -79,6 +79,7 @@ const experimentRead = 'trowel:experiment:read'
 const splitQuality = 'experiment.qualification'
 const qualificationScope = 'trowel:lead:qualify'
 const confirmationScope = 'trowel:lead:confirm'
+const stopsScope = 'trowel:lead:stops'
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
 
 function allows(role: Role | null, required: Role): role is Role {
@@ -88,6 +89,7 @@ function allows(role: Role | null, required: Role): role is Role {
 export function agentRegistry(
   commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>,
   goalDestination?: string, requestReceiver?: string, mail?: ReplyMail, inquiryRelay = false,
+  sharedOptOuts = false,
 ): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const access = agentAccess(commands)
   const requiredRoles = new Map<string, Role>()
@@ -128,6 +130,7 @@ export function agentRegistry(
       name: fullName,
       title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
       scope: replyPermission(name) ?? (
+        name === 'lead.stops' || name === 'lead.record_stop' ? stopsScope :
         name === 'lead.confirm' ? confirmationScope :
         name === 'lead.assessment' || name === 'lead.qualify' ? qualificationScope :
         name === 'lead.qualification' || name === splitQuality ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope),
@@ -165,7 +168,7 @@ export function agentRegistry(
             ? { qualificationAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(confirmationScope)
             ? { confirmationSponsor: current.person.id } : {}),
-          db: current.db, origin: current.origin, goalDestination, requestReceiver, inquiryRelay, actor: current.actor.label, now: new Date(current.now()).toISOString(),
+          db: current.db, origin: current.origin, goalDestination, requestReceiver, inquiryRelay, sharedOptOuts, actor: current.actor.label, now: new Date(current.now()).toISOString(),
         })
         invocations.set(context, current)
         try {
@@ -198,6 +201,7 @@ export function agentRegistry(
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema,
       outputSchema: name === 'campaign.results' ? campaignOutput :
+        name === 'lead.stops' ? stopsOutput : name === 'lead.record_stop' ? recordStopOutput :
         name==='lead.suppress' ? suppressionOutput : name==='lead.reply_history' ? historyOutput :
         name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
         name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
@@ -210,6 +214,8 @@ export function agentRegistry(
             name === 'lead.requests' && (input.releaseId || input.view) || name === 'workspace.read' && input.view) {
           classes[0]!.facts.measure = Number(input.limit ?? 50)
         }
+        if (name === 'lead.stops') classes[0]!.facts.measure = Number(input.limit ?? 100)
+        if (name === 'lead.record_stop') for (const item of classes) item.facts.measure = (input.stops as unknown[]).length
         if (name === 'search.report_import') for (const item of classes) item.facts.measure = (input.rows as unknown[]).length
         if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
@@ -233,6 +239,12 @@ export function agentRegistry(
             target:{id:String(input.replyRef)},
             items:['Permanently suppress replies to this address across all releases. No undo.',
               'Original release '+input.releaseId],
+          }
+          if (name === 'lead.record_stop') {
+            // Approvers and the decision history see how many and from where, not who.
+            const people = (input.stops as unknown[]).length
+            return { items:[`Never answer ${people} ${people === 1 ? 'person' : 'people'} who told ${input.source} to stop. No undo.`,
+              ...(sharedOptOuts ? ['The company’s mail relay is told about anyone it does not have yet.'] : [])] }
           }
           if (name === 'lead.reply') {
             return replySummary(input,ctx,mail)

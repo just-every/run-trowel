@@ -12,6 +12,8 @@ import { publicPage } from './public.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
 import { businessRelay, sendReports } from './outcomes/business-relay.ts'
+import { optOutRelay } from './leads/stops/relay.ts'
+import { shareStops } from './leads/stops/share.ts'
 import { Invalid } from './model.ts'
 
 /** A visitor sent to this installation from an address the company used before. */
@@ -28,7 +30,10 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
     business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
     team:operatorAuth(env).businessTeam})
   const relay=businessRelay(env)
-  const base={db:env.DB,inquiryRelay:!!relay,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
+  const optOuts=optOutRelay(env)
+  // A stop is recorded and answered whatever the relay does. The schedule gives what is left.
+  const share=() => { if (optOuts && request.method==='POST') waitUntil?.(shareStops(env.DB,optOuts)) }
+  const base={db:env.DB,inquiryRelay:!!relay,sharedOptOuts:!!optOuts,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
       if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)
@@ -44,7 +49,9 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
       const role = workspaceRole({role:session.operator.role, active:session.operator.status==='active'})
       if (!role) throw new Invalid('Workspace access required',403)
       const {displayName}=await business().publicBrand()
-      return await app({...base,actor:session.operator.id},request,displayName ?? branding.name, role)
+      const response=await app({...base,actor:session.operator.id},request,displayName ?? branding.name, role)
+      if (pathname==='/app/leads/suppress') share()
+      return response
     }
     if (/^\/(p|go|lead)\//.test(pathname)) {
       const response=await publicPage({...base,actor:'visitor'},request,configuredHandoff(env))
@@ -53,6 +60,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
       return response
     }
     const response = await agentResponse(request,env,nativeCommands)
+    if (response) share()
     const id = new URL(request.url).searchParams.get('revision')
     if (pathname==='/agents' && id && response?.headers.get('Content-Type')?.startsWith('text/html')) {
       return new HTMLRewriter().on('header a[href="/app"],header a[href="/agents"],nav a[href^="/agents?"],nav a[href^="/agents#"]', {

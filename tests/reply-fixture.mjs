@@ -10,10 +10,11 @@ export const intake = {scope:access.scope+' trowel:lead:read'}
 export const answer = 'Thanks for asking. Trials are available.\nWhat start date would work for your team?'
 export const sender = 'team@studio.example.invalid'
 
-export async function fixture(t,wrangler) {
+function resend() {
   const domain = randomUUID()
   const messages = [], calls = []
   const edge = {
+    messages, calls,
     bindings:{MAIL_PROVIDER:'resend',MAIL_FROM:sender,TROWEL_REPLY_DOMAIN_ID:domain},
     domain:{id:domain,name:'studio.example.invalid',status:'verified',capabilities:{sending:'enabled'}},
     event:'sent',
@@ -36,6 +37,11 @@ export async function fixture(t,wrangler) {
       return new Response(null,{status:403})
     },
   }
+  return edge
+}
+
+export async function fixture(t,wrangler,edge=resend()) {
+  const {messages,calls} = edge
   const site = await requestFixture(t,wrangler,edge)
   const {call,capture,cookie,request,origin,post,view} = site
   const {change} = checks(site)

@@ -1,13 +1,11 @@
 import { admitted } from './admission.ts'
 import { notice } from '../form.ts'
 import { Invalid, type Context, type Input } from '../../model.ts'
-import { digest } from '../../revisions.ts'
 import { retainedNow, withinRetention } from '../retention.ts'
+import { blockId, originRows, own, renewable } from '../stops/store.ts'
 import { activeOwner } from '../window.ts'
 import { commitOnce } from './checkpoint.ts'
 import { mailbox } from './mail.ts'
-
-export const blockId = (salt:string,email:string) => digest(JSON.stringify(['reply',salt,email.toLowerCase()]))
 
 // Match only the signed-in owner's selection. No endpoint accepts an address
 // or allows an agent to clear suppression, even with qualification authority.
@@ -38,22 +36,15 @@ async function recordBlock(ctx:Context, releaseId:string, replyRef:string, id?:s
       AND ${agent ? `EXISTS (SELECT 1 FROM lead_forms f JOIN tw_releases l ON l.id=f.release_id
         WHERE f.release_id=r.release_id AND f.notice=? AND l.action<>'unpublish')` : 'r.id=?'}`
   const args = agent ? [releaseId,replyRef,sponsor,notice] : [releaseId,replyRef,ctx.now,sponsor,id]
-  const row = await ctx.db.prepare('SELECT n.salt,r.email '+query).bind(...args).first<{salt:string,email:string}>()
+  const row = await ctx.db.prepare('SELECT n.salt,r.email,r.captured_at AS capturedAt '+query).bind(...args)
+    .first<{salt:string,email:string,capturedAt:string}>()
   if (!row || !mailbox(row.email)) throw new Invalid('Address unavailable',409)
   const audit = agent ? [agent.agentId,sponsor,agent.operationId,'trowel.lead.suppress',agent.consent] : []
+  const block = await blockId(row.salt,row.email), stoppedAt = Date.now()
   const saved = ctx.db.prepare(`INSERT INTO lead_reply_suppressions(digest,recorded_at,actor)
     SELECT ?,?,? ${query} AND r.email=? AND n.salt=? ${agent ? 'AND '+admitted : ''}
-    ON CONFLICT DO NOTHING`)
-    .bind(await blockId(row.salt,row.email),Date.now(),ctx.actor,...args,row.email,row.salt,...audit)
-  await commitOnce(ctx,saved,'Already suppressed or unavailable. Refresh Requests.')
-}
-
-export async function suppressed(ctx:Context, rows:{email:string}[]) {
-  if (!rows.length) return []
-  const {salt} = (await ctx.db.prepare('SELECT salt FROM lead_reply_namespace WHERE id=1').first<{salt:string}>())!
-  const ids = await Promise.all(rows.map(row=>blockId(salt,row.email ?? '')))
-  const blocks = await ctx.db.prepare('SELECT digest FROM lead_reply_suppressions WHERE digest IN (SELECT value FROM json_each(?))')
-    .bind(JSON.stringify(ids)).all<{digest:string}>()
-  const held = new Set(blocks.results.map(row=>row.digest))
-  return ids.map(id=>held.has(id))
+    ON CONFLICT(digest) DO UPDATE SET recorded_at=excluded.recorded_at,actor=excluded.actor WHERE ${renewable}`)
+    .bind(block,stoppedAt,ctx.actor,...args,row.email,row.salt,...audit,Date.parse(row.capturedAt))
+  await commitOnce(ctx,saved,'Already suppressed or unavailable. Refresh Requests.',
+    [originRows(ctx,own,[{block,email:row.email,stoppedAt}])])
 }

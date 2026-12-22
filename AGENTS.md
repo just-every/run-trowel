@@ -93,6 +93,8 @@ With additional `trowel:lead:recover`, reconcile numbered attempts with `trowel.
 Only after a definite refusal, verified correction or elapsed backoff and fresh status, authorise a new call separately.
 For a complaint or opt-out, stop contact and use `trowel.lead.suppress` with `trowel:lead:suppress` on the exact
 release and replyRef before erasure. This blocks the address permanently across releases.
+Never write to a person who told any of the company's tools to stop. With `trowel:lead:stops`, carry stops
+to and from tools that send through another provider with `trowel.lead.stops` and `trowel.lead.record_stop`.
 Recheck evidence before iterating. Follow the [MCP guide](src/trowel/agent/README.md) for examples, policy decisions, live
 artifact checks, comparisons and undo. See `README.md` for the operator workflow.
 
