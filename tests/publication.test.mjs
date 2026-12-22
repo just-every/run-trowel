@@ -56,6 +56,10 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
     judged({score:0,verifiedBot:false}),judged({score:30,verifiedBot:false})]
   for (const person of people) assert.equal((await publicPage(ctx,person)).status,200)
   assert.equal((await summary(ctx,release)).visits,4)
+  // A development copy carries a sample verdict. It still counts a person there, and still no headless browser.
+  const local={...ctx,origin:'http://127.0.0.1:8787'},sample={cf:{botManagement:{score:1,verifiedBot:false}}}
+  for (const init of [{},machines[3]]) assert.equal((await publicPage(local,Object.assign(new Request(release.url,visitor(init)),sample))).status,200)
+  assert.equal((await summary(ctx,release)).visits,5)
   // Counts from before the rule stay in the figure, and the figure says so.
   const report=async()=>(await commands['campaign.results'](ctx,{releaseId:release.id})).counting
   const since=new Date(ctx.now).toISOString()
@@ -67,7 +71,7 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   const pages=await livePages(ctx,{view:'pages'})
   assert.deepEqual([pages.start,pages.end],['2026-10-25','2026-11-21'])
   assert.match(pages.note,/last 28 days up to today, 2026-11-21/)
-  assert.deepEqual([pages.items[0].counts.visits,pages.items[0].counting.since,pages.items[0].counting.earlier.visits],[5,since,1])
+  assert.deepEqual([pages.items[0].counts.visits,pages.items[0].counting.since,pages.items[0].counting.earlier.visits],[6,since,1])
   await assert.rejects(livePages(ctx,{view:'pages',start:'2026-11-01'}),/Send end too/)
   await assert.rejects(livePages(ctx,{view:'pages',end:'2026-11-01'}),/Send start too/)
   await assert.rejects(rankedReports(ctx,{view:'ranked'}),/Send start and end too.*No report is recorded yet/)

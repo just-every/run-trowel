@@ -5,6 +5,7 @@ import { experimentClick, experimentPage } from './experiments/public.ts'
 import { routedExperiment } from './experiments/store.ts'
 import { record } from './outcomes/index.ts'
 import { fromMachine } from './outcomes/machines.ts'
+import { loopbackOrigin } from './publishing.ts'
 import { accept, submittedForm } from './leads/public-capture.ts'
 import { leadPage, publicRequest } from './leads/form.ts'
 
@@ -26,7 +27,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
   const refuses = (name: string) => request.headers.get(name)?.split(',').some(value => value.trim() === '1')
   const allowed = !refuses('Sec-GPC') && !refuses('DNT') &&
     !['Purpose', 'Sec-Purpose'].some(name => request.headers.get(name)?.toLowerCase().includes('prefetch')) &&
-    !request.headers.has('X-Trowel-Check') && !fromMachine(request)
+    !request.headers.has('X-Trowel-Check') && !fromMachine(request, loopbackOrigin(ctx.origin))
   if (kind === 'go' && request.method === 'POST') return experimentClick(ctx, request, key, allowed, handoff)
   if (kind === 'lead') {
     if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)

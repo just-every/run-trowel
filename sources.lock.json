@@ -2588,7 +2588,7 @@
       "executable": false
     },
     "src/trowel/outcomes/machines.ts": {
-      "sha256": "d3338233b9cedc970401f0bc5f4d51757d6a7dbb9846c74a144fd80ae46dd866",
+      "sha256": "4a9db5f774c2b7e303b671014b9243bb27b2019973246a1dd0b177aa97932345",
       "executable": false
     },
     "src/trowel/outcomes/receipts.ts": {
@@ -2616,7 +2616,7 @@
       "executable": false
     },
     "src/trowel/public.ts": {
-      "sha256": "fe72fdf2f0736f09fe503289b3263e6a6ba493d894b9417515d683760ba96839",
+      "sha256": "d5543cb60144fe32794938be93749cffcdd5de3921f8e2a9328f254092d8374d",
       "executable": false
     },
     "src/trowel/publishing.ts": {
@@ -2880,7 +2880,7 @@
       "executable": false
     },
     "tests/publication.test.mjs": {
-      "sha256": "cefc4b94010d00d791b96536908ac33ca6b8b76cb694eb0183416f23fb51a5f1",
+      "sha256": "2c534b8b1848c30933f09fe1968a29a1b9a29685121b4af8b7ea51799ddae0ea",
       "executable": false
     },
     "tests/qualification-reversal.mjs": {
