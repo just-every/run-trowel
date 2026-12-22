@@ -48,7 +48,7 @@ const {current} = await trowel.campaign.results({releaseId: live.id})
 const inquiries = await trowel.lead.requests({releaseId: live.id})
 ```
 
-Continue only when `check.outcome` is `verified`. `current.counts.visits` and `current.counts.leads` are measured visits and inquiries. `inquiries.counts.captured` also includes inquiries from visitors who declined measurement. The owner reads contacts in **Requests**. To learn which inquiries became customers, see [See which searches brought customers](#see-which-searches-brought-customers). Without a report, skip step 1 and use `read.id` as `observationId`. The question is then a hypothesis.
+Continue only when `check.outcome` is `verified`. `current.counts.visits` and `current.counts.leads` are measured visits and inquiries. `inquiries.counts.captured` also includes inquiries from visitors who declined measurement. The owner reads contacts in **Requests**. To compare pages by the customers they brought, see [Compare searches by customers](#compare-searches-by-customers). Without a report, skip step 1 and use `read.id` as `observationId`. The question is then a hypothesis.
 
 Every plain request for the public page counts as a visit. Send the header `DNT: 1` when you open it yourself. `trowel.release.verify` is never counted.
 
@@ -68,17 +68,19 @@ await trowel.search.report_import({
 })
 // Most shown first. page is the live page at that address, or null.
 const ranked = await trowel.search.observations({view: "ranked", start: "2026-02-01", end: "2026-02-28"})
-// Every live page, its claim and what it brought in these dates and in as many days before.
+// Every live page, its claim and what it brought in these dates (counts) and in as many days before (before).
 const pages = await trowel.workspace.read({view: "pages", start: "2026-03-02", end: "2026-03-08"})
 ```
 
 - **Choose.** Impressions show demand and nothing about fit. Pick a query only when the company's own page answers it. Pass `items[].id` as `observationId`.
+- **A correction.** Send the whole report again with the same `source`, `coverage` and dates and a later `capturedAt`. The latest capture of each row counts. A row you leave out stays, so send a wrong one again with null counts.
 - **A lost place.** Import the newest dates, then read `view: "ranked"` with the page's `url` for the new dates and again for the earlier ones. Compare `position` and `impressions` between reports of the same `source` and `coverage`. A null position was not reported. A lower place has no recorded cause.
-- **Claims.** Open every `claim.source` again. Record what you read with `trowel.change.observe_site`. `claim.laterRead` then shows the newest recorded reading and `sameWording` whether it still matches. When it does not, propose a corrected revision from the new reading.
-- **Inquiries.** `counts.leads` covers measured inquiries in the dates, across every release of the page. `trowel.lead.requests({releaseId})` lists all of them with `capturedAt`, including those from visitors who declined measurement. `trowel.lead.qualification` counts the ones the company judged to fit.
+- **Claims.** Open every `claim.source` again. Record what you read with `trowel.change.observe_site`. `claim.laterRead` then shows the newest recorded reading of that source and `sameWording` whether it is word for word the same. Another `question` can quote another passage, so compare the two before you propose a corrected revision from the new reading.
+- **Before and after.** Compare `counts` with `before` only when their `liveDays` match. A new page, one that was offline for a while or a week that is not over has fewer. null means the page was not live. A page that is offline now is not listed. During a split listed in `splits` only visitors who joined it are counted. Read it with `trowel.experiment.results`.
+- **Inquiries.** `counts.leads` covers measured inquiries in the dates, across every release of the page. For each of `releases`, `trowel.lead.requests({releaseId})` lists them with `capturedAt`, including those from visitors who declined measurement. An inquiry leaves the list when its contact is erased or expires, at most 30 days after it arrived. `trowel.lead.qualification` counts the ones the company judged to fit.
 - **Too early.** For a changed page call `trowel.search.compare` with `days`. `elapsed: false` or a null `delta` means there is no result yet. Without `days` it compares release lifetimes of different length, which settles nothing.
 
-A search report does not say which query an inquiry came from. Name the page that brought an inquiry and the query the page answers, and say that the link between them is not recorded.
+No record says what a visitor typed. Name the page that brought an inquiry and the search that page answers, and say that the link between them is not recorded. To carry inquiries to a CRM and back, see [Compare searches by customers](#compare-searches-by-customers).
 
 To watch an invented company go through such a week on a disposable store, build and run `node --test tests/week-worker.mjs`.
 
@@ -282,15 +284,15 @@ The tool accepts release IDs only. It provides no individual assessments or clas
 5. Re-read `trowel.lead.requests` for current state. A saved handoff result can be stale. Stop at `delivered`, including `confirmation: "received"`. A processor-confirmed miss appears as `rejected` with `confirmation: "not_received"`. Resolve the cause of rejection and retry only with a fresh call key, the same receipt and identical original receiver, and current separate authority. Follow the usual approval or review decision. Use the same processor delivery ID and unchanged request body. Trowel supplies both from the retained receipt.
 6. Use the comparison to write the next hypothesis. Recheck the source and terms, set `previous` to the selected revision ID, and repeat preview, preparation, publication and verification within authority. Never convert a hypothesis into a measured search.
 
-## See which searches brought customers
+## Compare searches by customers
 
-Trowel knows which search and page revision brought each inquiry. Your CRM knows which became customers. Carry the first to the CRM and the counts back. Any CRM works and Trowel saves none of the deal counts. This needs `trowel:lead:read` and your own access to the CRM.
+Trowel knows which page revision received each inquiry and which search that page answers. Your CRM knows which inquiries became customers. Carry the first to the CRM and the counts back. Any CRM works. Trowel adds the deal counts to no record. If company policy holds this read for approval, the approval keeps them. This needs `trowel:lead:read` and your own access to the CRM.
 
 1. Call `trowel.lead.requests({view:"searches"})`. It lists every search with its request pages, releases and inquiries, including those from visitors who declined measurement. `evidence: "hypothesis"` means the company's own question, not a recorded search.
-2. For each release with inquiries, page through `trowel.lead.requests({releaseId,limit:50})`. `origin` holds the search, page and revision that brought every item on that release.
+2. For each release with inquiries, page through `trowel.lead.requests({releaseId,limit:50})`. `origin` holds the page revision that received every item on that release and the search it answers. `capturedAt` says when each one arrived. Do this every week, because an inquiry leaves the list when its contact is erased or expires, at most 30 days after it arrived.
 3. Create one deal per item in the CRM. Use `item.id` as its external or idempotency key, so a repeat changes nothing. Save the release ID where the CRM can count by it, such as the deal source, for example `<slug> <releaseId>`. A later revision has its own release ID and needs its own source. Keep `origin.query` and `origin.revisionId` with the deal.
 4. Items carry no contact. Name the deal by its inquiry ID. The owner opens `/app/leads?release=<releaseId>&receipt=<item.id>` to see who asked and adds the person to the deal. Say that fit and value are unknown where the CRM lets you.
-5. When deals have moved, count won, lost and open per release in the CRM and pass them back. Leave out a release you have no counts for. It stays unknown, never zero.
+5. When deals have moved, count won, lost and open per release in the CRM and pass them back. Leave out a release you have no counts for. It stays unknown, never zero. This view covers each release's whole life. For inquiries between two dates use `trowel.workspace.read` with `view: "pages"`.
 
 ```js
 const result = await trowel.lead.requests({view: "searches", deals: [
@@ -299,7 +301,7 @@ const result = await trowel.lead.requests({view: "searches", deals: [
 ]})
 ```
 
-Read `finding` before comparing. Only `clear_difference` supports calling one search better at bringing customers, and only for the searches named in that row's `above`. `too_few_inquiries` and `no_clear_difference` mean the order is not a result, even when one search won every deal. You may still pick the next page from it. Call that a test in `rationale`, and give the counts. Open deals can still go either way, so read again after they close.
+Read `finding` before comparing. Only `clear_difference` supports calling one search better at bringing customers, and only for the searches named in that row's `above`. Those rows come first. `too_few_inquiries` and `no_clear_difference` mean the order is not a result, even when one search won every deal. `deals_missing` means enough inquiries arrived but fewer than two of those searches have deal counts, so supply the rest. You may still pick the next page from it. Call that a test in `rationale`, and give the counts. Open deals can still go either way, so read again after they close.
 
 A refusal names the release to correct. More deals than inquiries usually means a repeated deal or one from elsewhere. Two inquiries from one buyer count as two, even after the CRM merges them. The merged one is then `unknown` here.
 

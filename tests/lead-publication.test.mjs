@@ -116,6 +116,7 @@ test('customers are compared by the search that brought them, without calling a 
   assert.deepEqual(partial.pages.map(row=>[row.revisionId,row.inquiries,row.won]),
     [[later.revision,10,null],[first.revision,2,2]])
   assert.equal((await compare([first,2,0,0],[later,10,0,0],[prices,0,0,12])).finding,'no_clear_difference')
+  assert.equal((await compare([first,2,0,0],[later,10,0,0])).finding,'deals_missing')
   const settled=await compare([first,2,0,0],[later,10,0,0],[prices,0,12,0])
   assert.equal(settled.finding,'clear_difference')
   assert.deepEqual(settled.searches[0].above,[{query:'Coffee prices',evidence:'search_report'}])

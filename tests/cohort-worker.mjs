@@ -17,6 +17,11 @@ test('one fit per mature window, with a fixed cutoff and current private evidenc
   const a = await capture(), repeat = await a.repeat()
   const b = await capture(other.id)
   const refused = await capture(page.id,{'Sec-GPC':'1'})
+  // The live pages name the split and every release it shows, so no inquiry is missed.
+  const day = n => new Date(Date.now()+n*86400000).toISOString().slice(0,10)
+  const {items:[shown]} = await call('workspace.read',{view:'pages',start:day(-1),end:day(1)})
+  assert.deepEqual([shown.splits.map(item=>item.id),shown.counts.leads],[[id],3])
+  assert.deepEqual(shown.releases.map(item=>[item.releaseId,item.counts.leads]),[[page.id,2],[other.id,1]])
   const before = await read()
   assert.equal(before.report.cohort.cutoff,before.asOf)
   assert.equal(before.report.control.total,2)

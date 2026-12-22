@@ -5,6 +5,7 @@ import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import type { ReplyMail } from '../leads/reply/mail.ts'
 import { replyContext, replyPermission, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
+import { readReport } from '../observations/store.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
@@ -255,9 +256,13 @@ export function agentRegistry(
             target: { id: String(input.id), name: String(input.receiver) },
             items: ['Release ' + input.releaseId, 'Share email and marketing choice for this request only'],
           }
-          if (name === 'search.report_import') return {
-            items: [`Record ${(input.rows as unknown[]).length} search rows from ${input.source}`,
-              `Dates ${input.start} to ${input.end}, unless a row gives its own`, 'Coverage ' + input.coverage],
+          if (name === 'search.report_import') {
+            // Show the dates the rows really cover. A faulty report never reaches a person.
+            try {
+              const { rows, start, end } = await readReport(input, new Date(ctx.now()).toISOString())
+              return { items: [`Record ${rows} search ${rows === 1 ? 'row' : 'rows'} from ${input.source}`,
+                `Dates ${start} to ${end}`, 'Coverage ' + input.coverage] }
+            } catch (error) { refusal(error) }
           }
           const id = input.revisionId ?? input.releaseId ?? input.observationId ?? input.previous ?? input.id
           return {
