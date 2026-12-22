@@ -39,8 +39,8 @@ try {
     await page.locator('form[action="/app/publish"] button').click()
     await page.waitForSelector('form[action="/app/verify"]')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-    // A headless browser names itself, and Trowel counts no request from one as a person.
-    const visitor=await browser.newPage({viewport:{width,height:940},userAgent:person['User-Agent']})
+    // A headless browser names itself and sends no language, and Trowel counts no request from one as a person.
+    const visitor=await browser.newPage({viewport:{width,height:940},userAgent:person['User-Agent'],locale:'en-GB'})
     const response=await visitor.goto(origin+'/p/'+slug)
     assert.equal(response.status(),200)
     assert.ok(response.headers()['x-trowel-release'])
