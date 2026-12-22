@@ -80,7 +80,8 @@ export function optOutRelay(env: Parameters<typeof businessRelay>[0]) {
     if (emails.length === 1) return [{ standing: listed.length ? 'opted_out' : invalid.length ? 'recipient_invalid' : rest,
       optedOutAt: [...at.values()][0] ?? null }]
     const asked = new Set(emails.map(plain)), out = new Set(listed.map(plain)), bad = new Set(invalid.map(plain))
-    if ([...out, ...bad].some(email => !asked.has(email))) return 'unplaced'
+    const timed = Array.isArray(body.opt_outs) ? body.opt_outs.map(row => plain(row?.email)) : []
+    if ([...out, ...bad, ...timed].some(email => !asked.has(email))) return 'unplaced'
     return emails.map(plain).map(email => ({
       standing: out.has(email) ? 'opted_out' : bad.has(email) ? 'recipient_invalid' : rest, optedOutAt: at.get(email) ?? null,
     }))

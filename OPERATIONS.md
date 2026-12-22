@@ -73,7 +73,7 @@ This needs `MAIL_PROVIDER=rer`, `MAIL_API_KEY`, `MAIL_FROM` as a bare address an
 
 By the [relay's contract](https://app.runeditrun.com/agents/mail-relay.md) an answer to an enquiry is mail to a person outside the company. Trowel sends it as that and never as list mail, sign-in mail or a receipt. The relay sets the sender, the footer and the unsubscribe link. If the person writes back, that mail goes to the company's support address or the owner, because Trowel reads no mail.
 
-**A stop told to Trowel** goes to `outside/opt-outs` beside the relay URL once, right after it is recorded. The hourly schedule sends what is left, up to 1,000 in each run and the people who told Trowel first. A repeat would count as a new stop there and end a subscription the person has since confirmed. So before every attempt Trowel asks `outside/status`. When the person is on the relay's list already, the time in `opt_outs` decides. The relay's time is the same or later: it has this stop, and nothing is sent. It is earlier: that was an older stop, and this one goes out. A lost answer is settled the same way.
+**A stop told to Trowel** goes to `outside/opt-outs` beside the relay URL once, right after it is recorded. The hourly schedule sends what is left, up to 1,000 people and 24 calls in each run, and the people who told Trowel first. When the relay refuses a list without saying whom it means, Trowel sends it in halves, so one bad address holds up nobody for long. A repeat would count as a new stop there and end a subscription the person has since confirmed. So Trowel asks `outside/status` about a list before it sends any of it, and again before a later run repeats an attempt. When the person is on the relay's list already, the time in `opt_outs` decides. The relay's time is the same or later: it has this stop, and nothing is sent. It is earlier, or the relay has none: that was an older stop, and this one goes out. A lost answer is settled the same way.
 
 | `relay` | Meaning |
 |---|---|
@@ -101,7 +101,7 @@ Pause does not hold a stop. Business Stop does, because it ends the connection. 
 
 `limit` is `person`, `opted_out`, `tool`, `email_domain`, `company`, `owner` or `platform`, and one the relay adds later reads as `company`. With `person` the replies to others can go on. With `tool`, `company`, `owner` or `platform` hold them all.
 
-Mail the relay accepted can still end refused in its queue. The schedule checks accepted replies for two days and records an opt-out it finds. When the relay calls a mail `unconfirmed`, the person may have it. Trowel never sends that answer again, with a new key or with the same one.
+Mail the relay accepted can still end refused in its queue. The schedule checks the newest 100 accepted replies of the last two days and records an opt-out it finds. When the relay calls a mail `unconfirmed`, the person may have it. Trowel never sends that answer again, with a new key or with the same one.
 
 ### Through the company's own mail provider
 

@@ -336,7 +336,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "650d59b9a16d14592d422678916495563113b47d026ff619f1663ff63ca192b6",
+      "sha256": "d4e9599852c0eb262d020a2175204b614e22a14b9d648a40d55357838ace8af0",
       "executable": false
     },
     "package.json": {
@@ -2248,7 +2248,7 @@
       "executable": false
     },
     "src/trowel/agent/README.md": {
-      "sha256": "ef93cced4a138380bbfe44e9d1390e02a0ecc9d5e154647e9011b44f6d1bb6bc",
+      "sha256": "b295e013551dc15803018a8439196f02e4c87f71157ee04ed0633d28a5047708",
       "executable": false
     },
     "src/trowel/agent/reply.md": {
@@ -2460,19 +2460,19 @@
       "executable": false
     },
     "src/trowel/leads/stops/index.ts": {
-      "sha256": "81da9d2066772105e5a543ebd7ff1b2599969734f54443496db2ed3a5eebdf79",
+      "sha256": "f8b8d8e08a828fd0ce9768925ffd4f8bc573b532e763743ab2449df5d14b5d84",
       "executable": false
     },
     "src/trowel/leads/stops/relay.ts": {
-      "sha256": "e6970c498ee7a21d282b9177f9cc862af4de16f787809f9c002e06bf04ef0ec9",
+      "sha256": "615294d94c7c3720a8a7b4412418b8d8d38ae3eef54e305831f684cc1bed6061",
       "executable": false
     },
     "src/trowel/leads/stops/share.ts": {
-      "sha256": "6dd368bb71ed20994bb371cfe86848e9da8800690c0bd78a5503466ead23b466",
+      "sha256": "6195bae718fa9b3c108c5e61a4a02b71882b4c28f1bb0068f710f9069187d2a7",
       "executable": false
     },
     "src/trowel/leads/stops/store.ts": {
-      "sha256": "97f71c6719ea93443b4176c80e9668fe0b5ccbe9c58c544009282f0882dac147",
+      "sha256": "1d07898c82bbd10d9f447ea5cfcb996fa0017a9f320a041ae01a39d616438930",
       "executable": false
     },
     "src/trowel/leads/window.ts": {
@@ -2824,7 +2824,7 @@
       "executable": false
     },
     "tests/lead-publication.test.mjs": {
-      "sha256": "95d229f3a3b1347409ae1a6bc04e43a9633a8b94a806ba53584053f48822cdc1",
+      "sha256": "f9b9ae8dd86e3cc26d8c0d86c5a7715789f21953b995a9a3b5299f2f6276f5e2",
       "executable": false
     },
     "tests/leads.test.mjs": {
@@ -2976,7 +2976,7 @@
       "executable": false
     },
     "tests/stops-worker.mjs": {
-      "sha256": "f5180778324f66e6075ade9c06312663c79e8b2f490aab76aa23e0430d46706d",
+      "sha256": "fdeaaff48546869b8b7fdd9472d82bdc1d9ca57fbc8fff582e14e65fefe73af4",
       "executable": false
     },
     "tests/store.mjs": {

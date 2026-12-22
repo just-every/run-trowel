@@ -66,11 +66,13 @@ export async function recordStops(ctx: Context, input: Input) {
     const salt = await namespace(ctx.db)
     const rows = await Promise.all(fresh.map(async person => ({ ...person, block: await blockId(salt, person.email) })))
     await write(ctx, ctx.db.prepare('INSERT INTO rer_erasure_guard(value) VALUES(1)'), [
-      ctx.db.prepare(`INSERT INTO lead_reply_suppressions(digest,recorded_at,actor)
-        SELECT value,?,? FROM json_each(?) WHERE true
-        ON CONFLICT(digest) DO UPDATE SET recorded_at=excluded.recorded_at,actor=excluded.actor`)
-        .bind(Date.now(), ctx.actor, JSON.stringify(rows.map(row => row.block))),
       originRows(ctx, String(input.source), rows),
+      // Only where the row above is this stop. The person may have told Trowel itself since the read.
+      ctx.db.prepare(`INSERT INTO lead_reply_suppressions(digest,recorded_at,actor)
+        SELECT s.digest,?,? FROM json_each(?) JOIN lead_stops s ON s.digest=json_extract(value,'$.block')
+          WHERE s.source=? AND s.stopped_at IS json_extract(value,'$.stoppedAt')
+        ON CONFLICT(digest) DO UPDATE SET recorded_at=excluded.recorded_at,actor=excluded.actor`)
+        .bind(Date.now(), ctx.actor, JSON.stringify(rows), input.source),
       ...await redactionStatements(ctx.db), ctx.db.prepare('DELETE FROM rer_erasure_guard'),
     ])
   }

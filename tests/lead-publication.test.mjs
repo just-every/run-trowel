@@ -255,7 +255,15 @@ test('a current recovery journal fences pre-suppression copies and restores the 
     VALUES ('owner','owner@example.invalid','Owner','owner','active',1)`)
   const {id,replyRef}= (await inbox(ctx,release.id,1)).results[0]
   const original=await archive(service)
-  await suppress(ctx,new URLSearchParams({releaseId:release.id,id,replyRef}))
+  // The person tells the company while an older list from another tool is being recorded. Their own word stays.
+  const agentWrite=async(effect,rest)=>{
+    await suppress(ctx,new URLSearchParams({releaseId:release.id,id,replyRef}))
+    return db.batch([effect,...rest])
+  }
+  await leads['lead.record_stop']({...ctx,agentWrite},{source:'mailing-list',
+    stops:[{email:'buyer@example.invalid',stoppedAt:'2026-03-01T10:00:00Z'},{email:'left@example.invalid'}]})
+  const {items}=await leads['lead.stops'](ctx,{since:'2026-01-01T00:00:00Z'})
+  assert.deepEqual(items.map(stop=>[stop.source,stop.stoppedAt===stop.recordedAt]).sort(),[['mailing-list',false],['trowel',true]])
   const latest=await archive(service)
   const {epoch,journal,sourceIdentity}=latest[0]
   const target=store()

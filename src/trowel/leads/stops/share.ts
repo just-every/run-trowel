@@ -3,14 +3,19 @@ import { learnStop, own } from './store.ts'
 import { optedOutCode, type OptOutRelay } from './relay.ts'
 
 const perBatch = 500 // What one lead.record_stop carries. The relay takes 1,000 in one call.
-const perRun = 2 // About ten subrequests each. Workers Free allows 50 per invocation.
-const lease = 120_000 // Longer than one batch. A lost Worker releases its claim.
+const perRun = 2
+const callsPerRun = 24 // The relay allows 60 a minute, which replies need too. A single bad address in 500 takes 20.
+const lease = 120_000 // Longer than one call. A lost Worker releases its claim.
 const backoff = 300_000
 const longest = 86_400_000
 const retention = 30 * 86_400_000
 const settling = 2 * 86_400_000
 
 interface Due { digest: string; email: string; source: string; stopped: number | null; state: 'waiting' | 'sending'; known: number | null; next: number }
+interface Run { db: D1Database; relay: OptOutRelay; calls: number }
+/** Why the relay should be left alone for now. */
+interface Held { answer: string; delay: number }
+type Step = 'done' | 'split' | Held
 
 // Business Stop ends the connection, so nothing goes to the relay then.
 const connected = 'NOT EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)'
@@ -25,11 +30,12 @@ async function claim(db: D1Database) {
         ORDER BY s.source<>'${own}',s.next_at,s.rowid LIMIT ${perBatch}) AND ${connected}
     RETURNING digest,email,source,stopped_at AS stopped,state,known,next_at AS next`)
     .bind(now + lease, now, now - retention).all<Due>()
-  return results
+  // RETURNING keeps no order, and one run may not reach the end of a list with bad addresses.
+  return results.sort((a, b) => Number(a.source !== own) - Number(b.source !== own))
 }
 
-// A stop renewed meanwhile has another next_at and stays as it is.
-const these = 'next_at=? AND digest IN (SELECT value FROM json_each(?))'
+// A stop renewed, claimed again or expired meanwhile stays as it is.
+const these = 'next_at=? AND email IS NOT NULL AND digest IN (SELECT value FROM json_each(?))'
 const named = (stops: Due[]) => [stops[0]!.next, JSON.stringify(stops.map(stop => stop.digest))] as const
 
 async function settle(db: D1Database, stops: Due[], state: 'given' | 'unconfirmed' | 'refused', answer: string) {
@@ -37,14 +43,27 @@ async function settle(db: D1Database, stops: Due[], state: 'given' | 'unconfirme
     .bind(state, answer, ...named(stops)).run()
 }
 
-const wait = (db: D1Database, stops: Due[], state: Due['state'] | null, answer: string, delay: number) =>
-  db.prepare(`UPDATE lead_stops SET state=COALESCE(?,state),answer=?,next_at=? WHERE ${these}`)
-    .bind(state, answer, Date.now() + Math.min(longest, Math.max(backoff, delay)), ...named(stops)).run()
+const wait = (db: D1Database, stops: Due[], { answer, delay }: Held) =>
+  db.prepare(`UPDATE lead_stops SET answer=?,next_at=? WHERE ${these}`)
+    .bind(answer,Date.now() + Math.min(longest, Math.max(backoff, delay)), ...named(stops)).run()
 
-/** Both halves in turn, for an answer about many that does not say whom it means. */
-async function halves(stops: Due[], run: (part: Due[]) => Promise<boolean>) {
-  const middle = Math.ceil(stops.length / 2)
-  return await run(stops.slice(0, middle)) && await run(stops.slice(middle))
+/** Take stops together, and in halves where an answer about many does not say whom it means.
+ * Once the relay should be left alone, those not reached yet wait with the others. */
+async function inParts(run: Run, stops: Due[], step: (part: Due[]) => Promise<Step>): Promise<'done' | Held> {
+  const left = [stops]
+  for (let part; (part = left.shift());) {
+    if (!part.length) continue
+    const result = run.calls-- > 0 ? await step(part) : { answer: 'enough for one run', delay: 0 }
+    if (result === 'done') continue
+    if (result === 'split') {
+      const middle = Math.ceil(part.length / 2)
+      left.unshift(part.slice(0, middle), part.slice(middle))
+      continue
+    }
+    for (const rest of [part, ...left]) if (rest.length) await wait(run.db, rest, result)
+    return result
+  }
+  return 'done'
 }
 
 /** What to do about a stop of a person who is already on the relay's list. */
@@ -54,69 +73,72 @@ function repeated(stop: Due, optedOutAt: number | null): 'send' | 'given' | 'unc
   if (lost && !stop.known) return 'given'
   // The list names when it last heard them, perhaps in whole seconds. An older time is an older stop.
   if (optedOutAt !== null && stop.stopped !== null) return optedOutAt >= Math.floor(stop.stopped / 1000) * 1000 ? 'given' : 'send'
-  // Without the times nobody can tell, and a repeat could end a subscription confirmed since.
+  // Without the relay's time nobody can tell, and a repeat could end a subscription confirmed since.
   if (lost) return 'unconfirmed'
-  return stop.source === own ? 'send' : 'given'
+  // By the contract an opt-out without a time is an old one. A carried stop without a time may be that one.
+  return stop.stopped === null ? 'given' : 'send'
 }
 
-/** Give stops to the relay once. Returns false when the relay should be left alone for now. */
-async function give(db: D1Database, relay: OptOutRelay, stops: Due[]): Promise<boolean> {
+/** Ask about stops and give the relay those it does not have. */
+async function give(run: Run, stops: Due[]): Promise<Step> {
+  const { db, relay } = run
   const heard = await relay.standings(stops.map(stop => stop.email))
-  if (heard === 'unplaced') return halves(stops, part => give(db, relay, part))
-  if (!Array.isArray(heard)) {
-    await wait(db, stops, null, heard.standing, heard.delay)
-    return false
-  }
+  if (heard === 'unplaced') return 'split'
+  if (!Array.isArray(heard)) return { answer: heard.standing, delay: heard.delay }
   const next = { send: [] as Due[], given: [] as Due[], unconfirmed: [] as Due[], refused: [] as Due[], relay_unanswered: [] as Due[] }
-  const listed: string[] = []
   stops.forEach((stop, i) => {
-    const { standing, optedOutAt } = heard[i]!
-    if (standing === 'opted_out') listed.push(stop.digest)
-    next[standing === 'opted_out' ? repeated(stop, optedOutAt) : standing === 'recipient_invalid' ? 'refused' :
-      standing === 'relay_unanswered' ? standing : 'send'].push(stop)
+    const { standing, optedOutAt } = heard[i]!, listed = standing === 'opted_out'
+    next[listed ? repeated(stop, optedOutAt) : standing === 'recipient_invalid' ? 'refused' :
+      standing === 'relay_unanswered' ? standing : 'send'].push({ ...stop, known: Number(listed) })
   })
   await settle(db, next.given, 'given', 'opted_out')
   await settle(db, next.unconfirmed, 'unconfirmed', 'opted_out')
   await settle(db, next.refused, 'refused', 'recipient_invalid')
-  if (next.relay_unanswered.length) {
-    await wait(db, next.relay_unanswered, null, 'relay_unanswered', 0)
-    return false
-  }
-  if (!next.send.length) return true
-  // Commit the attempt before it leaves. An older archive must not repeat it.
+  if (next.relay_unanswered.length) return { answer: 'relay_unanswered', delay: 0 }
+  return inParts(run, next.send, part => hand(run, part))
+}
+
+/** Commit the attempt right before it leaves, and only for these. A stop that never left must not read as
+ * a lost answer, and an older archive must not repeat one that did. */
+async function mark({ db }: Run, stops: Due[]) {
+  const until = Date.now() + lease
   const [marked] = await db.batch<{ digest: string }>([
-    db.prepare(`UPDATE lead_stops SET state='sending',known=digest IN (SELECT value FROM json_each(?)) WHERE ${these} RETURNING digest`)
-      .bind(JSON.stringify(listed), ...named(next.send)),
+    db.prepare(`UPDATE lead_stops SET state='sending',next_at=?,known=digest IN (SELECT value FROM json_each(?)) WHERE ${these} RETURNING digest`)
+      .bind(until, JSON.stringify(stops.filter(stop => stop.known).map(stop => stop.digest)), ...named(stops)),
     ...await redactionStatements(db),
   ])
   const still = new Set(marked!.results.map(row => row.digest))
-  return hand(db, relay, next.send.filter(stop => still.has(stop.digest)))
+  for (const stop of stops) stop.next = until
+  return stops.filter(stop => still.has(stop.digest))
 }
 
-async function hand(db: D1Database, relay: OptOutRelay, stops: Due[]): Promise<boolean> {
-  if (!stops.length) return true
+async function hand(run: Run, part: Due[]): Promise<Step> {
+  const { db, relay } = run, stops = await mark(run, part)
+  if (!stops.length) return 'done'
   const { status, delay } = await relay.optOut(stops.map(stop => stop.email))
   const answer = status ? String(status) : 'no answer'
   if (status >= 200 && status < 300) {
     await settle(db, stops, 'given', answer)
-    return true
+    return 'done'
   }
-  if (status === 400) {
-    // One address the relay cannot use must not hold up the others.
-    if (stops.length > 1) return halves(stops, part => hand(db, relay, part))
+  if (status === 400 && stops.length === 1) {
     await settle(db, stops, 'refused', answer)
-    return true
+    return 'done'
   }
   // An ordinary refusal recorded nothing. Any other answer may hide a recorded stop.
-  await wait(db, stops, status > 400 && status < 500 && status !== 408 ? 'waiting' : 'sending', answer, delay)
-  return false
+  if (status >= 400 && status < 500 && status !== 408) {
+    await db.prepare(`UPDATE lead_stops SET state='waiting' WHERE ${these}`).bind(...named(stops)).run()
+  }
+  // One address the relay cannot use must not hold up the others.
+  return status === 400 ? 'split' : { answer, delay }
 }
 
 /** Run after a stop was recorded, and from the schedule. */
 export async function shareStops(db: D1Database, relay: OptOutRelay) {
+  const run = { db, relay, calls: callsPerRun }
   for (let i = 0; i < perRun; i++) {
     const stops = await claim(db)
-    if (!stops.length || !await give(db, relay, stops)) return
+    if (!stops.length || await inParts(run, stops, part => give(run, part)) !== 'done') return
   }
 }
 

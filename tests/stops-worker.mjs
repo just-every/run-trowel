@@ -145,9 +145,14 @@ test('the relay’s own time settles a lost answer and a stop carried from anoth
   await until(['given','given'])
   assert.equal(times('late@example.invalid'),2,'the relay heard this one after they said it')
   // A newer stop from another tool is passed on. One without a time may be the old one.
-  await record([{email:'carried@example.invalid',stoppedAt:new Date().toISOString()},{email:'untimed@example.invalid'}])
-  await until(['given','given','given','given'])
+  // An opt-out the relay has no time for is an old one, so that stop is passed on too.
+  relay.stop('timeless@example.invalid',null)
+  relay.subscribed.add('timeless@example.invalid')
+  await record([{email:'carried@example.invalid',stoppedAt:new Date().toISOString()},{email:'untimed@example.invalid'},
+    {email:'timeless@example.invalid',stoppedAt:new Date().toISOString()}])
+  await until(['given','given','given','given','given'])
   assert.equal(times('carried@example.invalid'),2)
+  assert.equal(times('timeless@example.invalid'),2)
   assert.equal(times('untimed@example.invalid'),1)
   assert.deepEqual([...relay.subscribed],['untimed@example.invalid'])
   // An agent carried these stops to the other tool, which reads them back with a later time.
@@ -171,7 +176,7 @@ test('a long carried list goes out together, behind the people who told Trowel, 
   relay.instead['outside/opt-outs'] = ({emails}) => emails.includes('left-7@example.invalid') ? new Response(null,{status:400}) : undefined
   const asked = relay.asked('outside/status').length
   await later()
-  assert.ok(relay.asked('outside/status')[asked].emails.includes('buyer@example.invalid'))
+  assert.equal(relay.asked('outside/status')[asked].emails[0],'buyer@example.invalid')
   assert.equal(relay.optedOut.size,500)
   assert.ok([...relay.optedOut.values()].every(times=>times===1))
   assert.ok(relay.asked('outside/opt-outs').length<25)
@@ -193,6 +198,39 @@ test('a long carried list goes out together, behind the people who told Trowel, 
   assert.equal(await kept(),0)
   assert.equal(relay.optedOut.has('other@example.invalid'),false)
   assert.equal((await stops()).find(stop=>stop.source==='trowel').relay,'not_given')
+})
+
+test('a list the relay takes only in parts loses nobody and repeats nobody',async t=>{
+  const {relay,until,later,call,database,scheduled} = await company(t)
+  const people = name => [1,2,3,4].map(i=>name+i+'@example.invalid')
+  const record = emails => call('lead.record_stop',key({source:'mailing-list',
+    stops:emails.map(email=>({email,stoppedAt:new Date().toISOString()}))}),undefined,shared)
+  const heard = emails => emails.map(email=>relay.optedOut.get(email) ?? 0)
+  // The relay limits the first half after it refused the whole. It knows them all from long ago, without a time.
+  const known = people('known')
+  known.forEach(email=>relay.stop(email,null))
+  relay.instead['outside/opt-outs'] = ({emails}) => new Response(null,{status:emails.length===4 ? 400 : 429})
+  await record(known)
+  await until(Array(4).fill('waiting'))
+  for (let i=0;i<100 && relay.asked('outside/opt-outs').length<2;i++) await new Promise(resolve=>setTimeout(resolve,50))
+  delete relay.instead['outside/opt-outs']
+  await later()
+  await until(Array(4).fill('given'))
+  assert.deepEqual(heard(known),[2,2,2,2])
+  // While one half is on its way, the claim on the other lapses and the schedule takes it.
+  const slow = people('slow')
+  let lapsed = false
+  relay.instead['outside/opt-outs'] = async ({emails}) => {
+    if (emails.includes('slow1@example.invalid') && emails.length>1) return new Response(null,{status:400})
+    if (lapsed || !emails.includes('slow1@example.invalid')) return
+    lapsed = true
+    await (await database()).prepare('UPDATE lead_stops SET next_at=0 WHERE email NOT IN (SELECT value FROM json_each(?))').bind(JSON.stringify(emails)).run()
+    await scheduled()
+  }
+  await record(slow)
+  await until(Array(8).fill('given'))
+  assert.ok(lapsed)
+  assert.deepEqual(heard(slow),[1,1,1,1])
 })
 
 test('a stop made elsewhere holds a reply already drafted and approved, and a person decides about a later request',async t=>{

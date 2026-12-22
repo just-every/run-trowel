@@ -71,13 +71,15 @@ export const renewable = `(EXISTS (SELECT 1 FROM lead_stops s WHERE s.digest=exc
   OR ?>COALESCE((SELECT s.stopped_at FROM lead_stops s WHERE s.digest=excluded.digest),lead_reply_suppressions.recorded_at))`
 export const canRenew = (stop: Stop, capturedAt: string) => stop.source !== own || !!wroteAgain(stop, capturedAt)
 
-/** Where stops came from. They are owed to the relay only where the company sends through one. */
+/** Where stops came from. They are owed to the relay only where the company sends through one.
+ * A list from another tool never replaces what the person told Trowel or a third tool meanwhile. */
 export function originRows(ctx: Context, source: string, stops: { block: string; email: string; stoppedAt: number | null }[]) {
   const owed = !!ctx.sharedOptOuts
   return ctx.db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state,email)
     SELECT json_extract(value,'$.block'),?,json_extract(value,'$.stoppedAt'),?,json_extract(value,'$.email') FROM json_each(?) WHERE true
     ON CONFLICT(digest) DO UPDATE SET source=excluded.source,stopped_at=excluded.stopped_at,state=excluded.state,
-      email=excluded.email,known=NULL,next_at=0,answer=NULL`)
+      email=excluded.email,known=NULL,next_at=0,answer=NULL
+      WHERE excluded.source='${own}' OR lead_stops.source=excluded.source AND COALESCE(lead_stops.stopped_at,-1)<excluded.stopped_at`)
     .bind(source, owed ? 'waiting' : 'local', JSON.stringify(stops.map(stop => owed ? stop : { ...stop, email: null })))
 }
 
