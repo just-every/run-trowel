@@ -7,9 +7,10 @@ const refuse = (status,code,reason) => Response.json({code,...(reason && {reason
 const person = email => email.toLowerCase()
 
 export function mailRelay() {
-  const messages = [], calls = [], optedOut = new Map(), outcomes = new Map()
+  const messages = [], asked = [], calls = [], optedOut = new Map(), outcomes = new Map()
   const relay = {
-    messages, calls, optedOut, outcomes, outside:'on', signed:true,
+    /** Answers to enquiries, and the sign-in mail a person asked for. */
+    messages, links:asked, calls, optedOut, outcomes, outside:'on', signed:true,
     /** People who confirmed the newsletter. A new stop ends that, as the contract says. */
     subscribed:new Set(),
     bindings:{MAIL_PROVIDER:'rer',MAIL_FROM:'owner@example.invalid',MAIL_API_KEY:key,MAIL_RELAY_URL:base+'send'},
@@ -41,6 +42,13 @@ export function mailRelay() {
   const doors = {
     events:()=>Response.json({status:'recorded'},{status:201}),
     send(mail) {
+      if (mail.kind==='auth') {
+        // Mail the person asked for. An opt-out does not hold it, and a list field makes it invalid.
+        if (mail.listUnsubscribe) return refuse(400,'managed_mail_message_invalid')
+        asked.push(mail)
+        return Response.json({accepted:true,queued:true,messageId:'<asked.'+asked.length+'@relay.example.invalid>'},{status:202})
+      }
+      assert.equal(mail.kind,undefined,'an answer to an enquiry is neither a code nor a confirmation')
       // Without this field the relay takes an app's mail for sign-in mail, which opt-outs do not hold.
       assert.ok(mail.listUnsubscribe,'an answer to an enquiry is outside mail')
       assert.match(mail.messageKey,/^[A-Za-z0-9._:-]{1,200}$/)

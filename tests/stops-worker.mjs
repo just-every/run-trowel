@@ -38,7 +38,7 @@ async function company(t) {
 }
 
 test('a stop told to Trowel reaches the relay once, across a lost answer and a restart',async t=>{
-  const {relay,qualified,suppress,until,later,rebind,call,send,kept,view} = await company(t)
+  const {relay,qualified,suppress,until,later,rebind,call,send,kept,view,post} = await company(t)
   const buyer = await qualified('Buyer@example.invalid'), other = await qualified('other@example.invalid')
   relay.lose.add('outside/opt-outs')
   await suppress(buyer.selection)
@@ -69,6 +69,22 @@ test('a stop told to Trowel reaches the relay once, across a lost answer and a r
   assert.match(messageKey,/^reply:[0-9a-f-]{36}$/)
   assert.match(listUnsubscribe,/^<https:/)
   assert.match(await view(assessment({view,call}).path(other.item)),/Accepted by mail relay · delivery unconfirmed/)
+  // A sign-in link says the person asked for it, so their own opt-out does not lock them out.
+  relay.stop('owner@example.invalid')
+  assert.equal((await post('/auth/magic-link',{email:'owner@example.invalid'})).status,202)
+  for (let i=0;i<100 && !relay.links.length;i++) await new Promise(resolve=>setTimeout(resolve,50))
+  assert.deepEqual(relay.links.map(link=>[link.to,link.kind]),[['owner@example.invalid','auth']])
+  // A relay that does not know the word refuses the mail whole. The link still goes, without it.
+  const plain = []
+  relay.instead.send = mail => {
+    if (mail.kind) return Response.json({code:'managed_mail_message_invalid'},{status:400})
+    plain.push(mail.to)
+    return Response.json({accepted:true,queued:true,messageId:'<plain@relay.example.invalid>'},{status:202})
+  }
+  assert.equal((await post('/auth/magic-link',{email:'owner@example.invalid'})).status,202)
+  for (let i=0;i<100 && !plain.length;i++) await new Promise(resolve=>setTimeout(resolve,50))
+  assert.deepEqual(plain,['owner@example.invalid'])
+  assert.equal(relay.messages.length,1)
 })
 
 test('a stop outlives erasure, is never repeated when nobody can tell, and an earlier list stays put',async t=>{
