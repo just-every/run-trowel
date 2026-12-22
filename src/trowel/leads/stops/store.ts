@@ -30,10 +30,10 @@ export function describeStop({ source, recorded, stopped, state }: StopRow): Sto
   }
 }
 
-/** True when this inquiry came in after the stop, null when nobody knows the order. */
+/** True when this inquiry came in after the stop, null when nobody knows the order. The relay can hear of a stop late. */
 export function wroteAgain(stop: Stop, capturedAt: string) {
   if (Date.parse(capturedAt) > Date.parse(stop.stoppedAt ?? stop.recordedAt)) return true
-  return stop.stoppedAt === null ? null : false
+  return stop.stoppedAt === null || stop.source === fromRelay ? null : false
 }
 
 /** Whom the person told, in words for a person or an agent. */
@@ -81,14 +81,15 @@ export function originRows(ctx: Context, source: string, stops: { block: string;
     .bind(source, owed ? 'waiting' : 'local', JSON.stringify(stops.map(stop => owed ? stop : { ...stop, email: null })))
 }
 
-/** Keep the relay's own refusal. It is final here too, and never goes back to the relay. */
-export async function learnStop(db: D1Database, email: string) {
+/** Keep the relay's own refusal. It is final here too, and never goes back to the relay.
+ * `at` is when the relay heard it, null when it did not say. */
+export async function learnStop(db: D1Database, email: string, at: number | null) {
   const block = await blockId(await namespace(db), email)
   if (await findStop(db, block)) return
   await db.batch([
     db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state)
-      SELECT ?,?,NULL,'given' WHERE NOT EXISTS (SELECT 1 FROM lead_reply_suppressions WHERE digest=?) ON CONFLICT DO NOTHING`)
-      .bind(block, fromRelay, block),
+      SELECT ?,?,?,'given' WHERE NOT EXISTS (SELECT 1 FROM lead_reply_suppressions WHERE digest=?) ON CONFLICT DO NOTHING`)
+      .bind(block, fromRelay, at, block),
     db.prepare('INSERT INTO lead_reply_suppressions(digest,recorded_at,actor) VALUES(?,?,?) ON CONFLICT DO NOTHING')
       .bind(block, Date.now(), fromRelay),
     ...await redactionStatements(db),

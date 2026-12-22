@@ -5,11 +5,20 @@ import { businessRelay } from '../../outcomes/business-relay.ts'
 const timeout = 10_000
 export const optedOutCode = 'business_mail_recipient_opted_out'
 
-export type Standing = 'allowed' | 'opted_out' | 'outside_mail_off' | 'recipient_invalid' | 'relay_refused_sender' | 'relay_unanswered'
-export interface RelayAnswer { status: number; body: Record<string, unknown> | null; delay: number }
+/** Whose limit a 429 of the relay hit. By the contract an unknown one counts as the company's. */
+export const relayLimits = ['person', 'opted_out', 'tool', 'email_domain', 'company', 'owner', 'platform'] as const
+export type RelayLimit = typeof relayLimits[number]
+export const relayLimit = (value: unknown): RelayLimit | undefined =>
+  typeof value !== 'string' ? undefined : relayLimits.find(limit => limit === value) ?? 'company'
+
+/** The relay gave no usable answer about anybody. */
+interface Unheard { standing: 'relay_refused_sender' | 'relay_limited' | 'relay_unanswered'; limit?: RelayLimit; delay: number }
+/** What the relay says about one person. `optedOutAt` is when it last heard them say stop, null when it does not know. */
+interface Heard { standing: 'allowed' | 'opted_out' | 'outside_mail_off' | 'recipient_invalid' | 'relay_unanswered'; optedOutAt: number | null }
+export type Answer = Unheard | Heard
 export type OptOutRelay = NonNullable<ReturnType<typeof optOutRelay>>
 
-/** At most 64 KB of JSON. Anything else reads as no answer. */
+/** At most 512 KB of JSON, which holds an answer about 500 people. Anything else reads as no answer. */
 export async function relayBody(response: Response): Promise<Record<string, unknown> | null> {
   const reader = response.body?.getReader()
   if (!reader) return null
@@ -20,7 +29,7 @@ export async function relayBody(response: Response): Promise<Record<string, unkn
       const { done, value } = await reader.read()
       if (done) break
       size += value.length
-      if (size > 65_536) return null
+      if (size > 524_288) return null
       text += decoder.decode(value, { stream: true })
     }
     const body: unknown = JSON.parse(text + decoder.decode())
@@ -29,13 +38,25 @@ export async function relayBody(response: Response): Promise<Record<string, unkn
   finally { void reader.cancel().catch(() => {}) }
 }
 
+const plain = (email: unknown) => String(email).toLowerCase()
+
+/** The times in `opt_outs`, by address. One the relay has no time for is left out. */
+function times(rows: unknown) {
+  const found = new Map<string, number>()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const at = typeof row?.at === 'string' ? Date.parse(row.at) : NaN
+    if (Number.isFinite(at)) found.set(plain(row.email), at)
+  }
+  return found
+}
+
 export function optOutRelay(env: Parameters<typeof businessRelay>[0]) {
   const relay = businessRelay(env)
   // The separate Managed company-domain sender reaches only the owner and has no outside doors.
   if (!relay || relay.url.pathname.includes('/managed-mail/domain/')) return
   const { apiKey, url } = relay
 
-  async function ask(door: 'status' | 'opt-outs', body: object): Promise<RelayAnswer> {
+  async function ask(door: 'status' | 'opt-outs', body: object) {
     try {
       const response = await fetch(new URL('/api/managed-mail/outside/' + door, url), {
         method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(timeout),
@@ -45,16 +66,32 @@ export function optOutRelay(env: Parameters<typeof businessRelay>[0]) {
     } catch { return { status: 0, body: null, delay: 0 } }
   }
 
+  /** What the relay says about these people, in their order. 'unplaced' when it names somebody who
+   * is none of them as they are written here: ask about fewer. */
+  async function standings(emails: string[]): Promise<Heard[] | Unheard | 'unplaced'> {
+    const { status, body, delay } = await ask('status', { emails })
+    if (status === 401) return { standing: 'relay_refused_sender', delay }
+    if (status === 429) return { standing: 'relay_limited', limit: relayLimit(body?.limit), delay }
+    if (status !== 200 || !body || !Array.isArray(body.opted_out) || !Array.isArray(body.invalid)) return { standing: 'relay_unanswered', delay }
+    const { opted_out: listed, invalid, outside } = body
+    const at = times(body.opt_outs)
+    const rest = outside === 'on' ? 'allowed' : outside === 'off' ? 'outside_mail_off' : 'relay_unanswered'
+    // With one address asked about, any entry is about this person, however the relay writes it.
+    if (emails.length === 1) return [{ standing: listed.length ? 'opted_out' : invalid.length ? 'recipient_invalid' : rest,
+      optedOutAt: [...at.values()][0] ?? null }]
+    const asked = new Set(emails.map(plain)), out = new Set(listed.map(plain)), bad = new Set(invalid.map(plain))
+    if ([...out, ...bad].some(email => !asked.has(email))) return 'unplaced'
+    return emails.map(plain).map(email => ({
+      standing: out.has(email) ? 'opted_out' : bad.has(email) ? 'recipient_invalid' : rest, optedOutAt: at.get(email) ?? null,
+    }))
+  }
+
   return {
+    standings,
     /** Whether outside mail may go to this one person now. Only a complete answer says yes. */
-    async standing(email: string): Promise<Standing> {
-      const { status, body } = await ask('status', { emails: [email] })
-      if (status === 401) return 'relay_refused_sender'
-      if (status !== 200 || !body || !Array.isArray(body.opted_out) || !Array.isArray(body.invalid)) return 'relay_unanswered'
-      // One address was asked about, so any entry is about this person, however the relay writes it.
-      if (body.opted_out.length) return 'opted_out'
-      if (body.invalid.length) return 'recipient_invalid'
-      return body.outside === 'on' ? 'allowed' : body.outside === 'off' ? 'outside_mail_off' : 'relay_unanswered'
+    async standing(email: string): Promise<Answer> {
+      const heard = await standings([email])
+      return Array.isArray(heard) ? heard[0]! : heard === 'unplaced' ? { standing: 'relay_unanswered', delay: 0 } : heard
     },
     /** What became of accepted mail, by the relay's message ID. */
     async outcomes(messageIds: string[]) {
@@ -68,7 +105,7 @@ export function optOutRelay(env: Parameters<typeof businessRelay>[0]) {
       }
       return found
     },
-    /** Every accepted call counts as a new stop. Call it once per stop. */
-    optOut: (email: string) => ask('opt-outs', { emails: [email] }),
+    /** Every accepted call counts as a new stop of each person. Name each stop once. */
+    optOut: (emails: string[]) => ask('opt-outs', { emails }),
   }
 }

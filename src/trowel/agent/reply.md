@@ -94,10 +94,14 @@ Through the relay, Trowel asks about the person right before a reply leaves, als
 | --- | --- |
 | `recipient_opted_out`, `opted_out` | They told another of the company's tools to stop. Final. Never write to them from any tool. |
 | `relay_unanswered` | Nobody said whether you may write. Read `reply_status` later and make a new call with a new key. |
+| `relay_limited` | The relay takes no more questions for now. Wait the seconds it names, then make a new call with a new key. |
 | `outside_mail_off`, `domain_unsigned`, `relay_refused_sender` | The owner has something to settle at the relay. The inquiry keeps its answer. Tell the owner once, then make a new call. |
+| `reply_address_forbidden` | The same. The relay does not accept the company's address for replies. The owner saves a support address in Run Edit Run. |
 | `recipient_invalid` | Refer the inquiry to the owner. |
 
-`checkDelivery: true` reports `handed_on` when the relay passed the mail on, `suppressed` when the person opted out while it was queued, and `refused` for another refusal there. None of them is proof that it arrived. If `stop.wroteAgain` is true, the person came back after stopping. Tell the owner, who decides.
+`rate_limited` comes with `limit` and `retryAfter`. `person` concerns this recipient alone, so go on with the others. With `tool`, `company`, `owner` or `platform` hold every reply until then. This inquiry needs a [new attempt](#recover-a-refused-attempt).
+
+`checkDelivery: true` reports `handed_on` when the relay passed the mail on, `suppressed` when the person opted out while it was queued, and `refused` for another refusal there. None of them is proof that it arrived. `unconfirmed` means they may have it: never send the answer again, by any key or tool. If `stop.wroteAgain` is true, the person came back after stopping. Tell the owner, who decides.
 
 ## Recover a refused attempt
 

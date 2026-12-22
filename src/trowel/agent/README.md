@@ -284,7 +284,7 @@ Use the [worked manager guide](reply.md) to match an exact request, check eligib
 
 ## Carry stops between tools
 
-A company that sends through the Run Edit Run mail relay needs none of this. There Trowel gives and asks by itself. With its own mail provider the company has a list in each tool, and an agent with `trowel:lead:stops` keeps them together.
+A company that sends through the Run Edit Run mail relay needs none of this for tools on that relay. There Trowel gives and asks by itself. A list from a tool that is not on it goes in with `trowel.lead.record_stop`, and Trowel passes on whoever the relay does not have yet. With its own mail provider the company has a list in each tool, and an agent with `trowel:lead:stops` keeps them together.
 
 ```js
 // Out: everyone recorded since your last run. Use an early date the first time.
@@ -304,7 +304,7 @@ const result = await trowel.lead.record_stop({
 })
 ```
 
-Save `nextRun` only after both halves worked. `source` is where the person said it, so a stop never travels in a circle. `email` is null when Trowel does not hold the address. Report those people as not carried over. Trowel keeps no address from `record_stop`, so carry a stop between two other tools directly. `result.invalid` lists positions without a usable address or with a time in the future, and those were not recorded. Leave out `stoppedAt` when the other tool does not know it. Never record someone who only bounced or did not answer. There is no undo.
+Save `nextRun` only after both halves worked. `source` is where the person said it, so a stop never travels in a circle. When the other tool hands back people you carried there, they count under `alreadyStopped` and keep their own source and time. Only a later `stoppedAt` from the same tool counts as a new stop. `email` is null when Trowel does not hold the address. Report those people as not carried over. Trowel keeps no address from `record_stop`, so carry a stop between two other tools directly. `result.invalid` lists positions without a usable address or with a time in the future, and those were not recorded. Leave out `stoppedAt` when the other tool does not know it. Never record someone who only bounced or did not answer. There is no undo.
 
 `trowel.lead.reply_status` shows `stop` for one inquiry, with `wroteAgain` when the person came back after stopping. Trowel still does not answer. Tell the owner.
 

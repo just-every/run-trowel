@@ -17,9 +17,12 @@ export function mailRelay() {
     instead:{},
     /** Doors whose answer is lost after the relay did its work. */
     lose:new Set(),
+    /** When the relay last heard each person say stop. Null: it has no time of its own. */
+    heardAt:new Map(),
     /** A stop told to the relay by another tool or by its own link. */
-    stop(email) {
+    stop(email,at=new Date().toISOString()) {
       optedOut.set(person(email),(optedOut.get(person(email)) ?? 0)+1)
+      relay.heardAt.set(person(email),at)
       relay.subscribed.delete(person(email))
     },
     asked:door=>calls.filter(call=>call.door===door).map(call=>call.body),
@@ -50,10 +53,11 @@ export function mailRelay() {
       return Response.json({accepted:true,queued:true,messageId},{status:202})
     },
     'outside/status':({emails=[],messageIds=[]})=>Response.json({outside:relay.outside,
-      opted_out:emails.filter(email=>optedOut.has(person(email))),invalid:[],
+      opted_out:emails.filter(email=>optedOut.has(person(email))),
+      opt_outs:emails.filter(email=>optedOut.has(person(email))).map(email=>({email,at:relay.heardAt.get(person(email))})),invalid:[],
       sends:messageIds.flatMap(id=>outcomes.get(id) ?? [])}),
     'outside/opt-outs'({emails}) {
-      emails.forEach(relay.stop)
+      emails.forEach(email=>relay.stop(email))
       return Response.json({})
     },
   }

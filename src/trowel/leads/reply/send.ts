@@ -28,11 +28,11 @@ export async function reply(ctx:Context, input:Input) {
   const {sponsor,agentId,operationId,mail} = agent
   const {row,email,sender,block,answer} = await prepared(ctx.db,input,sponsor,mail,agent.recover)
   if (!email || !block) throw new Invalid('Address unavailable',409)
-  const standing = mail && sender ? await mail.ready(email) : 'sender_unavailable'
-  if (!mail || !sender || standing==='sender_unavailable') return {disposition:'sender_unavailable',delivery:'unconfirmed'}
-  if (standing!=='allowed') {
-    if (standing==='opted_out') await learnStop(ctx.db,email)
-    throw held(standing)
+  const ready = mail && sender ? await mail.ready(email) : null
+  if (!mail || !sender || !ready) return {disposition:'sender_unavailable',delivery:'unconfirmed'}
+  if (ready.standing!=='allowed') {
+    if (ready.standing==='opted_out') await learnStop(ctx.db,email,ready.optedOutAt)
+    throw held(ready)
   }
 
   const hash = await digest(agent.key)
@@ -72,6 +72,7 @@ export async function reply(ctx:Context, input:Input) {
     WHERE delivery_id=? AND disposition='sending' AND started_at>? RETURNING disposition`)
     .bind(outcome.disposition,outcome.providerId,outcome.refusedStatus ?? null,outcome.retryAt ?? null,
       id,Date.now()-lease).first<string>('disposition')
-  if (outcome.reason==='opted_out') await learnStop(ctx.db,email)
-  return {disposition:saved ?? 'uncertain',delivery:'unconfirmed',...(outcome.reason && {reason:outcome.reason})}
+  if (outcome.reason==='opted_out') await learnStop(ctx.db,email,null)
+  return {disposition:saved ?? 'uncertain',delivery:'unconfirmed',...(outcome.reason && {reason:outcome.reason}),
+    ...(outcome.limit && {limit:outcome.limit,...(outcome.retryAt && {retryAfter:new Date(outcome.retryAt).toISOString()})})}
 }

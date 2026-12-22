@@ -4,7 +4,7 @@ import { createMailSender } from '../../../modules/mail/index.mjs'
 import { digest } from '../../revisions.ts'
 import { emailAddress } from '../email.ts'
 import { requestKey } from '../form.ts'
-import type { Standing } from '../stops/relay.ts'
+import type { Answer, RelayLimit } from '../stops/relay.ts'
 
 export const subject = 'Re: Your request'
 export const footer = 'Sent by the company’s automated assistant in response to your inquiry.'
@@ -45,16 +45,18 @@ async function lookup(kind:'domains'|'emails', id:string, apiKey:string) {
 }
 
 /** Refusals about the company, not the answer. Nothing left and the answer can go later. */
-export type Unsent = 'outside_mail_off' | 'domain_unsigned' | 'relay_refused_sender'
+export type Unsent = 'outside_mail_off' | 'domain_unsigned' | 'relay_refused_sender' | 'reply_address_forbidden'
 export interface Sent {
   disposition:string, providerId:string|null, refusedStatus?:number, retryAt?:number|null
   reason?:Unsent|'opted_out'
+  /** Whose limit a 429 of the company's relay hit. */
+  limit?:RelayLimit
 }
 export interface ReplyMail {
   via:string
   fingerprint:Promise<string>
-  /** Asked before every answer. Only 'allowed' lets one leave. */
-  ready(to:string): Promise<Standing|'sender_unavailable'>
+  /** Asked before every answer. Only 'allowed' lets one leave. Null when this sender cannot send at all. */
+  ready(to:string): Promise<Answer|null>
   send(deliveryId:string, to:string, text:string): Promise<Sent>
   delivery(id:string, to:string): Promise<string>
 }
@@ -75,7 +77,7 @@ export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}): Repl
       async ready() {
         const row = await lookup('domains',domain,apiKey)
         return row?.status==='verified' && row.name===from.split('@')[1] &&
-          (row.capabilities===undefined || row.capabilities?.sending==='enabled') ? 'allowed' : 'sender_unavailable'
+          (row.capabilities===undefined || row.capabilities?.sending==='enabled') ? {standing:'allowed',optedOutAt:null} : null
       },
       async send(deliveryId, to, text) {
         try {

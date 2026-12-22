@@ -55,10 +55,12 @@ export async function recordStops(ctx: Context, input: Input) {
   }
   const people = [...given.values()]
   const known = await stopsFor(ctx.db, people.map(person => person.email))
-  // The same person can stop again later elsewhere. Only a later time says so.
+  // The same person can tell the same tool again later. A time from any other tool may only be
+  // the stop an agent carried there from here, so it says nothing new.
   const fresh = people.filter(({ stoppedAt }, i) => {
     const stop = known[i]
-    return !stop || stoppedAt !== null && (stop.stoppedAt === null || stoppedAt > Date.parse(stop.stoppedAt))
+    return !stop || stop.source === input.source && stoppedAt !== null &&
+      (stop.stoppedAt === null || stoppedAt > Date.parse(stop.stoppedAt))
   })
   if (fresh.length) {
     const salt = await namespace(ctx.db)

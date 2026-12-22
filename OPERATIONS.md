@@ -73,17 +73,17 @@ This needs `MAIL_PROVIDER=rer`, `MAIL_API_KEY`, `MAIL_FROM` as a bare address an
 
 By the [relay's contract](https://app.runeditrun.com/agents/mail-relay.md) an answer to an enquiry is mail to a person outside the company. Trowel sends it as that and never as list mail, sign-in mail or a receipt. The relay sets the sender, the footer and the unsubscribe link. If the person writes back, that mail goes to the company's support address or the owner, because Trowel reads no mail.
 
-**A stop told to Trowel** goes to `outside/opt-outs` beside the relay URL once, right after it is recorded. The hourly schedule sends what is left, up to five in each run. A repeat would count as a new stop there and end a subscription the person has since confirmed. So before every attempt Trowel asks `outside/status`, and after a lost answer it repeats only when the relay says the person is not on its list.
+**A stop told to Trowel** goes to `outside/opt-outs` beside the relay URL once, right after it is recorded. The hourly schedule sends what is left, up to 1,000 in each run and the people who told Trowel first. A repeat would count as a new stop there and end a subscription the person has since confirmed. So before every attempt Trowel asks `outside/status`. When the person is on the relay's list already, the time in `opt_outs` decides. The relay's time is the same or later: it has this stop, and nothing is sent. It is earlier: that was an older stop, and this one goes out. A lost answer is settled the same way.
 
 | `relay` | Meaning |
 |---|---|
 | `waiting` | Owed to the relay. Trowel tries again after five minutes or the relay's `Retry-After` |
-| `given` | The relay has it |
-| `unconfirmed` | An answer was lost and the relay already had an older opt-out for this person, or 30 days passed after a lost attempt. It is not sent again. Check the person in Run Edit Run |
+| `given` | The relay has it. For a stop from another tool that came without a time, it has some opt-out of this person |
+| `unconfirmed` | An answer was lost, and the relay already had an opt-out for this person and names no time for it. Or 30 days passed after a lost attempt. It is not sent again. Check the person in Run Edit Run |
 | `refused` | The relay cannot use the address. Tell the other tools yourself |
 | `not_given` | Trowel did not pass it on: recorded before this version, while no relay was configured, or unanswered for 30 days without an attempt |
 
-Pause does not hold a stop. Business Stop does, because it ends the connection. A waiting stop keeps its address until the relay has it, for 30 days at most, even when the contact is erased meanwhile. Without the address the person's wish could not be passed on.
+Pause does not hold a stop. Business Stop does, because it ends the connection. A waiting stop keeps its address until the relay has it, for 30 days at most, even when the contact is erased meanwhile. Without the address the person's wish could not be passed on. Nothing else reads it, and no page or tool shows it. The hourly schedule removes it before it sends anything, so a stop older than that never goes out late.
 
 **A stop told to another tool** holds the reply here. Trowel asks the relay about the person before each reply leaves. No answer, or an incomplete one, holds the reply and spends nothing.
 
@@ -93,11 +93,15 @@ Pause does not hold a stop. Business Stop does, because it ends the connection. 
 | `outside_mail_off` | The owner has not turned on mail to people outside the company. Nothing is spent |
 | `domain_unsigned` | The company's domain is not signed. Nothing is spent |
 | `relay_refused_sender` | The key was stopped or replaced. Nothing is spent |
+| `reply_address_forbidden` | The relay does not accept the address replies would go to. Trowel names none, so it is the company's own. Save a support address in Run Edit Run. Nothing is spent |
 | `recipient_invalid` | The relay cannot use the address |
 | `relay_unanswered` | Nobody said whether this person may be written to. Try later |
-| `rate_limited` | The relay's own limits, handled as in [recovery](#inquiry-recovery-and-complaints) |
+| `relay_limited` | The relay takes no more questions for now. The answer names the limit and the wait. Nothing is spent |
+| `rate_limited` | The relay refused the mail for now. `limit` says whose limit it was and `retryAfter` when a new attempt may go, handled as in [recovery](#inquiry-recovery-and-complaints) |
 
-Mail the relay accepted can still end refused in its queue. The schedule checks accepted replies for two days and records an opt-out it finds.
+`limit` is `person`, `opted_out`, `tool`, `email_domain`, `company`, `owner` or `platform`, and one the relay adds later reads as `company`. With `person` the replies to others can go on. With `tool`, `company`, `owner` or `platform` hold them all.
+
+Mail the relay accepted can still end refused in its queue. The schedule checks accepted replies for two days and records an opt-out it finds. When the relay calls a mail `unconfirmed`, the person may have it. Trowel never sends that answer again, with a new key or with the same one.
 
 ### Through the company's own mail provider
 
@@ -109,9 +113,9 @@ There is no shared list. Give an owner-sponsored agent the literal scope `trowel
 
 ### Update and undo
 
-Apply `0044_lead_stops.sql` after 0043 before switching the Worker. It adds one empty table. The new Worker reports unhealthy without it. Earlier stops keep blocking replies here and read `not_given`. Trowel never sends them to the relay, because the person may have confirmed a subscription since and a late stop would end it. Read them with `trowel.lead.stops` and decide yourself which other tools to tell. An address that was erased or expired cannot be recovered.
+Apply `0044_lead_stops.sql` after 0043 before switching the Worker. It adds one empty table. The new Worker reports unhealthy without it. Earlier stops keep blocking replies here and read `not_given`. Trowel never sends them to the relay, because the person may have confirmed a subscription since and a late stop would end it. That holds until the person writes in again and tells Trowel again to stop: that is a new stop. Read the earlier ones with `trowel.lead.stops` and decide yourself which other tools to tell. An address that was erased or expired cannot be recovered.
 
-To undo, put back the previous Worker on the same store and keep the table and ledger. It ignores the table, still blocks every recorded stop, and cannot reply through the relay. Waiting stops stay and go out if the newer Worker returns. Stops recorded in between are not passed on. An opt-out the relay has taken cannot be undone from here or there.
+To undo, put back the previous Worker on the same store and keep the table and ledger. It ignores the table, still blocks every recorded stop, and cannot reply through the relay. Waiting stops stay and go out if the newer Worker returns within 30 days of the stop. The previous Worker does not know the 30 days, so if you stay on it longer, clear the addresses yourself: `UPDATE lead_stops SET state=CASE state WHEN 'waiting' THEN 'local' ELSE 'unconfirmed' END, email=NULL WHERE state IN ('waiting','sending')`. Its `rer export` refuses a store with this migration, so export from a checkout of the newer version. Stops recorded in between are not passed on. An opt-out the relay has taken cannot be undone from here or there.
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 

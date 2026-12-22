@@ -13,6 +13,7 @@ import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
 import { qualify, qualification } from '../src/trowel/leads/qualification.ts'
 import { suppress } from '../src/trowel/leads/reply/suppression.ts'
 import { expireLeads } from '../src/trowel/leads/retention.ts'
+import { expireStops } from '../src/trowel/leads/stops/share.ts'
 
 async function setup(t) {
   const db=store()
@@ -192,6 +193,13 @@ test('owner erasure and retention survive archive restore with the latest journa
   const original=await archive(service)
   await eraseFromInbox(ctx,{releaseId:release.id,id:incoming.results.find(row=>row.email==='buyer@example.invalid').id})
   await expireLeads({...ctx,now:'2026-11-04T00:00:00Z',actor:'retention'})
+  // An approved lead.stops keeps the addresses it answered until the request's deadline.
+  const answered=(id,expires_at)=>db.sql.prepare("INSERT INTO agent_door_approvals(id,state,saved,result) VALUES(?,'executed',?,?)")
+    .run(id,JSON.stringify({tool:'trowel.lead.stops',expires_at}),JSON.stringify({outcome:'done',result:{items:[{email:'stopped@example.invalid'}]}}))
+  answered('over','2026-11-04T00:00:00.000Z')
+  answered('open','2999-01-01T00:00:00.000Z')
+  await expireStops(db)
+  assert.deepEqual(db.sql.prepare("SELECT id FROM agent_door_approvals WHERE json_type(result,'$.result') IS NOT NULL").all().map(row=>row.id),['open'])
   const after=await archive(service)
   const {epoch,journal,sourceIdentity}=after[0]
   assert.doesNotMatch(JSON.stringify(after),/buyer@example\.invalid|later@example\.invalid/)

@@ -1,7 +1,7 @@
 import type { Bindings } from '../../../auth.server.ts'
 import { createMailSender } from '../../../modules/mail/index.mjs'
 import { digest } from '../../revisions.ts'
-import { optedOutCode, optOutRelay, relayBody } from '../stops/relay.ts'
+import { optedOutCode, optOutRelay, relayBody, relayLimit } from '../stops/relay.ts'
 import { reconsider } from './refusal.ts'
 import { footer, mailbox, subject, type ReplyMail, type Sent, type Unsent } from './mail.ts'
 
@@ -10,6 +10,7 @@ import { footer, mailbox, subject, type ReplyMail, type Sent, type Unsent } from
 function unsent(status:number, code:unknown, reason:unknown): Unsent|null {
   if (status===401) return 'relay_refused_sender'
   if (status===403 && code==='business_mail_recipient_forbidden' && reason==='outside_mail_off') return 'outside_mail_off'
+  if (status===403 && code==='business_mail_reply_address_forbidden') return 'reply_address_forbidden'
   if (status===409 && code==='business_mail_domain_unsigned') return 'domain_unsigned'
   return null
 }
@@ -31,12 +32,12 @@ export function relayMail(env:Bindings): ReplyMail|undefined {
     ready:to=>relay.standing(to),
     async send(deliveryId,to,text): Promise<Sent> {
       try {
-        let refusal = {status:0,delay:null as string|null,code:undefined as unknown,reason:undefined as unknown}
+        let refusal = {status:0,delay:null as string|null,code:undefined as unknown,reason:undefined as unknown,limit:undefined as unknown}
         const sender = createMailSender(config,{timeoutMilliseconds:10000,async fetch(url,init) {
           const response = await fetch(url,init)
           if (response.status>=400) {
             const body = await relayBody(response.clone())
-            refusal = {status:response.status,delay:response.headers.get('Retry-After'),code:body?.code,reason:body?.reason}
+            refusal = {status:response.status,delay:response.headers.get('Retry-After'),code:body?.code,reason:body?.reason,limit:body?.limit}
           }
           return response
         }})
@@ -45,13 +46,13 @@ export function relayMail(env:Bindings): ReplyMail|undefined {
           // opted out. The relay replaces the value with its own one-click link.
           headers:{'List-Unsubscribe':'<'+env.AUTH_ORIGIN+'/>'}})
         if (result.status==='accepted' && result.providerMessageId) return {disposition:'accepted',providerId:result.providerMessageId}
-        const {status,delay,code,reason} = refusal
+        const {status,delay,code,reason} = refusal, limit = status===429 ? relayLimit(refusal.limit) : undefined
         const held = unsent(status,code,reason)
         if (held) return {disposition:'not_sent',providerId:null,reason:held}
         if (result.status==='rate_limited' && status===429 ||
             result.status==='rejected' && status>=400 && status<500 && ![408,409,429].includes(status)) {
           return {disposition:result.status,providerId:null,refusedStatus:status,retryAt:reconsider(status,delay,Date.now()),
-            ...(status===403 && code===optedOutCode && {reason:'opted_out' as const})}
+            ...(limit && {limit}), ...(status===403 && code===optedOutCode && {reason:'opted_out' as const})}
         }
       } catch { /* A lost response may hide an accepted mail. */ }
       return {disposition:'uncertain',providerId:null}

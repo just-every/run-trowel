@@ -87,18 +87,96 @@ test('a stop outlives erasure, is never repeated when nobody can tell, and an ea
   assert.equal(relay.optedOut.get('buyer@example.invalid'),1)
   assert.equal(await kept(),0)
   assert.equal((await stops())[0].email,null)
-  // The relay already knew this person, so after a lost answer its list proves nothing.
+  // The relay already knew this person and has no time for it, so after a lost answer its list proves nothing.
   const known = await qualified('known@example.invalid')
-  relay.stop('known@example.invalid')
+  relay.stop('known@example.invalid',null)
   relay.lose.add('outside/opt-outs')
   await suppress(known.selection)
   for (let i=0;i<100 && relay.optedOut.get('known@example.invalid')<2;i++) await new Promise(resolve=>setTimeout(resolve,50))
+  relay.heardAt.set('known@example.invalid',null)
   relay.lose.clear()
   await until(['given','waiting'])
   await later()
   await until(['given','unconfirmed'])
   await later()
   assert.equal(relay.optedOut.get('known@example.invalid'),2)
+})
+
+test('the relay’s own time settles a lost answer and a stop carried from another tool',async t=>{
+  const {relay,qualified,suppress,until,later,call,stops} = await company(t)
+  const old = '2025-01-01T00:00:00Z', times = email => relay.optedOut.get(email)
+  const record = stops => call('lead.record_stop',key({source:'mailing-list',stops}),undefined,shared)
+  // Both opted out long ago and confirmed the newsletter since. Now they tell Trowel to stop.
+  const lost = await qualified('lost@example.invalid'), late = await qualified('late@example.invalid')
+  for (const email of ['lost@example.invalid','late@example.invalid','carried@example.invalid','untimed@example.invalid']) {
+    relay.stop(email,old)
+    relay.subscribed.add(email)
+  }
+  // Once the relay fails before it did anything, once its answer is lost afterwards.
+  relay.instead['outside/opt-outs'] = () => new Response(null,{status:503})
+  await suppress(lost.selection)
+  await until(['waiting'])
+  delete relay.instead['outside/opt-outs']
+  assert.equal(times('lost@example.invalid'),1)
+  await later()
+  await until(['given'])
+  assert.equal(times('lost@example.invalid'),2)
+  relay.lose.add('outside/opt-outs')
+  await suppress(late.selection)
+  await until(['given','waiting'])
+  relay.lose.clear()
+  await later()
+  await until(['given','given'])
+  assert.equal(times('late@example.invalid'),2,'the relay heard this one after they said it')
+  // A newer stop from another tool is passed on. One without a time may be the old one.
+  await record([{email:'carried@example.invalid',stoppedAt:new Date().toISOString()},{email:'untimed@example.invalid'}])
+  await until(['given','given','given','given'])
+  assert.equal(times('carried@example.invalid'),2)
+  assert.equal(times('untimed@example.invalid'),1)
+  assert.deepEqual([...relay.subscribed],['untimed@example.invalid'])
+  // An agent carried these stops to the other tool, which reads them back with a later time.
+  const before = await stops()
+  assert.deepEqual(await record([{email:'lost@example.invalid',stoppedAt:new Date().toISOString()}]),{recorded:0,alreadyStopped:1,invalid:[]})
+  assert.deepEqual(await stops(),before)
+  await later()
+  assert.equal(times('lost@example.invalid'),2)
+})
+
+test('a long carried list goes out together, behind the people who told Trowel, and for 30 days at most',async t=>{
+  const {relay,qualified,suppress,later,call,stops,kept,database} = await company(t)
+  const buyer = await qualified('buyer@example.invalid')
+  relay.instead['outside/status'] = () => new Response(null,{status:503})
+  const list = Array.from({length:500},(_,i)=>({email:'left-'+i+'@example.invalid'}))
+  assert.equal((await call('lead.record_stop',key({source:'mailing-list',stops:list}),undefined,shared)).recorded,500)
+  await suppress(buyer.selection)
+  assert.equal(await kept(),501)
+  delete relay.instead['outside/status']
+  // The relay does not say which address it cannot use. The others still arrive, once each.
+  relay.instead['outside/opt-outs'] = ({emails}) => emails.includes('left-7@example.invalid') ? new Response(null,{status:400}) : undefined
+  const asked = relay.asked('outside/status').length
+  await later()
+  assert.ok(relay.asked('outside/status')[asked].emails.includes('buyer@example.invalid'))
+  assert.equal(relay.optedOut.size,500)
+  assert.ok([...relay.optedOut.values()].every(times=>times===1))
+  assert.ok(relay.asked('outside/opt-outs').length<25)
+  assert.equal(await kept(),0)
+  const rows = []
+  for (let after;;) {
+    const page = await call('lead.stops',after ? {after} : {since:start},undefined,shared)
+    rows.push(...page.items)
+    if (!(after = page.next)) break
+  }
+  assert.deepEqual([rows.length,rows.filter(row=>row.relay==='refused').length,rows.filter(row=>row.relay==='given').length],[501,1,500])
+  // Nobody answered for 30 days. The address goes and the stop is not passed on late.
+  const other = await qualified('other@example.invalid')
+  relay.instead['outside/status'] = () => new Response(null,{status:503})
+  await suppress(other.selection)
+  await (await database()).prepare("UPDATE lead_reply_suppressions SET recorded_at=recorded_at-30*86400000 WHERE digest IN (SELECT digest FROM lead_stops WHERE state='waiting')").run()
+  delete relay.instead['outside/status']
+  await later()
+  assert.equal(await kept(),0)
+  assert.equal(relay.optedOut.has('other@example.invalid'),false)
+  assert.equal((await stops()).find(stop=>stop.source==='trowel').relay,'not_given')
 })
 
 test('a stop made elsewhere holds a reply already drafted and approved, and a person decides about a later request',async t=>{
@@ -110,7 +188,7 @@ test('a stop made elsewhere holds a reply already drafted and approved, and a pe
   policy.rules.push({id:'hold',class:'external',do:'approval',approver:['person:owner'],wait:'PT1H'})
   await adopt(policy)
   const decide = await hold(buyer.args), decideOther = await hold(other.args)
-  relay.stop('buyer@example.invalid')
+  relay.stop('buyer@example.invalid',null)
   // The owner approves both replies.
   const refused = await decide()
   assert.equal(refused.state,'refused')
@@ -159,7 +237,24 @@ test('an unanswered question holds the reply and every other refusal stays apart
   relay.outside = 'on'
   relay.signed = false
   assert.deepEqual(await send(await again(buyer.args)),{disposition:'not_sent',delivery:'unconfirmed',reason:'domain_unsigned'})
-  assert.equal(relay.asked('send').length,1)
+  relay.instead.send = () => Response.json({code:'business_mail_reply_address_forbidden'},{status:403})
+  assert.equal((await send(await again(buyer.args))).reason,'reply_address_forbidden')
+  delete relay.instead.send
+  // The relay limits questions and mail. The answer says whose limit it was and until when.
+  const limited = limit => () => Response.json({code:'managed_mail_limited',limit,retry_after:120},{status:429,headers:{'Retry-After':'120'}})
+  relay.instead['outside/status'] = limited('tool')
+  assert.match(await send(await again(buyer.args),'relay_limited'),/Limit: tool\..*Wait 120 seconds/)
+  delete relay.instead['outside/status']
+  for (const [said,named] of [['person','person'],['something new','company']]) {
+    const {args} = await qualified(named+'@example.invalid')
+    relay.instead.send = limited(said)
+    const {disposition,limit,retryAfter} = await send(args)
+    assert.deepEqual([disposition,limit],['rate_limited',named])
+    assert.ok(Math.abs(Date.parse(retryAfter)-Date.now()-120_000)<10_000)
+  }
+  delete relay.instead.send
+  assert.equal(relay.asked('send').length,4)
+  assert.deepEqual(relay.messages,[])
   assert.deepEqual(await stops(),[])
   const before = await status(buyer.selection)
   assert.deepEqual([before.eligibility,before.disposition,before.attempt],['eligible','none',null])
@@ -190,12 +285,51 @@ test('an unanswered question holds the reply and every other refusal stays apart
   delete relay.instead.send
   // This one stops while the relay still has the accepted mail in its queue.
   const [id] = relay.outcomes.keys()
+  // The relay cannot tell whether an accepted mail arrived. Its key is free now, so nothing may go again.
+  relay.outcomes.set(id,{messageId:id,outcome:'unconfirmed'})
+  const accepted = relay.asked('send').length
+  assert.equal((await status({...buyer.selection,checkDelivery:true})).delivery,'unconfirmed')
+  await send(await again(buyer.args),'revision_conflict')
+  await send(key({...buyer.args,precondition:(await call('lead.reply_status',buyer.selection,undefined,recover)).precondition}),'revision_conflict',recover)
+  assert.equal(relay.asked('send').length,accepted)
+  relay.stop('buyer@example.invalid')
   relay.outcomes.set(id,{messageId:id,outcome:'refused',reason:'business_mail_recipient_opted_out'})
   assert.equal((await status({...buyer.selection,checkDelivery:true})).delivery,'suppressed')
   await later()
   assert.equal((await status(buyer.selection)).eligibility,'suppressed')
-  assert.deepEqual((await stops()).map(stop=>stop.source),['mail-relay','mail-relay'])
+  assert.deepEqual((await stops()).map(stop=>[stop.source,stop.stoppedAt]),
+    [['mail-relay',null],['mail-relay',relay.heardAt.get('buyer@example.invalid')]])
   assert.deepEqual(relay.asked('outside/opt-outs'),[])
+})
+
+test('erasing a person clears held calls that name them, and no stop gets lost with it',async t=>{
+  const site = await fixture(t)
+  const {call,qualified,adopt,database,request,post,origin,cookie,status,plan,capture} = site
+  const buyer = await qualified('buyer@example.invalid')
+  await call('lead.suppress',key(buyer.selection),undefined,block)
+  const policy = autonomousPolicy()
+  policy.rules.push({id:'hold',class:'sensitive',do:'approval',approver:['person:owner'],wait:'PT1H'})
+  await adopt(policy)
+  const holding = async () => (await (await database()).prepare(`SELECT id FROM agent_door_approvals
+    WHERE instr(saved||coalesce(result,''),'buyer@example.invalid')>0`).all()).results.length
+  const decide = async id => {
+    const path = '/agents/api/approvals/'+id
+    const {approval:{revision,summary_sha256}} = await (await request(origin+path,{headers:{cookie}})).json()
+    assert.equal((await post(path+'/approve',{revision,summary_sha256},{cookie})).status,200)
+  }
+  // An approved read of the stops keeps its answer, with addresses, until it is collected.
+  await decide(await call('lead.stops',{since:start},'approval_required',shared))
+  assert.equal(await holding(),1)
+  // Stops of another tool wait for the owner, who meanwhile erases one of the people.
+  const waits = {source:'mailing-list',stops:[{email:'buyer@example.invalid'},{email:'left@example.invalid'}],idempotency_key:'waits'}
+  await call('lead.record_stop',waits,'approval_required',shared)
+  assert.equal(await holding(),2)
+  assert.equal(await checks(site).change('erase',{id:buyer.item.id,releaseId:buyer.item.releaseId}),303)
+  assert.equal(await holding(),0)
+  await adopt(autonomousPolicy())
+  await call('lead.record_stop',waits,'subject_erased',shared)
+  assert.deepEqual(await call('lead.record_stop',key(waits),undefined,shared),{recorded:1,alreadyStopped:1,invalid:[]})
+  assert.equal((await status((await plan(await capture('left@example.invalid',false))).selection)).eligibility,'suppressed')
 })
 
 test('with its own mail provider an agent carries stops both ways, each safe to repeat',async t=>{

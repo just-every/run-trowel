@@ -2845,9 +2845,28 @@
               "opted_out",
               "outside_mail_off",
               "domain_unsigned",
-              "relay_refused_sender"
+              "relay_refused_sender",
+              "reply_address_forbidden"
             ],
             "description": "opted_out is final for this person. The others are for the owner to settle."
+          },
+          "limit": {
+            "enum": [
+              "person",
+              "opted_out",
+              "tool",
+              "email_domain",
+              "company",
+              "owner",
+              "platform"
+            ],
+            "description": "Whose limit the mail relay named with rate_limited. person: go on with other people. tool, company, owner, platform: hold every reply until retryAfter."
+          },
+          "retryAfter": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "Beside limit: nothing was sent, and no new attempt before this time."
           }
         },
         "required": [
@@ -3129,7 +3148,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "When the person said it. Null when unknown."
+                    "description": "When the person said it, or for mail-relay when the relay heard it. Null when unknown."
                   },
                   "relay": {
                     "enum": [
@@ -3317,7 +3336,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "When the person said it. Null when unknown."
+                  "description": "When the person said it, or for mail-relay when the relay heard it. Null when unknown."
                 },
                 "relay": {
                   "enum": [

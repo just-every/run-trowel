@@ -6,6 +6,7 @@ import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qu
 import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
+import { relayLimits } from '../leads/stops/relay.ts'
 import { fromRelay, own } from '../leads/stops/store.ts'
 import { editorial } from '../pages/support.ts'
 import { subjects } from '../observations/ranked.ts'
@@ -151,13 +152,16 @@ export const replyOutput = closed({
   disposition:{enum:[...outcomes,'not_sent','sender_unavailable'],
     description:'not_sent: the mail relay refused for the company reason named in reason. Nothing left and the inquiry keeps its answer.'},
   delivery:{const:'unconfirmed'},
-  reason:{enum:['opted_out','outside_mail_off','domain_unsigned','relay_refused_sender'],
+  reason:{enum:['opted_out','outside_mail_off','domain_unsigned','relay_refused_sender','reply_address_forbidden'],
     description:'opted_out is final for this person. The others are for the owner to settle.'},
-},['reason'])
+  limit:{enum:[...relayLimits],
+    description:'Whose limit the mail relay named with rate_limited. person: go on with other people. tool, company, owner, platform: hold every reply until retryAfter.'},
+  retryAfter:{...datetime,description:'Beside limit: nothing was sent, and no new attempt before this time.'},
+},['reason','limit','retryAfter'])
 const stop = {
   source:{type:'string',description:'The tool the person told. trowel for this one, mail-relay when only the company’s relay said so.'},
   recordedAt:{...datetime,description:'When it was recorded here.'},
-  stoppedAt:{anyOf:[datetime,{type:'null'}],description:'When the person said it. Null when unknown.'},
+  stoppedAt:{anyOf:[datetime,{type:'null'}],description:'When the person said it, or for mail-relay when the relay heard it. Null when unknown.'},
   relay:{enum:['not_given','waiting','given','unconfirmed','refused'],
     description:'Whether the company’s mail relay has it. not_given: it was not passed on. unconfirmed: an answer was lost and nobody can tell.'},
 }

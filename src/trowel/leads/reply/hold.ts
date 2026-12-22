@@ -1,8 +1,8 @@
 import { ToolRefusal } from '../../../modules/agent-door/index.ts'
-import type { Standing } from '../stops/relay.ts'
+import type { Answer, RelayLimit } from '../stops/relay.ts'
 
 const unspent = 'Nothing was sent and the inquiry keeps its one answer. '
-const words: Record<Exclude<Standing,'allowed'>, [code:string, message:string, next:string]> = {
+const words: Record<Exclude<Answer['standing'],'allowed'|'relay_limited'>,[code:string, message:string, next:string]> = {
   opted_out: ['recipient_opted_out',
     'This person told another of the company’s tools to stop. The company’s mail relay holds their opt-out, so nothing was sent.',
     'This is final. Do not write to this person again from any tool. trowel.lead.reply_status shows the stop.'],
@@ -20,8 +20,25 @@ const words: Record<Exclude<Standing,'allowed'>, [code:string, message:string, n
     unspent+'Call again later with fresh reply_status values and a new key. No answer is not permission.'],
 }
 
+/** Whose limit it was decides which other work waits too. */
+const waits: Record<RelayLimit,string> = {
+  person: 'Hold only the mail to this person.',
+  opted_out: 'Hold only codes and confirmations to people who opted out.',
+  tool: 'Hold every reply from this installation until then.',
+  email_domain: 'Hold only sign-ups at this email domain.',
+  company: 'Hold every reply until then. All the company’s tools share this limit.',
+  owner: 'Hold every reply until then. All the owner’s companies share this limit.',
+  platform: 'Hold every reply until then. Everyone at the relay shares this limit.',
+}
+
 /** Why the relay's answer keeps this reply here. Thrown before anything is claimed. */
-export function held(standing:Exclude<Standing,'allowed'>) {
-  const [code,message,next] = words[standing]
+export function held(answer:Answer) {
+  if (answer.standing==='relay_limited') {
+    const {limit,delay} = answer, seconds = Math.ceil(delay/1000)
+    return new ToolRefusal('relay_limited',
+      `The company’s mail relay takes no more questions for now, so nothing was sent. Limit: ${limit ?? 'not named'}. Wait ${seconds || 60} seconds.`,
+      {next:unspent+'Wait that long, then call again with fresh reply_status values and a new key.'+(limit ? ' '+waits[limit] : '')})
+  }
+  const [code,message,next] = words[answer.standing as keyof typeof words]
   return new ToolRefusal(code,message,{next})
 }
