@@ -119,6 +119,20 @@ To undo, put back the previous Worker on the same store and keep the table and l
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 
+## Updating to v0.1.34
+
+Start from signed 0.1.33 `19bdd4b5f81b81398524ca08fdedb3b55dabe581`. Before the switch, have the owner decide every held `page.import_plan` and `page.import_apply`. The new version words that question differently, so an approval given later is refused as `approval_evidence_changed` and nothing runs. Ask again with a new key.
+
+Apply `0044_lead_stops.sql` after 0043, before the new Worker serves. The 0.1.33 Worker runs unchanged on a store that has it. Then switch the Worker and assets together and refresh `tools/list`. The rer pin moves to 0.2.273, so install with the new frozen lock. Saved policies are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.34 as the newer version.
+
+One scope is new. `trowel:lead:stops` opens `lead.stops` and `lead.record_stop`, for an owner sponsor only. No existing credential has it and none gains it. Read [Stops across the company's tools](#stops-across-the-companys-tools) before granting it.
+
+With `MAIL_PROVIDER=rer`, an inquiry reply was always `sender_unavailable`. It now leaves through the company's relay once the owner has turned on mail to people outside the company, in Run Edit Run. An agent with `trowel:lead:reply` can then answer, under the policy and approvals it already has. Check both before the switch. With Resend nothing changes in how a reply is sent. Sign-in and confirmation links now tell the relay that the person asked for them. An invitation says nothing, as before.
+
+The schedule removes the arguments of finished and expired calls, also those kept by 0.1.33. Their audit stays. A waiting call that names a person closes as `subject_erased` when that person is erased.
+
+To undo, first decide or reject held lead file imports, held `lead.stops` and held `lead.record_stop`, and let agents collect finished paid reads. Then put back the complete signed 0.1.33 Worker and assets on the same store, and keep the table and ledger. 0.1.33 still blocks every recorded stop, but it asks no relay before a reply and passes no stop on. Its two ways to hear of a stop are Requests and `lead.suppress`. If you stay on it for more than 30 days, clear waiting addresses with the statement under [Update and undo](#update-and-undo). Export from a checkout of 0.1.34. To go back further, follow the next section. Import no leads while the company is on the 0.1.32 screen, because 0.1.32 does not know who was erased.
+
 ## Updating to v0.1.33
 
 Start from signed 0.1.32 `3003dd40dcb14fb1c17ad643ba3bb49164127fa3`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, the copied agent door and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.33 as the newer version.
