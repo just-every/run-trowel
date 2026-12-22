@@ -180,7 +180,7 @@ test('separate owner-sponsored read, fresh approval results, policy, Stop and re
   blocked.rules.push({id:'deny',class:'sensitive',do:'blocked'})
   await adopt(blocked)
   const refused = await collect()
-  assert.equal(refused._meta['com.runeditrun/error'].code,'approval_authority_lost')
+  assert.equal(refused._meta['com.runeditrun/error'].code,'policy_blocked')
   assert.equal(refused._meta['com.runeditrun/receipt'],undefined)
   assert.equal(refused.structuredContent,undefined)
   await read('policy_blocked')

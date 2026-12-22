@@ -103,7 +103,7 @@ test('retained reports keep owner evidence and one usage while retries disclose 
   assert.doesNotMatch(JSON.stringify(approvals),/7318921345|4583218926|measure|facts|receipt/)
   await adopt(policy('blocked'))
   withheld(await attempt(read),'policy_blocked')
-  withheld(await attempt(held.retry),'approval_authority_lost')
+  withheld(await attempt(held.retry),'policy_blocked')
   assert.deepEqual(await usage(),counted)
   const audit = JSON.parse(await db.prepare('SELECT evidence FROM agent_door_audit WHERE id=?').bind(stored.execution_id).first('evidence'))
   assert.deepEqual(audit.classes,held.approval.classes)

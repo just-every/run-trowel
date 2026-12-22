@@ -119,6 +119,18 @@ To undo, put back the previous Worker on the same store and keep the table and l
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 
+## Updating to v0.1.35
+
+Start from signed 0.1.34 `c2c23cb954c38c6d16a3c658c37bcb78ba2903ed`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together. rer 0.2.273, the frozen lock and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.35 as the newer version.
+
+A held request now waits 30 days for a person, or the shorter wait the company's policy names. It no longer ends with the bearer that asked. Requests already waiting keep their old deadline. Answered in time they run, and after it they stay expired: the agent asks again with a new key and gets the new wait.
+
+The Business can now issue bearers that last up to a day, as `bearer_max_lifetime_seconds` in `/.well-known/oauth-protected-resource/mcp` says. A bearer longer than 15 minutes ends when a newer policy is adopted. Trowel accepts an access revocation for a bearer that expired up to 31 days ago. Do not delete the first `policy.adopted` event of the current policy sequence from `agent_door_events`.
+
+A waiting call keeps its arguments, contacts included, until it has run, was refused or timed out. Erasing a person it names closes it.
+
+To undo, put back the complete signed 0.1.34 Worker and assets on the same store. There is nothing to undo in the database. **Then tell owners not to answer requests that were already waiting.** 0.1.34 still lists a request made on 0.1.35, but a yes given there after the bearer that asked has expired closes it as `approval_authority_lost`. Nothing runs, it stays closed after you go forward again, and the agent has to ask again. A request nobody answered is good again after you go forward, until its deadline. 0.1.34 also refuses to retire a bearer that has already expired, so a retirement tried there fails and the request stays waiting: send it again after you go forward, before anyone answers. 0.1.34 refuses bearers longer than 15 minutes, so have the Business read the metadata again and issue short ones.
+
 ## Updating to v0.1.34
 
 Start from signed 0.1.33 `19bdd4b5f81b81398524ca08fdedb3b55dabe581`. Before the switch, have the owner decide every held `page.import_plan` and `page.import_apply`. The new version words that question differently, so an approval given later is refused as `approval_evidence_changed` and nothing runs. Ask again with a new key.

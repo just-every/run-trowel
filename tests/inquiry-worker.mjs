@@ -213,7 +213,8 @@ test('held counts require current authority and return fresh values only after a
   await adopt(heldPolicy(),{revoked:{agents:[],consents:['withdrawn']}})
   withheld(await withdrawn.collect(),'unauthenticated')
   assert.equal((await withdrawn.decide()).code,'approval_authority_lost')
-  withheld(await held.collect(),'approval_authority_lost')
+  // The collected report stays bound to its policy: a later revision that asks for approval needs a new request.
+  withheld(await held.collect(),'approval_required')
   const stopped = await holdReport(site)
   await stop()
   await rebind([])
