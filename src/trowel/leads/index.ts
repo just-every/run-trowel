@@ -1,3 +1,4 @@
+import { recordStops, stops } from './stops/index.ts'
 import { suppressInquiry } from './reply/suppression.ts'
 import { replyHistory } from './reply/history.ts'
 import { reply } from './reply/send.ts'
@@ -177,6 +178,8 @@ async function handoff(ctx: Context, input: Input) {
 }
 
 export const commands: Record<string, Command> = {
+  'lead.stops': stops,
+  'lead.record_stop': recordStops,
   'lead.suppress': suppressInquiry,
   'lead.reply_history': replyHistory,
   'lead.reply': reply,

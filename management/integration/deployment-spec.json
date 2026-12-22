@@ -264,6 +264,12 @@
       "name": "0043_inquiry_reports.sql",
       "sha256": "37d1e167b4bc32713f3837b625a021bc054c3deaffe70ca55062aee2a1e525d8",
       "sql": "-- One row for each measured inquiry owed to the Business relay, written in the\n-- capture transaction. The key is that capture's random receipt. No backfill:\n-- receipts captured earlier, or with no relay configured, stay local.\nCREATE TABLE tw_inquiry_reports (\n  idempotency_key TEXT PRIMARY KEY,\n  state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'reported', 'refused')),\n  queued_at INTEGER NOT NULL,\n  next_at INTEGER NOT NULL DEFAULT 0,\n  answer TEXT\n) STRICT;\nCREATE INDEX tw_inquiry_reports_due ON tw_inquiry_reports(state, next_at, queued_at);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0044_lead_stops.sql",
+      "sha256": "7996f7d19c851fceca0d175d73fefac01c476962ba5020146323b09430ce9abc",
+      "sql": "-- Where each stop came from, and whether the company's mail relay has it.\n-- No backfill: a stop recorded earlier has no row, still blocks replies here\n-- and was never given to a relay.\nCREATE TABLE lead_stops (\n  digest TEXT PRIMARY KEY,\n  source TEXT NOT NULL,\n  -- When the person said it. Null when the source did not tell.\n  stopped_at INTEGER,\n  -- local: not owed to the relay. waiting: owed, no unanswered attempt.\n  -- sending: one attempt may have arrived. Ask the relay before another.\n  state TEXT NOT NULL CHECK (state IN ('local','waiting','sending','given','unconfirmed','refused')),\n  -- Only what the relay is still owed. Gone once it is settled.\n  email TEXT,\n  -- The relay already had an opt-out for this person before the attempt.\n  known INTEGER CHECK (known IN (0,1)),\n  next_at INTEGER NOT NULL DEFAULT 0,\n  answer TEXT,\n  CHECK ((email IS NOT NULL) = (state IN ('waiting','sending')))\n) STRICT;\nCREATE INDEX lead_stops_due ON lead_stops(state, next_at);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

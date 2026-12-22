@@ -4,6 +4,7 @@ import { createMailSender } from '../../../modules/mail/index.mjs'
 import { digest } from '../../revisions.ts'
 import { emailAddress } from '../email.ts'
 import { requestKey } from '../form.ts'
+import type { Standing } from '../stops/relay.ts'
 
 export const subject = 'Re: Your request'
 export const footer = 'Sent by the company’s automated assistant in response to your inquiry.'
@@ -43,11 +44,24 @@ async function lookup(kind:'domains'|'emails', id:string, apiKey:string) {
   } catch { return null }
 }
 
-export type ReplyMail = NonNullable<ReturnType<typeof replyMail>>
+/** Refusals about the company, not the answer. Nothing left and the answer can go later. */
+export type Unsent = 'outside_mail_off' | 'domain_unsigned' | 'relay_refused_sender'
+export interface Sent {
+  disposition:string, providerId:string|null, refusedStatus?:number, retryAt?:number|null
+  reason?:Unsent|'opted_out'
+}
+export interface ReplyMail {
+  via:string
+  fingerprint:Promise<string>
+  /** Asked before every answer. Only 'allowed' lets one leave. */
+  ready(to:string): Promise<Standing|'sender_unavailable'>
+  send(deliveryId:string, to:string, text:string): Promise<Sent>
+  delivery(id:string, to:string): Promise<string>
+}
 
 // Installing sign-in mail alone must never enable contact. Only the pinned
 // provider, its verified sending domain and the installation mailbox may send.
-export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}) {
+export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}): ReplyMail|undefined {
   const {MAIL_API_KEY:apiKey,TROWEL_REPLY_DOMAIN_ID:domain} = env
   const from = mailbox(env.MAIL_FROM)
   if (env.AUTH_LOCAL!=='false' || env.RER_DEMO==='1' || env.MAIL_PROVIDER!=='resend' ||
@@ -56,13 +70,14 @@ export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}) {
     const config = {provider:'resend',mode:'production',apiKey} as const
     createMailSender(config) // validate installation at selection
     return {
+      via: 'Resend',
       fingerprint: digest(JSON.stringify(['resend',domain,from])),
-      async verified() {
+      async ready() {
         const row = await lookup('domains',domain,apiKey)
         return row?.status==='verified' && row.name===from.split('@')[1] &&
-          (row.capabilities===undefined || row.capabilities?.sending==='enabled')
+          (row.capabilities===undefined || row.capabilities?.sending==='enabled') ? 'allowed' : 'sender_unavailable'
       },
-      async send(deliveryId:string, to:string, text:string) {
+      async send(deliveryId, to, text) {
         try {
           // Per-call capture, including under concurrent sends. The pinned
           // adapter still owns transport, validation and outcome classification.
@@ -86,7 +101,7 @@ export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}) {
         } catch { /* A lost response may hide a commit. */ }
         return { disposition:'uncertain', providerId:null }
       },
-      async delivery(id:string, to:string) {
+      async delivery(id, to) {
         const row = await lookup('emails',id,apiKey)
         if (row?.from===from && row.subject===subject && Array.isArray(row.to) && row.to.length===1 &&
             row.to[0]===to && ['delivered','bounced','complained','suppressed'].includes(row.last_event)) {

@@ -6,6 +6,7 @@ import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qu
 import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
+import { fromRelay, own } from '../leads/stops/store.ts'
 import { editorial } from '../pages/support.ts'
 import { subjects } from '../observations/ranked.ts'
 import { reportRowLimit } from '../observations/store.ts'
@@ -147,7 +148,28 @@ const replyTarget = {releaseId:releaseKey,replyRef:{type:'string',pattern:'^repl
 const precondition = {type:'string',pattern:'^[a-f0-9]{64}$'}
 const outcomes = ['accepted','uncertain','rejected','rate_limited']
 export const replyOutput = closed({
-  disposition:{enum:[...outcomes,'sender_unavailable']}, delivery:{const:'unconfirmed'},
+  disposition:{enum:[...outcomes,'not_sent','sender_unavailable'],
+    description:'not_sent: the mail relay refused for the company reason named in reason. Nothing left and the inquiry keeps its answer.'},
+  delivery:{const:'unconfirmed'},
+  reason:{enum:['opted_out','outside_mail_off','domain_unsigned','relay_refused_sender'],
+    description:'opted_out is final for this person. The others are for the owner to settle.'},
+},['reason'])
+const stop = {
+  source:{type:'string',description:'The tool the person told. trowel for this one, mail-relay when only the company’s relay said so.'},
+  recordedAt:{...datetime,description:'When it was recorded here.'},
+  stoppedAt:{anyOf:[datetime,{type:'null'}],description:'When the person said it. Null when unknown.'},
+  relay:{enum:['not_given','waiting','given','unconfirmed','refused'],
+    description:'Whether the company’s mail relay has it. not_given: it was not passed on. unconfirmed: an answer was lost and nobody can tell.'},
+}
+export const stopsOutput = closed({
+  items:{type:'array',items:closed({...stop,
+    email:{type:['string','null'],description:'Null when the address is not held here: erased, expired, or only ever named by another tool.'}})},
+  next:{type:['string','null'],description:'Pass as after for the rest.'},
+  nextSince:{...datetime,description:'Pass as since on the next run. It overlaps a little, so a stop can come twice.'},
+})
+export const recordStopOutput = closed({
+  recorded:{type:'integer',minimum:0}, alreadyStopped:{type:'integer',minimum:0},
+  invalid:{type:'array',items:{type:'integer',minimum:0},description:'Positions in stops that hold no usable address or time. These were not recorded.'},
 })
 const attempt = {type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}
 export const suppressionOutput = closed({status:{const:'suppressed'}})
@@ -161,10 +183,25 @@ export const replyStatusOutput = closed({
   precondition, version, decision, disposition:{enum:[...outcomes,'none','sending','unavailable']},
   attemptedVersion:{anyOf:[version,{type:'null'}]}, startedAt:{anyOf:[datetime,{type:'null'}]},
   callHash:{anyOf:[precondition,{type:'null'}],description:'SHA-256 of the original lowercase random call key, or null.'},
-  delivery:{enum:['unconfirmed','delivered','bounced','complained','suppressed']},
+  delivery:{enum:['unconfirmed','handed_on','delivered','bounced','complained','suppressed','refused'],
+    description:'handed_on: the relay passed it to the mail network, which is not proof of arrival.'},
+  stop:{anyOf:[{type:'null'},closed({...stop,wroteAgain:{type:['boolean','null'],
+    description:'True when this inquiry came in after the stop. A person at the company decides whether to answer. Null when the order is unknown.'}})]},
 })
 
 export const schemas = {
+  'lead.stops': closed({
+    since:{...datetime,description:'Stops recorded here at this time or later. Use nextSince from your last run.'},
+    after:{type:'string',pattern:'^[0-9]{1,15}-[0-9]{1,15}$',description:'next from the page before, in place of since.'},
+    limit:{type:'integer',minimum:1,maximum:500,description:'Default 100.'},
+  },['since','after','limit']),
+  'lead.record_stop': closed({
+    source:{type:'string',pattern:'^[a-z0-9][a-z0-9-]{0,39}$',description:'Your short name for the tool the people told, such as mailing-list. Use the same one every time.'},
+    stops:{type:'array',minItems:1,maxItems:500,items:closed({
+      email:{type:'string',maxLength:254},
+      stoppedAt:{...datetime,description:'When the person said it. Leave out when that tool does not tell. Never guess it.'},
+    },['stoppedAt'])},
+  }),
   'lead.suppress': closed(replyTarget),
   'lead.reply_history': closed({...replyTarget,attempt}),
   'lead.reply_status': closed({...replyTarget,checkDelivery:{type:'boolean'}},['checkDelivery']),
@@ -259,6 +296,12 @@ export function validateInput(name: string, schema: JsonSchemaObject, input: Inp
   if (!validateSchema(schema, input)) throw new ToolRefusal('invalid_arguments', `The arguments do not match the inputSchema of trowel.${name}.`)
   if (name === 'lead.qualify' && !supportsDecision(input)) {
     throw new ToolRefusal('invalid_arguments', 'The decision must match both fit-v1 findings. Unverified evidence requires two unknowns.')
+  }
+  if (name === 'lead.stops' && (input.since === undefined) === (input.after === undefined)) {
+    throw new ToolRefusal('invalid_arguments', 'Send since for a first page or after for the next one, not both.', { field: 'since' })
+  }
+  if (name === 'lead.record_stop' && [own, fromRelay].includes(String(input.source))) {
+    throw new ToolRefusal('invalid_arguments', `${input.source} is reserved for stops recorded here. Name the tool the people told. For a person who told this installation use trowel.lead.suppress.`, { field: 'source' })
   }
   if (name === 'search.report_import') {
     const broken = (input.rows as Input[]).findIndex(row => row.url !== undefined && !webUrl(row.url))

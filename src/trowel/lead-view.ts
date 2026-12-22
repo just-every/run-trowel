@@ -2,6 +2,7 @@ import { action,head,nav } from './shell.ts'
 import { e,hidden } from './fields.ts'
 
 import { mailbox } from './leads/reply/mail.ts'
+import { canRenew, toldWhom, wroteAgain, type Stop } from './leads/stops/store.ts'
 import { criterion, definition, type QualificationCounts } from './leads/qualification.ts'
 import { windowHours, type CheckWindow } from './leads/window.ts'
 import type { inbox } from './leads/inbox.ts'
@@ -33,19 +34,37 @@ function qualificationForm(row: RequestRow, releaseId: string) {
     </form>`
 }
 
+const told: Record<Stop['relay'],string> = {
+  not_given:'This has not been passed on to your other mail tools.',
+  waiting:'Waiting for your mail relay to take it. The address is kept until then, for 30 days at most, even after erasure.',
+  given:'Your mail relay has it, so none of your tools on that relay may write to them.',
+  unconfirmed:'Your mail relay did not confirm it. Check that person’s opt-out in Run Edit Run.',
+  refused:'Your mail relay refused the address. Tell your other mail tools yourself.',
+}
+
+function stopDetails(stop:Stop,capturedAt:string) {
+  const again = wroteAgain(stop,capturedAt)
+  return `<p>Replies suppressed for this address. They told <b>${e(toldWhom(stop))}</b> to stop ${stop.stoppedAt ? 'at '+e(stop.stoppedAt) : '· time unknown'}.
+      ${told[stop.relay]}</p>
+    ${again ? '<p><b>They wrote in again after they stopped.</b> No answer goes out from here. You decide whether to write to them yourself from your own mailbox.</p>' :
+      again===null ? '<p>This request may have come in before or after they stopped. No answer goes out from here.</p>' : ''}`
+}
+
 function replyDetails(row:RequestRow,releaseId:string) {
   if (!row.replyRef) return ''
-  const {id,replyRef}=row
-  const label = row.reply==='accepted' ? 'Accepted by Resend · delivery unconfirmed' : row.reply.replace('_',' ')
-  const control = row.invalid || !mailbox(row.email) ? 'Address unavailable' : row.suppressed ?
-    'Replies suppressed for this address' :
+  const {id,replyRef,stop}=row
+  // The relay's receipts are Message-IDs. Resend's are UUIDs.
+  const via = row.providerId?.startsWith('<') ? 'mail relay' : 'Resend'
+  const label = row.reply==='accepted' ? 'Accepted by '+via+' · delivery unconfirmed' : row.reply.replace('_',' ')
+  const control = row.invalid || !mailbox(row.email) ? 'Address unavailable' :
+    (stop ? stopDetails(stop,row.capturedAt) : '')+(stop && !canRenew(stop,row.capturedAt) ? '' :
     '<p>Stop future inquiry replies to this address across all releases, even after erasure. This cannot recall mail or cancel an active send.</p>'+
-    action('leads/suppress','Permanently suppress replies',{releaseId,id,replyRef},true)
-  return `<details><summary>Inquiry reply · ${e(label)}${row.suppressed?' · suppressed':''}</summary>
+    action('leads/suppress',stop ? 'They told us again to stop' : 'Permanently suppress replies',{releaseId,id,replyRef},true))
+  return `<details><summary>Inquiry reply · ${e(label)}${stop?' · suppressed':''}${stop && wroteAgain(stop,row.capturedAt)?' · wrote in again':''}</summary>
     <p>Match the approval to <code>${e(replyRef)}</code> and the current decision.</p>
     ${row.replyStarted ? `<p>Attempt ${row.replyAttempt} · Decision ${row.replyVersion} · ${new Date(row.replyStarted).toISOString()}<br>
-      Dispatch <code>${e(row.replyId)}</code> · Resend <code>${e(row.providerId ?? 'no receipt')}</code></p>
-      <p>Check with Resend privately. Keep uncertain results on hold. Never repeat a send to check.</p>` : ''}
+      Dispatch <code>${e(row.replyId)}</code> · ${row.providerId ? via : 'Mail'} <code>${e(row.providerId ?? 'no receipt')}</code></p>
+      <p>Check with ${row.providerId ? via : 'your mail provider'} privately. Keep uncertain results on hold. Never repeat a send to check.</p>` : ''}
     ${control}</details>`
 }
 

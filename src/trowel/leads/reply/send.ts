@@ -4,17 +4,36 @@ import { notice } from '../form.ts'
 import { retainedNow } from '../retention.ts'
 import { activeOwner } from '../window.ts'
 import { commitOnce } from './checkpoint.ts'
-import { lease } from './mail.ts'
+import { learnStop } from '../stops/store.ts'
+import { lease, type Sent } from './mail.ts'
 import { prepared, source } from './status.ts'
 import { admitted } from './admission.ts'
+import { held } from './hold.ts'
+
+const kept = `lead_id,version,operation_id,sponsor,agent_id,call_hash,started_at,delivery_id,sender_ref,
+  disposition,answer_hash,refused_status,retry_at,attempt`
+
+// The relay said nothing left, for a reason only the company can settle. The
+// inquiry keeps its one answer, so put back the attempt that stood before.
+const release = (db:D1Database, id:string) => db.batch([
+  db.prepare(`INSERT OR REPLACE INTO lead_replies(${kept}) SELECT ${kept} FROM lead_reply_history
+    WHERE (lead_id,attempt) IN (SELECT lead_id,attempt-1 FROM lead_replies WHERE delivery_id=? AND disposition='sending')`).bind(id),
+  db.prepare("DELETE FROM lead_replies WHERE delivery_id=? AND disposition='sending'").bind(id),
+  db.prepare('DELETE FROM lead_reply_history WHERE delivery_id IN (SELECT delivery_id FROM lead_replies)'),
+])
 
 export async function reply(ctx:Context, input:Input) {
   const agent = ctx.replyAgent
   if (!agent?.key || !agent.consent) throw new Invalid('Delegated reply authority required',403)
   const {sponsor,agentId,operationId,mail} = agent
   const {row,email,sender,block,answer} = await prepared(ctx.db,input,sponsor,mail,agent.recover)
-  if (!mail || !sender || !await mail.verified()) return {disposition:'sender_unavailable',delivery:'unconfirmed'}
   if (!email || !block) throw new Invalid('Address unavailable',409)
+  const standing = mail && sender ? await mail.ready(email) : 'sender_unavailable'
+  if (!mail || !sender || standing==='sender_unavailable') return {disposition:'sender_unavailable',delivery:'unconfirmed'}
+  if (standing!=='allowed') {
+    if (standing==='opted_out') await learnStop(ctx.db,email)
+    throw held(standing)
+  }
 
   const hash = await digest(agent.key)
   const now = Date.now(), id = crypto.randomUUID()
@@ -43,11 +62,16 @@ export async function reply(ctx:Context, input:Input) {
       hash,row.deliveryId,row.deliveryId,row.deliveryId,row.disposition,row.refusedStatus,row.retryAt,row.answerHash)
   await commitOnce(ctx,claim,'Reply authority or request changed. Check lead.reply_status.')
 
-  const outcome = Date.now()-now < lease/2 ? await mail.send(id,email,input.text as string)
+  const outcome: Sent = Date.now()-now < lease/2 ? await mail.send(id,email,input.text as string)
     : {disposition:'uncertain',providerId:null}
+  if (outcome.disposition==='not_sent') {
+    await release(ctx.db,id)
+    return {disposition:'not_sent',delivery:'unconfirmed',reason:outcome.reason}
+  }
   const saved = await ctx.db.prepare(`UPDATE lead_replies SET disposition=?, provider_id=?, refused_status=?, retry_at=?
     WHERE delivery_id=? AND disposition='sending' AND started_at>? RETURNING disposition`)
     .bind(outcome.disposition,outcome.providerId,outcome.refusedStatus ?? null,outcome.retryAt ?? null,
       id,Date.now()-lease).first<string>('disposition')
-  return {disposition:saved ?? 'uncertain',delivery:'unconfirmed'}
+  if (outcome.reason==='opted_out') await learnStop(ctx.db,email)
+  return {disposition:saved ?? 'uncertain',delivery:'unconfirmed',...(outcome.reason && {reason:outcome.reason})}
 }

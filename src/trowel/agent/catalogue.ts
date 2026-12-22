@@ -26,17 +26,25 @@ export const essentials: Record<keyof typeof schemas, Essential> = {
     description:'With trowel:lead:suppress, permanently stop inquiry replies across releases for a complaint or opt-out. Match the exact releaseId and replyRef from lead.requests. Use a random lowercase UUIDv4 key. No undo or address input.',
     role:'owner', readOnly:false, clauses:['PAGE-006'], facts:[sensitive('reply suppression'),destructive],
   },
+  'lead.stops': {
+    description:'With trowel:lead:stops, read who told this company to stop since a given time, so that your other mail tools can stop too. Each has the address, the tool the person told and the times. Safe to repeat. Skip items whose source is the tool you are about to update.',
+    role:'owner', readOnly:true, clauses:['PAGE-006'], facts:[sensitive('people who opted out')],
+  },
+  'lead.record_stop': {
+    description:'With trowel:lead:stops, record people who told another of the company’s tools to stop, up to 500 in one call. Their inquiries are then never answered from here. A repeat changes nothing. No undo. Never record a person who did not ask to stop.',
+    role:'owner', readOnly:false, clauses:['PAGE-006'], facts:[sensitive('people who opted out'),destructive],
+  },
   'lead.reply_history': {
     description:'With trowel:lead:recover read a numbered attempt by original releaseId and replyRef. Compare the saved key hash after a lost result. No dispatch. Recovery also requires reply authority and fresh reply_status.',
     role:'owner', readOnly:true, clauses:['PAGE-006'], facts:[sensitive('reply attempt')],
   },
   'lead.reply_status': {
-    description:'Check one replyRef from lead.requests and its original release. Check fit-v1 decision, eligibility and disposition. Use checkDelivery:true for an external provider check after acceptance. Unconfirmed means no delivery evidence. Do not send to check.',
+    description:'Check one replyRef from lead.requests and its original release. Check fit-v1 decision, eligibility and disposition. stop says whom the person told to stop and whether they wrote in again since. Use checkDelivery:true for an external provider check after acceptance. Unconfirmed means no delivery evidence. Do not send to check.',
     role:'owner', readOnly:true, clauses:['PAGE-006'],
     facts:[sensitive('request reply status'),{class:'external',facts:{measure:1,counterparty:'known'}}],
   },
   'lead.reply': {
-    description:'Answer one qualified inquiry under explicit trowel:lead:reply. Use lead.reply_status version and precondition, a random lowercase UUIDv4 key and one plain answer. Only the original submitter can receive it. No marketing. One acceptance per receipt. Only with additional trowel:lead:recover, correct a refused answer or wait out backoff and refresh status for a separately authorized attempt. Check lead.reply_status after a lost response. Never retry an uncertain send. Acceptance alone proves no delivery.',
+    description:'Answer one qualified inquiry under explicit trowel:lead:reply. Use lead.reply_status version and precondition, a random lowercase UUIDv4 key and one plain answer. Only the original submitter can receive it. No marketing. One acceptance per receipt. Only with additional trowel:lead:recover, correct a refused answer or wait out backoff and refresh status for a separately authorized attempt. Check lead.reply_status after a lost response. Never retry an uncertain send. A company mail relay is asked first and a refusal says why nothing was sent. recipient_opted_out is final. Acceptance alone proves no delivery.',
     role:'owner', readOnly:false, clauses:['PAGE-006'],
     facts:[sensitive('request reply'),{class:'external',facts:{measure:1,counterparty:'new'}}],
   },

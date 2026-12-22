@@ -590,6 +590,39 @@
       ]
     },
     {
+      "id": "lead.record_stop",
+      "tool": "trowel.lead.record_stop",
+      "args": {
+        "source": "mailing-list",
+        "stops": [
+          {
+            "email": "left@example.invalid",
+            "stoppedAt": "2026-08-01T00:00:00Z"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "destructive"
+        }
+      ]
+    },
+    {
+      "id": "lead.stops",
+      "tool": "trowel.lead.stops",
+      "args": {
+        "since": "2026-08-01T00:00:00Z"
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "lead.handoff",
       "tool": "trowel.lead.handoff",
       "args": {
@@ -2642,6 +2675,85 @@
       }
     },
     {
+      "name": "trowel.lead.record_stop",
+      "scope": "trowel:lead:stops",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "destructive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "description": "Your short name for the tool the people told, such as mailing-list. Use the same one every time."
+          },
+          "stops": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "maxLength": 254
+                },
+                "stoppedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "maxLength": 40,
+                  "description": "When the person said it. Leave out when that tool does not tell. Never guess it."
+                }
+              },
+              "required": [
+                "email"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "source",
+          "stops"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "alreadyStopped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "invalid": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Positions in stops that hold no usable address or time. These were not recorded."
+          }
+        },
+        "required": [
+          "recorded",
+          "alreadyStopped",
+          "invalid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "trowel.lead.reply",
       "scope": "trowel:lead:reply",
       "readOnly": false,
@@ -2698,11 +2810,22 @@
               "uncertain",
               "rejected",
               "rate_limited",
+              "not_sent",
               "sender_unavailable"
-            ]
+            ],
+            "description": "not_sent: the mail relay refused for the company reason named in reason. Nothing left and the inquiry keeps its answer."
           },
           "delivery": {
             "const": "unconfirmed"
+          },
+          "reason": {
+            "enum": [
+              "opted_out",
+              "outside_mail_off",
+              "domain_unsigned",
+              "relay_refused_sender"
+            ],
+            "description": "opted_out is final for this person. The others are for the owner to settle."
           }
         },
         "required": [
@@ -2946,10 +3069,73 @@
           "delivery": {
             "enum": [
               "unconfirmed",
+              "handed_on",
               "delivered",
               "bounced",
               "complained",
-              "suppressed"
+              "suppressed",
+              "refused"
+            ],
+            "description": "handed_on: the relay passed it to the mail network, which is not proof of arrival."
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "description": "The tool the person told. trowel for this one, mail-relay when only the company’s relay said so."
+                  },
+                  "recordedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 40,
+                    "description": "When it was recorded here."
+                  },
+                  "stoppedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When the person said it. Null when unknown."
+                  },
+                  "relay": {
+                    "enum": [
+                      "not_given",
+                      "waiting",
+                      "given",
+                      "unconfirmed",
+                      "refused"
+                    ],
+                    "description": "Whether the company’s mail relay has it. not_given: it was not passed on. unconfirmed: an answer was lost and nobody can tell."
+                  },
+                  "wroteAgain": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ],
+                    "description": "True when this inquiry came in after the stop. A person at the company decides whether to answer. Null when the order is unknown."
+                  }
+                },
+                "required": [
+                  "source",
+                  "recordedAt",
+                  "stoppedAt",
+                  "relay",
+                  "wroteAgain"
+                ],
+                "additionalProperties": false
+              }
             ]
           }
         },
@@ -2964,7 +3150,8 @@
           "attemptedVersion",
           "startedAt",
           "callHash",
-          "delivery"
+          "delivery",
+          "stop"
         ],
         "additionalProperties": false
       }
@@ -3042,6 +3229,122 @@
       },
       "outputSchema": {
         "type": "object"
+      }
+    },
+    {
+      "name": "trowel.lead.stops",
+      "scope": "trowel:lead:stops",
+      "readOnly": true,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "Stops recorded here at this time or later. Use nextSince from your last run."
+          },
+          "after": {
+            "type": "string",
+            "pattern": "^[0-9]{1,15}-[0-9]{1,15}$",
+            "description": "next from the page before, in place of since."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "Default 100."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "description": "The tool the person told. trowel for this one, mail-relay when only the company’s relay said so."
+                },
+                "recordedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "maxLength": 40,
+                  "description": "When it was recorded here."
+                },
+                "stoppedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "maxLength": 40
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the person said it. Null when unknown."
+                },
+                "relay": {
+                  "enum": [
+                    "not_given",
+                    "waiting",
+                    "given",
+                    "unconfirmed",
+                    "refused"
+                  ],
+                  "description": "Whether the company’s mail relay has it. not_given: it was not passed on. unconfirmed: an answer was lost and nobody can tell."
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Null when the address is not held here: erased, expired, or only ever named by another tool."
+                }
+              },
+              "required": [
+                "source",
+                "recordedAt",
+                "stoppedAt",
+                "relay",
+                "email"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as after for the rest."
+          },
+          "nextSince": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "Pass as since on the next run. It overlaps a little, so a stop can come twice."
+          }
+        },
+        "required": [
+          "items",
+          "next",
+          "nextSince"
+        ],
+        "additionalProperties": false
       }
     },
     {

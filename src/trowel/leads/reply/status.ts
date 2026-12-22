@@ -6,7 +6,7 @@ import { activeOwner } from '../window.ts'
 import { notice } from '../form.ts'
 import { mailbox, lease, type ReplyMail } from './mail.ts'
 import { refused, type Evidence } from './refusal.ts'
-import { blockId } from './suppression.ts'
+import { blockId, findStop, toldWhom, wroteAgain } from '../stops/store.ts'
 
 export interface ReplyAgent {
   sponsor:string
@@ -29,7 +29,7 @@ export const source = `FROM lead_reply_routes t
   JOIN lead_reply_namespace n ON n.id=1`
 
 interface Row extends Evidence {
-  email:string|null, salt:string, invalid:number, erased:number, retained:number,
+  email:string|null, capturedAt:string|null, salt:string, invalid:number, erased:number, retained:number,
   currentId:string|null, live:number, native:number, version:number, decision:string,
   started:number|null, attemptedVersion:number|null,
   callHash:string|null, senderRef:string|null
@@ -43,7 +43,7 @@ export function disposition(state:string|null, started:number|null, now:number) 
 // into a tool result, target or policy fact. Only the projection crosses MCP.
 export async function selection(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {
   const now = Date.now()
-  const row = await db.prepare(`SELECT r.email,n.salt,t.invalid,t.lead_id IS NULL AS erased,
+  const row = await db.prepare(`SELECT r.email,r.captured_at AS capturedAt,n.salt,t.invalid,t.lead_id IS NULL AS erased,
       (${withinRetention}) AS retained,route.current_id AS currentId,live.action<>'unpublish' AS live,
       f.notice=? AND original.action<>'unpublish' AS native,
       COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
@@ -56,12 +56,12 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
   if (!row) throw new Invalid('Reply selection unavailable. Check the original release and request.',404)
   const email = !row.invalid && row.retained && row.native ? mailbox(row.email) : null
   const block = email && await blockId(row.salt,email)
-  const suppressed = block && await db.prepare('SELECT 1 FROM lead_reply_suppressions WHERE digest=?').bind(block).first()
+  const stop = block ? await findStop(db,block) : null
   const state = row.retained ? disposition(row.disposition,row.started,now) : 'unavailable'
   const retry = recover && row.retained && refused(row)
   const waiting = retry && row.retryAt! > now
   const eligibility = row.erased ? 'erased' : !row.retained ? 'expired' : !email ? 'address_unavailable' :
-    suppressed ? 'suppressed' : state!=='none' && !retry ? 'already_attempted' : !row.live ? 'retired' :
+    stop ? 'suppressed' : state!=='none' && !retry ? 'already_attempted' : !row.live ? 'retired' :
     row.decision!=='qualified' ? 'not_qualified' : waiting ? 'backoff' : !mail ? 'sender_unavailable' :
     retry && state==='rejected' ? 'correction_required' : 'eligible'
   const sender = await mail?.fingerprint
@@ -75,6 +75,7 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
     attemptedVersion:row.retained ? row.attemptedVersion : null,
     startedAt:row.retained && row.started!==null ? new Date(row.started).toISOString() : null,
     callHash:row.retained ? row.callHash : null, delivery:'unconfirmed',
+    stop:stop && {...stop,wroteAgain:wroteAgain(stop,row.capturedAt!)},
   }
   return {row,email,block,sender,result}
 }
@@ -93,6 +94,10 @@ export async function replyStatus(ctx:Context, input:Input) {
 export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {
   const selected = await selection(db,input,sponsor,mail,recover)
   const {result,row,sender} = selected
+  if (result.stop) {
+    throw new Invalid('This person told '+toldWhom(result.stop)+' to stop, so nothing goes to them from here.'+
+      (result.stop.wroteAgain ? ' They wrote in again since. Tell the owner, who decides whether to answer from their own mailbox.' : ''),409)
+  }
   const answer = await digest(JSON.stringify([row.salt,input.replyRef,String(input.text).trim().replace(/\s+/g,' ')]))
   if (input.version!==result.version || input.precondition!==result.precondition ||
       !['eligible','correction_required','sender_unavailable'].includes(result.eligibility) ||

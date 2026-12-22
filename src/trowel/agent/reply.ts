@@ -35,7 +35,7 @@ export async function replySummary(input:Input,ctx:ToolContext,mail?:ReplyMail) 
   const {result} = await prepared(ctx.db,input,ctx.person.id,mail,ctx.scopes.includes(recoveryScope))
   return {target:{id:String(input.replyRef)}, items:[
     ...(result.attempt ? ['New attempt after '+result.disposition+' on attempt '+result.attempt] : []),
-    'One email to the original submitter · Resend · Cannot be recalled',
+    'One email to the original submitter · '+(mail?.via ?? 'Resend')+' · Cannot be recalled',
     'Original release '+input.releaseId, 'fit-v1 version '+input.version,
     'Selection '+input.precondition, subject, String(input.text), footer,
   ]}

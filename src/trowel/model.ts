@@ -76,6 +76,8 @@ export interface Context {
   requestReceiver?: string
   /** This installation has a Business relay, so measured inquiries are queued for it. */
   inquiryRelay?: boolean
+  /** The company sends through a relay that keeps one opt-out list for all its tools. */
+  sharedOptOuts?: boolean
   origin: string
   actor: string
   now: string
