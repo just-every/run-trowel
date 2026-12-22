@@ -3,9 +3,10 @@ import { run, write } from '../write.ts'
 import { archiveLimit, loadArchive, readArchive, restoreSources, reviewArchive } from './archive.ts'
 import { bundle } from './bundle.ts'
 import { json, sha256 } from './input.ts'
-import { confirmLeadCsv, leadCounts, previewLeads, readLeadPlan, removeLeads, stageLeads, type LeadPlan } from './leads.ts'
+import { confirmLeadCsv, knownLeads, leadCounts, previewLeads, readLeadPlan, removeLeads, stageLeads, withoutErased, type LeadPlan } from './leads.ts'
+import { otherPagePlans } from './records.ts'
 import { readSource, reviewSource, sourceLimit, type Source } from './source.ts'
-import { markApplied, markUndone, savePlan, type PlanRow } from './store.ts'
+import { markApplied, markUndone, otherLeadPlans, savePlan, type PlanRow } from './store.ts'
 
 // The common routes authorize the campaign and the source custody before invoking these commands.
 // Planning accepts one of source (captured pages), leads (CSV + mapping), or archive (exported JSON).
@@ -47,18 +48,21 @@ const apply: Command = async (ctx, input) => {
     if (row.kind === 'archive') throw new Invalid('Undo covers pages and leads, not an archive')
     if (!row.applied_at) return { ...receipt, undone: false, removed: 0 }
     const [, removed] = await write(ctx, markUndone(ctx, id), row.kind === 'leads' ? [removeLeads(ctx, id)] : [])
-    return { ...receipt, undone: true, removed: removed?.meta.changes ?? 0 }
+    return { ...receipt, undone: true, removed: removed?.meta.changes ?? 0,
+      ...(row.kind === 'leads' && { otherPlans: await otherLeadPlans(ctx, id) }) }
   }
   if (row.kind === 'source') {
-    const draft = reviewSource(JSON.parse(row.body) as Source)
+    const source = JSON.parse(row.body) as Source
     if (!row.applied_at) await run(ctx, markApplied(ctx, id))
-    return { ...receipt, applied: true, draft }
+    return { ...receipt, applied: true, otherPlans: await otherPagePlans(ctx, id, source.pages), draft: reviewSource(source) }
   }
   if (row.kind === 'leads') {
     const plan = JSON.parse(row.body) as LeadPlan
-    const parsed = await confirmLeadCsv(input.csv, plan)
+    const parsed = await withoutErased(ctx, await confirmLeadCsv(input.csv, plan))
+    // An applied plan can miss leads again after another file that brought them first was undone.
+    const missing = !row.applied_at || await knownLeads(ctx, campaign, plan, parsed) < parsed.rows.length
     // Under an approval the first statement must change one row, so the plan leads and its leads follow.
-    const [, insert] = row.applied_at ? [] : await write(ctx, markApplied(ctx, id), [stageLeads(ctx, campaign, id, plan, parsed)])
+    const [, insert] = missing ? await write(ctx, markApplied(ctx, id), [stageLeads(ctx, campaign, id, plan, parsed)]) : []
     const staged = insert?.meta.changes ?? 0
     return { ...receipt, ...leadCounts(parsed, parsed.rows.length - staged), staged }
   }

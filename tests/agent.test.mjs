@@ -163,6 +163,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['release.prepare', revision, ['standard', 'sensitive']],
     ['release.publish', { ...revision, expected:from('release.prepare','/expected'), operation:revision.revisionId }, ['live', 'external']],
     ['release.verify', release, ['standard', 'external']],
+    ['page.import_apply', {campaign:'trial', planId:from('page.import_plan','/planId')}, ['standard', 'sensitive', 'live'], 'import.live'],
     ['lead.qualification', release, ['sensitive']],
     ['lead.requests', release, ['sensitive']],
     ['lead.assessment', {...release,assessmentRef:from('lead.requests','/items/0/assessmentRef')}, ['sensitive']],

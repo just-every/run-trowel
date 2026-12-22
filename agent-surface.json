@@ -346,6 +346,28 @@
       ]
     },
     {
+      "id": "import.live",
+      "tool": "trowel.page.import_apply",
+      "args": {
+        "campaign": "trial",
+        "planId": {
+          "$from": "page.import_plan",
+          "pointer": "/planId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "live"
+        }
+      ]
+    },
+    {
       "id": "lead.qualification",
       "tool": "trowel.lead.qualification",
       "args": {
@@ -3094,7 +3116,8 @@
       "classes": [
         "standard",
         "sensitive",
-        "destructive"
+        "destructive",
+        "live"
       ],
       "clauses": [
         "PAGE-AGENT-001",

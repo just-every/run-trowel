@@ -133,7 +133,8 @@ test('a company moves in and works its first week', async t => {
   const oldRows = overview.map(row => ({ ...row, variant: row.Page + ' ' + row.Variant, html: file(`unbounce/pages/${new URL(row.URL).pathname.replaceAll('/', '')}/${row.Variant}.html`) ?? null }))
   const source = {
     provider: 'unbounce', goals,
-    pages: oldRows.map(({ URL: url, Page, variant, html }) => ({ url, targetPath: '/p/' + Page, variant, html })),
+    // Somebody wrote one address with a capital. Its visitors arrive all the same.
+    pages: oldRows.map(({ URL: url, Page, variant, html }) => ({ url: Page === 'cover-plan' ? url.replace('go.', 'Go.') : url, targetPath: '/p/' + Page, variant, html })),
     history: oldRows.map(({ Page, Variant, variant, Visitors, Conversions }) => ({ variant, goal: 'form', end: moveDay,
       start: Page === story.test.slug && Variant !== 'old' ? story.test.started : null,
       visits: Visitors === '' ? null : Number(Visitors), conversions: Conversions === '' ? null : Number(Conversions) })),
@@ -197,6 +198,8 @@ test('a company moves in and works its first week', async t => {
     return out
   })
   assert.deepEqual(saved.map(row => row.recorded), searches.map(report => report.rows.length))
+  // The page rows and totals of an export leave its searches on the screen that starts a page.
+  assert.equal((await ask('workspace.read')).observations.filter(row => row.query).length, 50)
   const [long, recent, yearAgo] = story.reports
   const ranked = (range, args) => ask('search.observations', { view: 'ranked', start: range.start, end: range.end, limit: 50, ...args })
   const top = await step('Rank sixteen months of searches', () => ranked(long))
@@ -223,7 +226,9 @@ test('a company moves in and works its first week', async t => {
     assert.equal((await ask('page.import_apply', { campaign: 'cover-plan', planId, undo: true })).removed, staged)
     assert.equal(await leads(), 1393 - staged)
     assert.equal((await ask('page.import_apply', { campaign: 'cover-plan', planId, csv })).staged, staged)
+    const { version } = await ask('workspace.version')
     await applySource({ undo: true })
+    assert.notEqual((await ask('workspace.version')).version, version)
     assert.deepEqual((await ask('workspace.read', { view: 'imports' })).items, [])
     await applySource()
     assert.equal(await leads(), 1393)
@@ -280,7 +285,15 @@ test('a company moves in and works its first week', async t => {
   const boiler = story.pages.find(page => page.slug === 'boiler-service')
   const [head, ...late] = story.leads(boiler)
   const last = '\ufeff' + story.csv([head, ...['10:12:09', '13:40:31'].map((time, i) => ['a', `${moveDay} ${time} UTC`, `late.${i}@mail.example.net`, 'Noor Eskholt', '+44 7700 900999', 'LS1 0AA', '3']), ...late])
-  assert.equal((await step('The last file from Unbounce', () => importLeads(boiler, last))).staged, 2)
+  const latest = await step('The last file from Unbounce', () => importLeads(boiler, last))
+  assert.equal(latest.staged, 2)
+  await step('Take the first boiler file back. The last one still holds everybody', async () => {
+    const { planId, staged } = brought['boiler-service']
+    const undone = await ask('page.import_apply', { campaign: 'boiler-service', planId, undo: true })
+    assert.equal(undone.removed, staged)
+    assert.ok(undone.otherPlans.includes(latest.planId))
+    assert.equal((await ask('page.import_apply', { campaign: 'boiler-service', planId: latest.planId, csv: last })).staged, staged)
+  })
   for (const page of story.pages) {
     const ad = await follow(page.url + '?utm_source=google&gclid=made-up')
     assert.deepEqual([ad.status, ad.headers.get('location')], [302, `${origin}/p/${page.slug}?utm_source=google&gclid=made-up`])
@@ -342,6 +355,8 @@ test('a company moves in and works its first week', async t => {
   // Somebody from the old list asks to be forgotten. Only Marta can do it.
   assert.match(await owner('/app/move?leads', { erase: caller[2] }), /1 imported records erased/)
   assert.equal((await step('Thu: the same file cannot bring a forgotten person back', () => importLeads(boiler, last))).staged, 0)
+  const elsewhere = await importLeads({ ...boiler, slug: 'cover-plan' }, story.csv([head, caller]))
+  assert.deepEqual([elsewhere.staged, elsewhere.review.erased], [0, 1])
   assert.match(await owner('/app/move?leads', { find: caller[2] }), /No imported lead/)
 
   // Marta's screens still open with the imported rows in them.

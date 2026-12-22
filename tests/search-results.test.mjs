@@ -240,6 +240,9 @@ test('one report ranks the searches to answer, then dates show what each live pa
   assert.deepEqual([await named(), await named('page'), await named('total')],
     [[['team size', null, 60], ['team rules', null, 30]], [[null, url('trial'), 95]], [[null, null, 140]]])
   assert.deepEqual((await ranked()).reportTotals.map(r => [r.impressions, r.clicks, r.listed]), [[140, 5, { rows: 2, impressions: 90, clicks: 3 }]])
+  // The same search listed for one page is already inside its own row.
+  done(await add([{ query: 'team size', url: url('trial'), impressions: 55, clicks: 2 }], table))
+  assert.deepEqual((await ranked()).reportTotals.map(r => r.listed), [{ rows: 2, impressions: 90, clicks: 3 }])
   sql.exec("DELETE FROM tw_observations WHERE json_extract(body,'$.coverage')='Export'")
 
   // One mistyped year must not hide the real count for good.

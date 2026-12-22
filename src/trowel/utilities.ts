@@ -46,7 +46,7 @@ async function lookup(ctx:Context,email:string){
  const found=await importedLeads(ctx,email)
  return `<h2>${e(email)}</h2>${found.map(row=>`<div class="item"><b>${e(row.name??'No name in the file')}</b><p>${e(row.campaign)} · submitted ${e(row.submitted??'at an unknown time')} · from ${e(row.namespace)}, imported ${date(row.imported)}</p></div>`).join('')||'<p>No imported lead has this address. Requests received here are under Requests.</p>'}
  ${found.length?`<form method="post" action="/app/move?leads">${hidden('erase',email)}<button class="secondary">Erase this person from imported leads</button></form>
- <small>This cannot be undone. The same file cannot bring them back.</small>`:''}`
+ <small>This cannot be undone. No later file brings this address back.</small>`:''}`
 }
 export async function moveIn(ctx:Context,brand:string,leads:boolean,data?:Record<string,string>){
  const title=leads?'Import exports':'Move in from Unbounce'
@@ -74,7 +74,7 @@ export async function moveIn(ctx:Context,brand:string,leads:boolean,data?:Record
  }
  const source:Source={provider:'unbounce',pages:[{url,variant,targetPath,html:capture,screenshots:{desktop:null,mobile:null}}],assets:[],history:[],goals:[]}
  const plan=await commands['page.import_plan'](ctx,{campaign,...(leads?{kind:'leads',leads:{csv:capture,namespace,mapping:{sourceId:sourceId||null,email,name:name||null,createdAt:createdAt||null}}}:{kind:'source',source})}) as MovePlan
- const summary=plan.kind==='leads'?`<p>${plan.review.total} rows · ${plan.review.eligible} eligible · ${plan.review.duplicates} duplicates · ${plan.review.rejectedCount} rejected</p>
+ const summary=plan.kind==='leads'?`<p>${plan.review.total} rows · ${plan.review.eligible} eligible · ${plan.review.duplicates} duplicates · ${plan.review.rejectedCount} rejected${plan.review.erased?` · ${plan.review.erased} erased earlier and left out`:''}</p>
  ${plan.review.rejected.map(r=>`<p>Row ${r.row} · ${e(r.reason)}</p>`).join('')}`:
  plan.review.pages.map(p=>`<p>${e(p.url)} → ${e(p.targetPath)} · ${e(p.variant)}</p><h3>Captured copy</h3>${p.copy.map(line=>`<p>${e(line.text)}</p>`).join('')}
  <h3>Check before rebuilding</h3>${[...p.gaps,...plan.review.gaps].map(g=>`<p>${e(g)}</p>`).join('')}`).join('')

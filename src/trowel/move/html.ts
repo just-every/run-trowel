@@ -98,13 +98,14 @@ export function inspect(html: string, base: string): Inventory {
     link = undefined
   }
   function cssAssets(css: string): void {
-    for (const match of css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"\s]+))\s*\)/gi)) {
+    for (const match of css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^()'"\s]+))\s*\)/gi)) {
       add(inventory.assets, { kind: 'css', reference: ref(match[1] ?? match[2] ?? match[3], base), alt: '' })
     }
   }
 
   // Scan quoted attributes together with their tags. Raw element bodies are skipped below.
-  const tokens = /<!--[\s\S]*?(?:-->|$)|<![^>]*>|<(\/?)([a-z][a-z0-9:-]*)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>|[^<]+|</gi
+  // Unclosed markup ends the scan, so a broken or hostile capture is never read again from each of its characters.
+  const tokens = /<!--[\s\S]*?(?:-->|$)|<![^>]*(?:>|$)|<(\/?)([a-z][a-z0-9:-]*)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^"'<>])*)>|[^<]+|</gi
   for (let match = tokens.exec(html); match; match = tokens.exec(html)) {
     const name = match[2]?.toLowerCase()
     if (!name) {

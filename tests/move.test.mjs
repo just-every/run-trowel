@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { crc32 } from 'node:zlib'
 import { commands } from '../src/trowel/move/index.ts'
+import { importedPages } from '../src/trowel/move/records.ts'
 
 const migration = readFileSync(new URL('../migrations/core/0026_move.sql', import.meta.url), 'utf8')
 const now = '2026-12-13T12:00:00.000Z'
@@ -44,6 +45,7 @@ function setup(t) {
   }
   return {
     sqlite,
+    imported: () => importedPages({ ...ctx, db: { prepare: sql => ctx.db.prepare(sql).bind() } }),
     call: (name, args = {}) => commands['page.' + name](ctx, { campaign, ...args }),
     store: ({ revision, html }) => sqlite.prepare('INSERT INTO tw_revisions VALUES (?, ?, ?)')
       .run(revision.id, JSON.stringify(revision), html),
@@ -75,6 +77,7 @@ test('stages permitted Unbounce and Instapage captures with inert comparisons an
   const [page] = review.pages
   assert.equal(page.url, unbounce.pages[0].url)
   assert.equal(page.targetPath, '/trial/')
+  assert.match(page.gaps[0], /not led on/) // only a page under /p/ can receive the old visitors
   assert.equal(page.metadata.canonical.url, 'https://unbounce.example.test/offers/trial')
   assert.equal(page.copy[0].text, 'Start & learn')
   assert.equal(page.forms[0].destination.url, 'https://unbounce.example.test/f/trial')
@@ -111,6 +114,14 @@ test('stages permitted Unbounce and Instapage captures with inert comparisons an
   await assert.rejects(call('import_plan', { kind: 'source', source: {
     ...unbounce, assets: [{ ...unbounce.assets[0], bundlePath: '../hero.png' }],
   } }), { status: 400 })
+})
+
+test('reads a broken capture of the largest size at once', { timeout: 10_000 }, async t => {
+  const { call } = setup(t)
+  for (const html of ['<!'.repeat(240_000), '<style>' + 'url('.repeat(110_000)]) {
+    const page = { url: 'https://go.example.test/broken', targetPath: '/p/broken', variant: 'broken', html }
+    assert.ok((await call('import_plan', { kind: 'source', source: { provider: 'unbounce', pages: [page] } })).planId)
+  }
 })
 
 test('previews, confirms and deduplicates historical leads with no delivery', async t => {
@@ -155,7 +166,7 @@ test('previews, confirms and deduplicates historical leads with no delivery', as
 })
 
 test('brings a whole account at once, from files without IDs, and takes it back', async t => {
-  const { call, sqlite } = setup(t)
+  const { call, sqlite, imported } = setup(t)
   const pages = ['Pricing', 'Trial'].flatMap(name => ['A', 'B'].map(letter => ({
     url: 'https://go.example.test/' + name.toLowerCase(), targetPath: '/p/' + name.toLowerCase(), variant: name + ' ' + letter,
     html: letter === 'A' ? '<h1>' + name + '</h1>' : null })))
@@ -164,9 +175,15 @@ test('brings a whole account at once, from files without IDs, and takes it back'
     notes: [{ date: '2026-02-17', url: pages[0].url, query: 'trial cost', change: 'Price in the headline', result: 'Failed', by: 'Deniz' }] }
   const { planId, review } = await call('import_plan', { kind: 'source', source })
   assert.match(review.pages[1].gaps.join(' '), /No capture supplied/)
+  assert.doesNotMatch(review.pages[1].gaps.join(' '), /not led on/)
   assert.deepEqual([review.history[0].start, review.history[0].visits, review.notes[0].result], [null, null, 'Failed'])
-  await assert.rejects(call('import_plan', { kind: 'source', source: { ...source, notes: [{ date: '17/02/2026', change: 'New photo' }] } }), { status: 400 })
-  await call('import_apply', { planId })
+  await assert.rejects(call('import_plan', { kind: 'source', source: { ...source, notes: [...source.notes, { date: '17/02/2026', change: 'New photo' }] } }), { status: 400, message: /notes, entry 2: / })
+  assert.deepEqual((await call('import_apply', { planId })).otherPlans, [])
+  // A corrected plan names the one it stands beside until that is undone.
+  const corrected = await call('import_plan', { kind: 'source', source: { ...source, notes: [] } })
+  assert.deepEqual((await call('import_apply', { planId: corrected.planId })).otherPlans, [planId])
+  assert.deepEqual((await imported()).map(page => [page.slug, page.variants.length, page.notes.length]), [['pricing', 2, 1], ['trial', 2, 0]])
+  await call('import_apply', { planId: corrected.planId, undo: true })
   assert.equal((await call('import_apply', { planId, undo: true })).undone, true)
   assert.equal(sqlite.prepare('SELECT count(*) n FROM tw_move_plans WHERE applied_at IS NOT NULL').get().n, 0)
 
@@ -178,6 +195,7 @@ test('brings a whole account at once, from files without IDs, and takes it back'
     'b,06/12/2026,three@example.test,Al,\r\n'
   const mapping = { email: 'email', name: ['first', 'last'], createdAt: 'Date Submitted' }
   await assert.rejects(call('import_plan', { kind: 'leads', leads: { namespace: 'unbounce', csv, mapping: { email: 'email' } } }), { status: 400 })
+  await assert.rejects(call('import_plan', { kind: 'leads', leads: { namespace: 'unbounce', csv, mapping: { ...mapping, email: 'E-mail' } } }), /no column named "E-mail"/)
   const leads = await call('import_plan', { kind: 'leads', leads: { namespace: 'unbounce', csv, mapping } })
   assert.deepEqual([leads.review.total, leads.review.eligible, leads.review.duplicatesInFile, leads.review.datesWithoutZone], [5, 3, 1, 1])
   assert.deepEqual(leads.review.rejected.map(row => row.row), [6]) // a day and a month nobody can tell apart

@@ -32,6 +32,8 @@ interface Parsed {
   datesWithoutZone: number
   unmappedColumns: number
   rejected: { row: number; reason: string }[]
+  /** Rows left out because the owner erased that person earlier. */
+  erased: number
 }
 
 function csvText(value: unknown): string {
@@ -119,11 +121,11 @@ async function parse(csv: string, mapping: Mapping): Promise<Parsed> {
   const names = mapping.name === null ? [] : [mapping.name].flat()
   const columns = [mapping.sourceId, mapping.email, mapping.createdAt, ...names]
   const mapped = columns.filter((column): column is string => column !== null)
-  if (new Set(mapped).size !== mapped.length || mapped.some(column => !headers.includes(column))) {
-    throw new Invalid('Map each lead field to a distinct CSV header')
-  }
+  if (new Set(mapped).size !== mapped.length) throw new Invalid('Map each lead field to a distinct CSV header')
+  const missing = mapped.filter(column => !headers.includes(column))
+  if (missing.length) throw new Invalid('The CSV has no column named ' + missing.map(column => JSON.stringify(column)).join(' or '))
   const indexes = columns.map(column => column === null ? -1 : headers.indexOf(column))
-  const result: Parsed = { rows: [], total: 0, duplicatesInFile: 0, datesWithoutZone: 0, unmappedColumns: headers.length - mapped.length, rejected: [] }
+  const result: Parsed = { rows: [], total: 0, duplicatesInFile: 0, datesWithoutZone: 0, unmappedColumns: headers.length - mapped.length, rejected: [], erased: 0 }
   const seen = new Set<string>()
   for (const { line, cells } of input) {
     if (++result.total > leadLimit) throw new Invalid(`Lead CSV is limited to ${leadLimit} data rows`)
@@ -165,18 +167,42 @@ export function leadCounts(parsed: Parsed, duplicatesExisting: number) {
     datesWithoutZone: parsed.datesWithoutZone,
     rejectedCount: parsed.rejected.length,
     rejected: parsed.rejected,
+    erased: parsed.erased,
     unmappedColumns: parsed.unmappedColumns,
     outboundDelivery: false,
   }
 }
 
-export async function previewLeads(ctx: Context, campaign: string, plan: LeadPlan, parsed: Parsed) {
+// An erased person leaves one row without a page. Its ID is a salted digest of the address, so that no later file brings them back.
+const erasedMark = { campaign: '', namespace: 'erased' }
+const addressMark = (salt: string, email: string) => sha256(JSON.stringify(['imported lead', salt, email.trim().toLowerCase()]))
+async function markSalt(ctx: Context) {
+  return (await ctx.db.prepare('SELECT salt FROM lead_reply_namespace WHERE id = 1').first<{ salt: string }>())!.salt
+}
+
+export async function withoutErased(ctx: Context, parsed: Parsed): Promise<Parsed> {
+  const { results } = await ctx.db.prepare('SELECT source_id FROM tw_move_leads WHERE campaign = ? AND namespace = ?')
+    .bind(erasedMark.campaign, erasedMark.namespace).all<{ source_id: string }>()
+  if (!results.length) return parsed
+  const marks = new Set(results.map(row => row.source_id)), salt = await markSalt(ctx)
+  const erased = await Promise.all(parsed.rows.map(async row => marks.has(await addressMark(salt, row.email))))
+  const rows = parsed.rows.filter((_, index) => !erased[index])
+  return { ...parsed, rows, erased: parsed.rows.length - rows.length }
+}
+
+/** How many leads of this file are here already. */
+export async function knownLeads(ctx: Context, campaign: string, plan: LeadPlan, parsed: Parsed) {
   const count = await ctx.db.prepare(
     'SELECT count(*) AS total FROM tw_move_leads WHERE campaign = ? AND namespace = ? ' +
     'AND source_id IN (SELECT value FROM json_each(?))',
   ).bind(campaign, plan.namespace, JSON.stringify(parsed.rows.map(row => row.sourceId))).first<{ total: number }>()
   if (!count) throw new Error('Missing lead count')
-  return { namespace: plan.namespace, mapping: plan.mapping, ...leadCounts(parsed, count.total) }
+  return count.total
+}
+
+export async function previewLeads(ctx: Context, campaign: string, plan: LeadPlan, file: Parsed) {
+  const parsed = await withoutErased(ctx, file)
+  return { namespace: plan.namespace, mapping: plan.mapping, ...leadCounts(parsed, await knownLeads(ctx, campaign, plan, parsed)) }
 }
 
 export function stageLeads(ctx: Context, campaign: string, planId: string, plan: LeadPlan, parsed: Parsed) {
@@ -200,10 +226,15 @@ export async function importedLeads(ctx: Context, email: string) {
   return results
 }
 
-/** Remove a person and keep the source ID alone, so the same file cannot bring them back. */
+/** Remove a person for good. Only source IDs and the address digest stay. */
 export async function eraseImported(ctx: Context, email: string) {
+  // The first inquiry here makes the installation's salt. A company that has just moved may have none yet.
+  await ctx.db.prepare('INSERT INTO lead_reply_namespace SELECT 1, lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM lead_reply_namespace)').run()
+  const mark = ctx.db.prepare('INSERT INTO tw_move_leads (campaign, namespace, source_id, email, imported_at, actor, plan_id) ' +
+    "SELECT ?, ?, ?, '', ?, ?, plan_id FROM tw_move_leads WHERE email <> '' AND lower(email) = lower(?) LIMIT 1 ON CONFLICT DO NOTHING")
+    .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email), ctx.now, ctx.actor, email.trim())
   const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
     "WHERE email <> '' AND lower(email) = lower(?)").bind(email.trim())
-  const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db), erase])
+  const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db), mark, erase])
   return results.at(-1)!.meta.changes
 }

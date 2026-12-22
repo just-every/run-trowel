@@ -12,6 +12,14 @@ export function list(value: unknown, key: string, limit: number): unknown[] {
   return value
 }
 
+/** Read each entry of a list, and name the one at fault. */
+export function entries<T>(value: unknown, key: string, limit: number, read: (entry: unknown) => T): T[] {
+  return list(value, key, limit).map((entry, index) => {
+    try { return read(entry) }
+    catch (error) { throw error instanceof Invalid ? new Invalid(`${key}, entry ${index + 1}: ${error.message}`, error.status) : error }
+  })
+}
+
 export function string(value: unknown, key: string, limit: number): string {
   if (typeof value !== 'string' || value.length > limit || /[\0\p{Surrogate}]/u.test(value)) {
     throw new Invalid('Check ' + key)

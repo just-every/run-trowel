@@ -34,4 +34,4 @@ Imported leads stay separate from native requests and public outcomes. Importing
 
 ## Find or erase an old lead
 
-Under **Import exports** enter an email address in **Find an imported lead**. It shows the page, the time and the name from the file. **Erase this person from imported leads** removes them for good. The same file cannot bring them back. Imported leads have no expiry date, so erase them when you no longer need them.
+Under **Import exports** enter an email address in **Find an imported lead**. It shows the page, the time and the name from the file. **Erase this person from imported leads** removes them for good. No later file brings that address back, whatever page or source it names. If your agent once asked you to approve a lead file, that request still holds the file it carried. Imported leads have no expiry date, so erase them when you no longer need them.

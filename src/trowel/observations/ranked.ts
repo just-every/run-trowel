@@ -48,7 +48,7 @@ export async function rankedReports(ctx: Context, input: Input) {
           CASE WHEN evidence IS NULL THEN json_extract(body,'$.coverage') END
         ORDER BY julianday(confirmedAt) DESC, ordinal DESC) version, firstDay>=? AND lastDay<=? AS inside
       FROM reports
-    ), latest AS (SELECT *, coalesce(json_extract(body,'$.impressions'),-1) shown FROM ranked WHERE version=1)`
+    ), latest AS (SELECT *, coalesce(json_extract(body,'$.impressions'),-1) shown, coalesce(json_extract(body,'$.url'),'')<>'' paged FROM ranked WHERE version=1)`
   const bindings = [range.end, range.start, ctx.now, ...filters.map(([, value]) => value), range.start, range.end]
   const [rows, counts, totals] = await ctx.db.batch<Row | Total | { subject: string, total: number, overlapping: number }>([
     ctx.db.prepare(reports + `
@@ -69,15 +69,19 @@ export async function rankedReports(ctx: Context, input: Input) {
     ctx.db.prepare(reports + ` SELECT subject, sum(inside) total, sum(NOT inside) overlapping FROM latest GROUP BY subject`)
       .bind(...bindings),
     // The provider's own total beside what its rows add up to. A missing count leaves the sum unknown.
-    ctx.db.prepare(reports + ` SELECT json_extract(body,'$.source') source, json_extract(body,'$.coverage') coverage,
-        firstDay start, lastDay AS "end",
-        max(CASE WHEN subject='total' THEN json_extract(body,'$.impressions') END) impressions,
-        max(CASE WHEN subject='total' THEN json_extract(body,'$.clicks') END) clicks, sum(subject=?) AS rows,
-        CASE WHEN sum(subject=? AND json_extract(body,'$.impressions') IS NULL)=0 THEN sum(CASE WHEN subject=? THEN json_extract(body,'$.impressions') END) END listedImpressions,
-        CASE WHEN sum(subject=? AND json_extract(body,'$.clicks') IS NULL)=0 THEN sum(CASE WHEN subject=? THEN json_extract(body,'$.clicks') END) END listedClicks
-      FROM latest WHERE inside AND evidence IS NULL GROUP BY 1,2,3,4 HAVING sum(subject='total')=1 AND sum(subject=?)>0
+    // A search listed alone already holds its clicks on each page, so rows that also name a page count only when no search stands alone.
+    ctx.db.prepare(reports + `, listing AS (
+        SELECT *, json_extract(body,'$.source') source, json_extract(body,'$.coverage') coverage,
+          json_extract(body,'$.impressions') impressions, json_extract(body,'$.clicks') clicks,
+          subject=? AND paged=min(paged) OVER (PARTITION BY json_extract(body,'$.source'), json_extract(body,'$.coverage'), firstDay, lastDay, subject) listed
+        FROM latest WHERE inside AND evidence IS NULL)
+      SELECT source, coverage, firstDay start, lastDay AS "end",
+        max(CASE WHEN subject='total' THEN impressions END) impressions, max(CASE WHEN subject='total' THEN clicks END) clicks, sum(listed) AS rows,
+        CASE WHEN sum(listed AND impressions IS NULL)=0 THEN sum(CASE WHEN listed THEN impressions END) END listedImpressions,
+        CASE WHEN sum(listed AND clicks IS NULL)=0 THEN sum(CASE WHEN listed THEN clicks END) END listedClicks
+      FROM listing GROUP BY 1,2,3,4 HAVING sum(subject='total')=1 AND sum(listed)>0
       ORDER BY lastDay DESC, firstDay LIMIT 20`)
-      .bind(...bindings, by, by, by, by, by, by),
+      .bind(...bindings, by),
   ])
   const found = rows!.results as Row[]
   const items = found.slice(0, limit).map(({ slug, releaseId, revisionId, country, device, state, freshThrough, ...row }) => ({
@@ -93,6 +97,6 @@ export async function rankedReports(ctx: Context, input: Input) {
       ({ ...total, listed: { rows, impressions: listedImpressions, clicks: listedClicks } })),
     next: found.length > limit ? items.at(-1)!.id : null,
     note: 'Latest capture of each report that lies wholly inside these dates, for one subject: query, page or total. others counts the rows of the other two. ' +
-      'reportTotals sets the total the provider gave beside the sum of its listed rows. They differ because a provider leaves rare searches and long lists out of its rows. Quote the total, never the sum. overlapping counts reports left out because they cross them. ' +
+      'reportTotals sets the total the provider gave beside the sum of its listed rows, for the 20 latest reports with both. Searches add up to less because a provider leaves rare ones out. Pages can add up to more because one search can show several. Quote the total, never the sum. overlapping counts reports left out because they cross them. ' +
       'Never add reports whose dates overlap. A null count or position was not reported. page is the live page at that address.' }
 }

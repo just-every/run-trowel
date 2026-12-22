@@ -134,9 +134,15 @@ export function agentRegistry(
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
       untrusted: true,
       ...(access.stepUp?.includes(name) ? { proof: 'native', proofKind: 'step_up' } : {}),
-      async classify(input, ctx, completed) { return classify(input, await guard(input, ctx), completed) },
+      async classify(input, ctx, completed) {
+        const current = await guard(input, ctx)
+        try { return await classify(input, current, completed) } catch (error) { refusal(error) }
+      },
       ...(target ? { async target(input, ctx) { return target(input, await guard(input, ctx)) } } : {}),
-      ...(summary ? { async summary(input, ctx) { return summary(input, await guard(input, ctx)) } } : {}),
+      ...(summary ? { async summary(input, ctx) {
+        const current = await guard(input, ctx)
+        try { return await summary(input, current) } catch (error) { refusal(error) }
+      } } : {}),
       ...(typeof authority === 'function' ? {
         async authority(input, ctx) {
           const current = await guard(input, ctx)
@@ -229,8 +235,7 @@ export function agentRegistry(
               'Original release '+input.releaseId],
           }
           if (name === 'lead.reply') {
-            try { return await replySummary(input,ctx,mail) }
-            catch (error) { refusal(error) }
+            return replySummary(input,ctx,mail)
           }
           if (name === 'lead.qualify') {
             // Resolve the selection before creating a hold and again on approval.
@@ -258,11 +263,9 @@ export function agentRegistry(
           }
           if (name === 'search.report_import') {
             // Show the dates the rows really cover. A faulty report never reaches a person.
-            try {
-              const { rows, start, end } = await readReport(input, new Date(ctx.now()).toISOString())
-              return { items: [`Record ${rows} search ${rows === 1 ? 'row' : 'rows'} from ${input.source}`,
-                `Dates ${start} to ${end}`, 'Coverage ' + input.coverage] }
-            } catch (error) { refusal(error) }
+            const { rows, start, end } = await readReport(input, new Date(ctx.now()).toISOString())
+            return { items: [`Record ${rows} search ${rows === 1 ? 'row' : 'rows'} from ${input.source}`,
+              `Dates ${start} to ${end}`, 'Coverage ' + input.coverage] }
           }
           const id = input.revisionId ?? input.releaseId ?? input.observationId ?? input.previous ?? input.id
           return {

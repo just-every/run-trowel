@@ -1,5 +1,5 @@
 import { field, Invalid } from '../model.ts'
-import { date, escapeHtml, https, json, list, object, string } from './input.ts'
+import { date, entries, escapeHtml, https, json, list, object, string } from './input.ts'
 import { inspect, type Inventory } from './html.ts'
 
 export interface Asset {
@@ -40,6 +40,9 @@ export interface Source {
 export const sourceLimit = 1_500_000
 export const pageLimit = 40
 export const noteLimit = 1000
+
+/** The page here that a target path names. Any other path is only a record of where the page went. */
+export const slugOf = (targetPath: string) => /^\/p\/([a-z0-9-]+)\/?$/.exec(targetPath)?.[1] ?? null
 
 function asset(value: unknown): Asset {
   const input = object(value, 'asset')
@@ -108,8 +111,8 @@ export function readSource(value: unknown): Source {
   const input = object(value, 'source')
   const provider = input.provider
   if (provider !== 'unbounce' && provider !== 'instapage') throw new Invalid('Check source provider')
-  const pages = list(input.pages, 'source pages', pageLimit).map(page)
-  const notes = list(input.notes ?? [], 'notes', noteLimit).map(note)
+  const pages = entries(input.pages, 'source pages', pageLimit, page)
+  const notes = entries(input.notes ?? [], 'notes', noteLimit, note)
   const variants = new Set(pages.map(item => item.variant))
   if (!pages.length && !notes.length || variants.size !== pages.length) throw new Invalid('Supply pages with distinct variant names, such as "trial A" and "pricing A"')
   const assets = list(input.assets ?? [], 'source assets', 32).map(asset)
@@ -127,7 +130,7 @@ export function readSource(value: unknown): Source {
   })
   const goalIds = new Set(goals.map(goal => goal.id))
   if (goalIds.size !== goals.length) throw new Invalid('Use distinct goal IDs')
-  const history = list(input.history ?? [], 'aggregate history', 500).map(value => {
+  const history = entries(input.history ?? [], 'aggregate history', 500, value => {
     const item = object(value, 'history row')
     const variant = field(item, 'variant', 100)
     const goal = field(item, 'goal', 100)
@@ -215,6 +218,7 @@ export function reviewSource(source: Source) {
           rebuiltHtml: preview(title, content, true),
         },
         gaps: [
+          ...(slugOf(targetPath) ? [] : ['Visitors to this old address are not led on. Give targetPath as /p/ and the slug of the new page.']),
           ...(!desktop || !mobile ? ['A source viewport without a screenshot uses extracted copy and supplied images.'] : []),
           ...(captured.some(item => !item.supplied) ? ['Some referenced assets were not supplied.'] : []),
           ...(omittedImages ? ['Some supplied images exceeded the preview budget.'] : []),

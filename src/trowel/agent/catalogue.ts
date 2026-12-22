@@ -87,7 +87,7 @@ export const optional = {
   'page.design': ['editor', false, ['standard', 'external', 'money', 'sensitive'], ['PAGE-002', 'SEARCH-008']],
   'page.revise': ['editor', false, ['standard', 'external', 'money', 'sensitive'], ['PAGE-002', 'SEARCH-008']],
   'page.import_plan': ['editor', false, ['standard', 'sensitive', 'destructive'], ['PAGE-003']],
-  'page.import_apply': ['owner', false, ['standard', 'sensitive', 'destructive'], ['PAGE-003']],
+  'page.import_apply': ['owner', false, ['standard', 'sensitive', 'destructive', 'live'], ['PAGE-003']],
   'page.export': ['owner', true, ['standard', 'sensitive', 'destructive'], ['PAGE-003']],
   'lead.configure': ['owner', false, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],
   'lead.test': ['editor', false, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],

@@ -1,8 +1,8 @@
 import type { AgentAccess } from './tools.ts'
 import type { Command, Input } from '../model.ts'
-import type { JsonSchema, JsonSchemaObject } from '../../modules/agent-door/index.ts'
+import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext } from '../../modules/agent-door/index.ts'
 import { commands } from '../move/index.ts'
-import { leadLimit } from '../move/leads.ts'
+import { confirmLeadCsv, leadLimit, readLeadPlan, type LeadPlan } from '../move/leads.ts'
 import { noteLimit, pageLimit, type reviewSource } from '../move/source.ts'
 
 const object = (properties: Record<string, JsonSchema>, optional: string[] = [], description?: string): JsonSchemaObject => ({
@@ -55,41 +55,82 @@ function brief(review: Review) {
     gaps: [...shared, ...review.gaps],
   }
 }
+// One wrong date format rejects every row of a file. The reasons with their counts say so, and the first rows show where.
+const rejectedShown = 50
+type Rejected = { rejected: { row: number; reason: string }[] }
+function shortened<T extends Rejected>(result: T) {
+  const reasons: Record<string, number> = {}
+  for (const { reason } of result.rejected) reasons[reason] = (reasons[reason] ?? 0) + 1
+  return { ...result, rejected: result.rejected.slice(0, rejectedShown), rejectedReasons: reasons }
+}
 export const moveCommands: Record<string, Command> = {
   async 'page.import_plan'(ctx, input) {
-    const result = await commands['page.import_plan']!(ctx, input) as { kind: string; review: Review }
-    return result.kind === 'source' ? { ...result, review: brief(result.review) } : result
+    const result = await commands['page.import_plan']!(ctx, input) as { kind: 'source'; review: Review } | { kind: 'leads'; review: Rejected }
+    return { ...result, review: result.kind === 'source' ? brief(result.review) : shortened(result.review) }
   },
   async 'page.import_apply'(ctx, input) {
-    const { draft, ...result } = await commands['page.import_apply']!(ctx, input) as { draft?: Review }
-    return draft ? { ...result, counts: counts(draft) } : result
+    const { draft, ...result } = await commands['page.import_apply']!(ctx, input) as { draft?: Review; rejected?: Rejected['rejected'] }
+    return draft ? { ...result, counts: counts(draft) } : result.rejected ? shortened({ ...result, rejected: result.rejected }) : result
   },
 }
 
-const size = (input: Input) => {
-  const { pages, history, notes } = (input.source ?? {}) as { pages?: unknown[]; history?: unknown[]; notes?: unknown[] }
+/** The records one plan brings, as a company's limits count them. A faulty lead file never reaches a person. */
+async function planned({ kind, source, leads }: Input) {
+  if (kind === 'leads') return (await readLeadPlan(leads)).parsed.total || 1
+  const { pages, history, notes } = (source ?? {}) as { pages?: unknown[]; history?: unknown[]; notes?: unknown[] }
   return (pages?.length ?? 0) + (history?.length ?? 0) + (notes?.length ?? 0) || 1
 }
-const sensitive = (kind: string, measure: number) => ({ class: 'sensitive' as const, facts: { kind, measure } })
+/** The records one apply or undo touches, and the live pages that visitors to an old address start or stop reaching. */
+async function touched({ planId, campaign, csv, undo }: Input, { db }: Pick<ToolContext, 'db'>) {
+  const row = await db.prepare(`SELECT kind, body, CASE kind
+      WHEN 'leads' THEN (SELECT count(*) FROM tw_move_leads WHERE plan_id=p.id AND email<>'')
+      ELSE json_array_length(body,'$.pages')+json_array_length(body,'$.history')+coalesce(json_array_length(body,'$.notes'),0) END AS records,
+      (SELECT count(DISTINCT t.slug) FROM json_each(p.body,'$.pages') page JOIN tw_routes t ON '/p/'||t.slug=rtrim(page.value->>'$.targetPath','/')
+        JOIN tw_releases r ON r.id=t.current_id AND r.action!='unpublish') AS live
+    FROM tw_move_plans p WHERE id=? AND campaign=? AND kind IN ('source','leads')`)
+    .bind(planId, campaign).first<{ kind: string; body: string; records: number; live: number }>()
+  if (!row) return { kind: null, records: 1, live: 0 }
+  const { kind, body, live } = row
+  const records = kind === 'leads' && undo !== true ? (await confirmLeadCsv(csv, JSON.parse(body) as LeadPlan)).total : row.records
+  return { kind, records: records || 1, live }
+}
+const standard = (measure: number): ClassAndFacts => ({ class: 'standard', facts: { measure } })
+const sensitive = (kind: string, measure: number): ClassAndFacts => ({ class: 'sensitive', facts: { kind, measure } })
+const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+const old = (n: number) => some(n, 'old page, result or note', 'old pages, results and notes')
+const kept = 'This request keeps the file, also after the decision.'
 export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
   'page.import_plan': {
     description: `Plan what comes over from the previous product, without publishing or sending. kind "source" takes up to ${pageLimit} old page variants in one call with their HTML, goals and results, and up to ${noteLimit} notes from the company's own sheet, together under 1 MB. kind "leads" takes one lead CSV of up to ${leadLimit} rows as the product exported it. Read the counts, gaps and rejected rows, then call trowel.page.import_apply with the planId. The same file makes the same plan.`,
     inputSchema: object({ campaign, kind: { enum: ['source', 'leads'] }, source, leads }, ['source', 'leads']),
     outputSchema: { type: 'object' },
     classes: ['standard', 'sensitive'],
-    classify: input => [{ class: 'standard', facts: { measure: 1 } }, sensitive(input.kind === 'leads' ? 'imported leads' : 'imported pages', size(input))],
-    summary: input => ({ target: { id: String(input.campaign) }, items: [input.kind === 'leads'
-      ? 'Check one lead file. Nothing is stored but its digest.' : 'Keep a private plan of old pages, results and notes'] }),
+    classify: async input => [standard(1), sensitive(input.kind === 'leads' ? 'imported leads' : 'imported pages', await planned(input))],
+    summary: async input => ({ target: { id: String(input.campaign) }, items: input.kind === 'leads'
+      ? [`Check a lead file of ${some(await planned(input), 'row', 'rows')}. The plan keeps its digest and no contact.`, kept]
+      : [`Keep a private plan of ${old(await planned(input))}`] }),
   },
   'page.import_apply': {
-    description: 'Apply one plan by its planId, or take it back with undo true. For leads send the same csv again. Applying twice changes nothing. Applied records are marked as imported, never count as visits, inquiries or test results here, and send nothing. Read them with trowel.workspace.read view "imports". Visitors to an old address that reaches this installation go to its new page while that page is live. Undo removes the imported leads or hides the pages and notes again.',
+    description: 'Apply one plan by its planId, or take it back with undo true. For leads send the same csv again. Applying twice changes nothing. Applied records are marked as imported, never count as visits, inquiries or test results here, and send nothing. Read them with trowel.workspace.read view "imports". Visitors to an old address that reaches this installation go to its new page while that page is live. Undo removes the imported leads, or hides the pages and notes again and stops leading visitors on from their old addresses. otherPlans names what else is applied. After undoing leads, apply those files again to bring back any lead they share. After applying corrected pages, undo the plan they correct, or its other variants and notes still show.',
     inputSchema: object({ campaign, planId: { type: 'string', pattern: '^[a-f0-9]{64}$' }, csv, undo: { type: 'boolean' } }, ['csv', 'undo']),
     outputSchema: { type: 'object' },
-    classes: ['standard', 'sensitive', 'destructive'],
-    classify: input => [{ class: 'standard', facts: { measure: 1 } }, sensitive('imported records', 1),
-      ...(input.undo === true ? [{ class: 'destructive' as const, facts: { measure: 1 } }] : [])],
-    summary: input => ({ target: { id: String(input.planId) }, items: [
-      input.undo === true ? 'Take back this import. Nothing was published or sent by it.' : 'Record this import as history of the previous product. Nothing is published or sent.',
-      'Campaign ' + input.campaign, ...(typeof input.csv === 'string' ? [`Lead file of ${input.csv.trim().split('\n').length - 1} lines`] : [])] }),
+    classes: ['standard', 'sensitive', 'destructive', 'live'],
+    async classify(input, ctx) {
+      const { records, live } = await touched(input, ctx)
+      return [standard(records), sensitive('imported records', records),
+        ...(input.undo === true ? [{ class: 'destructive' as const, facts: { measure: records } }] : []),
+        ...(live ? [{ class: 'live' as const, facts: { measure: live, service: 'old page addresses' } }] : [])]
+    },
+    async summary(input, ctx) {
+      const { kind, records, live } = await touched(input, ctx)
+      const pages = some(live, 'live page', 'live pages')
+      const items = kind === 'leads'
+        ? input.undo === true ? [`Remove ${some(records, 'imported lead', 'imported leads')}. Nothing was sent to them.`]
+          : [`Record old leads from a file of ${some(records, 'row', 'rows')}. Nothing is sent to them.`, kept]
+        : input.undo === true ? [`Hide ${old(records)} again.`, ...(live ? [`Visitors to their old addresses stop reaching ${pages}.`] : [])]
+          : [`Record ${old(records)} as history. Nothing is published or sent.`,
+            live ? `Visitors to their old addresses go to ${pages} from now on.` : 'Visitors to an old address go to its new page once that is live.']
+      return { target: { id: String(input.planId) }, items: [...items, 'Campaign ' + input.campaign] }
+    },
   },
 }

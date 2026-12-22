@@ -9,7 +9,8 @@ export async function appWorkspace(ctx: Context, selected?: string) {
   const selectedId = selected ?? rows.results[0]?.id
   const saved = selectedId ? await revision(ctx,selectedId) : null
   const page: Revision | null = saved?.body ?? null
-  const observations = await ctx.db.prepare('SELECT body FROM tw_observations ORDER BY rowid DESC LIMIT 50').all<{body:string}>()
+  // A page starts from a search or a quotation. A long export's page rows and totals must not crowd those out.
+  const observations = await ctx.db.prepare("SELECT body FROM tw_observations WHERE json_extract(body,'$.query')<>'' OR json_type(body,'$.siteRead') IS NOT NULL ORDER BY rowid DESC LIMIT 50").all<{body:string}>()
   // Reserve a history slot for the routed release before sorting for display.
   const releases = page ? (await ctx.db.prepare(`WITH displayed AS (
     SELECT r.id, r.body, r.action, r.previous, r.id IS t.current_id AS is_current,
@@ -44,7 +45,7 @@ export async function workspace(ctx:Context, selected?:string) {
 }
 
 // Change detection for agents without permission to read a private report.
-// Agent writes append editorial drafts, observations, revisions, releases or checks, and can move routes.
+// Agent writes append editorial drafts, observations, revisions, releases or checks, move routes, and apply or undo imports.
 // Public outcome receipts accrue independently of those writes.
 export async function workspaceVersion(ctx: Context) {
   const state = await ctx.db.prepare(`SELECT
@@ -53,6 +54,7 @@ export async function workspaceVersion(ctx: Context) {
     (SELECT id FROM tw_revisions ORDER BY rowid DESC LIMIT 1) AS revised,
     (SELECT id FROM tw_releases ORDER BY rowid DESC LIMIT 1) AS published,
     (SELECT id FROM tw_checks ORDER BY rowid DESC LIMIT 1) AS checked,
+    (SELECT group_concat(id||applied_at) FROM (SELECT id,applied_at FROM tw_move_plans WHERE applied_at IS NOT NULL ORDER BY id)) AS imported,
     (SELECT group_concat(current_id) FROM (SELECT current_id FROM tw_routes ORDER BY slug)) AS routes`).first()
   return { version: await digest(JSON.stringify(state)) }
 }

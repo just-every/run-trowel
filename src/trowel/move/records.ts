@@ -1,11 +1,10 @@
 import type { Context } from '../model.ts'
-import type { Note, Source } from './source.ts'
+import { slugOf, type Note, type Source } from './source.ts'
 
 // What a company brought from its previous product. It stays beside this product's own counts and never inside them.
 const applied = "kind='source' AND applied_at IS NOT NULL"
 /** An address without its scheme, query or closing slash. An old page is reached in all those ways. */
 const address = (value: string) => { const url = new URL(value); return url.host + url.pathname.replace(/\/+$/, '') }
-const slugOf = (targetPath: string) => /^\/p\/([a-z0-9-]+)\/?$/.exec(targetPath)?.[1] ?? null
 
 export interface ImportedPage {
   slug: string | null
@@ -13,11 +12,12 @@ export interface ImportedPage {
   provider: string
   importedAt: string
   planId: string
-  variants: { variant: string; captured: boolean; history: { goal: string; start: string | null; end: string; visits: number | null; conversions: number | null }[] }[]
+  variants: { variant: string; planId: string; captured: boolean; history: { goal: string; start: string | null; end: string; visits: number | null; conversions: number | null }[] }[]
   notes: Omit<Note, 'url'>[]
 }
 
-/** Each old page once, with its variants, results and the company's own notes on it. */
+/** Each old page once, with its variants, results and the company's own notes on it.
+ * A later plan replaces the variants it names again and adds only the notes that are new, so nothing counts twice. */
 export async function importedPages(ctx: Context): Promise<ImportedPage[]> {
   // HTML stays in the database: only its presence is read here.
   const { results } = await ctx.db.prepare(`SELECT id, applied_at AS importedAt, json_extract(body,'$.provider') AS provider,
@@ -38,22 +38,35 @@ export async function importedPages(ctx: Context): Promise<ImportedPage[]> {
       if (targetPath) page.slug = slugOf(targetPath)
       return page
     }
+    const known = new Map([...found.values()].map(page => [page, new Set(page.notes.map(note => JSON.stringify(note)))]))
     for (const { url, targetPath, variant, captured } of pages) {
       const page = entry(url, targetPath)
-      page.variants.push({ variant, captured, history: history.filter(item => item.variant === variant)
+      page.variants = page.variants.filter(item => item.variant !== variant)
+      page.variants.push({ variant, planId: row.id, captured, history: history.filter(item => item.variant === variant)
         .map(({ goal, variant: _, ...item }) => ({ goal: goals.get(goal)!, ...item })) })
     }
-    for (const { url, ...note } of JSON.parse(row.notes ?? '[]') as Note[]) entry(url).notes.push(note)
+    for (const { url, ...note } of JSON.parse(row.notes ?? '[]') as Note[]) {
+      const page = entry(url)
+      if (!known.get(page)?.has(JSON.stringify(note))) page.notes.push(note)
+    }
   }
   // Dated notes first and newest first. A keyword that only names its page has no date.
   for (const page of found.values()) page.notes.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
   return [...found.values()].sort((a, b) => (a.slug ?? '\uffff').localeCompare(b.slug ?? '\uffff') || (a.url ?? '').localeCompare(b.url ?? ''))
 }
 
+/** Other applied plans with one of these old addresses. What only the earlier plan holds stays until that is undone. */
+export async function otherPagePlans(ctx: Context, id: string, pages: Source['pages']) {
+  const urls = new Set(pages.map(page => address(page.url)))
+  const { results } = await ctx.db.prepare(`SELECT plan.id, page.value->>'$.url' AS url FROM tw_move_plans plan, json_each(body,'$.pages') page
+    WHERE ${applied} AND plan.id<>? ORDER BY applied_at`).bind(id).all<{ id: string; url: string }>()
+  return [...new Set(results.filter(row => urls.has(address(row.url))).map(row => row.id))]
+}
+
 /** Counts only. No tool returns an imported contact. */
 export async function importedLeadCounts(ctx: Context) {
   const { results } = await ctx.db.prepare(`SELECT campaign, namespace, substr(source_created_at,1,7) AS month, count(*) AS leads, sum(email='') AS erased
-    FROM tw_move_leads GROUP BY 1,2,3 ORDER BY 1,2,3`).all<{ campaign: string; namespace: string; month: string | null; leads: number; erased: number }>()
+    FROM tw_move_leads WHERE campaign<>'' GROUP BY 1,2,3 ORDER BY 1,2,3`).all<{ campaign: string; namespace: string; month: string | null; leads: number; erased: number }>()
   const sets = new Map<string, { campaign: string; namespace: string; leads: number; erased: number; undated: number; months: Record<string, number> }>()
   for (const { campaign, namespace, month, leads, erased } of results) {
     const key = JSON.stringify([campaign, namespace])
@@ -71,10 +84,12 @@ export async function importedLeadCounts(ctx: Context) {
 export async function movedAddress(ctx: Context, request: Request): Promise<string | null> {
   const from = new URL(request.url)
   const old = address(request.url)
-  const { results } = await ctx.db.prepare(`SELECT DISTINCT page.value->>'$.url' AS url, page.value->>'$.targetPath' AS target
-    FROM tw_move_plans, json_each(body,'$.pages') page WHERE ${applied} AND instr(page.value->>'$.url',?)>0 ORDER BY applied_at DESC`)
-    .bind('://' + from.host).all<{ url: string; target: string }>()
-  const slug = slugOf(results.find(row => address(row.url) === old)?.target ?? '')
+  // Compare parsed addresses: a company may have written the host in capitals or in its own alphabet.
+  const { results } = await ctx.db.prepare(`SELECT page.value->>'$.url' AS url, page.value->>'$.targetPath' AS target
+    FROM tw_move_plans plan, json_each(body,'$.pages') page WHERE ${applied} ORDER BY applied_at, plan.id, page.key`)
+    .all<{ url: string; target: string }>()
+  // The last one decides, as in importedPages.
+  const slug = slugOf(results.filter(row => address(row.url) === old).at(-1)?.target ?? '')
   if (!slug || !await ctx.db.prepare(`SELECT 1 FROM tw_routes t JOIN tw_releases r ON r.id=t.current_id WHERE t.slug=? AND r.action!='unpublish'`)
     .bind(slug).first()) return null
   return ctx.origin + '/p/' + slug + from.search

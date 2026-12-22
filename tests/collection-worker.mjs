@@ -118,7 +118,8 @@ test('an approved search report records every row once', async t => {
   // A held lead file is recorded whole after approval, and once.
   const held = autonomousPolicy()
   held.reviewers = ['sponsor']
-  held.rules.push({id:'imports',class:'sensitive',do:'approval',approver:['sponsor'],wait:'PT1H'})
+  held.rules.push({id:'imports',class:'sensitive',do:'approval',approver:['sponsor'],wait:'PT1H'},
+    {id:'one-record',class:'sensitive',do:'autonomous',max:1}) // a file counts each of its rows against the limit
   const csv = 'Date,Email\n2026-01-02 10:00:00 UTC,one@example.invalid\n2026-01-03 10:00:00 UTC,two@example.invalid\n'
   const leads = {namespace:'unbounce',csv,mapping:{email:'Email',createdAt:'Date'}}
   const scope = {scope:'trowel:page:write trowel:page:manage trowel:workspace:read'}
@@ -127,10 +128,17 @@ test('an approved search report records every row once', async t => {
   const apply = {campaign:'trial',planId,csv,idempotency_key:'leads'}
   const pending = '/agents/api/approvals/'+await call('page.import_apply',apply,'approval_required',scope)
   const {approval:ask} = await (await request(origin+pending,{headers:{cookie}})).json()
-  assert.ok(ask.summary.items.includes('Lead file of 2 lines'))
+  assert.ok(ask.summary.items.some(item=>/file of 2 rows/.test(item)))
+  assert.match(await call('page.import_apply',{...apply,csv:csv+'\n\n',idempotency_key:'other-file'},'revision_conflict',scope),/differs from the plan/)
   assert.equal((await post(pending+'/approve',{revision:ask.revision,summary_sha256:ask.summary_sha256},{cookie})).status,200)
   assert.equal((await call('page.import_apply',apply,undefined,scope)).staged,2)
+  await call('page.import_apply',{campaign:'trial',planId,undo:true},'approval_required',scope)
   await adopt(autonomousPolicy())
+  // A person the owner erased stays out of every later file, even where nobody has sent an inquiry yet.
+  const erased = await request(origin+'/app/move?leads',{method:'POST',headers:{origin,cookie},body:new URLSearchParams({erase:'ONE@example.invalid'})})
+  assert.match(await erased.text(),/1 imported records erased/)
+  const again = await call('page.import_plan',{campaign:'other',kind:'leads',leads:{...leads,namespace:'sheet'}},undefined,scope)
+  assert.deepEqual([again.review.eligible,again.review.erased],[1,1])
   // The largest report with the longest shared text exceeds one database value if that text is repeated for each row.
   const long = {...args,source:'検'.repeat(2048),coverage:'索'.repeat(500),idempotency_key:'long',
     rows:Array.from({length:1100},(_,i)=>({query:'問'.repeat(240)+i,url,impressions:i,clicks:0,position:3.5}))}

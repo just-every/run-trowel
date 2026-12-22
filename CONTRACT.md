@@ -258,7 +258,7 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 | `change.save_draft` | Save private editorial copy under the same change write scope as a proposal, without importing evidence | PAGE-002 | standard, sensitive |
 | `page.read_draft` | Reopen one editorial version with the page read scope used for preview | PAGE-002 | sensitive |
 | `page.design`, `page.revise`, `page.preview` | Design or edit page sections and show the exact revision, source facts and assets | PAGE-002, SEARCH-008 | standard, external, money, sensitive |
-| `page.import_plan`, `page.import_apply`, `page.export` | Compare incumbent source coverage, stage mapped records and package an artifact | PAGE-003 | standard, sensitive, destructive |
+| `page.import_plan`, `page.import_apply`, `page.export` | Compare incumbent source coverage, stage mapped records and package an artifact | PAGE-003 | standard, sensitive, destructive, live |
 | `release.prepare`, `release.publish`, `release.verify` | Resolve release destination, apply or verify an exact artifact and return public evidence | PAGE-004, SEARCH-009 | standard, external, live, commitment, access, gated |
 | `release.rollback`, `release.unpublish` | Restore a historical artifact or unpublish a scoped release | PAGE-005, SEARCH-009 | live, external, destructive |
 | `lead.configure`, `lead.test`, `lead.delivery_status`, `lead.redeliver`, `lead.erase` | Configure and exercise the intake and destination, inspect or recover delivery, and erase within scope | PAGE-006 | standard, sensitive, external, destructive, security |
