@@ -63,6 +63,14 @@ A waiting report goes again with the same body after at least five minutes, or a
 
 With the build in place, run `node --experimental-strip-types --test tests/business-relay.test.mjs tests/business-relay-worker.mjs`. The Worker, storage and schedule are real and the relay is simulated at the network edge.
 
+## Updating to v0.1.32
+
+Start from signed 0.1.31 `69ba313cd9050cdf0b5b9fc1660a3644a6bf5657`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, scopes and policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.32 as the newer version.
+
+The copied agent door comes from [Base 508550b6](https://github.com/runeditrun/base/blob/508550b6edc836ce44d21d4ce1394526fff5fb35/modules/agent-door/README.md#arguments) and changes its answers. A new write with an undeclared argument is refused with `undeclared_arguments` before anything runs or anyone is asked to approve it. 0.1.31 ignored the argument and ran the call. An approval already waiting, or a repeat of a finished call, still completes. Reads still answer, with the ignored names in `_notice`. Fix a client that sends extra arguments on writes before the switch, or let it correct itself from the answer.
+
+To undo, first decide any held `search.report_import`, because 0.1.31 has no such tool and refuses its approval. Then put back the complete signed 0.1.31 Worker and assets on the same store. Recorded report rows, positions, pages and inquiries stay and 0.1.31 reads them. The report import, the ranked, pages and searches views and the new refusals are gone until 0.1.32 returns. 0.1.31 ignores undeclared arguments on writes again.
+
 ## Updating to v0.1.31
 
 Start from signed 0.1.30 `0ac63f613f14f15615142831c3a2e54632cb9745`. Apply `0043_inquiry_reports.sql` after 0042, then switch the Worker and assets together and refresh `tools/list`. The copied runtime, rer 0.2.262, both frozen locks, scopes and policy are unchanged. [Business inquiry reports](#business-inquiry-reports) start by themselves where the relay is configured. The holds and external isolation in the next section still apply, now with 0.1.31 as the newer version.
