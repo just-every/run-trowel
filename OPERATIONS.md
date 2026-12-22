@@ -44,6 +44,8 @@ Trowel tells the company's Run Edit Run Business about each measured, non-synthe
 
 **When.** The capture transaction queues the report in `tw_inquiry_reports`. The visitor is answered first, then Trowel sends what is due. The hourly schedule sends the rest, up to 10 reports in each run. A long backlog therefore clears at about 10 an hour, faster while inquiries arrive.
 
+**Which relay takes reports.** A relay URL ending `/api/managed-mail/send` has `events` beside it. One ending `/api/managed-mail/domain/<worker>/send` does not yet. It still sends sign-in mail, but each report gets 404 and waits as `relay-unavailable`. Inquiries are captured as usual and nothing is lost. The waiting reports go out with their original keys once the installation has a relay URL and key that take them.
+
 | Relay answer | Result |
 |---|---|
 | 201 or 200 | Reported. Never sent again |
@@ -60,6 +62,12 @@ A waiting report goes again with the same body after at least five minutes, or a
 **Undo.** Put back the previous Worker on the same store and keep the table and ledger. It ignores the table, so nothing is sent. Waiting reports stay and go out with their original keys if the newer Worker returns. Inquiries captured in between stay local. Reports already recorded cannot be withdrawn from here.
 
 With the build in place, run `node --experimental-strip-types --test tests/business-relay.test.mjs tests/business-relay-worker.mjs`. The Worker, storage and schedule are real and the relay is simulated at the network edge.
+
+## Updating to v0.1.31
+
+Start from signed 0.1.30 `0ac63f613f14f15615142831c3a2e54632cb9745`. Apply `0043_inquiry_reports.sql` after 0042, then switch the Worker and assets together and refresh `tools/list`. The copied runtime, rer 0.2.262, both frozen locks, scopes and policy are unchanged. [Business inquiry reports](#business-inquiry-reports) start by themselves where the relay is configured. The holds and external isolation in the next section still apply, now with 0.1.31 as the newer version.
+
+To undo, put back the complete signed 0.1.30 Worker and assets on the same store. Keep the 0043 table and ledger. 0.1.30 stays healthy with them, keeps capturing and counting locally, and sends nothing. It also refuses an edit that keeps the visitor question as the heading of authored copy.
 
 ## Updating to v0.1.30 with exact agent policy limits
 

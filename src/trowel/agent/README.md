@@ -432,7 +432,7 @@ Compare each page's `window` and `reports` using the coverage checks below. The 
 4. A zero means no measured submissions recorded in that window. Outstanding ordinary forms from 0.1.24, privacy signals and split eligibility can leave accepted inquiries unmeasured. Never infer a refusal count from that gap. Erasing contact details leaves the aggregate intact. Qualification, marketing permission, delivery and actual reading each need separate evidence.
 5. Read `inquiryRelay` for the same release and window. Trowel reports each new measured inquiry to the company's Business once, as `product.lead_received`, with no contact detail, page or Trowel ID. The four counts add up to `current.counts.leads`:
    - `reported`: the Business recorded it.
-   - `waiting`: queued. Trowel sends it again itself with the same key.
+   - `waiting`: queued. Trowel sends it again itself with the same key. The Business may already have it if an answer was lost, so call it unconfirmed, not missing.
    - `refused`: the relay rejected the report as invalid or its key as conflicting. It is not sent again. Tell the owner.
    - `localOnly`: captured before this version or while no relay was configured. It is never reported later.
 
@@ -445,7 +445,7 @@ Compare each page's `window` and `reports` using the coverage checks below. The 
    | `agents-paused`, `business-stopped` | A person paused agents here or in Business, or stopped the connection | Leave it. Reports resume when the hold ends |
    | `business-paused` | The relay says the Business is paused | Leave it. Reports resume by themselves |
    | `relay-refused-sender` | The relay rejected this installation's mail key | Tell the owner. Sign-in mail uses the same key |
-   | `relay-unavailable` | The last attempt had no usable answer | Leave it. If it lasts a day, tell the owner |
+   | `relay-unavailable` | The last attempt had no usable answer | Leave it. If it lasts a day, tell the owner. A relay URL containing `/managed-mail/domain/` takes no reports yet, so reports wait while inquiries are still captured and counted here |
 
    Older builds omit the counts or the whole field, which leaves reporting unknown. Never forward counts, replay forms or change policy to move a report. See [Business inquiry reports](../../../OPERATIONS.md#business-inquiry-reports).
 

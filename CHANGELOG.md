@@ -1,12 +1,12 @@
 # Trowel changelog
 
-## Unreleased
+## 0.1.31 — 2026-12-22
 
-Agents can use the visitor question itself as the heading and title of an authored page. A refused proposal names every cited field and phrase to correct at once, and a refused object argument lists its members. The agent guide and launch prompt cover the whole path from an empty installation to measured visits and inquiries. An installation without a Business connection says so at `/mcp`.
+An agent can take an empty Trowel from search evidence to a published page and a counted inquiry. The visitor's question can head the page, one refusal names everything to correct, and the agent guide covers the whole path. With the Business mail relay configured, Trowel now reports each new measured inquiry to the company's Business once, so its manager can see leads in the handover. The report says only that an inquiry arrived, with a random key, and nothing about the visitor or page. Visitors who declined measurement are never reported. Campaign results show how many were reported, what waits and why.
 
-A company using the Business mail relay now sees Trowel's inquiries in its Business. Trowel reports each new measured inquiry once, with no contact details. Campaign results show how many were reported, what waits and why.
+Apply 0043_inquiry_reports.sql after 0042, before switching the Worker, then refresh tools/list because inquiryRelay has new states and counts. Reporting starts by itself where MAIL_PROVIDER is rer with its assigned relay URL and key. Without them counts stay local. A relay URL containing /managed-mail/domain/ takes no reports yet: inquiries are kept and their reports wait as relay-unavailable. Earlier inquiries are never reported. Business Stop holds reports, and this app has no control to lift it. No scope or policy change. Keep rer 0.2.262 and both frozen locks. The 0.1.30 holds still apply: reload open editors, keep affected approvals, actions and paid reads held, and isolate reads and writes externally through Stop, undo and return. For undo put back signed 0.1.30 on the same store and keep the 0043 table and ledger. Follow OPERATIONS.md.
 
-Apply 0043 after 0042 before switching the Worker. Refresh tools/list, because inquiryRelay has new states and counts. Inquiries captured before the update are never reported. No scope or policy change. 0.1.30 still serves question headings but refuses an edit that keeps one on authored copy. Follow OPERATIONS.md for Business inquiry reports and undo.
+0.1.30 still serves a page headed by its question but refuses an edit that keeps that heading on authored copy.
 
 ## 0.1.30 — 2026-12-21
 
