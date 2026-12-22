@@ -91,6 +91,26 @@ test('a daily limit gives identical guidance for blocked collection and a first 
   assert.equal(await db.prepare("SELECT count(*) AS n FROM tw_releases WHERE operation='first'").first('n'),1)
 })
 
+test('an approved search report records every row once', async t => {
+  const site = await worker(t,undefined,undefined,{fixturePreparation:true})
+  const {call,adopt,post,request,origin,cookie} = site
+  const policy = autonomousPolicy()
+  policy.reviewers = ['sponsor']
+  policy.rules.push({id:'reports',class:'standard',do:'approval',approver:['sponsor'],wait:'PT1H'})
+  await adopt(policy)
+  const {query:_,url,impressions,clicks,...report} = step('search.snapshot_import')
+  const args = {...report,rows:['one','two','three'].map(query=>({query,url,impressions,clicks})),idempotency_key:'report'}
+  const id = await call('search.report_import',args,'approval_required')
+  const total = async () => (await call('search.observations',{view:'ranked',start:report.start,end:report.end})).total
+  assert.equal(await total(),0)
+  const path = '/agents/api/approvals/'+id
+  const {approval} = await (await request(origin+path,{headers:{cookie}})).json()
+  assert.ok(approval.summary.items.some(item=>item.startsWith('Record 3 search rows')))
+  assert.equal((await post(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},{cookie})).status,200)
+  assert.equal((await call('search.report_import',args)).recorded,3)
+  assert.equal(await total(),3)
+})
+
 test('approval can send before collection, leaving an uncertain delivery on hold', async t => {
   const before = process.env.TROWEL_V020_DIST
   const dir = before ? await mkdtemp('.collection-') : 'dist'

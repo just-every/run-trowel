@@ -136,7 +136,7 @@ async function requests(ctx: Context, input: Input) {
     .bind(releaseId).first<{receiver:string|null}>()
   if (!form) throw new Invalid('Request form unavailable', 404)
   const now = Date.parse(ctx.now)
-  const { results } = await ctx.db.prepare(`SELECT r.id, ${status} AS status, ${confirmation} AS confirmation,
+  const { results } = await ctx.db.prepare(`SELECT r.id, r.captured_at AS capturedAt, ${status} AS status, ${confirmation} AS confirmation,
       CASE WHEN ${activeOwner} THEN t.reference END AS replyRef,
       CASE WHEN ${activeOwner} THEN r.assessment_ref END AS assessmentRef,
       CASE WHEN ${usableCheck} THEN c.reference END AS attemptRef,
@@ -150,9 +150,9 @@ async function requests(ctx: Context, input: Input) {
       AND (? IS NULL OR r.rowid < (SELECT rowid FROM lead_receipts WHERE release_id=? AND id=?))
     ORDER BY r.rowid DESC LIMIT ?`)
     .bind(now, ctx.replyAgent?.sponsor ?? null, ctx.qualificationAgent?.sponsor ?? null, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<{id:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,deadline:number|null}>()
-  const items = results.slice(0,limit).map(({id,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline}) => ({
-    id, status, confirmation, ...recovery(status, releaseId, id),
+    .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,deadline:number|null}>()
+  const items = results.slice(0,limit).map(({id,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline}) => ({
+    id, capturedAt, status, confirmation, ...recovery(status, releaseId, id),
     ...(replyRef ? { replyRef } : {}),
     ...(assessmentRef ? { assessmentRef } : {}),
     ...(consented && attemptRef && deadline

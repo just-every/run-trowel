@@ -9,7 +9,7 @@ An installation without a Business connection issues no agent credential, includ
 This is the whole path on an empty installation. Use your own company page and report. It needs `trowel:search:write`, `trowel:change:write`, `trowel:page:read`, `trowel:release:write`, `trowel:release:manage`, `trowel:campaign:read` and `trowel:lead:read`, with an owner sponsor for publication. No step needs a person unless company policy asks for one.
 
 ```js
-// 1. Evidence. Import each row of a real dated report, then choose a question the company can answer.
+// 1. Evidence. Import a row of a real dated report, then choose a question the company can answer.
 const search = await trowel.search.snapshot_import({
   query: "how long does a bike repair take", url: "https://fernside.example.org/services",
   source: "Search Console", capturedAt: "2026-01-03T00:00:00Z", start: "2026-01-01", end: "2026-01-02",
@@ -54,11 +54,39 @@ Every plain request for the public page counts as a visit. Send the header `DNT:
 
 A refused proposal names every cited field to correct in one answer. Fix them together and use a new key.
 
+## Run several pages through a week
+
+This needs `trowel:search:write`, `trowel:search:read` and `trowel:workspace:read` beside the scopes above.
+
+```js
+// Record the whole report once. A row can carry its own start and end.
+await trowel.search.report_import({
+  source: "Search Console", coverage: "Web search, all devices", capturedAt: "2026-03-02T08:00:00Z",
+  start: "2026-02-01", end: "2026-02-28", idempotency_key: "report-february",
+  rows: [{query: "how long does a bike repair take", url: "https://fernside.example.org/services",
+          impressions: 1240, clicks: 9, position: 11.4}]
+})
+// Most shown first. page is the live page at that address, or null.
+const ranked = await trowel.search.observations({view: "ranked", start: "2026-02-01", end: "2026-02-28"})
+// Every live page, its claim and what it brought in these dates and in as many days before.
+const pages = await trowel.workspace.read({view: "pages", start: "2026-03-02", end: "2026-03-08"})
+```
+
+- **Choose.** Impressions show demand and nothing about fit. Pick a query only when the company's own page answers it. Pass `items[].id` as `observationId`.
+- **A lost place.** Import the newest dates, then read `view: "ranked"` with the page's `url` for the new dates and again for the earlier ones. Compare `position` and `impressions` between reports of the same `source` and `coverage`. A null position was not reported. A lower place has no recorded cause.
+- **Claims.** Open every `claim.source` again. Record what you read with `trowel.change.observe_site`. `claim.laterRead` then shows the newest recorded reading and `sameWording` whether it still matches. When it does not, propose a corrected revision from the new reading.
+- **Inquiries.** `counts.leads` covers measured inquiries in the dates, across every release of the page. `trowel.lead.requests({releaseId})` lists all of them with `capturedAt`, including those from visitors who declined measurement. `trowel.lead.qualification` counts the ones the company judged to fit.
+- **Too early.** For a changed page call `trowel.search.compare` with `days`. `elapsed: false` or a null `delta` means there is no result yet. Without `days` it compares release lifetimes of different length, which settles nothing.
+
+A search report does not say which query an inquiry came from. Name the page that brought an inquiry and the query the page answers, and say that the link between them is not recorded.
+
+To watch an invented company go through such a week on a disposable store, build and run `node --test tests/week-worker.mjs`.
+
 ## Discover available tools
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 33 tools. A native admin acts as an editor and sees 18. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 34 tools. A native admin acts as an editor and sees 19. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 | Work | Scope | Minimum native role |
 | --- | --- | --- |
@@ -272,11 +300,11 @@ Stop here for editorial work. A draft ID cannot serve as an observation, page re
 
 ## Search reports and publication
 
-The top-level `importScopes` array in [seed.json](../../../seed.json) lists only `trowel:search:write`. The snapshot tool uses it for both manual and historical reporting. Bulk ingestion and archive restore have no paired tool here. Reading retained observations and comparing results share `trowel:search:read`. Editorial saves, site quotations and proposals share `trowel:change:write`. Draft readback and revision preview share `trowel:page:read`. Restoring a verified release changes the live route under `trowel:release:manage`.
+The top-level `importScopes` array in [seed.json](../../../seed.json) lists only `trowel:search:write`. `trowel.search.snapshot_import` records one row and `trowel.search.report_import` up to 500 rows of one report, for manual and historical reporting. Archive restore has no paired tool here. Reading retained observations and comparing results share `trowel:search:read`. Editorial saves, site quotations and proposals share `trowel:change:write`. Draft readback and revision preview share `trowel:page:read`. Restoring a verified release changes the live route under `trowel:release:manage`.
 
 Read history with `trowel.search.observations`. Filter by `query`, `url`, `source` or exact `id`. Provider records also accept `site`, `provider`, `property`, `method`, `kind`, `country` and `device`. Pass the last item ID as `after` for another page of up to 100 items. Use `view: "evidence"` with `site` for structured scope, coverage and runs. This view accepts a watch or panel ID. Its `next` pages evidence only. Its `runs` preview repeats independently of that cursor. History keeps originals and corrections. A quotation stays out of both views.
 
-Only import a real dated search record with separate `trowel:search:write` authority via `trowel.search.snapshot_import`. Include its source, URL, dates and coverage limits. Use null for missing counts. Keep source and coverage labels consistent within a manual series.
+Only import a real dated search record with separate `trowel:search:write` authority via `trowel.search.snapshot_import` or `trowel.search.report_import`. Include its source, URL, dates and coverage limits. Use null for missing counts. Keep source and coverage labels consistent within a manual series.
 
 For a separately authorised release, inspect `trowel.release.prepare`. Publish only the intended revision at its configured HTTPS destination, or at this computer's 127.0.0.1 or localhost address for a local installation. Use the prepared expected release and a stable operation ID. For uncertainty use [readback](#recover-a-missing-reply). Verify the returned ID with `trowel.release.verify`. Reconcile failed reads before claiming success. Roll back to a verified release or unpublish with the current release as the precondition.
 

@@ -14,7 +14,7 @@ const query = 'team trial', site = 'studio', source = 'Search Console'
 const url = slug => origin + '/p/' + slug
 const assertion = 'A team trial lasts one week.'
 const brief = { audience: 'Teams', channel: 'Search', offer: assertion, goal: 'Trial', cta: 'Send request', href: 'lead',
-  fact: { assertion, source: origin + '/plans', capturedAt: at(-2) } }
+  fact: { assertion, source: 'https://team.example.org/plans', capturedAt: at(-2) } }
 function proposal(slug, observationId, previous = null) {
   const title = (previous ? 'Looking for ' : '') + query + '?'
   return { slug, observationId, previous, brief, rationale: 'Answer the trial question.',
@@ -214,4 +214,51 @@ test('one query finds current pages on common dates outside their original relea
   const preview = await call('page.preview', { revisionId: edit.revision.id })
   assert.deepEqual([preview.expected, preview.revision.observation.id, preview.url], [a.id, id, a.url])
   assert.equal((await get('/p/a')).headers.get('X-Trowel-Release'), left.releaseId)
+})
+
+test('one report ranks the searches to answer, then dates show what each live page brought', async t => {
+  const { call, tool, release, sql } = await setup(t)
+  const report = { source, coverage: 'All devices', capturedAt: at(5), start: date(1), end: date(4) }
+  const row = (query, slug, impressions, clicks, position, dates) => ({ query, url: url(slug), impressions, clicks, position, ...dates })
+  const rows = [row(query, 'trial', 90, 0, 14.2), row('team price', 'trial', null, 2, null), row('trial length', 'other', 400, 8, 6.5),
+    row(query, 'trial', 30, 3, 4.1, { start: date(-3), end: date(0) })]
+  const add = (rows, args) => tool('search.report_import', { ...report, rows, ...args, idempotency_key: crypto.randomUUID() })
+  assert.equal(code(await add([...rows, row(query, 'trial', 91, 0, 14.2)])), 'invalid_arguments')
+  assert.equal(code(await add([...rows, { ...rows[0], url: 'file:///private' }])), 'invalid_arguments')
+  const ranked = args => call('search.observations', { view: 'ranked', start: date(1), end: date(4), ...args })
+  assert.equal((await ranked()).total, 0) // one bad row records nothing
+  assert.deepEqual(done(await add(rows)), { rows: 4, recorded: 4, alreadyRecorded: 0, start: date(-3), end: date(4) })
+  assert.equal(done(await add(rows)).alreadyRecorded, 4)
+
+  const first = await release('trial', 0)
+  const list = await ranked()
+  assert.deepEqual(list.items.map(r => [r.query, r.impressions, r.ctr, r.position, r.page?.releaseId ?? null]),
+    [['trial length', 400, .02, 6.5, null], [query, 90, 0, 14.2, first.id], ['team price', null, null, null, first.id]])
+  const page = await ranked({ limit: 2 })
+  assert.deepEqual([page.next, (await ranked({ limit: 2, after: page.next })).items], [list.items[1].id, [list.items[2]]])
+  const earlier = await ranked({ start: date(-3), end: date(0), url: url('trial'), source })
+  assert.deepEqual(earlier.items.filter(r => r.query === query && r.start === date(-3)).map(r => r.position), [4.1])
+  done(await add([row(query, 'trial', 95, 1, 13.9)], { capturedAt: at(6) }))
+  assert.deepEqual((await ranked({ query })).items.map(r => [r.impressions, r.position]), [[95, 13.9]])
+
+  const second = await release('trial', 3, first, list.items[1].id)
+  const receipt = (page, kind, day, i = 0) => sql.prepare('INSERT INTO tw_outcome_receipts VALUES (?,?,?,?)')
+    .run(page.id, kind, Date.parse(at(day)) + i, kind + day + i)
+  receipt(first, 'lead', 1)
+  receipt(first, 'lead', 2)
+  receipt(second, 'lead', 4)
+  receipt(second, 'visit', 4)
+  receipt(second, 'lead', 5)
+  const pages = args => call('workspace.read', { view: 'pages', start: date(2), end: date(4), ...args })
+  const [trial] = (await pages()).items
+  assert.deepEqual([trial.counts.leads, trial.counts.visits, trial.before.leads], [2, 1, 1])
+  assert.deepEqual(trial.releases.map(r => [r.releaseId, r.counts.leads]), [[first.id, 1], [second.id, 1]])
+  assert.equal((await pages({ start: date(-9), end: date(-8) })).items[0].counts, null) // not live, so not zero
+  assert.equal(trial.claim.laterRead, null)
+  await call('change.observe_site', { companySite: 'https://team.example.org/', question: 'What changed?', idempotency_key: 'later',
+    fact: { ...brief.fact, capturedAt: at(5), assertion: 'A team trial lasts three days.' } })
+  const { claim } = (await pages()).items[0]
+  assert.deepEqual([claim.assertion, claim.laterRead.assertion, claim.laterRead.sameWording],
+    [assertion, 'A team trial lasts three days.', false])
+  assert.equal(code(await tool('workspace.read', { start: date(2) })), 'invalid_arguments')
 })

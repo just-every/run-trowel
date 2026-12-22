@@ -10,6 +10,8 @@ export interface Observation {
   end: string
   impressions: number | null
   clicks: number | null
+  /** Average search position as the report gives it. Absent when the report has none. */
+  position?: number
   coverage: string
 }
 export interface Fact {

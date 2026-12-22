@@ -1,7 +1,7 @@
-import { run } from '../write.ts'
+import { run, write } from '../write.ts'
 import { Invalid, field } from '../model.ts'
 import type { Context, Input, Observation } from '../model.ts'
-import { instant, keys, maybeUrl, number, source, text, url, window } from './validate.ts'
+import { instant, keys, list, maybeUrl, number, object, source, text, url, window } from './validate.ts'
 import type { Evidence, Snapshot } from './evidence.ts'
 
 export async function digest(value: unknown): Promise<string> {
@@ -9,14 +9,16 @@ export async function digest(value: unknown): Promise<string> {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
+export const reportRowLimit = 500
 const observationFields = ['query', 'url', 'source', 'capturedAt', 'start', 'end', 'impressions', 'clicks', 'coverage']
 
 function observationBody(input: Input): Omit<Observation, 'id'> {
-  keys(input, observationFields)
+  keys(input, [...observationFields, 'position'])
   for (const key of observationFields) {
     if (!(key in input) || input[key] === undefined) throw new Invalid('Check ' + key)
   }
   instant(input.capturedAt)
+  const position = number(input.position, 'position', 1, Number.MAX_SAFE_INTEGER, false)
   return {
     query: input.query === '' ? '' : field(input, 'query'),
     url: url(field(input, 'url', 2048), 'url'),
@@ -25,6 +27,7 @@ function observationBody(input: Input): Omit<Observation, 'id'> {
     ...window(input),
     impressions: number(input.impressions, 'impressions'),
     clicks: number(input.clicks, 'clicks'),
+    ...(position !== null && { position }),
     coverage: field(input, 'coverage'),
   }
 }
@@ -45,6 +48,50 @@ export async function importObservation(ctx: Context, input: Input): Promise<Obs
   const record = { id: await digest(['observation', body]), ...body }
   await saveObservation(ctx, record)
   return record
+}
+
+// One report is one file from one provider. Every row is recorded or none is,
+// so a correction can be sent as the whole report again.
+export async function importReport(ctx: Context, input: Input) {
+  const { rows, ...report } = input
+  keys(report, ['source', 'coverage', 'capturedAt', 'start', 'end'])
+  const records = new Map<string, Observation>()
+  const cells = new Map<string, { row: number, id: string }>()
+  const problems: string[] = []
+  for (const [index, value] of list(rows, 'rows', reportRowLimit).entries()) {
+    const row = index + 1
+    try {
+      const entry = object(value, 'row')
+      keys(entry, ['query', 'url', 'impressions', 'clicks', 'position', 'start', 'end'])
+      const body = observationBody({ ...report, ...entry })
+      const id = await digest(['observation', body])
+      const cell = JSON.stringify([body.query, body.url, body.start, body.end])
+      const other = cells.get(cell)
+      if (other && other.id !== id) {
+        throw new Invalid(`same query, page and dates as row ${other.row} with other counts. Send each device or market as its own report with its own coverage`)
+      }
+      cells.set(cell, { row, id })
+      records.set(id, { id, ...body })
+    } catch (error) {
+      if (!(error instanceof Invalid)) throw error
+      problems.push(`Row ${row}: ${error.message}.`)
+    }
+  }
+  if (problems.length) {
+    const more = problems.length - 10
+    throw new Invalid('Nothing was recorded. ' + problems.slice(0, 10).join(' ') + (more > 0 ? ` ${more} more rows have problems.` : ''))
+  }
+  if (!records.size) throw new Invalid('Supply report rows')
+  const dates = [...records.values()]
+  const known = await ctx.db.prepare('SELECT id FROM tw_observations WHERE id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify([...records.keys()])).all<{ id: string }>()
+  for (const { id } of known.results) records.delete(id)
+  // An approved write must change exactly one row, so the first new row leads and the rest follow in its transaction.
+  const [first, ...rest] = records.values()
+  if (first) await write(ctx, observationInsert(ctx, first), rest.length ? [ctx.db.prepare(`INSERT INTO tw_observations (id, body)
+    SELECT json_extract(value,'$.id'), value FROM json_each(?) WHERE true ON CONFLICT(id) DO NOTHING`).bind(JSON.stringify(rest))] : [])
+  return { rows: cells.size, recorded: records.size, alreadyRecorded: known.results.length,
+    start: dates.map(row => row.start).sort()[0], end: dates.map(row => row.end).sort().at(-1) }
 }
 
 // Drafts can reopen a company quotation. Search reads, including exact IDs, cannot.

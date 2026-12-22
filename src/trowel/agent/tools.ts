@@ -199,10 +199,11 @@ export function agentRegistry(
         const classes = structuredClone(facts)
         if (name === 'lead.reply_status' && !input.checkDelivery) return classes.filter(item=>item.class!=='external')
         if (['experiment.list','page.list_drafts'].includes(name) ||
-            name === 'search.observations' && input.view === 'runs' ||
+            name === 'search.observations' && ['runs','ranked'].includes(String(input.view)) ||
             name === 'lead.requests' && input.releaseId || name === 'workspace.read' && input.view) {
           classes[0]!.facts.measure = Number(input.limit ?? 50)
         }
+        if (name === 'search.report_import') for (const item of classes) item.facts.measure = (input.rows as unknown[]).length
         if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
       },
@@ -253,6 +254,10 @@ export function agentRegistry(
           if (name === 'lead.handoff') return {
             target: { id: String(input.id), name: String(input.receiver) },
             items: ['Release ' + input.releaseId, 'Share email and marketing choice for this request only'],
+          }
+          if (name === 'search.report_import') return {
+            items: [`Record ${(input.rows as unknown[]).length} search rows from ${input.source}`,
+              `Dates ${input.start} to ${input.end}, unless a row gives its own`, 'Coverage ' + input.coverage],
           }
           const id = input.revisionId ?? input.releaseId ?? input.observationId ?? input.previous ?? input.id
           return {

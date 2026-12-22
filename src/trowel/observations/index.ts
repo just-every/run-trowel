@@ -1,4 +1,5 @@
 import { searchPages } from '../outcomes/search.ts'
+import { rankedReports } from './ranked.ts'
 import { Invalid } from '../model.ts'
 import type { Command, Context, Input } from '../model.ts'
 import { definitions, kinds, snapshot } from './evidence.ts'
@@ -6,7 +7,7 @@ import type { Evidence } from './evidence.ts'
 import { exportHistory, importApply, importPlan } from './imports.ts'
 import { collector } from './providers.ts'
 import type { ResolveConnection, Run } from './providers.ts'
-import { digest, evidenceWrites, identify, importObservation, observations } from './store.ts'
+import { digest, evidenceWrites, identify, importObservation, importReport, observations } from './store.ts'
 import { panel, tracked, watch } from './tracking.ts'
 import type { Panel, Watch } from './tracking.ts'
 import { choice, identifier, keys, maybeUrl, number, source, text } from './validate.ts'
@@ -146,8 +147,10 @@ async function recordAnswer(ctx: Context, input: Input) {
 export function createObservationCommands(resolve?: ResolveConnection): Record<string, Command> {
   return {
     'search.snapshot_import': importObservation,
+    'search.report_import': importReport,
     'search.observations': async (ctx, input) => {
       if (input.view === 'pages') return searchPages(ctx, input)
+      if (input.view === 'ranked') return rankedReports(ctx, input)
       return input.view === 'evidence' || input.view === 'runs' ? readEvidence(ctx, input) : observations(ctx, input)
     },
     'search.sync': collector('search', resolve),

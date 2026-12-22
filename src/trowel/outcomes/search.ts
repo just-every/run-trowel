@@ -9,7 +9,7 @@ const ctr = (clicks: number | null, impressions: number | null) =>
 
 type Range = { start: string, end: string }
 type Counts = { clicks: number | null, impressions: number | null }
-type Row = { body: string, state: Coverage['state'] | null, freshThrough: string | null, confirmedAt: string }
+type Row = { body: string, position: number | null, state: Coverage['state'] | null, freshThrough: string | null, confirmedAt: string }
 
 // A report can cover several days. Never prorate one across a boundary, sum overlapping
 // intervals, fill a gap with zero or average daily percentages.
@@ -71,7 +71,7 @@ export async function searchSeries(ctx: Context, release: Release, days?: number
   const { sql, values } = correctedReports(ctx, source.query, cohort, bounds, range ? days ?? null : null,
     { url: source.url, sameUrl })
   const { results } = await ctx.db.prepare(sql + `
-    SELECT body, state, freshThrough, confirmedAt FROM selected
+    SELECT body, position, state, freshThrough, confirmedAt FROM selected
     ORDER BY lastDay DESC, firstDay DESC LIMIT ?
   `).bind(...values, limit + 1).all<Row>()
   const summary = summarize(results, limit, published, today, range)
@@ -104,7 +104,7 @@ function correctedReports(ctx: Context, query: string, cohort: Cohort, bounds: R
       WHERE r.site=? AND json_extract(r.body,'$.request.kind')='organic'
         AND json_extract(r.body,'$.request.end')>=? AND json_extract(r.body,'$.request.start')<=?
     ), candidates AS (
-      SELECT o.body, o.rowid ordinal, c.sequence, json_extract(o.body,'$.url') url,
+      SELECT o.body, o.rowid ordinal, coalesce(json_extract(o.body,'$.position'),json_extract(e.body,'$.metrics.averagePosition')) position, c.sequence, json_extract(o.body,'$.url') url,
         json_extract(o.body,'$.start') firstDay, json_extract(o.body,'$.end') lastDay,
         coalesce(c.captured,json_extract(o.body,'$.capturedAt')) confirmedAt,
         json_extract(e.body,'$.coverage.state') state, json_extract(e.body,'$.coverage.freshThrough') freshThrough,
@@ -143,10 +143,10 @@ function correctedReports(ctx: Context, query: string, cohort: Cohort, bounds: R
 
 function summarize(results: Row[], limit: number, published: string, today: string, range: Range | null) {
   const truncated = results.length > limit
-  const reports = results.slice(0, limit).reverse().map(({ body, state, freshThrough, confirmedAt }) => {
+  const reports = results.slice(0, limit).reverse().map(({ body, position, state, freshThrough, confirmedAt }) => {
     const { id, start, end, capturedAt, source, impressions, clicks, coverage }: Observation = JSON.parse(body)
     return { id, window: end < published ? 'before' : start > published ? 'after' : 'spans-release',
-      start, end, capturedAt, confirmedAt, source, impressions, clicks, ctr: ctr(clicks, impressions),
+      start, end, capturedAt, confirmedAt, source, impressions, clicks, ctr: ctr(clicks, impressions), position,
       coverage, state, freshThrough }
   })
   const reportedThrough = reports.at(-1)?.end ?? null
@@ -174,16 +174,16 @@ export async function searchPages(ctx: Context, input: Input) {
   const { sql, values } = correctedReports(ctx, query, cohort, range, days)
   type PageRow = Row & { slug: string, releaseId: string, revisionId: string, publishedAt: string, url: string }
   const { results } = await ctx.db.prepare(sql + `, routed AS (
-    SELECT s.body, s.state, s.freshThrough, s.confirmedAt, s.url, t.slug, r.id releaseId,
+    SELECT s.body, s.position, s.state, s.freshThrough, s.confirmedAt, s.url, t.slug, r.id releaseId,
       json_extract(r.body,'$.revision') revisionId, json_extract(r.body,'$.publishedAt') publishedAt,
       dense_rank() OVER (ORDER BY t.slug) page,
-      row_number() OVER (PARTITION BY t.slug ORDER BY s.lastDay DESC, s.firstDay DESC) position
+      row_number() OVER (PARTITION BY t.slug ORDER BY s.lastDay DESC, s.firstDay DESC) place
     FROM selected s JOIN tw_releases r ON json_extract(r.body,'$.url')=s.url
     JOIN tw_routes t ON t.current_id=r.id
     WHERE r.action!='unpublish' AND s.url=? || '/p/' || t.slug AND t.slug>?
   )
-  SELECT * FROM routed WHERE (page<=? AND position<=?) OR (page=? AND position=1)
-  ORDER BY page, position`).bind(...values, ctx.origin, after, limit, reportLimit + 1, limit + 1).all<PageRow>()
+  SELECT * FROM routed WHERE (page<=? AND place<=?) OR (page=? AND place=1)
+  ORDER BY page, place`).bind(...values, ctx.origin, after, limit, reportLimit + 1, limit + 1).all<PageRow>()
   const groups = new Map<string, PageRow[]>()
   for (const row of results) {
     const group = groups.get(row.slug)
