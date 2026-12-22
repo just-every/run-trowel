@@ -59,8 +59,8 @@ Report `current.counts.leads` with `inquiryCoverage` as measured non-synthetic c
 A refusal leaves the count unknown. Read `inquiryRelay` for how many of them the Business has recorded,
 what waits and why. Trowel sends those reports itself. Never forward or backfill them. Capture establishes neither delivery nor reading.
 To choose a page by customers, follow
-[See which searches brought customers](src/trowel/agent/README.md#see-which-searches-brought-customers).
-Call no search better unless `finding` is `clear_difference`.
+[Compare searches by customers](src/trowel/agent/README.md#compare-searches-by-customers).
+Call no search better than another unless its `above` names the other.
 Read intake with `trowel.lead.requests`. Use `trowel.lead.handoff` only with separate authority
 and the selected receipt’s current receiver. Wait for an active send. For an uncertain delivery,
 give the owner the private `ownerPath` for verification. Only with `trowel:lead:confirm` and a delegated

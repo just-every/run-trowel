@@ -30,6 +30,7 @@ export async function rankedReports(ctx: Context, input: Input) {
         coalesce(c.captured,json_extract(o.body,'$.capturedAt')) confirmedAt
       FROM tw_observations o LEFT JOIN tw_search_evidence e ON e.id=o.id LEFT JOIN confirmed c ON c.id=o.id
       WHERE json_type(o.body,'$.siteRead') IS NULL AND firstDay<=? AND lastDay>=?
+        AND julianday(confirmedAt)<=julianday(?) -- a mistyped future capture must not outrank its correction
         ${filters.map(([name]) => `AND json_extract(o.body,'$.${name}')=?`).join(' ')}
     ), ranked AS (
       SELECT *, row_number() OVER (PARTITION BY firstDay, lastDay, site, json_extract(body,'$.query'), json_extract(body,'$.url'),
@@ -39,7 +40,7 @@ export async function rankedReports(ctx: Context, input: Input) {
         ORDER BY julianday(confirmedAt) DESC, ordinal DESC) version, firstDay>=? AND lastDay<=? AS inside
       FROM reports
     ), latest AS (SELECT *, coalesce(json_extract(body,'$.impressions'),-1) shown FROM ranked WHERE version=1)`
-  const bindings = [range.end, range.start, ...filters.map(([, value]) => value), range.start, range.end]
+  const bindings = [range.end, range.start, ctx.now, ...filters.map(([, value]) => value), range.start, range.end]
   const [rows, totals] = await ctx.db.batch<Row | { total: number, overlapping: number }>([
     ctx.db.prepare(reports + `
       SELECT l.id, json_extract(l.body,'$.query') query, json_extract(l.body,'$.url') url, json_extract(l.body,'$.source') source,

@@ -50,20 +50,24 @@ export async function importObservation(ctx: Context, input: Input): Promise<Obs
   return record
 }
 
-// One report is one file from one provider. Every row is recorded or none is,
-// so a correction can be sent as the whole report again.
-export async function importReport(ctx: Context, input: Input) {
+// One report is one file from one provider. Check every row before a person is asked
+// to approve it, and again when it is recorded.
+export async function readReport(input: Input, now: string) {
   const { rows, ...report } = input
   keys(report, ['source', 'coverage', 'capturedAt', 'start', 'end'])
   const records = new Map<string, Observation>()
   const cells = new Map<string, { row: number, id: string }>()
   const problems: string[] = []
+  if (Date.parse(instant(report.capturedAt)) > Date.parse(now)) {
+    throw new Invalid(`Nothing was recorded. capturedAt is later than now, ${now}. Give the time the report was read`)
+  }
   for (const [index, value] of list(rows, 'rows', reportRowLimit).entries()) {
     const row = index + 1
     try {
       const entry = object(value, 'row')
       keys(entry, ['query', 'url', 'impressions', 'clicks', 'position', 'start', 'end'])
       const body = observationBody({ ...report, ...entry })
+      if (body.end > new Date(body.capturedAt).toISOString().slice(0, 10)) throw new Invalid('end is after capturedAt, so the report cannot cover it yet')
       const id = await digest(['observation', body])
       const cell = JSON.stringify([body.query, body.url, body.start, body.end])
       const other = cells.get(cell)
@@ -83,6 +87,12 @@ export async function importReport(ctx: Context, input: Input) {
   }
   if (!records.size) throw new Invalid('Supply report rows')
   const dates = [...records.values()]
+  return { records, rows: cells.size, start: dates.map(row => row.start).sort()[0]!, end: dates.map(row => row.end).sort().at(-1)! }
+}
+
+// Every row is recorded or none is, so a correction can be sent as the whole report again.
+export async function importReport(ctx: Context, input: Input) {
+  const { records, ...report } = await readReport(input, ctx.now)
   const known = await ctx.db.prepare('SELECT id FROM tw_observations WHERE id IN (SELECT value FROM json_each(?))')
     .bind(JSON.stringify([...records.keys()])).all<{ id: string }>()
   for (const { id } of known.results) records.delete(id)
@@ -90,8 +100,7 @@ export async function importReport(ctx: Context, input: Input) {
   const [first, ...rest] = records.values()
   if (first) await write(ctx, observationInsert(ctx, first), rest.length ? [ctx.db.prepare(`INSERT INTO tw_observations (id, body)
     SELECT json_extract(value,'$.id'), value FROM json_each(?) WHERE true ON CONFLICT(id) DO NOTHING`).bind(JSON.stringify(rest))] : [])
-  return { rows: cells.size, recorded: records.size, alreadyRecorded: known.results.length,
-    start: dates.map(row => row.start).sort()[0], end: dates.map(row => row.end).sort().at(-1) }
+  return { rows: report.rows, recorded: records.size, alreadyRecorded: known.results.length, start: report.start, end: report.end }
 }
 
 // Drafts can reopen a company quotation. Search reads, including exact IDs, cannot.

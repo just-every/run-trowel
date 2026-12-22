@@ -4,6 +4,7 @@ import { number, text, window } from '../observations/validate.ts'
 const day = 86400000
 const kinds = { visit: 'visits', click: 'clicks', lead: 'leads', goal: 'goals' } as const
 type Counts = Record<typeof kinds[keyof typeof kinds], number>
+type Split = { id: string, url: string, startedAt: string, finishedAt: string | null }
 type Entry = { slug: string, action: string, release: Release, from: number, until: number }
 
 /** Every live page with its claim and what it brought between two dates, whichever release was live then. */
@@ -20,7 +21,8 @@ export async function livePages(ctx: Context, input: Input) {
   const pages = live.results.slice(0, limit).map(row => ({ ...row, page: JSON.parse(row.body) as Revision }))
   const slugs = JSON.stringify(pages.map(row => row.slug))
   const sources = JSON.stringify([...new Set(pages.map(row => row.page.brief.fact.source))])
-  const [releases, receipts, reads] = await ctx.db.batch<Record<string, unknown>>([
+  const now = Date.parse(ctx.now)
+  const [releases, receipts, reads, tests] = await ctx.db.batch<Record<string, unknown>>([
     ctx.db.prepare(`SELECT slug, action, body FROM tw_releases WHERE slug IN (SELECT value FROM json_each(?))
       ORDER BY julianday(json_extract(body,'$.publishedAt')), rowid`).bind(slugs),
     ctx.db.prepare(`SELECT release_id AS id, kind, recorded_at>=? AS inside, COUNT(*) AS count FROM tw_outcome_receipts
@@ -28,6 +30,10 @@ export async function livePages(ctx: Context, input: Input) {
         AND recorded_at>=? AND recorded_at<? GROUP BY 1,2,3`).bind(from, slugs, from - length, to),
     ctx.db.prepare(`SELECT body FROM tw_observations WHERE json_type(body,'$.siteRead') IS NOT NULL
       AND json_extract(body,'$.url') IN (SELECT value FROM json_each(?)) ORDER BY json_extract(body,'$.capturedAt') DESC`).bind(sources),
+    ctx.db.prepare(`SELECT id, url, json_extract(started,'$.at') AS startedAt, json_extract(finished,'$.at') AS finishedAt FROM tw_experiments
+      WHERE julianday(startedAt)<julianday(?) AND (finishedAt IS NULL OR julianday(finishedAt)>julianday(?))
+        AND url IN (SELECT json_extract(body,'$.url') FROM tw_releases WHERE slug IN (SELECT value FROM json_each(?)))
+      ORDER BY julianday(startedAt)`).bind(new Date(to).toISOString(), new Date(from - length).toISOString(), slugs),
   ])
   const history = new Map<string, Entry[]>()
   for (const row of releases!.results as { slug: string, action: string, body: string }[]) {
@@ -50,10 +56,14 @@ export async function livePages(ctx: Context, input: Input) {
     const { assertion, source, capturedAt } = page.brief.fact
     const entries = history.get(slug)!.filter(entry => entry.action !== 'unpublish')
     const current = entries.find(entry => entry.release.id === id)!.release
-    // Nobody could visit a page that was not published, so that is not a count of zero.
+    const live = (entry: Entry, start: number, end: number) => entry.from < end && entry.until > start && entry.from <= now && start <= now
+    // Nobody could visit a page that was not published or a day that has not begun, so that is not a count of zero.
     const measured = (start: number, end: number, inside: number) => {
-      const shown = entries.filter(entry => entry.from < end && entry.until > start)
-      return shown.length ? count(entries.map(entry => entry.release.id), inside) : null
+      const shown = entries.filter(entry => live(entry, start, end))
+      const counts = count(entries.map(entry => entry.release.id), inside)
+      if (!shown.length && !Object.values(counts).some(Boolean)) return null
+      const open = shown.reduce((total, entry) => total + Math.min(entry.until, end, now) - Math.max(entry.from, start), 0)
+      return { ...counts, liveDays: Math.round(open / day * 100) / 100 }
     }
     const later = siteReads.filter(read => read.url === source && Date.parse(read.capturedAt) > Date.parse(capturedAt))
     const latest = later[0]
@@ -67,10 +77,14 @@ export async function livePages(ctx: Context, input: Input) {
           sameWording: latest.siteRead!.assertion === assertion } : null,
       },
       counts: measured(from, to, 1), before: measured(from - length, from, 0),
-      releases: entries.filter(entry => entry.from < to && entry.until > from).map(({ release, until }) => ({
-        releaseId: release.id, revisionId: release.revision, publishedAt: release.publishedAt,
-        replacedAt: until === Infinity ? null : new Date(until).toISOString(), counts: count([release.id], 1),
-      })),
+      splits: (tests!.results as Split[]).filter(split => entries.some(entry => entry.release.url === split.url))
+        .map(({ id, startedAt, finishedAt }) => ({ id, startedAt, finishedAt })),
+      // A split can bring visitors and inquiries to a release that was replaced long before.
+      releases: entries.map(entry => ({ ...entry, counts: count([entry.release.id], 1) }))
+        .filter(entry => live(entry, from, to) || Object.values(entry.counts).some(Boolean)).map(({ release, until, counts }) => ({
+          releaseId: release.id, revisionId: release.revision, publishedAt: release.publishedAt,
+          replacedAt: until === Infinity ? null : new Date(until).toISOString(), counts,
+        })),
     }
   })
   return {
@@ -78,7 +92,9 @@ export async function livePages(ctx: Context, input: Input) {
     previous: { start: new Date(from - length).toISOString().slice(0, 10), end: new Date(from - day).toISOString().slice(0, 10) },
     items, next: live.results.length > limit ? items.at(-1)!.slug : null,
     note: 'UTC dates. counts covers these dates and before covers the same number of days just before them, across every release of the page. ' +
+      'liveDays is how many of those days the page has been live so far. Compare two counts only when their liveDays match. ' +
       'leads are measured inquiries only: lead.requests also holds the unmeasured ones. null means the page was not live. ' +
+      'During one of splits only visitors who joined it are counted, so these counts run low. ' +
       'claim shows recorded readings only. Open the source to learn whether it changed. No causal inference.',
   }
 }

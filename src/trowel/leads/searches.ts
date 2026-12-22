@@ -4,7 +4,8 @@ export type Deals = { releaseId: string; won: number; lost: number; open: number
 type Origin = { slug: string; url: string; revisionId: string; publishedAt: string; query: string; observationId: string; siteRead: number }
 type Row = Origin & { releaseId: string; live: number; inquiries: number }
 
-// The company's own question on a page without a report is a hypothesis, never a search.
+// A page answers one search or, without a report, the company's own question. That question is a hypothesis.
+// Neither records what a visitor typed.
 const evidence = (row: Origin) => row.siteRead ? 'hypothesis' : 'search_report'
 const origin = `l.slug, json_extract(l.body,'$.url') AS url, json_extract(l.body,'$.revision') AS revisionId,
   json_extract(l.body,'$.publishedAt') AS publishedAt, json_extract(p.body,'$.observation.query') AS query,
@@ -13,7 +14,7 @@ const origin = `l.slug, json_extract(l.body,'$.url') AS url, json_extract(l.body
 const tables = `lead_forms f JOIN tw_releases l ON l.id=f.release_id
   JOIN tw_revisions p ON p.id=json_extract(l.body,'$.revision')`
 
-/** The page revision and search behind every inquiry on one release. */
+/** The page revision that received every inquiry on one release, and the search it answers. */
 export async function inquiryOrigin(ctx: Context, releaseId: string) {
   const row = await ctx.db.prepare(`SELECT ${origin} FROM ${tables} WHERE f.release_id=?`).bind(releaseId).first<Origin>()
   if (!row) throw new Invalid('Request form unavailable', 404)
@@ -24,7 +25,7 @@ export async function inquiryOrigin(ctx: Context, releaseId: string) {
 const minimum = 10
 const z = 3
 export const method = `Share of inquiries that became customers. The lower bound counts won deals only. The upper bound also counts every open and unknown one as won. Wilson bounds at ${z} standard deviations. above lists searches whose upper bound is below this lower bound, with at least ${minimum} inquiries on each side. Checking often and comparing many searches still produces chance differences. No cause is shown.`
-export const coverage = 'Pages with a request form that are live or received an inquiry. Inquiries are all native non-synthetic requests over each release’s lifetime, including unmeasured, expired and erased ones. Deal counts are the ones you supplied and are not saved or checked against a CRM. null means you supplied none. unknown is inquiries without a supplied deal.'
+export const coverage = 'A search is the one a page was written to answer. What a visitor typed is not recorded. Pages with a request form that are live or received an inquiry. live is the release now at its address, and a split can also show an earlier one. Inquiries are all native non-synthetic requests over each release’s lifetime, including unmeasured, expired and erased ones. Arrival times are deleted with the contact, so this view takes no dates. Deal counts are the ones you supplied. They are added to no record and checked against no CRM. null means you supplied none. unknown is inquiries without a supplied deal.'
 
 function bound(successes: number, n: number, side: 1 | -1) {
   const centre = successes + z * z / 2
@@ -87,11 +88,14 @@ export async function inquiriesBySearch(ctx: Context, input: Input) {
       ? comparable.filter(other => other.customerShare!.upper < row.customerShare!.lower).map(({ query, evidence }) => ({ query, evidence }))
       : [],
   }))
+    // Lead with a difference that holds. The most customers alone can sit beside a lower share.
+    .sort((a, b) => Number(b.above.length > 0) - Number(a.above.length > 0))
+  const large = searches.filter(row => row.inquiries >= minimum)
   return {
     view: 'searches', asOf: ctx.now,
     // Say it in words an owner can repeat. A ranking alone invites a claim.
     finding: compared.some(row => row.above.length) ? 'clear_difference' :
-      !supplied.size ? 'no_deals_supplied' : comparable.length < 2 ? 'too_few_inquiries' : 'no_clear_difference',
+      !supplied.size ? 'no_deals_supplied' : large.length < 2 ? 'too_few_inquiries' : comparable.length < 2 ? 'deals_missing' : 'no_clear_difference',
     searches: compared.slice(0, limit), omitted: Math.max(0, compared.length - limit),
     method, coverage,
   }

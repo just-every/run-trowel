@@ -225,11 +225,15 @@ test('one report ranks the searches to answer, then dates show what each live pa
   const add = (rows, args) => tool('search.report_import', { ...report, rows, ...args, idempotency_key: crypto.randomUUID() })
   assert.equal(code(await add([...rows, row(query, 'trial', 91, 0, 14.2)])), 'invalid_arguments')
   assert.equal(code(await add([...rows, { ...rows[0], url: 'file:///private' }])), 'invalid_arguments')
+  assert.equal(code(await add(rows, { capturedAt: '2099-01-01T00:00:00Z' })), 'invalid_arguments')
+  assert.equal(code(await add([...rows, row(query, 'trial', 5, 0, 9, { start: date(5), end: date(6) })])), 'invalid_arguments')
   const ranked = args => call('search.observations', { view: 'ranked', start: date(1), end: date(4), ...args })
   assert.equal((await ranked()).total, 0) // one bad row records nothing
   assert.deepEqual(done(await add(rows)), { rows: 4, recorded: 4, alreadyRecorded: 0, start: date(-3), end: date(4) })
   assert.equal(done(await add(rows)).alreadyRecorded, 4)
 
+  // One mistyped year must not hide the real count for good.
+  await call('search.snapshot_import', { ...report, query, url: url('trial'), impressions: 9000, clicks: 0, capturedAt: '2099-01-01T00:00:00Z', idempotency_key: 'typo' })
   const first = await release('trial', 0)
   const list = await ranked()
   assert.deepEqual(list.items.map(r => [r.query, r.impressions, r.ctr, r.position, r.page?.releaseId ?? null]),
@@ -249,11 +253,15 @@ test('one report ranks the searches to answer, then dates show what each live pa
   receipt(second, 'lead', 4)
   receipt(second, 'visit', 4)
   receipt(second, 'lead', 5)
+  receipt(first, 'lead', 6) // a split can show a replaced release
   const pages = args => call('workspace.read', { view: 'pages', start: date(2), end: date(4), ...args })
   const [trial] = (await pages()).items
   assert.deepEqual([trial.counts.leads, trial.counts.visits, trial.before.leads], [2, 1, 1])
   assert.deepEqual(trial.releases.map(r => [r.releaseId, r.counts.leads]), [[first.id, 1], [second.id, 1]])
+  assert.deepEqual([trial.counts.liveDays, trial.before.liveDays], [3, 1.5]) // published at noon on the second of three days
   assert.equal((await pages({ start: date(-9), end: date(-8) })).items[0].counts, null) // not live, so not zero
+  assert.equal((await pages({ start: '2099-01-01', end: '2099-01-07' })).items[0].counts, null) // not begun, so not zero
+  assert.deepEqual((await pages({ start: date(6), end: date(6) })).items[0].releases.map(r => [r.releaseId, r.counts.leads]), [[first.id, 1], [second.id, 0]])
   assert.equal(trial.claim.laterRead, null)
   await call('change.observe_site', { companySite: 'https://team.example.org/', question: 'What changed?', idempotency_key: 'later',
     fact: { ...brief.fact, capturedAt: at(5), assertion: 'A team trial lasts three days.' } })

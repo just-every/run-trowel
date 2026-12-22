@@ -100,12 +100,17 @@ test('an approved search report records every row once', async t => {
   await adopt(policy)
   const {query:_,url,impressions,clicks,...report} = step('search.snapshot_import')
   const args = {...report,rows:['one','two','three'].map(query=>({query,url,impressions,clicks})),idempotency_key:'report'}
+  Object.assign(args.rows[2],{start:'2025-05-01',end:'2025-05-02'})
+  // A faulty report is refused before anyone is asked to approve it.
+  await call('search.report_import',{...args,rows:[...args.rows,{...args.rows[0],impressions:1}],idempotency_key:'faulty'},'invalid_arguments')
+  await call('search.report_import',{...args,capturedAt:'2099-01-01T00:00:00Z',idempotency_key:'future'},'invalid_arguments')
   const id = await call('search.report_import',args,'approval_required')
-  const total = async () => (await call('search.observations',{view:'ranked',start:report.start,end:report.end})).total
+  const total = async () => (await call('search.observations',{view:'ranked',start:'2025-01-01',end:report.end})).total
   assert.equal(await total(),0)
   const path = '/agents/api/approvals/'+id
   const {approval} = await (await request(origin+path,{headers:{cookie}})).json()
   assert.ok(approval.summary.items.some(item=>item.startsWith('Record 3 search rows')))
+  assert.ok(approval.summary.items.includes('Dates 2025-05-01 to '+report.end))
   assert.equal((await post(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256},{cookie})).status,200)
   assert.equal((await call('search.report_import',args)).recorded,3)
   assert.equal(await total(),3)
