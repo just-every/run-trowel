@@ -48,7 +48,7 @@ const {current} = await trowel.campaign.results({releaseId: live.id})
 const inquiries = await trowel.lead.requests({releaseId: live.id})
 ```
 
-Continue only when `check.outcome` is `verified`. `current.counts.visits` and `current.counts.leads` are measured visits and inquiries. `inquiries.counts.captured` also includes inquiries from visitors who declined measurement. The owner reads contacts in **Requests**. Without a report, skip step 1 and use `read.id` as `observationId`. The question is then a hypothesis.
+Continue only when `check.outcome` is `verified`. `current.counts.visits` and `current.counts.leads` are measured visits and inquiries. `inquiries.counts.captured` also includes inquiries from visitors who declined measurement. The owner reads contacts in **Requests**. To learn which inquiries became customers, see [See which searches brought customers](#see-which-searches-brought-customers). Without a report, skip step 1 and use `read.id` as `observationId`. The question is then a hypothesis.
 
 Every plain request for the public page counts as a visit. Send the header `DNT: 1` when you open it yourself. `trowel.release.verify` is never counted.
 
@@ -281,6 +281,27 @@ The tool accepts release IDs only. It provides no individual assessments or clas
    With an owner sponsor and both read and explicit `trowel:lead:confirm` scopes, look for `next: "record_confirmation"`. Call `trowel.lead.confirm({attemptRef:item.attemptRef,idempotency_key:operation})` with a dedicated key. Use the returned `item.confirmBefore` (exclusive UTC timestamp) with that exact reference. For example, a window ending at `2026-12-20T14:00:00.000Z` closes at that instant, even if approval is pending. The owner has checked the answer privately. The window is one hour by default and may be 4 or 24 hours for new checks. Retention may shorten it. Never derive a deadline from the current setting. Supply no deadline, outcome or evidence. This sensitive write sends nothing. Follow policy, including elected review or approval. After a lost reply read intake. Withdrawal invalidates the reference. Never extend the deadline or reuse a withdrawn check. A completed `status: "held"` means this call made no recording. Refresh intake and keep unresolved deliveries on hold. If the deadline or reference is missing or expired, seek independent owner verification through the private path.
 5. Re-read `trowel.lead.requests` for current state. A saved handoff result can be stale. Stop at `delivered`, including `confirmation: "received"`. A processor-confirmed miss appears as `rejected` with `confirmation: "not_received"`. Resolve the cause of rejection and retry only with a fresh call key, the same receipt and identical original receiver, and current separate authority. Follow the usual approval or review decision. Use the same processor delivery ID and unchanged request body. Trowel supplies both from the retained receipt.
 6. Use the comparison to write the next hypothesis. Recheck the source and terms, set `previous` to the selected revision ID, and repeat preview, preparation, publication and verification within authority. Never convert a hypothesis into a measured search.
+
+## See which searches brought customers
+
+Trowel knows which search and page revision brought each inquiry. Your CRM knows which became customers. Carry the first to the CRM and the counts back. Any CRM works and Trowel saves none of the deal counts. This needs `trowel:lead:read` and your own access to the CRM.
+
+1. Call `trowel.lead.requests({view:"searches"})`. It lists every search with its request pages, releases and inquiries, including those from visitors who declined measurement. `evidence: "hypothesis"` means the company's own question, not a recorded search.
+2. For each release with inquiries, page through `trowel.lead.requests({releaseId,limit:50})`. `origin` holds the search, page and revision that brought every item on that release.
+3. Create one deal per item in the CRM. Use `item.id` as its external or idempotency key, so a repeat changes nothing. Save the release ID where the CRM can count by it, such as the deal source, for example `<slug> <releaseId>`. A later revision has its own release ID and needs its own source. Keep `origin.query` and `origin.revisionId` with the deal.
+4. Items carry no contact. Name the deal by its inquiry ID. The owner opens `/app/leads?release=<releaseId>&receipt=<item.id>` to see who asked and adds the person to the deal. Say that fit and value are unknown where the CRM lets you.
+5. When deals have moved, count won, lost and open per release in the CRM and pass them back. Leave out a release you have no counts for. It stays unknown, never zero.
+
+```js
+const result = await trowel.lead.requests({view: "searches", deals: [
+  {releaseId: costPage, won: 1, lost: 4, open: 2},
+  {releaseId: elementsPage, won: 2, lost: 0, open: 0}
+]})
+```
+
+Read `finding` before comparing. Only `clear_difference` supports calling one search better at bringing customers, and only for the searches named in that row's `above`. `too_few_inquiries` and `no_clear_difference` mean the order is not a result, even when one search won every deal. You may still pick the next page from it. Call that a test in `rationale`, and give the counts. Open deals can still go either way, so read again after they close.
+
+A refusal names the release to correct. More deals than inquiries usually means a repeated deal or one from elsewhere. Two inquiries from one buyer count as two, even after the CRM merges them. The merged one is then `unknown` here.
 
 ## Editorial copy before evidence
 
