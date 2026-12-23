@@ -71,6 +71,28 @@ function refusal(error: unknown): never {
   throw error
 }
 
+/** What a private record will say, word for word, for whoever is asked before it is saved. */
+function written(name: string, input: Input): { text?: string } {
+  const lines = (...parts: unknown[]) => ({ text: parts.filter(part => part !== undefined && part !== '').join('\n') })
+  const number = (value: unknown) => value === null || value === undefined ? 'unknown' : String(value)
+  if (name === 'search.snapshot_import') return lines(`Search “${input.query}”`, `Page ${input.url}`, `${input.start} to ${input.end}`,
+    `Impressions ${number(input.impressions)} · clicks ${number(input.clicks)}`, `${input.source} · ${input.coverage}`)
+  if (name === 'change.observe_site') {
+    const fact = input.fact as Input
+    return lines(input.question, `“${fact.assertion}”`, `Read at ${fact.source} on ${fact.capturedAt}`)
+  }
+  if (name === 'change.save_draft') {
+    const draft = input.draft as Input
+    return lines(draft.title, draft.body, draft.notes)
+  }
+  if (name === 'change.propose') {
+    const { heading, answer } = input.copy as Input, { offer, cta, href } = input.brief as Input
+    return lines(heading, answer, `Offer ${offer}`, `Button “${cta}” leads to ${href === 'lead' ? 'the inquiry form on the page' : URL.parse(String(href))?.href ?? href}`,
+      input.requestReceiver && `Optional request sharing with ${input.requestReceiver}`)
+  }
+  return {}
+}
+
 function publicationUrl(value: string): boolean {
   const url = new URL(value)
   return !url.username && !url.password && (url.protocol === 'https:' || loopbackOrigin(url.origin))
@@ -287,7 +309,9 @@ export function agentRegistry(
           return {
             ...(typeof id === 'string' ? { target: { id } } : {}),
             ...(name === 'change.save_draft' ? { items: [id ? 'Revise private editorial copy' : 'Save new private editorial copy'] } : {}),
+            ...(name === 'release.verify' ? { items: ['Open the live page of this release and record whether it is the approved one'] } : {}),
             ...(typeof input.slug === 'string' ? { items: ['Page ' + input.slug] } : {}),
+            ...written(name, input),
           }
         },
       } : {}),

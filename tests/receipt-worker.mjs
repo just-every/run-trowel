@@ -117,6 +117,8 @@ test('approved write keeps the original decision under new admission and cannot 
   await adopt(policy('approval'))
   const query = params('search.snapshot_import',{...step('search.snapshot_import'),impressions:values[0],idempotency_key:randomUUID()})
   const {approval,retry,decide} = await hold(query)
+  // Whoever is asked reads what will be recorded, not only that something will.
+  assert.match(approval.summary.text,new RegExp('Impressions '+values[0]+' · clicks '))
   assert.equal((await decide()).state,'executed')
   await rebind([])
   await adopt(autonomousPolicy())
