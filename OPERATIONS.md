@@ -144,9 +144,33 @@ To undo, put back the previous Worker on the same store and keep the table and l
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 
+## Update, and go back
+
+Do this in order. It holds from any version since 0.1.30 to any newer one, also over several at once.
+
+1. Read `git describe --tags` for your version and pick the newest tag of [the releases](https://github.com/just-every/run-trowel/releases). Between the two, read only what each "Updating to" section below says under **before the switch** and **to undo**. Do what it asks before you go on. You need the isolation described under v0.1.30 only if one of your two versions is older than 0.1.30.
+2. Stop a local copy with `rer dev --stop`. [Back up](#back-up-and-prove-the-copy).
+3. Mark where you are and merge the release. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
+
+   ```sh
+   git tag before-update
+   git fetch origin --tags
+   git merge v0.1.36
+   rer install
+   ```
+
+4. Start it: `rer dev`, or for a hosted installation `rer deploy --env-file /private/path/settings.env`. Both apply the missing migrations before the new version serves. Note the previous version ID that `npx wrangler deployments list --name trowel-production` shows first. If this stops half way, see [When it stops working](#when-it-stops-working).
+5. Check `/health` (200, on a hosted installation with the new `version`), a published page, Requests and `/agents`. Compare the number of waiting approvals, stops and imports with before. Let connected agents read `tools/list` again. Work under way stays in the database: do not repeat it.
+
+**Go back** on the same data. Never restore the backup for this, because it would lose everything since.
+
+* Local: `rer dev --stop`, `git checkout before-update`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`.
+* Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
 ## Updating to v0.1.36
 
-Start from signed 0.1.35 `07a74280177c4b0ddf643287ca1783b1cfc743aa`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.273, the frozen lock, every scope and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.36 as the newer version.
+Start from signed 0.1.35 `07a74280177c4b0ddf643287ca1783b1cfc743aa`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.273, the frozen lock, every scope and every saved policy are unchanged. Follow [Update, and go back](#update-and-go-back).
 
 Visits, clicks and measured inquiries now leave out requests that say or show they are a machine, in a running split too. Expect lower figures from the switch on. Earlier counts stay as they were and can include machines. A visit or click counted under the new rule has a `receipt_hash` that begins with `people-` in `tw_outcome_receipts`. That is all that is stored: no user agent, address or bot score. `counting` in `trowel.campaign.results` and `trowel.workspace.read` shows from when the new rule holds for a page and how much of a figure is older. A split that ran across the switch holds both kinds, and `counting.since` of its releases dates the change. Finish it and start a new one when that matters.
 
@@ -154,7 +178,7 @@ To undo, put back the complete signed 0.1.35 Worker and assets on the same store
 
 ## Updating to v0.1.35
 
-Start from signed 0.1.34 `c2c23cb954c38c6d16a3c658c37bcb78ba2903ed`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together. rer 0.2.273, the frozen lock and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.35 as the newer version.
+Start from signed 0.1.34 `c2c23cb954c38c6d16a3c658c37bcb78ba2903ed`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together. rer 0.2.273, the frozen lock and every saved policy are unchanged. Follow [Update, and go back](#update-and-go-back).
 
 A held request now waits 30 days for a person, or the shorter wait the company's policy names. It no longer ends with the bearer that asked. Requests already waiting keep their old deadline. Answered in time they run, and after it they stay expired: the agent asks again with a new key and gets the new wait.
 
@@ -168,7 +192,7 @@ To undo, put back the complete signed 0.1.34 Worker and assets on the same store
 
 Start from signed 0.1.33 `19bdd4b5f81b81398524ca08fdedb3b55dabe581`. Before the switch, have the owner decide every held `page.import_plan` and `page.import_apply`. The new version words that question differently, so an approval given later is refused as `approval_evidence_changed` and nothing runs. Ask again with a new key.
 
-Apply `0044_lead_stops.sql` after 0043, before the new Worker serves. The 0.1.33 Worker runs unchanged on a store that has it. Then switch the Worker and assets together and refresh `tools/list`. The rer pin moves to 0.2.273, so install with the new frozen lock. Saved policies are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.34 as the newer version.
+Apply `0044_lead_stops.sql` after 0043, before the new Worker serves. The 0.1.33 Worker runs unchanged on a store that has it. Then switch the Worker and assets together and refresh `tools/list`. The rer pin moves to 0.2.273, so install with the new frozen lock. Saved policies are unchanged. Follow [Update, and go back](#update-and-go-back).
 
 One scope is new. `trowel:lead:stops` opens `lead.stops` and `lead.record_stop`, for an owner sponsor only. No existing credential has it and none gains it. Read [Stops across the company's tools](#stops-across-the-companys-tools) before granting it.
 
@@ -180,7 +204,7 @@ To undo, first decide or reject held lead file imports, held `lead.stops` and he
 
 ## Updating to v0.1.33
 
-Start from signed 0.1.32 `3003dd40dcb14fb1c17ad643ba3bb49164127fa3`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, the copied agent door and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.33 as the newer version.
+Start from signed 0.1.32 `3003dd40dcb14fb1c17ad643ba3bb49164127fa3`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, the copied agent door and every saved policy are unchanged. Follow [Update, and go back](#update-and-go-back).
 
 Two scopes are new. `trowel:page:write` opens `page.import_plan` and `trowel:page:manage` opens `page.import_apply`, which also needs the owner role. No tool of 0.1.32 used either, so an existing credential sees neither tool until the owner grants the scope. Company limits on sensitive records count every row of a lead file. Check a limit before a large move, or the first file waits for approval. A request that waited keeps the lead file it carried, also after the decision, and erasing a person does not reach into it. For a company that wants no contact stored there, let the owner paste the file under **Import exports**.
 
@@ -190,7 +214,7 @@ To undo, first decide any held `page.import_plan` or `page.import_apply`. 0.1.32
 
 ## Updating to v0.1.32
 
-Start from signed 0.1.31 `69ba313cd9050cdf0b5b9fc1660a3644a6bf5657`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, scopes and policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.32 as the newer version.
+Start from signed 0.1.31 `69ba313cd9050cdf0b5b9fc1660a3644a6bf5657`. There is no migration. `0043_inquiry_reports.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.262, both frozen locks, scopes and policy are unchanged. Follow [Update, and go back](#update-and-go-back).
 
 The copied agent door comes from [Base 508550b6](https://github.com/runeditrun/base/blob/508550b6edc836ce44d21d4ce1394526fff5fb35/modules/agent-door/README.md#arguments) and changes its answers. A new write with an undeclared argument is refused with `undeclared_arguments` before anything runs or anyone is asked to approve it. 0.1.31 ignored the argument and ran the call. An approval already waiting, or a repeat of a finished call, still completes. Reads still answer, with the ignored names in `_notice`. Fix a client that sends extra arguments on writes before the switch, or let it correct itself from the answer.
 
@@ -198,7 +222,7 @@ To undo, first decide any held `search.report_import`, because 0.1.31 has no suc
 
 ## Updating to v0.1.31
 
-Start from signed 0.1.30 `0ac63f613f14f15615142831c3a2e54632cb9745`. Apply `0043_inquiry_reports.sql` after 0042, then switch the Worker and assets together and refresh `tools/list`. The copied runtime, rer 0.2.262, both frozen locks, scopes and policy are unchanged. [Business inquiry reports](#business-inquiry-reports) start by themselves where the relay is configured. The holds and external isolation in the next section still apply, now with 0.1.31 as the newer version.
+Start from signed 0.1.30 `0ac63f613f14f15615142831c3a2e54632cb9745`. Apply `0043_inquiry_reports.sql` after 0042, then switch the Worker and assets together and refresh `tools/list`. The copied runtime, rer 0.2.262, both frozen locks, scopes and policy are unchanged. [Business inquiry reports](#business-inquiry-reports) start by themselves where the relay is configured. Follow [Update, and go back](#update-and-go-back).
 
 To undo, put back the complete signed 0.1.30 Worker and assets on the same store. Keep the 0043 table and ledger. 0.1.30 stays healthy with them, keeps capturing and counting locally, and sends nothing. It also refuses an edit that keeps the visitor question as the heading of authored copy.
 
