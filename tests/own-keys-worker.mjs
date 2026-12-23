@@ -36,8 +36,14 @@ test('an owner without a Business makes, sees and stops keys for their own agent
     assert.equal((await writer.call(tool,{})).code,'insufficient_scope',tool)
   }
 
+  // A key to look reads who said stop, so its agent leaves them alone elsewhere. Only a key to work adds one.
+  const stops = {stops:[{email:'left@example.invalid',at:'2026-03-01',said_to:'A call with the owner'}],idempotency_key:randomUUID()}
+  assert.equal((await reader.call('stops.take',stops)).code,'insufficient_scope')
+  assert.equal((await writer.call('stops.take',stops)).result.taken,1)
+  for (const agent of [reader,writer]) assert.deepEqual((await agent.call('stops.read',{})).result.stops.map(stop=>stop.email),['left@example.invalid'])
+
   assert.ok((await reader.call('workspace.version')).result.version)
-  const observation = {...step('search.snapshot_import'),idempotency_key:randomUUID()}
+  const observation ={...step('search.snapshot_import'),idempotency_key:randomUUID()}
   const refused = await reader.call('search.snapshot_import',observation)
   assert.deepEqual([refused.status,refused.code],[403,'insufficient_scope'])
   assert.match(refused.problem.next,/Look and work key at \/agents\/keys/)

@@ -10,11 +10,13 @@ export const ownKeys: OwnKeyOptions = {
   look: [
     'trowel:workspace:read', 'trowel:search:read', 'trowel:page:read', 'trowel:campaign:read',
     'trowel:experiment:read', 'trowel:lead:read', 'trowel:lead:quality', 'events:read',
+    // Who said stop, with their addresses, so that whatever else this agent may write with leaves them alone.
+    'stops:read',
   ],
   work: [
     'trowel:change:write', 'trowel:search:write', 'trowel:page:write', 'trowel:page:manage',
     'trowel:release:write', 'trowel:release:manage', 'trowel:experiment:write', 'trowel:experiment:manage',
-    // Contacts and stops: lead.stops shows addresses, so it needs more than looking.
-    'trowel:lead:qualify', 'trowel:lead:stops',
+    // Assess requests, and add stops from anywhere else. Nothing takes a stop back.
+    'trowel:lead:qualify', 'trowel:lead:stops', 'stops:write',
   ],
 }
