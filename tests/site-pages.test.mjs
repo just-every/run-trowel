@@ -9,7 +9,7 @@ import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople } from '../src/m
 import { nativeCommands } from '../src/trowel/agent/native.ts'
 import { agentRegistry } from '../src/trowel/agent/tools.ts'
 import { observeSite } from '../src/trowel/observations/site.ts'
-import { commands, pageChecks, siteLimit, websites } from '../src/trowel/sites/pages.ts'
+import { commands, pageChecks, proofTag, siteLimit, tagged, websites } from '../src/trowel/sites/pages.ts'
 
 const site = 'https://www.coffee.example.com'
 const cooldown = () => delay(225)
@@ -155,6 +155,14 @@ test('a check stays on the proven address and says why a page was not read', asy
   assert.equal(screen.match(/No problem found in what was read/g).length, 1)
 })
 
+test('the proof tag counts in the head, also where a page leaves out its end', () => {
+  const tag = proofTag({ token: 'mine' }), counts = html => tagged('<!doctype html>' + html, 'mine')
+  for (const html of [`<html><head><title>Coffee</title>${tag}</head><body></body>`, `<title>Coffee</title>${tag}<h1>Coffee</h1>`,
+    `<head><noscript><img src="/count"></noscript><script>let a='<p>'</script>${tag}</head>`]) assert.equal(counts(html), true, html)
+  for (const html of [`<title>Coffee</title><h1>Coffee</h1><div>${tag}</div>`, `<head></head>${tag}`, `<head><title>Coffee</title><body>${tag}`,
+    `<head><template>${tag}</template></head>`, `<head>${tag.replace('mine', 'other')}</head>`]) assert.equal(counts(html), false, html)
+})
+
 test('an address into a private network is refused, however it is written', async t => {
   const { opened } = web(t), { ctx, post, check, stored } = owner(t)
   for (const host of ['127.0.0.1', '127.1', '0x7f000001', '2130706433', '0.0.0.0', '10.0.0.4', '172.16.0.1', '192.168.1.4', '169.254.169.254', '100.64.0.1',
@@ -178,7 +186,7 @@ test('a name that leads into a private network is not opened, whatever it led to
   routes.set(site + '/', () => html('<title>Coffee</title>'))
   opened.length = 0
   for (const [type, address] of [['A', '127.0.0.1'], ['A', '0.0.0.0'], ['A', '10.0.0.4'], ['A', '172.31.0.1'], ['A', '192.168.1.4'], ['A', '169.254.169.254'],
-    ['A', '100.127.0.1'], ['A', '224.0.0.1'], ['A', '240.0.0.1'], ['AAAA', '::'], ['AAAA', '::1'], ['AAAA', 'fd00::1'], ['AAAA', 'fe80::1'], ['AAAA', 'ff02::1'],
+    ['A', '192.0.0.8'], ['A', '192.0.2.1'], ['A', '100.127.0.1'], ['A', '224.0.0.1'], ['A', '240.0.0.1'], ['AAAA', '::'], ['AAAA', '::1'], ['AAAA', 'fd00::1'], ['AAAA', 'fe80::1'], ['AAAA', 'ff02::1'],
     ['AAAA', '::ffff:10.0.0.4'], ['AAAA', '::ffff:7f00:1'], ['AAAA', '64:ff9b::a00:4'], ['AAAA', '2002:a00:4::1'], ['AAAA', '2001::1'], ['AAAA', '2001:db8::1']]) {
     // A public address beside it does not help.
     names.A = ['93.184.216.34']
@@ -195,8 +203,8 @@ test('a name that leads into a private network is not opened, whatever it led to
   await assert.rejects(check(site + '/'), { status: 403, message: /gave no answer/ })
   assert.deepEqual([opened, company.stored()], [[], 0])
 
-  // An ordinary IPv6 address is fine. Between two requests the name is looked up again, on a redirect too.
-  Object.assign(names, { status: 0, AAAA: ['2001:41d0:301::20', '2606:2800:220:1::1'] })
+  // Ordinary addresses are fine, in 192.0.0.0/16 and IPv6 too. Between two requests the name is looked up again, on a redirect too.
+  Object.assign(names, { status: 0, A: ['192.0.78.24'], AAAA: ['2001:41d0:301::20', '2606:2800:220:1::1'] })
   assert.equal((await check(site + '/')).title, 'Coffee')
   await cooldown()
   routes.set(site + '/old', () => { names.A = ['10.0.0.4']; return to('/') })

@@ -53,13 +53,15 @@ function website(ctx: Context, input: Input): URL {
 const proofFile = (site: Site) => new URL('/.well-known/trowel-verification/' + site.id + '.txt', site.origin)
 export const proofTag = (site: Pick<Site, 'token'>) => `<meta name="${proofName}" content="${site.token}">`
 
-/** The tag counts in the head alone. Visitors can write into the body of many websites. */
-function tagged(body: string, token: string): boolean {
-  let found = false, head = true, template = 0
+const inHead = new Set(['html', 'head', 'title', 'meta', 'link', 'style', 'script', 'base', 'noscript', 'template'])
+
+/** The tag counts in the head alone. A page may leave out where its head ends, so any other element ends it too. */
+export function tagged(body: string, token: string): boolean {
+  let found = false, head = true, aside = 0
   scanMarkup(body, true, ({ name, closing, attributes }) => {
-    if (name === 'body' || (name === 'head' && closing)) head = false
-    if (name === 'template') template += closing ? -1 : 1
-    if (!head || template > 0 || closing || name !== 'meta') return
+    if (closing ? name === 'head' : !aside && !inHead.has(name)) head = false
+    if (name === 'template' || name === 'noscript') aside += closing ? -1 : 1
+    if (!head || aside > 0 || closing || name !== 'meta') return
     const data = attrs(attributes)
     if (data.get('name')?.trim().toLowerCase() === proofName && data.get('content')?.trim() === token) found = true
   })
