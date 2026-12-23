@@ -504,6 +504,14 @@ routing is preserved by rollback, including revocation.
 
 The company can set the non-secret Worker variable `TROWEL_REQUEST_RECEIVER` to one canonical public HTTPS endpoint it has authorised to process requests. Use a dedicated URL with no credentials, query, fragment or nonstandard port. The exact URL appears on the form. The agent cannot set this variable. Leave it unset for local intake. This authority is independent of the signed goal receiver.
 
+Set this and the two [goal settings](#signed-downstream-goals) through `rer deploy`, so that later deploys keep them. Put the values in a private file (mode 0600) and name the ones to set:
+
+```sh
+rer deploy --set-secret TROWEL_REQUEST_RECEIVER --env-file /private/path/settings.env
+```
+
+Take one away with `rer deploy --unset-secret TROWEL_REQUEST_RECEIVER`. A plain variable typed into the Cloudflare dashboard is lost at the next `rer deploy`: sharing then stops without an error, and requests wait here. 0.1.36 and earlier could only be set that way, so on the first deploy of a newer version give all the values you use in `--env-file`.
+
 Require the processor to deduplicate POSTs by the opaque `Idempotency-Key`, accept JSON fields `email`, `marketing` and `synthetic`, and return a 2xx acknowledgement. It must handle the request only, honor the visitor's choice and support erasure and the disclosed retention limit. Trowel follows no redirects. No message or subscription is created here. Local erasure blocks further sends. Coordinate erasure of any delivered copies with the processor.
 
 Use a new revision with the exact `requestReceiver` to offer optional sharing. Only an affirmative choice on that form can bind a receipt. Removing or changing the variable stops new handoffs to the previous endpoint. To withdraw an individual request, erase it in **Requests**. Restoring the same endpoint can resume still-consented, retained receipts. Changing endpoints cannot retarget them. Before reverting to software without these features, finish weighted splits, restore or retire pages that rely on suppressed references or optional sharing, verify the public result and remove the receiver binding. Keep the records. Delegated confirmation requires [migration 0034](#delegate-one-verified-answer).
@@ -586,7 +594,7 @@ WHERE id = 'request-v1' AND EXISTS (
 
 ### Signed downstream goals
 
-To accept downstream goals, bind one dedicated high-entropy secret (32 bytes or more) as `TROWEL_GOAL_SECRET` outside Git. It signs goals for any release on this installation, so a new release counts goals without a redeploy. Send JSON to `POST /api/trowel/goal` with the releaseId returned by `release.publish`, an eventId, timestamp and signature. An unknown release answers 404. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.
+To accept downstream goals, bind one dedicated high-entropy secret (32 bytes or more) as `TROWEL_GOAL_SECRET` outside Git. [Set it through `rer deploy`](#optional-request-receiver), as `TROWEL_GOAL_DESTINATION` below. It signs goals for any release on this installation, so a new release counts goals without a redeploy. Send JSON to `POST /api/trowel/goal` with the releaseId returned by `release.publish`, an eventId, timestamp and signature. An unknown release answers 404. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.
 
 ### Carry the clicked release to a signup server
 
