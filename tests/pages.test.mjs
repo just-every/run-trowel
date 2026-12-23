@@ -297,6 +297,11 @@ test('“but” starts no terms, and a sentence it follows does not stand alone'
   }
   assert.equal(make(small,'Our friendly studio').support.terms, null)
   assert.throws(() => make(plan,'Every plan has phone support.'), /belongs to the terms/)
+  // An invitation to beginners names no price or promise and takes nothing back, so it stands alone and so does the sentence before it.
+  const open = 'Our studio runs pottery evenings. No pottery experience is needed. A course costs £90.'
+  for (const sentence of ['Our studio runs pottery evenings.','No pottery experience is needed.']) assert.equal(make(open,sentence).brief.offer, sentence)
+  assert.throws(() => make('Our studio runs pottery evenings. No experience is needed. Except for glazing. A course costs £90.','No experience is needed.'), Invalid)
+  assert.throws(() => make('Our studio runs pottery evenings. No deposit is needed. A course costs £90.','No deposit is needed.'), Invalid)
 })
 
 test('a link carries the whole action of its source, and the terms stay in the answer', () => {

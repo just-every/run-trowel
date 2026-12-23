@@ -41,6 +41,8 @@ const bound = [
   /\b(?:free|trial\w*|complimentary|cost\w*|pric\w*|pay\w*|paid|bill\w*|renew\w*|cancel\w*|refund\w*|discount\w*|save\w*|daily|weekly|monthly|annual\w*|yearly)\b/i,
   /\b(?:always|unlimited|forever|lifetime|guarantee\w*|confirm\w*|book\w*|reserv\w*|approv\w*|immediate\w*|instant\w*|best|fastest|up\s+to|at\s+least)\b/i,
 ]
+// "No experience is needed." invites everybody. It names no price, time or promise and takes nothing back.
+const welcomes = /^no (?:\p{L}+ ){0,2}experience (?:is )?(?:needed|required|necessary)[.!]?$/iu
 const restricts = /\b(?:only|if|when|until|subject|terms|conditions?|require\w*|eligible|qualif\w*|selected|certain|some|limit\w*|maximum|minimum|may|might|depend\w*|availab\w*)\b/i
 const signals = [
   ...bound, restricts, /\p{N}/u,
@@ -57,7 +59,8 @@ const startsTerms = (terms: string) => signals.map(pattern => terms.split(bounda
 // with the complete terms. The sentence after it must not take anything back, as in "Every plan has support. Except Solo."
 function standsAlone(value: string, after: string) {
   const next = after.trimStart().split(boundary)[0]!
-  return !bound.some(pattern => pattern.test(value)) && !negative.test(next) && !restricts.test(next) && !/\b(?:but|however)\b/i.test(next)
+  return !bound.some(pattern => pattern.test(value) && !(pattern === negative && welcomes.test(value))) &&
+    (welcomes.test(next) || !negative.test(next) && !restricts.test(next) && !/\b(?:but|however)\b/i.test(next))
 }
 
 /** The company's own button, quoted whole. Its terms stay in the answer, and an action that names one is refused. */
