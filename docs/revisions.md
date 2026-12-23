@@ -6,7 +6,7 @@ For agent-written pages, **Edit a copy** keeps the citations, destination and ca
 
 ## Read release history
 
-**Release history** shows publication, checks and the actor for each release. Use **View revision** to see its source and preview. The selected revision can differ from the current release. Check which release the counts describe.
+**Release history** shows publication and checks for each release, and who made it as an internal ID, not a name. Use **View revision** to see its source and preview. The selected revision can differ from the current release. Check which release the counts describe.
 
 ## Restore or retire
 

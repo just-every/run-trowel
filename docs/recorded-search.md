@@ -2,7 +2,7 @@
 
 Choose **Record a search** on an empty workspace or **New page** on Answers. Enter the **Search query** as reported and the **Observed page URL**. Open **Source report**. Give the report a name under **Report source**, then enter **From** and **Through**.
 
-Enter **Impressions** and **Search clicks** when available. Leave missing counts blank. A zero means the report measured none. Use **Coverage and limits** for the device, market and any excluded traffic.
+Enter **Impressions** and **Search clicks** when available. Leave missing counts blank. A zero means the report measured none. Use **Coverage and limits** for the device, market and any excluded traffic. Everything but the two counts must be filled in, so a question alone is not enough.
 
 ## Bring a whole export
 

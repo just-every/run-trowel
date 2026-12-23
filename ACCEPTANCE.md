@@ -152,7 +152,7 @@ Core · target · **partial**
 3. Repeat the mapped journey with Vane and see the same reported counts and decision as the connected measurement source.
 
 **Evidence.** `tests/experiments.test.mjs`
-**Gap.** Assignment and reporting run in isolation. Public consent-based routing and Vane integration remain open.
+**Gap.** Assignment, reporting and routing with the visitor's consent run on a published page. Vane integration remains open.
 
 ### Core · Search growth
 

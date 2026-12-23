@@ -1,6 +1,6 @@
 ## Let your agent bring everything
 
-Give your agent a **Look and work** key from `/agents/keys` and the files, and say what you used. It can bring up to 40 page variants, their old results and your own list of keywords and changes in one step, then each lead file and each Google Search Console export. It previews before it stores anything, and sending the same file twice changes nothing. The steps are in the agent guide under **Move from another product**.
+Give your agent a **Look and work** key from `/agents/keys` and the files, and say what you used. It can bring up to 40 page variants, their old results and your own list of keywords and changes in one step, then each lead file and each Google Search Console export. It previews before it stores anything, and sending the same file twice changes nothing. Its steps are in the folder you run Trowel from, in `src/trowel/agent/README.md` under **Move from another product**.
 
 Three things stay with you. Download the files, because only your sign-in opens your old account. Decide when the old address moves here. Keep the original files, because phone numbers, messages and other form answers in them are not stored in Trowel.
 
@@ -52,8 +52,8 @@ Keep the files of the old product and your spreadsheet for good. If the DNS ever
 
 You can go back, or on to another product, at any time. Your agent can prepare the files. Before you switch:
 
-1. Choose **Download all contacts** under **Requests**. The CSV holds every current contact from here and every imported lead, with email, name, time, page, marketing choice and a "do not contact" mark. Your agent cannot download it for you.
-2. Keep it with the old lead files and your spreadsheet. Only those hold phone numbers, form answers, status and quotes.
+1. Choose **Download all contacts** under **Requests**. The CSV holds every current contact from here and every imported lead, with email, name, time, page, marketing choice and a "do not contact" mark. Requests made here also carry their question and telephone number. A request from here that is over 30 days old is no longer in it. Your agent cannot download it for you.
+2. Keep it with the old lead files and your spreadsheet. Only those hold the phone numbers, form answers, status and quotes of your old leads.
 3. Load the people marked "do not contact" into the new tool first, as blocked. Add those your spreadsheet marks. Somebody who asked to stop and is no contact here is missing from the download, because Trowel does not keep the address.
 4. Rebuild the pages in the new tool under the same endings, such as /storm-damage/. Your agent can hand you the text and the HTML of each page. Their forms and buttons lead to Trowel, so they do not work elsewhere as they are.
 5. Ask the new product which files it takes, and try ten leads before you load all of them.
@@ -62,13 +62,13 @@ On the day, move the DNS of your own host name and put new links into every ad a
 
 ## Capture one page yourself
 
-Open **More actions** as the owner and choose **Move in from another tool**. Use your own saved HTML. Give the campaign a stable name, name the old product, enter the original HTTPS URL, target path and variant, and paste the captured HTML. No provider account connection is required.
+Open **More actions** as the owner and choose **Move in from another tool**. Use your own saved HTML. Give the campaign a stable name, name the old product, enter the original HTTPS URL, target path and variant, and paste the captured HTML. The target path is `/p/` and the ending of your new page. With any other path, visitors to the old address are not led on. No provider account connection is required.
 
 Choose **Review import**. Check the copy and missing assets, form fields, scripts and layout before staging. The stored capture stays private. Rebuild a [sourced page](/docs/sources) separately and check it on both screen sizes before publishing.
 
 ## Import leads yourself
 
-Choose **Import exports** and paste the whole CSV. Enter the column names exactly. Leave **Source ID column** empty when the file has none, as with Unbounce, and give the submitted time column instead. Email and time then identify each lead. Keep the same source namespace for later files. Review the counts and rejected rows before applying the plan.
+Choose **Import exports** and paste the whole CSV. Enter the column names exactly. Leave **Source ID column** empty when the file has none, as with Unbounce, and give the submitted time column instead. Email and time then identify each lead. **Source namespace** is your own short name for the old product, such as `unbounce`. Use the same one for later files. Review the counts and rejected rows before applying the plan.
 
 Imported leads stay separate from native requests and public outcomes. Importing never sends a message, moves traffic or publishes a page.
 

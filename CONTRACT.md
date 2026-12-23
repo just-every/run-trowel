@@ -367,8 +367,8 @@ No field outcomes are claimed. Keep site contents, provider evidence and custome
 | Search | Answer a recorded search and see its impressions, clicks and state. | PAGE-009 | `src/trowel/view.ts`, `src/trowel/observations/store.ts` |
 | Source | The answer is a passage from the company's own website, kept with its address and time. | PAGE-009 | `src/trowel/review.ts`, `src/trowel/revisions.ts` |
 | Publication | Trowel opens the published page and compares it with the chosen version. | PAGE-009 | `src/trowel/proof.ts`, `src/trowel/publishing.ts` |
-| Requests | See who asked, their question and their telephone number. Trowel sends no notice. | PAGE-009, PAGE-006 | `src/trowel/utilities.ts`, `src/trowel/lead-view.ts` |
-| Counts | Page views and form receipts for each version of a page. | PAGE-009, PAGE-007 | `src/trowel/release-view.ts`, `src/trowel/outcomes/index.ts` |
+| Requests | See who asked, their question and their telephone number. Trowel sends no notice and keeps a contact for 30 days at most. | PAGE-009, PAGE-006 | `src/trowel/utilities.ts`, `src/trowel/lead-view.ts` |
+| Counts | Page views and form receipts for each release of a page. | PAGE-009, PAGE-007 | `src/trowel/release-view.ts`, `src/trowel/outcomes/index.ts` |
 | Agent | An agent with the owner's key brings a report, writes, publishes and tests pages. Publishing can wait for the owner's yes. | PAGE-AGENT-001, PAGE-008 | `src/trowel/agent/own-keys.ts`, `src/modules/agent-door/approvals.ts` |
 | Move in | Bring old leads, page texts and results. Take the contacts along in one file. | PAGE-003 | `src/trowel/move/index.ts`, `src/trowel/leads/download.ts` |
 
@@ -392,7 +392,7 @@ Judged from the code and tests at commit `b186c9a2a8410a50e57e68e55ab9ad5d348923
 | `PAGE-005` | Restore a previous release | target | partial | `tests/workspace.test.mjs`, `tests/lead-publication.test.mjs` | The native route supports restoration with retained form routing. Remote reversal still depends on publisher evidence. |
 | `PAGE-006` | Capture and deliver a lead | target | partial | `tests/lead-publication.test.mjs`, `tests/open.mjs` | Native capture, owner erasure and local archive recovery are supported. Live destination enrollment, delivery tools and hosted scheduled retention need field proof. |
 | `PAGE-007` | Measure the chosen action | target | partial | `tests/outcomes.test.mjs` | Native and signed actions work. Pencil and Vane connections remain open. |
-| `PAGE-008` | Run one controlled landing-page experiment | target | partial | `tests/experiments.test.mjs` | Assignment and reporting run in isolation. Public consent-based routing and Vane integration remain open. |
+| `PAGE-008` | Run one controlled landing-page experiment | target | partial | `tests/experiments.test.mjs` | Assignment, reporting and routing with the visitor's consent run on a published page. Vane integration remains open. |
 | `SEARCH-001` | Register and bound an owned site | target | partial | `tests/sites.test.mjs` | Published-token verification works in the site adapter. Additional property proof methods and agent integration remain open. |
 | `SEARCH-002` | Find and reproduce crawl and index problems | target | partial | `tests/sites.test.mjs` | Bounded HTML audits need agent integration, rendered checks and performance evidence. |
 | `SEARCH-003` | Read first-party organic search evidence | target | partial | `tests/observations.test.mjs` | Dated imports work. Live provider authorization and Bing integration remain open. |
