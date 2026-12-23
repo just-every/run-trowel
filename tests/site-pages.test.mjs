@@ -68,7 +68,7 @@ test('pages are opened by a hosted installation only', async t => {
   assert.equal((await local.post({ add: site + '/' })).status, 403)
   await assert.rejects(local.check(site + '/'), { status: 403 })
   const screen = await local.screen()
-  assert.match(screen, /This copy runs on somebody’s computer/)
+  assert.match(screen, /This is a trial copy\. [^<]*Trowel opens none/)
   assert.doesNotMatch(screen, /<form method="post" action="\/app\/checks"/)
   assert.match(screen, /<h2>Site changes<\/h2>/)
   assert.equal((await commands['site.list'](local.ctx, {})).canCheck, false)

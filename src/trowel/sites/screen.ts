@@ -55,7 +55,7 @@ function check(item: Told) {
   return `<section class="item stack"><h3>${e(item.url)}</h3><small>${date(item.checkedAt)}</small>
   ${item.outcome === 'html' ? '' : `<p>${e(item.meaning)}</p>`}${item.finalUrl ? `<p>Visitors are sent on to ${e(item.finalUrl)}</p>` : ''}${facts(item)}
   ${item.issues === null ? '' : item.issues.map(issue => `<p><span class="pill amber">Problem</span> ${e(issue.meaning)}${where(issue, item)}</p>`).join('') || '<p>No problem found in what was read.</p>'}
-  ${item.earlier.map(issue => `<p><span class="pill">${issue.state === 'resolved' ? 'Resolved' : issue.state === 'open' ? 'Still there' : 'Not confirmed'}</span> ${e(issue.meaning)}${where(issue, item)} Found ${date(issue.foundAt)}.</p>`).join('')}
+  ${item.earlier.map(issue => `<p><span class="pill">${issue.state === 'resolved' ? 'Resolved' : issue.state === 'open' ? 'Still there' : 'Not confirmed'}</span> On ${date(issue.foundAt)}: ${e(issue.meaning)}${where(issue, item)}</p>`).join('')}
   ${[item.partly, item.scripts].filter(Boolean).map(text => `<small>${e(text)}</small>`).join('')}</section>`
 }
 
