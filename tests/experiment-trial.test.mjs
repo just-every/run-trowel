@@ -197,6 +197,7 @@ test('withdrawal stops attribution and an explicit click test never reports a co
     const path = html.match(/action="(\/go\/[^"]+)"/)[1]
     const go = await post(path,{releaseId,clickId})
     assert.equal(go.status,303)
+    assert.equal(go.headers.get('Referrer-Policy'),'strict-origin')
     return { consent, releaseId, clickId, url:go.headers.get('Location') }
   }
   const { consent,releaseId,clickId } = await join(plan)
