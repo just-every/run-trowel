@@ -6,6 +6,7 @@ import { experimentClick, experimentPage } from './experiments/public.ts'
 import { routedExperiment } from './experiments/store.ts'
 import { record } from './outcomes/index.ts'
 import { fromMachine } from './outcomes/machines.ts'
+import { labelQuestions } from './pages/questions.ts'
 import { actionLink } from './pages/render.ts'
 import { loopbackOrigin } from './publishing.ts'
 import { accept, submittedForm } from './leads/public-capture.ts'
@@ -66,7 +67,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     if (page.brief.href === 'lead') html = row.leadForm ? leadPage(row.html, release.id, publicRequest(measure), labels) : null
     if (html === null) throw new Invalid('Lead form unavailable', 503)
     if (measure) await record(ctx, release, 'visit', crypto.randomUUID(), labels)
-    html = html.replace(actionLink(page.id), () => actionLink(page.id, labels))
+    html = labelQuestions(html.replace(actionLink(page.id), () => actionLink(page.id, labels)), release.url, labels)
     return new Response(html, { headers: { ...headers, 'Cache-Control': 'no-store, no-transform' } })
   }
   if (kind === 'go' && page.brief.href !== 'lead') {

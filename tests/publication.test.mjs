@@ -4,6 +4,7 @@ import { store } from './store.mjs'
 import { publish, verify } from '../src/trowel/publishing.ts'
 import { digest } from '../src/trowel/revisions.ts'
 import { publicPage } from '../src/trowel/public.ts'
+import { linkQuestions } from '../src/trowel/pages/questions.ts'
 import { actionLink } from '../src/trowel/pages/render.ts'
 import { visitor } from './visitor.mjs'
 import { commands, summary } from '../src/trowel/outcomes/index.ts'
@@ -17,7 +18,7 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   const ctx={db,actor:'editor',origin:'https://press.example.org',now:'2026-11-21T08:00:00Z'}
   const slug='wholesale'
   for (const id of ['first','second']) {
-    const html='<h1>Can I order '+(id==='first'?'wholesale?':'a wholesale sample?')+'</h1>'+actionLink(id)+'Order</a>'
+    const html='<h1>Can I order '+(id==='first'?'wholesale?':'a wholesale sample?')+'</h1>'+actionLink(id)+'Order</a>'+linkQuestions('Questions? Write to a+b@press.example.org.',ctx.origin+'/p/'+slug)
     const fact={assertion:'Samples are free.',source:'https://press.example.org/samples',capturedAt:'2026-11-20T08:00:00Z'}
     const body={id,slug,brief:{href:'https://orders.example.org/sample',fact},copy:{heading:'Wholesale'},observation:{query:'wholesale',siteRead:{assertion:fact.assertion}}}
     await db.prepare('INSERT INTO tw_revisions(id,slug,body,html,digest) VALUES(?,?,?,?,?)')
@@ -99,6 +100,16 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   assert.deepEqual(campaigns.named,[{utm_source:'ads.example',utm_medium:'paid',utm_campaign:'spring trade',utm_content:null,visits:1,clicks:1,leads:0}])
   assert.deepEqual([campaigns.others,campaigns.unlabelled,campaigns.unrecorded],[{visits:0,clicks:0,leads:0},{visits:4,clicks:4,leads:0},{visits:1,clicks:0,leads:0}])
   assert.deepEqual([current.counts.visits,current.counts.clicks],[6,5])
+  // A question by mail names the page with the labels. Whoever comes back through that address still belongs to the campaign.
+  const question=async(query,init)=>{
+    const mail=new URL(/href="(mailto:[^"]+)"/.exec(await (await fetch(release.url+query,init)).text())[1])
+    assert.equal(decodeURIComponent(mail.pathname),'a+b@press.example.org')
+    return mail.searchParams.get('body').trim()
+  }
+  const asked=await question(ad)
+  assert.equal(await leaves(asked.slice(release.url.length)),await leaves(ad))
+  assert.match(asked,/utm_campaign=spring%20trade$/)
+  assert.deepEqual([await question(''),await question(ad,{headers:{DNT:'1'}})],[release.url,release.url])
   // A destination that names its own campaign keeps it, and the signed receiver gets its exact address.
   const own=new URL(form+'?utm_campaign=fixed'),signed=new URL(form),labels=readLabels(release.url+ad)
   carryLabels(own,labels)

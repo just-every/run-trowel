@@ -2,6 +2,7 @@ import { notice } from '../leads/form.ts'
 import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
 import { labelled, type Labels } from '../outcomes/labels.ts'
+import { linkQuestions } from './questions.ts'
 
 function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -49,6 +50,7 @@ h1 {
   font-size: clamp(1.125rem, 2vw, 1.375rem);
   white-space: pre-line;
 }
+.answer a { color: inherit; }
 .action {
   padding: clamp(1.25rem, 4vw, 2.25rem);
   border-radius: clamp(1rem, 3vw, 2rem);
@@ -173,7 +175,7 @@ export function renderPage(revision: Revision, origin: string): string {
   <main${revision.omitGoalReference ? ' data-goal-reference="off"' : ''}>
     <div class="message">
       <h1>${escape(copy.heading)}</h1>
-      ${offer}<p class="answer">${escape(copy.answer)}</p>
+      ${offer}<p class="answer">${linkQuestions(escape(copy.answer), canonical.href)}</p>
     </div>${action}
   </main>
 </body>
