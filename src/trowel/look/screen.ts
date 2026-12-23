@@ -92,7 +92,7 @@ new ResizeObserver(fit).observe(sample)
 fit()
 `
 
-const thumb = ({ id, alt }: Picture) => `<img src="/app/look/picture/${id}" alt="${e(alt)}">`
+const thumb = ({ id, alt }: Picture, behind?: string) => `<img src="/app/look/picture/${id}" alt="${e(alt)}"${behind ? ` style="background:${behind}"` : ''}>`
 const size = ({ width, height, bytes, type }: Picture) => `${type.slice(6).toUpperCase()} · ${width} × ${height} pixels · ${Math.max(1, Math.round(bytes / 1000))} KB`
 const tick = (name: string, label: string, checked = false, extra = '') =>
   `<label class="tick"><input type="checkbox" name="${e(name)}" value="on" ${checked ? 'checked' : ''} ${extra}>${label}</label>`
@@ -107,13 +107,14 @@ function colourFields(company: CompanyLook, typed: Record<string, string>) {
     <small>Leave the code empty for Trowel’s own green.</small></fieldset>`
 }
 
-function logoFields({ logo }: CompanyLook, typed: Record<string, string>) {
+function logoFields({ logo, colour }: CompanyLook, typed: Record<string, string>) {
   return `<fieldset class="stack"><legend>Logo</legend>
-    ${logo ? `<div class="picture">${thumb(logo)}<div class="stack"><small>${size(logo)}</small>${tick('logoRemove', 'Take the logo off')}</div></div>` : ''}
+    ${logo ? `<div class="picture">${thumb(logo, logo.on === 'colour' ? colour ?? 'var(--fir)' : undefined)}<div class="stack"><small>${size(logo)}</small>${tick('logoRemove', 'Take the logo off')}</div></div>` : ''}
     <label>${logo ? 'Another logo' : 'Logo file'}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp" aria-describedby="picture-rules"></label>
     ${altField('logoAlt', 'Name on the logo · read aloud to people who do not see it', typed.logoAlt ?? logo?.alt)}
     <label>Background<select name="logoOn"><option value="light">On the light page</option>
-      <option value="colour" ${logo?.on === 'colour' ? 'selected' : ''}>On your colour · for a white logo</option></select></label></fieldset>`
+      <option value="colour" ${logo?.on === 'colour' ? 'selected' : ''}>On your colour · for a white logo</option></select></label>
+    <small>Trowel cannot check the colours inside a logo. See in the example above whether it stands out.</small></fieldset>`
 }
 
 function photoFields({ photos }: CompanyLook, typed: Record<string, string>) {
