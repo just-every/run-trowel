@@ -6,10 +6,11 @@ import type { ReplyMail } from '../leads/reply/mail.ts'
 import { replyContext, replyPermission, replyStanding, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
+import { outsideList } from '../leads/outside.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
-import { essentials, optional, roles, type Role } from './catalogue.ts'
+import { essentials, optional, roles, titles, type Role } from './catalogue.ts'
 import { campaignOutput, recordStopOutput, stopsOutput, suppressionOutput, historyOutput, replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
@@ -129,7 +130,7 @@ export function agentRegistry(
     return {
       ...definition,
       name: fullName,
-      title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
+      title: titles[name] ?? name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
       scope: replyPermission(name) ?? (
         name === 'lead.stops' || name === 'lead.record_stop' ? stopsScope :
         name === 'lead.confirm' ? confirmationScope :
@@ -305,6 +306,14 @@ export function agentRegistry(
       throw new TypeError('Invalid native agent declaration for ' + name)
     }
     tools.push(tool(name, role, { ...definition, readOnly, clauses: [...clauses] }))
+  }
+  if (typeof commands['lead.requests'] === 'function') {
+    requiredRoles.set(outsideList.name, 'reader')
+    tools.push({ ...outsideList, async run(input, ctx) {
+      const person = await readPerson(ctx.person.id)
+      if (!person?.active || !access.discoveryRole?.(person)) throw new ToolRefusal('forbidden', 'The person this agent acts for has no role in this installation.')
+      return outsideList.run!(input, ctx)
+    } })
   }
   tools.sort((a, b) => a.name.localeCompare(b.name))
   const { discoveryRole } = access

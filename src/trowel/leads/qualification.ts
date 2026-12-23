@@ -129,5 +129,6 @@ export async function qualification(ctx: Context, input: Input) {
         !requestKey.test(compareReleaseId) || compareReleaseId === releaseId)) throw new Invalid('Select distinct releases')
   const releases = await qualificationCounts(ctx,releaseId,compareReleaseId)
   if (releases.length !== (compareReleaseId ? 2 : 1)) throw new Invalid('Request form unavailable',404)
-  return { criterion, definition, releases, coverage }
+  // The agent door knows a row by its id. Without one, totals that moved would end an approved read.
+  return { criterion, definition, releases: releases.map(row => ({ id: row.releaseId, ...row })), coverage }
 }

@@ -13,9 +13,29 @@ pnpm exec rer dev
 
 Open the private `RER_OPEN` address on that computer. Development suppresses email. Keep this address, configuration and exports private. Stop with `pnpm exec rer dev --stop`. For a deployment use the [operations guide](OPERATIONS.md).
 
-An agent can connect at `/mcp` once the installation is connected to a Business. It then follows [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). Until then the signed-in owner can make and publish pages in the app.
-
 A private copy publishes its pages on this computer only. Buyers can open them once the installation has a [public address](OPERATIONS.md#give-it-a-public-address).
+
+## Let your own agent in
+
+The agent on your computer, such as Claude Code or Codex, can work here. That takes no Business account and no mail set-up, and it works in a private copy too.
+
+1. Sign in as the owner. In a private copy, opening the `RER_OPEN` address does that. If you see **Finish setup**, choose it.
+2. Open `/agents/keys` on the same address, or choose **+** and then **Let your own agent in**.
+3. Name the agent and choose **Look only** or **Look and work**. Choose how long the key works, then **Make key**.
+4. The key is shown once. Copy the ready command for Claude Code or the lines for Codex, start the agent again and ask it to read `trowel.workspace.version`. Then choose **I have saved it**.
+
+For a second key on the same computer, change the name `trowel` in the command or the Codex lines, for example to `trowel-look`. With the same name the new key takes the place of the first.
+
+| Key | What the agent can do |
+|---|---|
+| **Look only** | Read pages, searches, results, and how many people wrote and when. It changes nothing. |
+| **Look and work** | Also record searches, write, publish and take down pages, run comparisons, assess requests and record who asked to stop. |
+
+Neither key shows who wrote, answers anybody or says yes for you. **Look and work** can also read the addresses of people who asked to stop, so that your other tools leave them alone. Without a Business it publishes without asking. To be asked before anything goes live or is taken down, open `/agents`, set **Running services** to **Ask first** and save. The choices then show as text. Where the keys page says **Ask first or Allow**, the stricter one counts and the agent waits for you. A waiting request shows on the start page and at `/agents`. To change a choice later, open **Edit policy document** there.
+
+The same page lists every key with its last action. **Stop** ends a key at once. **Pause** on `/agents` holds all agents. Keep keys out of chats and shared files.
+
+An agent begins with [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). It never needs your private owner link. An installation connected to a Business also takes the agents of that Business. There, open Trowel from the Business once before you make a key.
 
 ## Move in from Leadpages, Unbounce or Instapage
 
@@ -23,7 +43,7 @@ Give your agent the files of your old account and your spreadsheet. The [guide f
 
 ## Save copy before you have a source
 
-Ask your paired agent to save the proposed title, text and any open questions as an editorial draft. Sign in and open **Editorial drafts** in the workspace. Select a saved version to see its copy, notes, author and time. The agent can use the latest ID to save an edit and send back a private link. Earlier versions remain available.
+Ask your agent to save the proposed title, text and any open questions as an editorial draft. Sign in and open **Editorial drafts** in the workspace. Select a saved version to see its copy, notes, author and time. The agent can use the latest ID to save an edit and send back a private link. Earlier versions remain available.
 
 Drafts have no public address, traffic counts or publication action. Once you have evidence, review the copy against it and create a separate sourced revision.
 

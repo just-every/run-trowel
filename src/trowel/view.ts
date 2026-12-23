@@ -36,7 +36,7 @@ function ledger(a:Answers,owner:boolean,selected?:string,observation?:string){
  <div class="card table"><table><thead><tr><th>Search query</th><th>Impressions</th><th>Search clicks</th><th>Avg position</th><th>Answer</th><th>State</th></tr></thead><tbody>${lines}</tbody></table>
  ${lines?'':empty?`<div class="empty stack"><img width="92" height="138" src="/brand/mark.svg" alt=""><h2 class="hero-title">Give the search a better answer.</h2>
  <p>Record a search, add a quote from your site and preview the page.</p><a class="button" href="/app?new">Record a search</a>
- ${owner?'<a href="/app/move">Move in from another tool</a>':''}</div>`:'<p class="item">No matching answers. <a href="/app">Clear filters</a></p>'}</div>
+ ${owner?'<a href="/agents/keys">Let your own agent do it</a><a href="/app/move">Move in from another tool</a>':''}</div>`:'<p class="item">No matching answers. <a href="/app">Clear filters</a></p>'}</div>
  <div class="spread item">${a.offset?`<a href="${base}&amp;offset=${Math.max(0,a.offset-50)}">Previous</a>`:''}${a.more?`<a href="${base}&amp;offset=${a.offset+50}">Next</a>`:''}</div></div>`
 }
 
@@ -89,6 +89,9 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
   }
   body=`<div class="${panel?(id||params.has('observation')?'answers chosen':'answers'):''}">${ledger(list,owner,closed?undefined:selected,closed?undefined:obs||undefined)}${panel}</div>`
  }else throw new Invalid('Page unavailable',404)
+ const waits=list&&owner&&await ctx.db.prepare(`SELECT 1 FROM agent_door_approvals WHERE state='pending'
+  AND datetime(json_extract(saved,'$.expires_at'))>datetime(?) LIMIT 1`).bind(ctx.now).first()
+ if(waits)body='<p class="item">A request from an agent waits for an answer. <a href="/agents">Open Agent access</a></p>'+body
  return `${head(brand+' · Search and landing pages',editing?editorStyle:reviewStyle)}
  ${nav(brand,owner,'Answers',selected,requests)}<main id="main" tabindex="-1">${body}</main>
  <script nonce="${nonce}">${script}</script></body></html>`

@@ -87,6 +87,42 @@ export const essentials: Record<keyof typeof schemas, Essential> = {
   'workspace.read': { description: 'Read the recent workspace summary, optionally for revisionId. Choose view pages to read every live page with its claim, any later reading of its source, and its visits, clicks and inquiries between start and end, or in the last 28 days without them, beside the same number of days before, with the days it was live in each. Choose view imports, with slug for one page, to read what came from a previous product: old pages, results, leads per month and what the company tried before. For full history choose view revisions, releases or sources (site quotations). Pass next as after.', role: 'reader', readOnly: true, facts: [sensitive('workspace summary')], clauses: [] },
 }
 
+/** What a person reads on the key, policy and approval pages. */
+export const titles: Partial<Record<string, string>> = {
+  'change.observe_site': 'Record what your site says',
+  'change.propose': 'Write a page',
+  'change.save_draft': 'Save a private draft',
+  'page.list_drafts': 'List private drafts',
+  'page.read_draft': 'Read a private draft',
+  'page.preview': 'Preview a page',
+  'page.import_plan': 'Plan a page import',
+  'page.import_apply': 'Import pages',
+  'release.prepare': 'Prepare a page for publishing',
+  'release.publish': 'Publish a page',
+  'release.verify': 'Check a published page',
+  'release.rollback': 'Bring back an earlier page',
+  'release.unpublish': 'Take a page down',
+  'experiment.list': 'List split tests',
+  'experiment.prepare': 'Prepare a split test',
+  'experiment.start': 'Start a split test',
+  'experiment.results': 'Read split test results',
+  'experiment.qualification': 'Count good and poor fits in a split test',
+  'experiment.finish': 'End a split test and publish the chosen page',
+  'campaign.results': 'Read page results',
+  'search.compare': 'Compare two published pages',
+  'search.observations': 'Read saved search figures',
+  'search.snapshot_import': 'Save search figures',
+  'search.report_import': 'Save a search report',
+  'lead.requests': 'Read requests from your pages',
+  'lead.assessment': 'Read whether a request is a good fit',
+  'lead.qualify': 'Mark whether a request is a good fit',
+  'lead.qualification': 'Count good and poor fits',
+  'lead.stops': 'List people who asked for no more mail',
+  'lead.record_stop': 'Record that someone wants no more mail',
+  'workspace.read': 'Read the workspace',
+  'workspace.version': 'Check for changes',
+}
+
 type Optional = readonly [Role, boolean, readonly ClassId[], readonly string[]]
 
 export const optional = {

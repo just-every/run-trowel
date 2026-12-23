@@ -15,7 +15,7 @@ export function nav(brand:string,owner:boolean,active:string,revision?:string|nu
  <span>${e(brand)}<small>Search and landing pages</small></span></a>
  <div class="tabs">${tabs.map(([text,url])=>`<a href="${url}" ${text===active?'aria-current="page"':''}>${text}</a>`).join('')}</div>
  <div class="tools">${owner?`<details class="more"><summary aria-label="More actions" data-tip="More actions">+</summary>
- <div><a href="/app/move">Move in from another tool</a><a href="/app/move?leads">Import exports</a>
+ <div><a href="/agents/keys">Let your own agent in</a><a href="/app/move">Move in from another tool</a><a href="/app/move?leads">Import exports</a>
  <a href="/app/releases?restore">Restore a release</a><a href="/app/releases">Retire a page</a></div></details>`:''}
  <a class="button secondary" href="${back('/app?new')}">New page</a></div></nav>`
 }

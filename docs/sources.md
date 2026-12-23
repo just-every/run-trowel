@@ -12,7 +12,7 @@ When you edit a company page, keep the original quotation and address. A differe
 
 ## Review agent-written copy
 
-Ask your paired agent to link a search observation to a complete, dated quotation from the company site. The agent can write a new heading, offer, answer, title, description and action. Each field cites a passage of the original quotation, except for standard button labels.
+Ask your agent to link a search observation to a complete, dated quotation from the company site. The agent can write a new heading, offer, answer, title, description and action. Each field cites a passage of the original quotation, except for standard button labels.
 
 Open **Evidence** in the revision. Under **Copy and citations**, expand each field to read its source. Check the terms and the source record. Trowel checks that content phrases occur in the cited sentences and keeps recognized commercial terms together. An editor must still check the meaning against the current source. A quotation alone establishes neither site ownership nor search demand.
 
