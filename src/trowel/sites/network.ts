@@ -105,9 +105,8 @@ export class Network {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), Math.min(remaining, networkLimits.requestMs))
     try {
-      // Every address is looked up again, redirects included. Fetch does its own lookup after this one, so a name
-      // could still change in between. A hosted Worker stands in no private network that this could open. A copy on
-      // somebody's computer does, so pages.ts opens nothing from there.
+      // Every address is looked up before each request, redirects included. A copy on somebody's computer opens
+      // nothing at all, see pages.ts.
       if (!await publicName(url.hostname, controller.signal)) return 'network_error'
       this.lastStart = Date.now()
       const response = await fetch(url.href, {
