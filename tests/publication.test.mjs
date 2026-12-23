@@ -97,7 +97,10 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   // Somebody from an advertisement reaches the order form with the advertisement's labels. Nothing else goes along.
   const leaves=async(query,init)=>{
     const [,go]=/href="([^"]+)"/.exec(await (await fetch(release.url+query,init)).text())
-    return (await fetch(ctx.origin+go.replaceAll('&amp;','&'),init)).headers.get('Location')
+    const {headers}=await fetch(ctx.origin+go.replaceAll('&amp;','&'),init)
+    // The other site sees which host sent the visitor, not the page.
+    assert.equal(headers.get('Referrer-Policy'),'strict-origin')
+    return headers.get('Location')
   }
   const form='https://orders.example.org/sample',ad='?utm_source=ads.example&utm_medium=paid&utm_campaign=spring+trade'
   assert.equal(await leaves(ad+'&utm_term=shop+near+me&click=1'),form+'?utm_source=ads.example&utm_medium=paid&utm_campaign=spring%20trade')

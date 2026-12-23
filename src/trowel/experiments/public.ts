@@ -48,7 +48,7 @@ export async function experimentClick(ctx: Context, request: Request, revisionId
     else if (labels) carryLabels(target, labels, handoff)
   }
   return new Response(null, { status: 303, headers: {
-    Location: target.href, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
+    Location: target.href, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'strict-origin',
   } })
 }
 

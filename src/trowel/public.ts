@@ -82,7 +82,8 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
       if (handoff && !page.omitGoalReference) await attachReference(target, ctx.origin, release.id, handoff)
       await count(ctx, release, 'click', labels)
     }
-    return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } })
+    // The company's own site learns which host sent the visitor, never the page or its labels.
+    return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin' } })
   }
   return new Response(null, { status: 404 })
 }
