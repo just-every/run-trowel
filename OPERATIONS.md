@@ -138,7 +138,7 @@ An owner chooses a colour, a logo and up to 12 photos under **+ → Colour, logo
 
 **Delete a picture for good.** Take it off the live pages first. Deleting removes it from every page version, and copies can remain in visitors' browsers. Backups made before that no longer restore, so make a new one.
 
-**Update and way back.** Apply `0052_company_look.sql` before switching the Worker. The new Worker reports unhealthy without it. It adds `tw_looks` and `tw_pictures`, both empty, so no page changes. Before you go back to an older Worker, publish the pages that show a look again without it: an older Worker does not know colours and pictures and shows those pages in its own green. Keep both tables. The look returns with the newer Worker.
+**Update and way back.** Apply `0052_company_look.sql` before switching the Worker. The new Worker reports unhealthy without it. It adds `tw_looks` and `tw_pictures`, both empty, so no page changes. Before you go back to an older Worker, publish the pages that show a logo or photos again without them: an older Worker cannot open the pictures. A published page keeps its colour and heading there, and the thank-you page is Trowel's green. A new version made there has no look. Keep both tables. The pictures return with the newer Worker.
 
 ## Check a page of your own website
 
@@ -268,9 +268,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.41
+   git branch before-0.1.42
    git fetch origin --tags
-   git merge v0.1.41
+   git merge v0.1.42
    rer install
    ```
 
@@ -279,9 +279,48 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.41`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.41`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.42`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.42`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.42
+
+Start from signed 0.1.41 `ba118ef0d17258e98a5eac09bc4f6f9f2f2495ca`. There are three migrations, applied in this order before the new Worker serves:
+
+| Migration | What it adds |
+|---|---|
+| `0051_request_notices.sql` | Who was told of which request by mail, and who turned these mails off |
+| `0052_company_look.sql` | The company's colour, logo and photos |
+| `0053_schedule.sql` | When the hourly work last ran and when the mails were last looked after |
+
+The new tables are empty, and no published page changes. Without them `/health` answers 503 `migrations_missing`. The Cron Trigger changes from `17 * * * *` to `2-59/5 * * * *`, every five minutes, and `rer deploy` sets it. rer 0.2.282 and the frozen lock are unchanged. No tool, scope or saved policy is taken away. `trowel.page.look`, `trowel.page.set_look`, `trowel.site.check_page` and `trowel.site.list` are new, the last two with the scopes `trowel:site:write` and `trowel:site:read`. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch,** decide with the owners whether they want a mail about each request. On a hosted copy whose sign-in links go out by mail these mails are on from the first new request, for each active owner. Each turns them off alone under **Requests**, once the new version serves. Make a new backup and [prove it](#back-up-and-prove-the-copy). Nothing has to be asked again: a call that waits for the owner runs once with a yes given after the update.
+
+**After the update:**
+
+1. Look at the Worker's Cron Triggers in the Cloudflare dashboard. `2-59/5 * * * *` must be there.
+2. Open **Requests**. It says whether you get a mail and names what is missing. Leave a request of your own on a page, wait for the mail and [answer it](#answer-a-request-yourself).
+3. Choose [the company's look](#the-companys-look) and publish a new version of each page that should show it.
+4. Make a new key at `/agents/keys` for each of your own agents that should check pages of your website, and stop the old one. A key keeps the scopes it was made with, and one made on 0.1.41 is refused these two calls as `insufficient_scope`. For an agent of a Business, grant the two scopes by name.
+
+**Different on purpose:**
+
+* An owner's own answer goes through the same one claim as an agent's. After it `trowel.lead.reply_status` says `already_attempted`, and an agent's answer that still waits sends nothing.
+* Confirmed goals read **Not reported**, and `goals: null` for an agent, while no server of yours reports them. Before, they read 0. A running test on confirmed goals stays inconclusive that long.
+* A page version made from now on takes the look that is saved then. Its browser tab shows the heading in your own words, unless the page has a title of its own.
+* With Resend the hourly look for reports as spam covers the owner's own answers too.
+* Requests that waited while the schedule stood still for 20 minutes, or in a backup that was restored, are not mailed. **Requests** shows them.
+
+This release was tried with a simulated mail relay and mail provider and with invented data. No real mail was sent and no real website was read.
+
+**To undo,** put back the 0.1.41 Worker and assets on the same store and keep the new tables. Before you do:
+
+1. Publish each page that shows a logo or photos again without them, because 0.1.41 cannot open the pictures. A published page keeps its colour and heading there and takes requests. A new version made there has neither.
+2. Have the owner decide every `trowel.page.set_look` and `trowel.site.check_page` that waits. 0.1.41 does not know these calls: a yes there ends as refused and changes nothing. Other waiting requests can be decided there.
+3. Export from 0.1.42. `rer export` of 0.1.41 refuses this store.
+
+On a hosted installation use `npx wrangler rollback VERSION_ID --name trowel-production`, because there were migrations. It leaves the schedule as it is, so set the Cron Trigger back to `17 * * * *` in the Cloudflare dashboard. Until then 0.1.41 does its hourly work every five minutes. That does nothing twice. 0.1.41 tells nobody that a request arrived, so open **Requests** every working day. It counts an answer the owner sent here as the one answer to that request, and every stop holds. New keys work there for everything but the four new calls, which answer `tool_not_found`. Requests that arrive there are not mailed later either.
 
 ## Updating to v0.1.41
 
@@ -839,7 +878,7 @@ For a hosted SQL file, load it into an empty local store and count there. `rer i
 npx wrangler d1 execute marketing-trowel --local --persist-to /private/path/check --file /private/path/trowel-2026-12-23.sql
 ```
 
-A copy holds the same waiting reports and stops as the original. Never connect it to the company's mail or relay while the original runs, or both send them.
+A copy holds the same waiting reports and stops as the original. Never connect it to the company's mail or relay while the original runs, or both send them. The mails to the owners about requests are different: a restored store does not send the old ones again. See [After a restore](#mail-when-a-request-arrives).
 
 ## Local data and recovery
 
