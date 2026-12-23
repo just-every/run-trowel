@@ -148,6 +148,10 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['change.save_draft', {draft:{title:'Trial options',body:'Could we explain how to ask for a trial?'},previous:null}, ['standard', 'sensitive']],
     ['page.list_drafts', {}, ['sensitive']],
     ['page.read_draft', {draftId:from('change.save_draft')}, ['sensitive']],
+    ['page.look', {}, ['standard']],
+    ['page.set_look', {version:from('page.look','/version'), colour:'#7A1F3D'}, ['standard', 'sensitive']],
+    ['site.check_page', {url:'https://www.coffee.example.com/wholesale'}, ['standard', 'external']],
+    ['site.list', {}, ['standard']],
     ['change.observe_site', siteRead, ['standard', 'sensitive']],
     ['search.snapshot_import', observation, ['standard', 'sensitive']],
     ['search.report_import', {source:observation.source, coverage:observation.coverage, capturedAt:observation.capturedAt,
@@ -224,7 +228,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     expect: classes.map(risk => ({ class: risk })) }))
   const surface = agentSurface(commands, { witness, journey, verification:{
     journey:'tests/agent-journey.mjs',
-    network:{module:'tests/agent-network.mjs',origins:['https://rer-hosted-check.invalid']}
+    network:{module:'tests/agent-network.mjs',origins:['https://rer-hosted-check.invalid','https://www.coffee.example.com','https://cloudflare-dns.com']}
   } })
   if (process.env.WRITE_SURFACE) writeFileSync('agent-surface.json', JSON.stringify(surface,null,2)+'\n')
   assert.deepEqual(JSON.parse(readFileSync(new URL('../agent-surface.json', import.meta.url))),surface)

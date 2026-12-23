@@ -69,6 +69,60 @@
       ]
     },
     {
+      "id": "page.look",
+      "tool": "trowel.page.look",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
+      "id": "page.set_look",
+      "tool": "trowel.page.set_look",
+      "args": {
+        "version": {
+          "$from": "page.look",
+          "pointer": "/version"
+        },
+        "colour": "#7A1F3D"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "site.check_page",
+      "tool": "trowel.site.check_page",
+      "args": {
+        "url": "https://www.coffee.example.com/wholesale"
+      },
+      "expect": [
+        {
+          "class": "standard"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
+      "id": "site.list",
+      "tool": "trowel.site.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard"
+        }
+      ]
+    },
+    {
       "id": "change.observe_site",
       "tool": "trowel.change.observe_site",
       "args": {
@@ -1308,7 +1362,9 @@
     "network": {
       "module": "tests/agent-network.mjs",
       "origins": [
-        "https://rer-hosted-check.invalid"
+        "https://rer-hosted-check.invalid",
+        "https://www.coffee.example.com",
+        "https://cloudflare-dns.com"
       ]
     }
   },

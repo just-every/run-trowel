@@ -1,5 +1,28 @@
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { answered } from './agent-answer.mjs'
+
+// The owner proves the company's website on the screen before an agent may check a page of it.
+export async function beforeStep({step,args,request,origin,cookie,fixtures}) {
+  if (step.tool!=='trowel.site.check_page') return
+  const site=new URL(args.url).origin
+  const post=async fields => {
+    const response=await request(origin+'/app/checks',{method:'POST',redirect:'manual',headers:{origin,cookie},body:new URLSearchParams(fields)})
+    assert.equal(response.status,303)
+  }
+  const screen=async () => (await request(origin+'/app/checks',{headers:{cookie}})).text()
+  if (!(await screen()).includes(site)) await post({add:site+'/'})
+  const waiting=await screen()
+  const id=waiting.match(/name="prove" value="([^"]+)"/)?.[1]
+  if (!id) return // Proven in an earlier phase, and the proof is still there.
+  const text=waiting.match(/with this one line in it:<br><code class="copy">([^<]+)</)[1]
+  fixtures.set(site,{pages:{
+    [site+'/.well-known/trowel-verification/'+id+'.txt']:{type:'text/plain',body:text},
+    [args.url]:{type:'text/html',body:'<!doctype html><title>Wholesale coffee</title><h1>Wholesale</h1>'},
+  }})
+  await post({prove:id})
+  await delay(225) // Trowel leaves a website a pause between two visits.
+}
 
 // The isolated network has no route back into the hosted worker. Capture the
 // real visitor response after publication and expose it only at that URL.
@@ -20,6 +43,9 @@ export async function afterStep({step,args,request,origin,result:answer,fixtures
       assert.equal(receipt.status,200)
     }
   }
+  if (step.tool==='trowel.page.set_look') assert.equal(result.colour,args.colour)
+  if (step.tool==='trowel.site.check_page') assert.deepEqual([result.outcome,result.title,result.issues],['html','Wholesale coffee',[]])
+  if (step.tool==='trowel.site.list') assert.equal(result.checks[0].url,'https://www.coffee.example.com/wholesale')
   if (step.tool==='trowel.experiment.qualification') {
     assert.equal(result.status,'unsupported') // click split
     assert.equal(result.report,null)
