@@ -63,6 +63,22 @@ export async function otherPagePlans(ctx: Context, id: string, pages: Source['pa
   return [...new Set(results.filter(row => urls.has(address(row.url))).map(row => row.id))]
 }
 
+/** The live pages of other plans whose old addresses this plan takes over although its own page is not live, or gives back when undone. */
+export async function pagesUnderneath(db: Context['db'], id: string, undo: boolean) {
+  const { results } = await db.prepare(`SELECT plan.id=?1 AS own, applied_at IS NOT NULL AS applied, page.value->>'$.url' AS url, page.value->>'$.targetPath' AS target
+    FROM tw_move_plans plan, json_each(body,'$.pages') page WHERE kind='source' AND (applied_at IS NOT NULL OR plan.id=?1)
+    ORDER BY applied_at IS NULL, applied_at, plan.id, page.key`).bind(id).all<{ own: number; applied: number; url: string; target: string }>()
+  const mine = results.filter(row => row.own)
+  if (!mine.length || !!mine[0]!.applied !== undo) return []
+  const live = new Set((await db.prepare("SELECT t.slug FROM tw_routes t JOIN tw_releases r ON r.id=t.current_id WHERE r.action!='unpublish'")
+    .all<{ slug: string }>()).results.map(row => row.slug))
+  // The last one decides, as in movedAddress.
+  const lead = (rows: typeof results) => new Map(rows.map(row => [address(row.url), slugOf(row.target)]))
+  const all = lead(results), others = lead(results.filter(row => !row.own))
+  const found = [...new Set(mine.map(row => address(row.url)))].filter(old => !live.has(all.get(old) ?? '') && live.has(others.get(old) ?? ''))
+  return [...new Set(found.map(old => '/p/' + others.get(old)))]
+}
+
 /** Counts only. No tool returns an imported contact. */
 export async function importedLeadCounts(ctx: Context) {
   const { results } = await ctx.db.prepare(`SELECT campaign, namespace, substr(source_created_at,1,7) AS month, count(*) AS leads, sum(email='') AS erased

@@ -3,6 +3,7 @@ import type { Command, Input } from '../model.ts'
 import type { ClassAndFacts, JsonSchema, JsonSchemaObject, ToolContext } from '../../modules/agent-door/index.ts'
 import { commands } from '../move/index.ts'
 import { confirmLeadCsv, leadLimit, readLeadPlan, type LeadPlan } from '../move/leads.ts'
+import { pagesUnderneath } from '../move/records.ts'
 import { noteLimit, pageLimit, readSource, sourceLimit, type reviewSource } from '../move/source.ts'
 
 const object = (properties: Record<string, JsonSchema>, optional: string[] = [], description?: string): JsonSchemaObject => ({
@@ -89,10 +90,10 @@ async function touched({ planId, campaign, csv, undo }: Input, { db }: Pick<Tool
         JOIN tw_releases r ON r.id=t.current_id AND r.action!='unpublish') AS live
     FROM tw_move_plans p WHERE id=? AND campaign=? AND kind IN ('source','leads')`)
     .bind(planId, campaign).first<{ kind: string; body: string; records: number; live: number }>()
-  if (!row) return { kind: null, records: 1, live: 0 }
+  if (!row) return { kind: null, records: 1, live: 0, underneath: [] }
   const { kind, body, live } = row
   const records = kind === 'leads' && undo !== true ? (await confirmLeadCsv(csv, JSON.parse(body) as LeadPlan)).total : row.records
-  return { kind, records: records || 1, live }
+  return { kind, records: records || 1, live, underneath: kind === 'source' ? await pagesUnderneath(db, String(planId), undo === true) : [] }
 }
 const standard = (measure: number): ClassAndFacts => ({ class: 'standard', facts: { measure } })
 const sensitive = (kind: string, measure: number): ClassAndFacts => ({ class: 'sensitive', facts: { kind, measure } })
@@ -116,13 +117,14 @@ export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
     outputSchema: { type: 'object' },
     classes: ['standard', 'sensitive', 'destructive', 'live'],
     async classify(input, ctx) {
-      const { records, live } = await touched(input, ctx)
+      const { records, underneath, ...own } = await touched(input, ctx)
+      const live = own.live + underneath.length
       return [standard(records), sensitive('imported records', records),
         ...(input.undo === true ? [{ class: 'destructive' as const, facts: { measure: records } }] : []),
         ...(live ? [{ class: 'live' as const, facts: { measure: live, service: 'old page addresses' } }] : [])]
     },
     async summary(input, ctx) {
-      const { kind, records, live } = await touched(input, ctx)
+      const { kind, records, live, underneath } = await touched(input, ctx)
       const pages = some(live, 'live page', 'live pages')
       const items = kind === 'leads'
         ? input.undo === true ? [`Remove ${some(records, 'imported lead', 'imported leads')}. Nothing was sent to them.`]
@@ -130,6 +132,8 @@ export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
         : input.undo === true ? [`Hide ${old(records)} again.`, ...(live ? [`Visitors to their old addresses stop reaching ${pages}.`] : [])]
           : [`Record ${old(records)} as history. Nothing is published or sent.`,
             live ? `Visitors to their old addresses go to ${pages} from now on.` : 'Visitors to an old address go to its new page once that is live.']
+      if (underneath.length) items.push(input.undo === true ? `Visitors to an old address go to ${underneath.join(', ')} again.`
+        : `Visitors to an old address stop reaching ${underneath.join(', ')}, because its new page here is not live.`)
       return { target: { id: String(input.planId) }, items: [...items, 'Campaign ' + input.campaign] }
     },
   },

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { crc32 } from 'node:zlib'
+import { moveTools } from '../src/trowel/agent/move.ts'
 import { commands } from '../src/trowel/move/index.ts'
 import { importedPages } from '../src/trowel/move/records.ts'
 
@@ -45,6 +46,7 @@ function setup(t) {
   }
   return {
     sqlite,
+    db: { prepare: sql => ({ ...ctx.db.prepare(sql), all: () => ctx.db.prepare(sql).bind().all() }) },
     imported: () => importedPages({ ...ctx, db: { prepare: sql => ctx.db.prepare(sql).bind() } }),
     call: (name, args = {}) => commands['page.' + name](ctx, { campaign, ...args }),
     store: ({ revision, html }) => sqlite.prepare('INSERT INTO tw_revisions VALUES (?, ?, ?)')
@@ -164,6 +166,27 @@ test('previews, confirms and deduplicates historical leads with no delivery', as
   assert.deepEqual((await call('export')).archive.sources, [])
   await assert.rejects(call('import_plan', { kind: 'leads', leads: { ...leads, csv: 'ID,ID\n01,02' } }), { status: 400 })
   await assert.rejects(call('import_plan', { kind: 'leads', leads: { ...leads, csv: 'ID,Email,Name,Date\n"01,bad' } }), { status: 400 })
+})
+
+test('says when a later plan takes a working old address away, and when undoing it gives that back', async t => {
+  const { call, sqlite, db } = setup(t)
+  sqlite.exec("CREATE TABLE tw_routes(slug, current_id); CREATE TABLE tw_releases(id, action); INSERT INTO tw_routes VALUES('boiler','r1'); INSERT INTO tw_releases VALUES('r1','publish')")
+  const plan = async targetPath => (await call('import_plan', { kind: 'source', source: { provider: 'unbounce',
+    pages: [{ url: 'https://go.example.test/boiler/', targetPath, variant: 'A' }] } })).planId
+  const says = async (planId, undo) => {
+    const input = { campaign, planId, ...(undo && { undo }) }, { classify, summary } = moveTools['page.import_apply']
+    const risk = (await classify(input, { db })).find(item => item.class === 'live')
+    return [risk?.facts.measure ?? 0, (await summary(input, { db })).items.filter(item => item.includes('/p/'))]
+  }
+  const first = await plan('/p/boiler'), second = await plan('/p/boiler-new')
+  assert.deepEqual(await says(second), [0, []])
+  assert.deepEqual(await says(first), [1, []])
+  await call('import_apply', { planId: first })
+  sqlite.exec("UPDATE tw_move_plans SET applied_at='2026-12-12T12:00:00.000Z' WHERE applied_at IS NOT NULL")
+  assert.deepEqual(await says(second), [1, ['Visitors to an old address stop reaching /p/boiler, because its new page here is not live.']])
+  await call('import_apply', { planId: second })
+  assert.deepEqual(await says(second), [0, []])
+  assert.deepEqual(await says(second, true), [1, ['Visitors to an old address go to /p/boiler again.']])
 })
 
 test('brings a whole account at once, from files without IDs, and takes it back', async t => {
