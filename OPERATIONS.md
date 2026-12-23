@@ -762,7 +762,7 @@ An older backup brings back whoever was erased after it was taken and forgets ev
 ## Public routes and measurement
 
 Only published revisions are served at `/p/{slug}`. A request to `/go/{revision}` counts a link activation and redirects to the revision’s HTTPS destination. `/lead/{revision}` accepts same-origin form submissions. Processing consent and optional marketing consent are separate. Reusing the same submitted form
-records one request. Replaced and retired forms cannot accept new submissions. Owners open
+records one request. Sent again without a choice, it takes that choice back unless the receiver may already have the request. Replaced and retired forms cannot accept new submissions. Owners open
 **Requests** in release history to view and erase contact details. The form sends no email.
 Contact details expire after 30 days or sooner under the captured destination policy. Expired
 contacts are hidden immediately and redacted on the next scheduled sweep or inbox read. The

@@ -74,6 +74,35 @@ test('an address corrected on the same form reaches the company and counts one v
   assert.deepEqual(kept(),[null,null])
 })
 
+test('the same form sent again without a choice takes that choice back until it was acted on',async t=>{
+  const {db,release,submit,form}=await setup(t)
+  db.sql.prepare('INSERT INTO lead_destinations VALUES (?,?,?,?,?)').run(release.id,'request-v1','https://crm.example.com/requests',30,1)
+  const sent=async (request,email,choices)=>assert.equal((await submit(new URLSearchParams({...Object.fromEntries(form),request,email,...choices}))).status,200)
+  const kept=email=>{const {marketing,destination_id}=db.sql.prepare('SELECT marketing,destination_id FROM lead_receipts WHERE email=?').get(email);return [marketing,destination_id]}
+  const share=email=>db.sql.prepare("UPDATE lead_receipts SET destination_id='request-v1' WHERE email=?").run(email)
+  const first=form.get('request'), ann='ann@example.invalid', bob='bob@example.invalid', both={marketing:'on',handoff:'on'}
+  await sent(first,ann,both)
+  share(ann)
+  await sent(first,ann,both)
+  assert.deepEqual(kept(ann),[1,'request-v1'])
+  await sent(first,'Ann@example.invalid',{handoff:'on'})
+  assert.deepEqual(kept(ann),[0,'request-v1'])
+  await sent(first,ann,{})
+  assert.deepEqual(kept(ann),[0,null])
+  // A corrected address brings no choice back to the first one, and takes there what it leaves out.
+  await sent(first,bob,both)
+  share(bob)
+  assert.deepEqual([kept(ann),kept(bob)],[[0,null],[1,'request-v1']])
+  db.sql.prepare('UPDATE lead_receipts SET marketing=1 WHERE email=?').run(ann)
+  await sent(first,bob,{handoff:'on'})
+  assert.deepEqual([kept(ann),kept(bob)],[[0,null],[0,'request-v1']])
+  // What the receiver may already have stays on record as shared.
+  db.sql.prepare(`INSERT INTO lead_attempts(release_id,lead_id,event_key,actor,started_at,expires_at,outcome)
+    SELECT release_id,id,'one','owner','2026-10-03T12:00:00.000Z',1,'delivered' FROM lead_receipts WHERE email=?`).run(bob)
+  await sent(first,bob,{})
+  assert.deepEqual(kept(bob),[0,'request-v1'])
+})
+
 test('two addresses sent at once from the same form both reach the company',async t=>{
   const {ctx,db,release,submit,form}=await setup(t)
   // The first submission is stored after the correction has looked for it and before the correction is written.
