@@ -29,8 +29,13 @@ export async function eraseLead(ctx: Context, releaseId: string, id: string) {
     .bind(releaseId, id).first<{erased_at: string | null, email: string | null}>()
   if (!existing) throw new Invalid('Lead receipt unavailable', 404)
   if (existing.erased_at) return
-  // What names this person in calls that wait for approval and in saved answers.
-  const named = [id, existing.email].filter(value => value !== null)
+  // What names this person in calls that wait for approval and in saved answers. An answer to them carries only its reference.
+  const references = await ctx.db.prepare('SELECT reference FROM lead_reply_routes WHERE release_id=? AND lead_id=?')
+    .bind(releaseId, id).all<{reference: string}>()
+  const named = [id, existing.email, ...references.results.map(row => row.reference)].filter(value => value !== null)
+  const reviewed = ctx.db.prepare(`UPDATE agent_door_reviews SET saved=json_set(saved,'$.summary',json('{"withheld":["erased"]}'))
+    WHERE EXISTS(SELECT 1 FROM json_each(?) person WHERE instr(lower(json_extract(saved,'$.summary')),lower(person.value))>0)`)
+    .bind(JSON.stringify(named))
   const now = Date.parse(ctx.now)
   const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
     WHERE lead_id=? AND outcome='sending' AND expires_at<=?`).bind(id, now)
@@ -41,7 +46,7 @@ export async function eraseLead(ctx: Context, releaseId: string, id: string) {
   const update = ctx.db.prepare(redact + ' WHERE release_id=? AND id=? AND erased_at IS NULL')
     .bind(ctx.now, ctx.actor, releaseId, id)
   try {
-    await ctx.db.batch([expire, guard, ...await journal(ctx), update, ...heldCallErasure(ctx.db, named),
+    await ctx.db.batch([expire, guard, ...await journal(ctx), update, ...heldCallErasure(ctx.db, named), reviewed,
       ctx.db.prepare('DELETE FROM rer_erasure_guard')])
   } catch (error) {
     if (error instanceof Error && /CHECK constraint failed: value=1/.test(error.message)) {
