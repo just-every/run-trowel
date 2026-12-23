@@ -41,7 +41,15 @@ type Window = readonly [from: number, to: number]
 /** Since when machines are left out, and how much of each window was counted before that, by release ID or slug.
  * An inquiry carries no mark because its key also goes to the Business. It follows the visits around it. */
 export async function counting(ctx: Context, by: 'id' | 'slug', names: string[], windows: Window[]) {
-  const { results } = await ctx.db.prepare(`WITH counted AS (
+  // Every visit ever counted is read here, so read it once. Only what an older version counted needs the second look.
+  const { results: rules } = await ctx.db.prepare(`SELECT t.${by} AS name,
+      MIN(CASE WHEN r.receipt_hash LIKE '${mark}%' THEN r.recorded_at END) AS since,
+      MAX(r.receipt_hash NOT LIKE '${mark}%' AND r.kind<>'lead') AS older
+    FROM tw_outcome_receipts r JOIN tw_releases t ON t.id=r.release_id
+    WHERE t.${by} IN (SELECT value FROM json_each(?)) AND r.kind<>'goal' GROUP BY 1`).bind(JSON.stringify(names))
+    .all<{ name: string, since: number | null, older: number }>()
+  const older = rules.filter(row => row.older).map(row => row.name)
+  const { results } = !older.length ? { results: [] } : await ctx.db.prepare(`WITH counted AS (
       SELECT t.${by} AS name, r.kind, r.recorded_at AS at, r.receipt_hash LIKE '${mark}%' AS marked
       FROM tw_outcome_receipts r JOIN tw_releases t ON t.id=r.release_id
       WHERE t.${by} IN (SELECT value FROM json_each(?)) AND r.kind<>'goal'
@@ -58,12 +66,13 @@ export async function counting(ctx: Context, by: 'id' | 'slug', names: string[],
       SUM(e.kind IS 'click' AND inside) AS clicks, SUM(e.kind IS 'lead' AND inside) AS leads
     FROM (SELECT earlier.*, w.key, at>=json_extract(w.value,'$[0]') AND at<json_extract(w.value,'$[1]') AS inside
       FROM earlier JOIN json_each(?) w) e
-    GROUP BY 1,2`).bind(JSON.stringify(names), JSON.stringify(windows))
+    GROUP BY 1,2`).bind(JSON.stringify(older), JSON.stringify(windows))
     .all<Earlier & { name: string, part: number, since: number | null }>()
   return (name: string) => {
     const rows = results.filter(row => row.name === name)
+    const { since } = rows[0] ?? rules.find(row => row.name === name) ?? {}
     return {
-      since: rows[0]?.since ? new Date(rows[0].since).toISOString() : null,
+      since: since ? new Date(since).toISOString() : null,
       earlier: windows.map((_, i): Earlier => {
         const { visits = 0, clicks = 0, leads = 0 } = rows.find(row => row.part === i) ?? {}
         return { visits, clicks, leads }
