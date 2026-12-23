@@ -56,9 +56,13 @@ One person can send several requests. `inquiries.senders.addresses` is how many 
 
 To compare pages by the customers they brought, see [Compare searches by customers](#compare-searches-by-customers). Without a report, skip step 1 and use `read.id` as `observationId`. The question is then a hypothesis.
 
+A Search Console export lists its queries without their pages. Record it with `trowel.search.report_import` as under [Run several pages through a week](#run-several-pages-through-a-week) and pass an `id` from `view: "ranked"` as `observationId`. Later search rows cannot be tied to this page then. Visits and inquiries still can.
+
+To answer an inquiry, the owner first tells you two facts about that exact request: it fits the offer, and the person wants an answer. The form proves neither. Record them as in [Qualify a request or correct a decision](#qualify-a-request-or-correct-a-decision), then follow [Answer one qualified inquiry](reply.md). The first answer usually waits for the owner's yes.
+
 Send the header `DNT: 1` when you open the page yourself. `trowel.release.verify` is never counted. See [What a count means](#what-a-count-means).
 
-**What the page shows.** From top to bottom: `heading`, `brief.offer`, `answer`, then the button. `title` and `description` appear only in the browser tab and in search results. When the offer repeats the answer, visitors read the same words twice. The company's name appears only where you write it, for example in the heading. With `href: "lead"` the button opens a form that asks for an email address, permission to reply and an optional marketing choice. It has no field for a name or a message.
+**What the page shows.** From top to bottom: `heading`, `brief.offer`, `answer`, then the button. `title` and `description` appear only in the browser tab and in search results. When the offer repeats the answer, visitors read the same words twice. The company's name appears only where you write it, for example in the heading. With `href: "lead"` a form stands on the page and the button sends it. It asks for an email address, permission to reply and, always, an optional marketing choice. It calls the company "the company" and has no field for a name or a message. The preview does not show the form.
 
 **When the quotation starts with a term.** Many company pages open with a number, as in “The family plan covers two to four bikes. Every bike has its own service record. The family plan costs £12 per month.” The whole passage is then terms from its first word, and your own short version of it is refused. These fit the first time:
 
@@ -71,7 +75,7 @@ Send the header `DNT: 1` when you open the page yourself. `trowel.release.verify
 
 A sentence used as the offer then stands in the answer too. That is allowed.
 
-**Who can open it.** When `check.reach` is missing, the page's address is not limited to this computer. Open it once from outside before you call it public. When it is `this-computer`, the page is live on the computer Trowel runs on and nowhere else. `verified` then says only that this address serves the right page. Tell the owner so, and point them to [Give it a public address](../../../OPERATIONS.md#give-it-a-public-address).
+**Who can open it.** When `check.reach` is missing, the page's address is not limited to this computer. Open it once from outside before you call it public. If you cannot, say that nobody has checked it yet. When it is `this-computer`, the page is live on the computer Trowel runs on and nowhere else. `verified` then says only that this address serves the right page. Tell the owner so, and point them to [Give it a public address](../../../OPERATIONS.md#give-it-a-public-address).
 
 A refused proposal names every cited field to correct in one answer. Fix them together and use a new key. The rules are under [Check the citations](#check-the-citations).
 
@@ -117,7 +121,7 @@ const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 
 **A question by mail keeps them too.** When the quoted text names the company's mail address, as in "Questions? Write to hello@example.com.", new revisions show it as a link. The draft it opens holds the address of the page with the visitor's labels, where the writer can see it and take it out. Give that same address in the reply: whoever then buys is counted for the campaign that brought them. A mail without it came from somewhere unknown.
 
-`campaigns` in `trowel.campaign.results` splits the visits, clicks and inquiries of a release by the same labels, for pages with their own form too. `named` lists each campaign. `unlabelled` came without labels. `unrecorded` was counted without looking at them, so it can belong to any campaign: never call it zero or unlabelled. Set a campaign's spend from the tool that bought it beside the entry with the same `utm_source` and `utm_campaign`. A new revision is a new release: add up the releases that `trowel.workspace.read({view: "pages"})` lists to follow a campaign across them.
+`campaigns` in `trowel.campaign.results` splits the visits, clicks and inquiries of a release by the same labels, for pages with their own form too. `named` lists each campaign. `unlabelled` came without a label that is kept: with none, or only with ones that are repeated or no plain name, such as `50% off`. Somebody who had opened the page before the update to 0.1.38 counts there too when they go on. `unrecorded` was counted without looking at them, so it can belong to any campaign: never call it zero or unlabelled. Set a campaign's spend from the tool that bought it beside the entry with the same `utm_source` and `utm_campaign`. A new revision is a new release: add up the releases that `trowel.workspace.read({view: "pages"})` lists to follow a campaign across them.
 
 - **Offer.** Words such as prices, amounts, limits and "coming soon" are terms. Quote them whole in the answer and keep them out of the offer. Without them, "A closer look at" and the `topic` always fits.
 - **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". When the company's own page offers the action in so many words, such as "Buy the course", the button can say it: read it as a line of its own at the end of the quotation, use it unchanged and cite it in `cta`. It then closes the answer too, after the terms. Never promise on the button what the other address does.

@@ -280,8 +280,8 @@
     {
       "binding": "DB",
       "name": "0046_receipt_labels.sql",
-      "sha256": "500d02db106b962fb5af41910c100d5e46fafa07f3cc11aedeab406974cbfbda",
-      "sql": "-- What the visitor's address said about its campaign, as JSON: {} when it said\n-- nothing. No backfill: null means that nobody looked, never that it said nothing.\nALTER TABLE tw_outcome_receipts ADD COLUMN labels TEXT;\n"
+      "sha256": "e998bba546955f35287c14f977eef9d17ddd7dec9e46e0a1339bce669ff4b552",
+      "sql": "-- What the visitor's address said about its campaign, as JSON: {} when it held\n-- no label that is kept. No backfill: null means that nobody looked.\nALTER TABLE tw_outcome_receipts ADD COLUMN labels TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

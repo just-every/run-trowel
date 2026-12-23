@@ -144,7 +144,7 @@ async function requests(ctx: Context, input: Input) {
       CASE WHEN ${activeOwner} THEN t.reference END AS replyRef,
       CASE WHEN ${activeOwner} THEN r.assessment_ref END AS assessmentRef,
       CASE WHEN ${usableCheck} THEN c.reference END AS attemptRef,
-      ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.rowid) AS first,
+      ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.captured_at,r.rowid) AS first,
       CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
     FROM lead_receipts r ${currentAttempt}
     LEFT JOIN lead_reply_routes t ON t.lead_id=r.id AND t.release_id=r.release_id

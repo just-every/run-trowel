@@ -228,7 +228,7 @@ export const schemas = {
   'lead.reply_status': closed({...replyTarget,checkDelivery:{type:'boolean'}},['checkDelivery']),
   'lead.reply': closed({...replyTarget,version,precondition,
     text:{type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$',
-      description:'Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments.'},
+      description:'Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments. The @ sign is refused, also in the company’s own address.'},
   }),
   'lead.assessment': closed(selection),
   'lead.qualify': closed({

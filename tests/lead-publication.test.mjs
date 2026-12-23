@@ -89,6 +89,12 @@ test('an agent can tell how many addresses asked without seeing one',async t=>{
   // The same on a page of its own, and without an address anywhere.
   assert.equal((await read({limit:1})).items[0].sameSenderAs,maria)
   assert.doesNotMatch(JSON.stringify(all),/@example/i)
+  // A store brought back from an export can hold its rows in another order. The first is still the one that came first.
+  const cameAt=db.sql.prepare('UPDATE lead_receipts SET captured_at=? WHERE id=?')
+  const {captured_at:usual}=db.sql.prepare('SELECT captured_at FROM lead_receipts WHERE id=?').get(again)
+  cameAt.run(new Date(Date.parse(usual)-3600000).toISOString(),again)
+  assert.deepEqual((await read()).items.map(item=>[item.id,item.sameSenderAs]),[[jon,undefined],[maria,again],[again,undefined]])
+  cameAt.run(usual,again)
   // Nobody can say who an erased request came from, so it leaves the senders and stays in the count.
   await eraseFromInbox(ctx,{releaseId:release.id,id:maria})
   const left=await read()

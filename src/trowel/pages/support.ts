@@ -49,6 +49,9 @@ const signals = [
 ]
 const qualified = (value: string) => signals.some(pattern => pattern.test(value))
 const boundary = /(?<=[.!?])\s+/g
+/** The first word that makes a term of the sentence the terms start with. */
+const startsTerms = (terms: string) => signals.map(pattern => terms.split(boundary)[0]!.match(pattern)).filter(match => match !== null)
+  .sort((a, b) => a.index! - b.index!)[0]?.[0] ?? terms
 
 // Word for word, a whole sentence says no more here than on the company's own page, and the answer still ends
 // with the complete terms. The sentence after it must not take anything back, as in "Every plan has support. Except Solo."
@@ -72,7 +75,7 @@ function sentences(assertion: string) {
     })
   }
   const alone = starts.map((at, i) => assertion.slice(at, starts[i+1]).trim())
-    .filter((line, i) => line.length <= 250 && standsAlone(line, assertion.slice(starts[i]! + line.length)))
+    .filter((line, i) => line.length <= 250 && words(line).length > 3 && standsAlone(line, assertion.slice(starts[i]! + line.length)))
   return { start, locate, alone }
 }
 
@@ -135,10 +138,8 @@ function checkWords(name: string, parts: string[], quote: string, open: string, 
   const unsupported = phrases.find(group => !contains(cited, group))
   if (!unsupported) return
   const phraseText = excerpt(unsupported.join(' '))
-  const trigger = terms && signals.map(pattern => terms.split(boundary)[0]!.match(pattern)).filter(match => match !== null)
-    .sort((a, b) => a.index! - b.index!)[0]?.[0]
   throw new Invalid(terms && contains(words(quote), unsupported)
-    ? 'In ' + name + ', ' + phraseText + ' belongs to the terms, which start with the sentence that says ' + excerpt(trigger ?? terms) +
+    ? 'In ' + name + ', ' + phraseText + ' belongs to the terms, which start with the sentence that says ' + excerpt(startsTerms(terms)) +
       '. Use everything from ' + excerpt(terms) + ' to the end of the quotation, or leave it out.' +
       (name === 'cta' ? ' A standard label such as “Send request” or “Learn more” needs no citation (null).'
         : '')
@@ -177,7 +178,7 @@ export function readSupport(input: Input, read: Observation | null, query: strin
       if (!/[.!?]\s+$/.test(rest)) throw new Invalid('In ' + name + ', keep the original terms in separate sentences.')
       value = rest
     } else if (terms && name === 'answer') {
-      throw new Invalid('End the answer with the complete terms, from ' + excerpt(terms) + ' to the end of the quotation, and cite them.')
+      throw new Invalid('End the answer with the complete terms, from ' + excerpt(terms) + ' to the end of the quotation, and cite them. They start there because that sentence says ' + excerpt(startsTerms(terms)) + '.')
     }
     if ((name === 'heading' || name === 'title') && asks(value)) return quote
     const at = name === 'answer' || name === 'cta' ? undefined : locate(value)
@@ -209,7 +210,7 @@ export function readSupport(input: Input, read: Observation | null, query: strin
   })
   if (wording) problems.push(alone.length
     ? 'Heading, offer, title and description take a whole sentence word for word, cited in that field: ' + alone.slice(0, 3).map(line => '“' + line + '”').join(' or ')
-    : 'No single sentence of this quotation fits those fields alone, because each names a price, time, offer, promise or exception or is followed by a condition.')
+    : 'No single sentence of this quotation fits those fields alone, because each names a price, time, offer, promise or exception, is followed by a condition, or is too short or too long.')
   if (problems.length) throw new Invalid(problems.join(' '))
   return Object.freeze({ siteReadId: read.id, companySite: read.siteRead.companySite, question: read.query,
     ...(topic && { topic }), terms, citations })

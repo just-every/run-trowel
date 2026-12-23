@@ -7,7 +7,8 @@ const names = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as con
 export type Labels = Partial<Record<typeof names[number], string>>
 
 // An address or a sentence is not a campaign name. A repeated label says two things, so it says nothing.
-const value = /^[\p{L}\p{N}][\p{L}\p{N} ._~:|-]{0,99}$/u
+// Some letters show as nothing at all, and two campaigns that look the same would be counted apart.
+const value = /^(?!.*\p{Default_Ignorable_Code_Point})[\p{L}\p{N}][\p{L}\p{N} ._~:|-]{0,99}$/u
 
 export function readLabels(address: string): Labels {
   const query = new URL(address).searchParams

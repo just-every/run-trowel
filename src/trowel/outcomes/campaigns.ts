@@ -6,7 +6,7 @@ import type { Earlier } from './receipts.ts'
 const most = 50
 
 export const campaignsNote = 'The counts of this release by the labels in the visitor’s address (utm_source, utm_medium, utm_campaign, utm_content), most visited first. ' +
-  'unlabelled arrived without any. unrecorded was counted without looking, before this was kept or on the way to a signed goal receiver: say so, and never add it to unlabelled. ' +
+  'unlabelled arrived without a label Trowel keeps: none at all, or only ones that were repeated or are not a plain name. A null beside a named campaign means the same for that one label. unrecorded was counted without looking, before this was kept or on the way to a signed goal receiver: say so, and never add it to unlabelled. ' +
   `others adds up everything after the first ${most}. A label is what the link said, not proof of who paid for it. ` +
   'Spend is in the tool that bought the advertisement, under the same utm_source and utm_campaign.'
 

@@ -59,9 +59,13 @@ export async function stopsFor(db: D1Database, emails: string[]) {
   if (!emails.length) return []
   const salt = await namespace(db)
   const ids = await Promise.all(emails.map(email => blockId(salt, email)))
-  const { results } = await db.prepare(`SELECT b.digest,${stopColumns} FROM ${stopTables} WHERE b.digest IN (SELECT value FROM json_each(?))`)
-    .bind(JSON.stringify(ids)).all<StopRow & { digest: string }>()
-  const found = new Map(results.map(row => [row.digest, describeStop(row)]))
+  const found = new Map<string, Stop>()
+  // D1 takes at most 2 MB in one value. A download of every contact can hold more than that.
+  for (let at = 0; at < ids.length; at += 10_000) {
+    const { results } = await db.prepare(`SELECT b.digest,${stopColumns} FROM ${stopTables} WHERE b.digest IN (SELECT value FROM json_each(?))`)
+      .bind(JSON.stringify(ids.slice(at, at + 10_000))).all<StopRow & { digest: string }>()
+    for (const row of results) found.set(row.digest, describeStop(row))
+  }
   return ids.map(id => found.get(id) ?? null)
 }
 

@@ -105,6 +105,8 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   const form='https://orders.example.org/sample',ad='?utm_source=ads.example&utm_medium=paid&utm_campaign=spring+trade'
   assert.equal(await leaves(ad+'&utm_term=shop+near+me&click=1'),form+'?utm_source=ads.example&utm_medium=paid&utm_campaign=spring%20trade')
   for (const query of ['','?utm_campaign=buyer@example.org','?utm_campaign=one&utm_campaign=two','?utm_campaign=%22%3E%3Cb%3E']) assert.equal(await leaves(query),form)
+  // A letter nobody sees would make a second campaign of the same name.
+  assert.deepEqual(readLabels(release.url+'?utm_source=spring&utm_medium=sp%E3%85%A4ring&utm_campaign=%EF%BE%A0'),{utm_source:'spring'})
   assert.equal(await leaves(ad,{headers:{DNT:'1'}}),form)
   // The same labels split the counts. What was counted before anybody looked belongs to no campaign and is no zero.
   await db.prepare("INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at) VALUES(?,'visit',?,?)").bind(back.id,'1'.repeat(64),Date.parse(ctx.now)).run()

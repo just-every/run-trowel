@@ -1,4 +1,4 @@
-// TROWEL_V036_DIST is the untouched build from bbf1b8e10d63fe485ed5aaf9ed539d06e2acc633.
+// TROWEL_V037_DIST is the untouched build from fc73f40485f9ea8e78f8b237997cedee96cfc0d5.
 import assert from 'node:assert/strict'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { test } from 'node:test'
@@ -6,8 +6,8 @@ import { autonomousPolicy } from './agent-signing.mjs'
 import { contactPolicy, fixture } from './reply-fixture.mjs'
 import spec from '../management/integration/deployment-spec.json' with {type:'json'}
 
-test('v0.1.36 runs on a store with 0045 and 0046, and the lasting yes and what it held come back with the update',async t=>{
-  const old = process.env.TROWEL_V036_DIST
+test('v0.1.37 runs on a store with 0045 and 0046, and the lasting yes and what it held come back with the update',async t=>{
+  const old = process.env.TROWEL_V037_DIST
   assert.ok(old)
   const dir = await mkdtemp('.first-yes-return-')
   t.after(()=>rm(dir,{recursive:true,force:true}))
