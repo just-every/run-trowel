@@ -1,12 +1,12 @@
 import { concealed, Invalid } from '../model.ts'
 
-/** What a request form can ask beside the email address, and what the thank-you page adds. The words are the company's. */
+/** What a request form can ask beside the email address, and what it says happens next. The words are the company's. */
 export interface RequestForm {
   /** The label of an optional text field. */
   question?: string
   /** What the company uses an optional telephone number for. The form shows it beside the field. */
   telephone?: string
-  /** One sentence on the thank-you page about what happens next. */
+  /** One sentence about what happens next, above the button and on the thank-you page. */
   next?: string
 }
 export const askLimits = { question: 120, telephone: 200, next: 240 } as const

@@ -15,7 +15,7 @@ function formFields(form:RequestForm={}) {
   return `<fieldset class="stack"><legend>What else can visitors tell you? Both are optional for them.</legend>
     ${ask('question','Let them write a question','Words above the field')}
     ${ask('telephone','Let them leave a telephone number','What you use the number for · visitors read this beside it')}
-    <label>What happens next · one sentence on the thank-you page, or empty<input name="nextWords" maxlength="${askLimits.next}" value="${e(form.next)}"></label>
+    <label>What happens next · one sentence above the button and on the thank-you page, or empty<input name="nextWords" maxlength="${askLimits.next}" value="${e(form.next)}"></label>
     </fieldset>`
 }
 

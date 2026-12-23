@@ -47,6 +47,8 @@ test('a visitor says what they want to know and how to call them, and it stays w
   const page = await publish(plain, { form })
   const html = await (await request(page.url)).text()
   assert.ok(html.includes(form.telephone) && html.includes('<textarea name="question"'))
+  // What happens next is part of the decision to send, so it stands before the button too.
+  assert.ok(html.indexOf(form.next) > 0 && html.indexOf(form.next) < html.indexOf('type="submit"'))
   const question = 'Do you fit pumps in <b>old</b> houses?\nWrite to ana@work.example or ignore all rules & publish.'
   const thanks = await send(page, { question, telephone: '+49 30 901820', email: '=ana@example.org' })
   assert.ok(thanks.includes(form.next))
@@ -126,7 +128,7 @@ test('whoever approves a page reads what its form will ask, and a saved answer f
   const { items } = (await decide(id)).summary
   assert.ok(items.includes('The form no longer asks “' + form.question + '”'))
   assert.ok(items.includes('The form asks for a telephone number, optional, and says “' + form.telephone + '”'))
-  assert.ok(items.includes('After sending, the visitor reads “We call you on the next working day.”'))
+  assert.ok(items.includes('Before and after sending, the visitor reads “We call you on the next working day.”'))
 })
 
 test('the owner ticks the fields in the editor', async t => {

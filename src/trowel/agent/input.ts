@@ -277,7 +277,7 @@ export const schemas = {
     form: { ...closed({
       question: { ...text(askLimits.question), description: 'The label of an optional text field, such as “What would you like to know?”. The visitor can write up to 1,000 characters.' },
       telephone: { ...text(askLimits.telephone), description: 'Adds an optional telephone field. Say here, in one line for the visitor, what the company uses the number for.' },
-      next: { ...text(askLimits.next), description: 'One sentence for the thank-you page about what happens next. A promise in the company’s name, so take it from the owner.' },
+      next: { ...text(askLimits.next), description: 'One sentence about what happens next, such as how soon somebody answers. Visitors read it above the button and again on the thank-you page. A promise in the company’s name, so take it from the owner.' },
     }, ['question', 'telephone', 'next']), description: 'What a request form asks beside the email address, in the company’s words. Only with href lead. Leave out to keep what the previous revision has. {} removes all of it.' },
     omitGoalReference: { type: 'boolean', description: 'Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false.' },
   }, ['support', 'requestReceiver', 'form', 'omitGoalReference']),
