@@ -51,6 +51,8 @@ export interface Revision {
   brief: Brief
   copy: Copy
   requestReceiver?: string
+  /** Absent on a form that asks for the email address only. */
+  form?: import('./leads/asks.ts').RequestForm
   omitGoalReference?: true
   support?: CopySupport
   rationale: string

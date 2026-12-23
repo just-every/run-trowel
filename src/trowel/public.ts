@@ -12,6 +12,8 @@ import { actionLink } from './pages/render.ts'
 import { loopbackOrigin } from './publishing.ts'
 import { accept, submittedForm } from './leads/public-capture.ts'
 import { leadPage, publicRequest } from './leads/form.ts'
+import type { RequestForm } from './leads/asks.ts'
+import { e } from './fields.ts'
 
 export const htmlHeaders = {
   'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff',
@@ -40,15 +42,17 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
   if (kind === 'lead') {
     if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
     const form = await submittedForm(request)
-    const row = await ctx.db.prepare(`SELECT r.body FROM tw_releases r
+    const row = await ctx.db.prepare(`SELECT r.body,json_extract(p.body,'$.form') AS form FROM tw_releases r
       JOIN tw_revisions p ON p.id=json_extract(r.body,'$.revision')
       WHERE r.id=? AND p.id=? AND json_extract(p.body,'$.brief.href')='lead'`)
-      .bind(form.get('release'), key).first<{body:string}>()
+      .bind(form.get('release'), key).first<{body:string,form:string|null}>()
     if (!row) throw new Invalid('This form has changed. Open the current page.', 409)
     const release: Release = JSON.parse(row.body)
-    await accept(ctx, release, form, allowed, labels)
+    const asks: RequestForm | undefined = row.form === null ? undefined : JSON.parse(row.form)
+    await accept(ctx, release, form, allowed, labels, asks)
+    const next = asks?.next ? `<p>${e(asks.next)}</p>` : ''
     const headers = { ...htmlHeaders, 'X-Trowel-Release': release.id }
-    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. The company received your request.</p></main></html>`, { headers })
+    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. The company received your request.</p>${next}</main></html>`, { headers })
   }
   const row = await ctx.db.prepare(`SELECT r.body, r.action, p.body AS revision, p.html, f.release_id AS leadForm
     FROM tw_routes t JOIN tw_releases r ON t.current_id=r.id

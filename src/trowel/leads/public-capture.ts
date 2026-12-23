@@ -5,20 +5,22 @@ import { countedOn, kept, receiptHash } from '../outcomes/receipts.ts'
 import { queueReport } from '../outcomes/business-relay.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
+import { answered, type RequestForm } from './asks.ts'
 import { countInquiry, full } from './intake-limit.ts'
 
 export async function submittedForm(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
     throw new Invalid('Check form format', 415)
   }
-  const text = await boundedText(request, 4096, new Invalid('Form too large', 413))
+  // The longest question in a script that takes nine bytes for each character, beside the other fields.
+  const text = await boundedText(request, 16384,new Invalid('Form too large', 413))
   if (text === null) throw new Invalid('Missing form')
   return new URLSearchParams(text)
 }
 
 // The split can serve a historical release. Resolve its authority at capture
 // time, in the same transaction as the lead and its optional attribution.
-export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean, labels?: Labels) {
+export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean, labels?: Labels, asks?: RequestForm) {
   // The public endpoint only accepts native inquiries. Never promote a labelled test.
   if (form.has('synthetic')) throw new Invalid('Use the public request form')
   const request = form.get('request')
@@ -47,6 +49,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   const handoff = answers('handoff')
   if (handoff.length > 1 || (handoff.length && handoff[0] !== 'on')) throw new Invalid('Check receiver consent')
   const email = emailAddress(form.get('email'))
+  const question = answered(form, asks, 'question'), telephone = answered(form, asks, 'telephone')
   const id = await receiptHash(release.id, 'lead', 'capture:' + request)
   const formHash = assigned ? await receiptHash(release.id, 'lead', request) : null
   const delivery = crypto.randomUUID()
@@ -76,7 +79,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     }
   }
   const capture = ctx.db.prepare(`INSERT INTO lead_receipts
-    (id,release_id,destination_id,delivery_id,email,marketing,synthetic,captured_at)
+    (id,release_id,destination_id,delivery_id,email,marketing,synthetic,captured_at,question,telephone)
     SELECT ?,f.release_id,
       CASE WHEN EXISTS (SELECT 1 FROM tw_revisions p WHERE p.id=json_extract(r.body,'$.revision')
           AND json_type(p.body,'$.requestReceiver')='text')
@@ -84,9 +87,9 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
           WHERE ?=1 AND d.release_id=f.release_id AND d.id='request-v1' AND d.enabled=1
             AND d.endpoint=? AND d.endpoint=json_extract(p.body,'$.requestReceiver'))
         ELSE f.destination_id END,
-      ?,?,?,0,? ${active} ${ctx.sender ? 'AND NOT ' + full : ''}
+      ?,?,?,0,?,?,? ${active} ${ctx.sender ? 'AND NOT ' + full : ''}
     ON CONFLICT (id) DO NOTHING`)
-    .bind(id, handoff.length, ctx.requestReceiver ?? null, delivery, email, Number(marketing.length > 0), ctx.now, ...args, ...from)
+    .bind(id, handoff.length, ctx.requestReceiver ?? null, delivery, email, Number(marketing.length > 0), ctx.now, question, telephone, ...args, ...from)
 
   // Only the insert that won the request key has this delivery ID. A retry
   // cannot add measurement to a previously unmeasured or erased request.

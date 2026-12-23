@@ -718,6 +718,8 @@ hosted schedule must be verified on a real installation. Erasure retains a recei
 anonymous aggregates, so the same form cannot restore a deleted contact. Historical delivery
 routing is preserved by rollback, including revocation.
 
+A page can also ask for a question and a telephone number, both optional for the visitor. They stand in `question` and `telephone` of `lead_receipts` since `0048_request_answers.sql` and are part of the request: erasure, expiry, backup and **Download all contacts** take them with the address. They never reach the request receiver, the goal receiver, the Business or a campaign count. An older Worker on the same store keeps serving such a page, but it stores the address only and refuses a form over 4,096 bytes. What is already stored stays, and a trigger removes it when that Worker erases or expires the request.
+
 ### Optional request receiver
 
 The company can set the non-secret Worker variable `TROWEL_REQUEST_RECEIVER` to one canonical public HTTPS endpoint it has authorised to process requests. Use a dedicated URL with no credentials, query, fragment or nonstandard port. The exact URL appears on the form. The agent cannot set this variable. Leave it unset for local intake. This authority is independent of the signed goal receiver.

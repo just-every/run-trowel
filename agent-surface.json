@@ -1916,6 +1916,32 @@
             "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
             "description": "Optional exact public company receiver URL. Offer a separate opt-in for request forms."
           },
+          "form": {
+            "type": "object",
+            "properties": {
+              "question": {
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "The label of an optional text field, such as “What would you like to know?”. The visitor can write up to 1,000 characters."
+              },
+              "telephone": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "Adds an optional telephone field. Say here, in one line for the visitor, what the company uses the number for."
+              },
+              "next": {
+                "type": "string",
+                "maxLength": 240,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "One sentence for the thank-you page about what happens next. A promise in the company’s name, so take it from the owner."
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "description": "What a request form asks beside the email address, in the company’s words. Only with href lead. Leave out to keep what the previous revision has. {} removes all of it."
+          },
           "omitGoalReference": {
             "type": "boolean",
             "description": "Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false."

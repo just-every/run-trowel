@@ -29,6 +29,31 @@ function input({ assertion = 'Start a 14-day trial.', cta = 'Start a 14-day tria
   }
 }
 
+test('a request form asks a question and a number only when the page says so, and keeps them until somebody changes it', () => {
+  const lead = { ...input({ cta: 'Send request', href: 'lead' }) }
+  const make = (extra, previous = null, base = lead) => makeRevision({ ...base, ...extra }, observation, previous, actor, now)
+  const bare = make({}), same = value => renderPage({ ...value, id: 'one' }, origin)
+  assert.ok(!('form' in bare))
+  assert.equal(same(make({ form: {} })), same(bare))
+  assert.doesNotMatch(same(bare), /textarea|tel|optional\)/)
+  // The thank-you sentence changes nothing on the page itself.
+  assert.equal(same(make({ form: { next: 'We answer within one working day.' } })), same(bare))
+  const form = { question: 'What would you like to know?', telephone: 'We call <you> only about this.', next: 'We answer within one working day.' }
+  const asks = make({ form: { ...form, telephone: 'We call you only about this.' } }, bare)
+  const html = same(asks)
+  assert.match(html, /<textarea name="question" maxlength="1000"/)
+  assert.match(html, /name="telephone"[^>]*aria-describedby="telephone-use"/)
+  assert.match(html, /id="telephone-use">We call you only about this\.<\/p>/)
+  assert.deepEqual(diff(bare, asks).changes.map(change => change.field), ['form.question', 'form.telephone', 'form.next'])
+  assert.deepEqual(make({}, asks).form, asks.form)
+  assert.ok(!('form' in make({ form: {} }, asks)))
+  assert.ok(!('form' in make({}, asks, input())))
+  for (const broken of [{ telephone: '<b>Call</b> me' }, { question: 'x'.repeat(121) }, { next: 'One.\nTwo.' }, { question: ' ' }]) {
+    assert.throws(() => make({ form: broken }), Invalid)
+  }
+  assert.throws(() => makeRevision({ ...input(), form }, observation, null, actor, now), Invalid)
+})
+
 test('an external trial page renders a grounded answer and routes the CTA through the revision', () => {
   const revision = makeRevision(input(), observation, null, actor, now)
   assert.match(revision.id, /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/)

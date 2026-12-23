@@ -13,7 +13,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const publication = await release(ctx, releaseId)
   await expireLeads(ctx)
   const now = Date.parse(ctx.now)
-  const pageQuery = ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.marketing,
+  const pageQuery = ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.marketing,r.question,r.telephone,
       t.reference AS replyRef,t.invalid,answer.disposition,answer.started_at AS replyStarted,
       answer.attempt AS replyAttempt,answer.version AS replyVersion,answer.delivery_id AS replyId,answer.provider_id AS providerId,
       q.version,q.decision,q.recorded_at AS recordedAt,
@@ -34,7 +34,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
       AND (? IS NULL OR r.id=?)
     ORDER BY r.captured_at DESC,r.id LIMIT 51 OFFSET ?`)
     .bind(now, now, ctx.requestReceiver ?? null, releaseId, ctx.now, receipt, receipt, (page-1)*50)
-  type Row = {id:string,email:string,capturedAt:string,marketing:number,delivery:string,
+  type Row = {id:string,email:string,capturedAt:string,marketing:number,question:string|null,telephone:string|null,delivery:string,
       replyRef:string|null,invalid:number,disposition:string|null,replyStarted:number|null,
       replyAttempt:number|null,replyVersion:number|null,replyId:string|null,providerId:string|null,
       assessmentRef:string|null,agentId:string|null,sponsor:string|null,fit:string|null,followUp:string|null,basis:string|null,
@@ -59,11 +59,11 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
 export const latestLimit = 50
 export async function latestInquiries(ctx: Context) {
   await expireLeads(ctx)
-  const { results } = await ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.release_id AS releaseId,l.slug
+  const { results } = await ctx.db.prepare(`SELECT r.id,r.email,r.question,r.telephone,r.captured_at AS capturedAt,r.release_id AS releaseId,l.slug
     FROM lead_receipts r JOIN tw_releases l ON l.id=r.release_id
     WHERE r.erased_at IS NULL AND r.synthetic=0 AND r.email IS NOT NULL AND ${withinRetention}
     ORDER BY r.captured_at DESC,r.id LIMIT ${latestLimit}`).bind(ctx.now)
-    .all<{ id: string, email: string, capturedAt: string, releaseId: string, slug: string }>()
+    .all<{ id: string, email: string, question: string | null, telephone: string | null, capturedAt: string, releaseId: string, slug: string }>()
   const stops = await stopsFor(ctx.db, results.map(row => row.email))
   return results.map((row, i) => ({ ...row, stopped: !!stops[i] }))
 }

@@ -2,7 +2,8 @@ import type { Context } from '../model.ts'
 import { withinRetention } from './retention.ts'
 import { stopsFor } from './stops/store.ts'
 
-type Row = { email: string, name: string | null, submitted: string | null, page: string, source: string, marketing: number | null }
+type Row = { email: string, name: string | null, submitted: string | null, page: string, source: string, marketing: number | null,
+  telephone: string | null, question: string | null }
 // A spreadsheet runs a cell that begins like a formula. An address cannot hold one that does anything.
 const inert = (value: string | null) => value && /^[=+\-@\t\r]/.test(value) ? "'" + value : value
 const line = (cells: (string | null)[]) => cells.map(cell => /[",\r\n]/.test(cell ?? '') ? '"' + cell!.replaceAll('"', '""') + '"' : cell ?? '').join(',') + '\r\n'
@@ -11,14 +12,15 @@ const line = (cells: (string | null)[]) => cells.map(cell => /[",\r\n]/.test(cel
  * What Trowel was never told stays empty: an imported file carries no marketing choice. */
 export async function contactsCsv(ctx: Context) {
   const { results } = await ctx.db.prepare(`SELECT * FROM (
-      SELECT r.email, NULL AS name, r.captured_at AS submitted, l.slug AS page, 'trowel' AS source, r.marketing
+      SELECT r.email, NULL AS name, r.captured_at AS submitted, l.slug AS page, 'trowel' AS source, r.marketing, r.telephone, r.question
       FROM lead_receipts r JOIN tw_releases l ON l.id=r.release_id
       WHERE r.erased_at IS NULL AND r.synthetic=0 AND r.email IS NOT NULL AND ${withinRetention}
       UNION ALL
-      SELECT email, name, source_created_at, campaign, namespace, NULL FROM tw_move_leads WHERE email<>''
+      SELECT email, name, source_created_at, campaign, namespace, NULL, NULL, NULL FROM tw_move_leads WHERE email<>''
     ) ORDER BY submitted DESC, email`).bind(ctx.now).all<Row>()
   const stops = await stopsFor(ctx.db, results.map(row => row.email))
-  return '\ufeff' + line(['Email', 'Name', 'Submitted', 'Page', 'Source', 'Marketing', 'Do not contact']) +
+  return '\ufeff' + line(['Email', 'Name', 'Submitted', 'Page', 'Source', 'Marketing', 'Do not contact', 'Telephone', 'Question']) +
     results.map((row, i) => line([row.email, inert(row.name), row.submitted, inert(row.page), inert(row.source),
-      row.marketing === null ? '' : row.marketing ? 'yes' : 'no', stops[i] ? 'yes' : ''])).join('')
+      row.marketing === null ? '' : row.marketing ? 'yes' : 'no', stops[i] ? 'yes' : '',
+      inert(row.telephone), inert(row.question)])).join('')
 }
