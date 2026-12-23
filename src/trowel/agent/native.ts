@@ -1,11 +1,14 @@
 import { workspaceRole } from '../access.ts'
 import { commands } from '../commands.ts'
-import { field } from '../model.ts'
+import { field, type Revision } from '../model.ts'
 import { release } from '../publishing.ts'
 import { requireExperiment } from '../experiments/store.ts'
 import { digest as hash, revision } from '../revisions.ts'
 import { moveCommands, moveTools } from './move.ts'
 import { bindAgentCommands } from './tools.ts'
+
+// What a visitor can do on the page, with the address as a browser resolves it.
+const action = ({ brief }: Revision) => brief.href === 'lead' ? 'the inquiry form on the page' : new URL(brief.href).href
 
 // One installation has one workspace. Match the operator checks in the app.
 // The door independently resolves the current sponsor, company policy and Pause.
@@ -31,7 +34,15 @@ export const nativeCommands = bindAgentCommands({ ...commands, ...moveCommands }
       (await release(ctx,field(input,name === 'release.rollback' || name === 'experiment.finish' ? 'releaseId' : 'expected'))).body.revision
     const { body, digest } = await revision(ctx, revisionId)
     const url = ctx.origin + '/p/' + body.slug
-    return { id: digest, revisionId, url, details: body.requestReceiver
-      ? ['Optional request sharing with ' + body.requestReceiver] : [] }
+    const details = body.requestReceiver ? ['Optional request sharing with ' + body.requestReceiver] : []
+    if (name !== 'release.unpublish') {
+      // Whoever approves sees where the page sends people and whether that changes.
+      const live = input.expected == null ? null : await release(ctx, field(input, 'expected'))
+      const before = live && live.action !== 'unpublish' ? action((await revision(ctx, live.body.revision)).body) : null
+      details.push('Heading “' + body.copy.heading.replace(/\s+/g, ' ') + '”', 'Button leads to ' + action(body),
+        ...(before && before !== action(body) ? ['Now the button leads to ' + before] : []),
+        'Read the page at /app?revision=' + body.id)
+    }
+    return { id: digest, revisionId, url, details }
   }
 })

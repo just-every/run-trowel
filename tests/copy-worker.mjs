@@ -259,6 +259,24 @@ test('built Worker binds handoff to the submitted disclosure and live authority 
   assert.equal(deliveries.length,3)
 })
 
+test('whoever approves a publication sees where the new button leads', async t => {
+  const {call,adopt,request,origin,cookie} = await worker(t)
+  const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
+  const draft = {...step('change.propose'),observationId}
+  const {revision:form} = await call('change.propose',draft)
+  const live = await call('release.publish',{revisionId:form.id,expected:null,operation:'form'})
+  const {revision} = await call('change.propose',{...draft,previous:form.id,
+    brief:{...draft.brief,href:'https://shоp.example.org/order',cta:'Learn more'}})
+  const held = autonomousPolicy()
+  held.rules.push({id:'live',class:'live',do:'approval',approver:['sponsor'],wait:'PT1H'})
+  await adopt(held)
+  const id = await call('release.publish',{revisionId:revision.id,expected:live.id,operation:'link'},'approval_required')
+  const page = await (await request(origin+'/agents/approvals/'+id,{headers:{cookie}})).text()
+  // The Cyrillic letter in the address reads as the host a browser opens.
+  for (const text of ['Heading “'+revision.copy.heading+'”','Button leads to https://xn--shp-ted.example.org/order',
+    'Now the button leads to the inquiry form on the page','/app?revision='+revision.id]) assert.ok(page.includes(text),text)
+})
+
 test('MCP can resume beyond the recent revision and release summaries', async t => {
   const {call} = await worker(t)
   const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
