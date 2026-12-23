@@ -1,0 +1,39 @@
+import { approvalState } from '../../../modules/agent-door/approvals.ts'
+
+export const askedStates = ['waiting', 'declined', 'running', 'approved', 'refused', 'expired', 'uncertain'] as const
+
+const states: Record<string, typeof askedStates[number]> = {
+  pending:'waiting', rejected:'declined', executing:'running', executed:'approved',
+  refused:'refused', expired:'expired', uncertain:'uncertain',
+}
+const replyTool = 'trowel.lead.reply'
+const iso = (value:string|null) => value===null || Number.isNaN(Date.parse(value)) ? null : new Date(value).toISOString()
+
+interface Row {
+  id:string, state:string, expires:string, asked:string|null, agent:string|null, withdrawn:string|null,
+  precondition:string|null, declinedAt:string|null, reason:string|null, code:string|null
+}
+
+/** The answer a person was asked about for this inquiry, or null when nobody was. One that waits comes before
+ * older ones. The reason of a no is that person's text, so only the agent that asked reads it. */
+export async function asked(db:D1Database, replyRef:string, accepted:string[], agentId:string, origin:string, now:number) {
+  const {results} = await db.prepare(`SELECT p.id,p.state,json_extract(p.saved,'$.expires_at') AS expires,log.at AS asked,
+      json_extract(p.saved,'$.principal.agent.id') AS agent,json_extract(p.saved,'$.withdrawn') AS withdrawn,
+      json_extract(p.saved,'$.args.precondition') AS precondition,
+      json_extract(p.saved,'$.declined.at') AS declinedAt,json_extract(p.saved,'$.declined.reason') AS reason,
+      json_extract(p.result,'$.code') AS code
+    FROM agent_door_approvals p LEFT JOIN agent_door_audit log ON log.id=json_extract(p.saved,'$.decision_id')
+    WHERE json_extract(p.saved,'$.tool')=? AND json_extract(p.saved,'$.summary.target.id')=?
+    ORDER BY p.rowid DESC LIMIT 50`).bind(replyTool,replyRef).all<Row>()
+  const all = results.map(row=>({...row,
+    state:row.state==='pending' && row.withdrawn ? 'refused' as const : states[approvalState(row.state,row.expires,now)] ?? 'uncertain' as const}))
+  const row = all.find(row=>row.state==='waiting') ?? all[0]
+  if (!row) return null
+  const {state} = row, yours = row.agent===agentId
+  return {
+    state, yours, url:origin+'/agents/approvals/'+row.id, askedAt:iso(row.asked), expiresAt:iso(row.expires),
+    ...(state==='waiting' && {outdated:!accepted.includes(String(row.precondition))}),
+    ...(state==='declined' && {declinedAt:iso(row.declinedAt),...(yours && row.reason && {reason:row.reason})}),
+    ...(state==='refused' && {code:row.code ?? row.withdrawn ?? 'refused'}),
+  }
+}

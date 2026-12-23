@@ -41,7 +41,7 @@ export const essentials: Record<keyof typeof schemas, Essential> = {
     role:'owner', readOnly:true, clauses:['PAGE-006'], facts:[sensitive('reply attempt')],
   },
   'lead.reply_status': {
-    description:'Check one replyRef from lead.requests and its original release. Check fit-v1 decision, eligibility and disposition. stop says whom the person told to stop and whether they wrote in again since. sender.missing names the settings that keep this installation from answering, also before an inquiry is qualified. mail holds the subject and closing line around your text. Use checkDelivery:true for an external provider check after acceptance. Unconfirmed means no delivery evidence. Do not send to check.',
+    description:'Check one replyRef from lead.requests and its original release. Check fit-v1 decision, eligibility and disposition. stop says whom the person told to stop and whether they wrote in again since. sender.missing names the settings that keep this installation from answering, also before an inquiry is qualified. approval says whether an answer waits for the owner, was declined and why, or ran. mail holds the subject and closing line around your text. Use checkDelivery:true for an external provider check after acceptance. Unconfirmed means no delivery evidence. Do not send to check.',
     role:'owner', readOnly:true, clauses:['PAGE-006'],
     facts:[sensitive('request reply status'),{class:'external',facts:{measure:1,counterparty:'known'}}],
   },

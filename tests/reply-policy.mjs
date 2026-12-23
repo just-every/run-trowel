@@ -78,6 +78,49 @@ test('an answer waits while its page gets a newer version, and ends when the pag
   assert.equal(messages.length,1)
 })
 
+test('reply status says whether an answer waits, was declined and why, or ran',async t=>{
+  const site = await fixture(t)
+  const {adopt,qualified,send,status,post,cookie,origin,request,messages} = site
+  const {path:_,fields,save} = assessment(site)
+  const {item,args,selection} = await qualified('asked@example.invalid')
+  await adopt(policy('approval'))
+  assert.equal((await status(selection)).approval,null)
+  const decide = async (id,action,reason) => {
+    const path = '/agents/api/approvals/'+id
+    const {approval} = await (await request(origin+path,{headers:{cookie}})).json()
+    const {revision,summary_sha256} = approval
+    assert.equal((await post(path+'/'+action,{revision,summary_sha256,...(reason && {reason})},{cookie})).status,200)
+  }
+  const first = await send(args,'approval_required')
+  const waiting = await status(selection)
+  assert.deepEqual([waiting.eligibility,waiting.disposition],['eligible','none'])
+  assert.deepEqual([waiting.approval.state,waiting.approval.yours,waiting.approval.outdated],['waiting',true,false])
+  assert.equal(waiting.approval.url,origin+'/agents/approvals/'+first)
+  assert.ok(Date.parse(waiting.approval.askedAt)<=Date.now() && Date.parse(waiting.approval.expiresAt)>Date.now())
+  assert.ok(!JSON.stringify(waiting).includes('asked@'))
+  const reason = 'Say that we start in spring.'
+  await decide(first,'reject',reason)
+  const declined = (await status(selection)).approval
+  assert.deepEqual([declined.state,declined.reason],['declined',reason])
+  assert.ok(declined.declinedAt)
+  // The reason is the owner's text to the agent that asked. Another one learns only that they said no.
+  const other = await site.call('lead.reply_status',selection,undefined,{...access,act:{sub:'second',name:'Second'}})
+  assert.deepEqual([other.approval.state,other.approval.yours,'reason' in other.approval],['declined',false,false])
+  // A changed assessment makes the waiting question one that a yes no longer answers.
+  await send(fresh(args),'approval_required')
+  assert.equal(await save(await fields(item),'unknown'),303)
+  assert.equal(await save(await fields(item),'qualified'),303)
+  const now = await status(selection)
+  assert.deepEqual([now.approval.state,now.approval.outdated],['waiting',true])
+  await decide(now.approval.url.split('/').at(-1),'approve')
+  assert.deepEqual([(await status(selection)).approval.state,(await status(selection)).approval.code],['refused','revision_conflict'])
+  assert.equal(messages.length,0)
+  const last = await send({...args,version:now.version,precondition:now.precondition,idempotency_key:randomUUID()},'approval_required')
+  await decide(last,'approve')
+  const done = await status(selection)
+  assert.deepEqual([done.approval.state,done.disposition],['approved','accepted'])
+})
+
 test('standing review and daily limits count one external contact, replay cannot bypass a later block',async t=>{
   const site = await fixture(t)
   const {qualified,send,status,adopt,request,origin,cookie,messages} = site

@@ -3433,6 +3433,94 @@
               }
             ]
           },
+          "approval": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "waiting",
+                      "declined",
+                      "running",
+                      "approved",
+                      "refused",
+                      "expired",
+                      "uncertain"
+                    ],
+                    "description": "waiting: a person has not decided, so do not ask again under another key. declined: they said no, and nothing goes out unless they ask for other words. running: they said yes and the answer is on its way. approved: they said yes and the call ran; disposition says what became of the mail. refused: it could not run, see code. expired: nobody decided in time. uncertain: check disposition, never send again."
+                  },
+                  "yours": {
+                    "type": "boolean",
+                    "description": "Whether you asked. False means another agent did."
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Where the owner decides or decided."
+                  },
+                  "askedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expiresAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "outdated": {
+                    "type": "boolean",
+                    "description": "True when the page, the assessment or the sender changed after the question. A yes then sends nothing: ask the owner to decline it, or let it expire, and ask again."
+                  },
+                  "declinedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "What the person wrote with their no. Only for the agent that asked."
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "yours",
+                  "url",
+                  "askedAt",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "The answer a person was asked about for this inquiry. Null when nobody was asked. One that waits is shown before older ones."
+          },
           "sender": {
             "type": "object",
             "properties": {
@@ -3487,6 +3575,7 @@
           "callHash",
           "delivery",
           "stop",
+          "approval",
           "sender",
           "mail"
         ],
