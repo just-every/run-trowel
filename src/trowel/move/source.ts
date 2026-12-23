@@ -28,7 +28,8 @@ export interface Note {
 }
 
 export interface Source {
-  provider: 'unbounce' | 'instapage'
+  /** The old product by its own name. A record only: every one is read the same way. */
+  provider: string
   pages: Page[]
   assets: Asset[]
   goals: { id: string; name: string; definition: string }[]
@@ -109,8 +110,7 @@ function note(value: unknown): Note {
 
 export function readSource(value: unknown): Source {
   const input = object(value, 'source')
-  const provider = input.provider
-  if (provider !== 'unbounce' && provider !== 'instapage') throw new Invalid('Check source provider')
+  const provider = field(input, 'provider', 100)
   const pages = entries(input.pages, 'source pages', pageLimit, page)
   const notes = entries(input.notes ?? [], 'notes', noteLimit, note)
   const variants = new Set(pages.map(item => item.variant))

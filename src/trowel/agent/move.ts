@@ -18,7 +18,7 @@ const day = { type: 'string', format: 'date' }
 const campaign = text(500, 'For leads, the slug of the new page. For pages, any stable name.')
 const csv = text(512_000, 'The whole file, unchanged. Split a larger one by rows and repeat its heading line in every part.')
 const source = object({
-  provider: { enum: ['unbounce', 'instapage'] },
+  provider: text(100, 'The old product by name, such as unbounce, leadpages or instapage. Any other works the same.'),
   pages: list(object({
     url: text(2048, 'The old HTTPS address.'), targetPath: text(500, 'The new page, such as /p/boiler-service. Visitors to url go there once it is live.'),
     variant: text(100, 'Unique in this call, such as "boiler-service A".'),

@@ -64,17 +64,17 @@ export async function moveIn(ctx:Context,brand:string,leads:boolean,data?:Record
  ${leads?`${input('namespace','Source namespace')}<div class="pair">${input('sourceId','Source ID column',null,'text',false)}${input('email','Email column')}</div>
  <div class="pair">${input('createdAt','Submitted time column',null,'text',false)}${input('name','Name column',null,'text',false)}</div>
  <small>Without an ID column, email and submitted time identify each lead.</small>`:
- `${input('url','Original HTTPS URL',null,'url')}<div class="pair">${input('targetPath','Target path')}${input('variant','Variant')}</div>`}
+ `${input('provider','Old product')}${input('url','Original HTTPS URL',null,'url')}<div class="pair">${input('targetPath','Target path')}${input('variant','Variant')}</div>`}
  <label>${leads?'Lead CSV':'Captured HTML'}<textarea name="capture" maxlength="480000" required></textarea></label>
  <small>${leads?'Paste the whole file, header line included.':'One page at a time. Your agent can bring many at once.'}</small>
  <button>Review import</button></form>${recent?'<h2>Recently staged</h2>'+recent:''}`)
- const {campaign,planId,capture,sourceId,email,name,createdAt,namespace,url,variant,targetPath}=data
+ const {campaign,planId,capture,sourceId,email,name,createdAt,namespace,provider,url,variant,targetPath}=data
  if(planId){
   const result=await commands['page.import_apply'](ctx,{campaign,planId,csv:capture}) as {kind:string,staged?:number}
   return screen(brand,'Import staged',`<p>${e(campaign)} · ${result.kind==='leads'?e(result.staged)+' new lead records':'Page capture staged'}. Nothing published.</p>
   <a href="${path}">Review another export</a><a href="/app?new">Start a separate sourced page</a>`)
  }
- const source:Source={provider:'unbounce',pages:[{url,variant,targetPath,html:capture,screenshots:{desktop:null,mobile:null}}],assets:[],history:[],goals:[]}
+ const source:Source={provider,pages:[{url,variant,targetPath,html:capture,screenshots:{desktop:null,mobile:null}}],assets:[],history:[],goals:[]}
  const plan=await commands['page.import_plan'](ctx,{campaign,...(leads?{kind:'leads',leads:{csv:capture,namespace,mapping:{sourceId:sourceId||null,email,name:name||null,createdAt:createdAt||null}}}:{kind:'source',source})}) as MovePlan
  const summary=plan.kind==='leads'?`<p>${plan.review.total} rows · ${plan.review.eligible} eligible · ${plan.review.duplicates} duplicates · ${plan.review.rejectedCount} rejected${plan.review.erased?` · ${plan.review.erased} erased earlier and left out`:''}</p>
  ${plan.review.rejected.map(r=>`<p>Row ${r.row} · ${e(r.reason)}</p>`).join('')}`:
