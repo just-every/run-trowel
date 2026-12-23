@@ -282,6 +282,18 @@
       "name": "0046_receipt_labels.sql",
       "sha256": "e998bba546955f35287c14f977eef9d17ddd7dec9e46e0a1339bce669ff4b552",
       "sql": "-- What the visitor's address said about its campaign, as JSON: {} when it held\n-- no label that is kept. No backfill: null means that nobody looked.\nALTER TABLE tw_outcome_receipts ADD COLUMN labels TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0047_business_open.sql",
+      "sha256": "e29badeca151e4680e8613a6c7838f0064b1db3bff8085209fae579249fdc161",
+      "sql": "-- Installation-local, short-lived authorizations, never owner sign-in links.\n-- Older erasure plans reject new FK dependents even when empty. Check the\n-- owner in the redemption transaction and forget grants on owner deletion.\nCREATE TABLE IF NOT EXISTS oa_business_opens (\n id TEXT PRIMARY KEY NOT NULL, token_hash TEXT NOT NULL UNIQUE,\n operator_id TEXT NOT NULL, operator_version INTEGER NOT NULL,\n created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, consumed_at INTEGER,\n issuer_origin TEXT NOT NULL, tool_origin TEXT NOT NULL\n);\nCREATE INDEX IF NOT EXISTS oa_business_opens_operator ON oa_business_opens(operator_id);\nCREATE TRIGGER IF NOT EXISTS oa_forget_business_opens AFTER DELETE ON oa_operators\n BEGIN DELETE FROM oa_business_opens WHERE operator_id=OLD.id; END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0048_outside_events.sql",
+      "sha256": "3ad98f19137e5fbd7f67a4a3ce68cbe60dae0e76cd4dadf1ed3c929febf4f920",
+      "sql": "-- trowel.outside.list reads both by time every few minutes.\nCREATE INDEX lead_receipts_captured ON lead_receipts (captured_at);\nCREATE INDEX lead_reply_suppressions_recorded ON lead_reply_suppressions (recorded_at);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -1,10 +1,12 @@
 import type { CloudflareEmailBinding } from './modules/mail/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
+import { businessOpenProof } from './modules/owner-claim/business-open.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { finishOwnerClaim, firstRunResponse } from './base/setup'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
+import { signInTrust } from './business-trust'
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
 
@@ -19,6 +21,7 @@ export interface Bindings {
  RER_OWNER_CLAIM_ISSUER?: string
  RER_OWNER_CLAIM_PUBLIC_KEYS?: string
  RER_OWNER_CLAIM_INSTALLATION_ID?: string
+ RER_OWNER_CLAIM_APP_ORIGIN?: string
  /** Built browser files; hosted deploys run the Worker first (staticAssetResponse). */
  ASSETS?: Fetcher
  RER_DEPLOY_SOURCE?: string
@@ -54,7 +57,11 @@ export interface Bindings {
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
 export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href, wording: branding.wording, logoUrl: branding.logoUrl ?? undefined } })
 export function operatorAuth(env: Bindings, waitUntil?: (work: Promise<unknown>) => void) {
- return createOperatorAuth({ waitUntil, db: env.DB, config: authConfig(env), mailSender: operatorMail(env), mailProofDeployment: env, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ const trust = signInTrust(env)
+ return createOperatorAuth({ waitUntil, db: env.DB,
+  // Opening Trowel from the Business shows that the owner is there, so a first yes needs no mail.
+  ...(trust ? { businessOpenProof: businessOpenProof({ db: env.DB, trust }) } : {}),
+  config: authConfig(env), mailSender: operatorMail(env), mailProofDeployment: env, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
 }
 
 async function handleAuthResponse(request: Request, original: Bindings, waitUntil?: (work: Promise<unknown>) => void): Promise<Response | null> {

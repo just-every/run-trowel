@@ -37,7 +37,7 @@ export function editorialView({selected,entries,more,before}:Awaited<ReturnType<
         <b>${e(row.title)}</b><small>${time(row.createdAt)} · ${e(row.id.slice(0,8))}</small></a>`).join('')}
       ${more ? `<a href="${back(page+'?before='+entries.at(-1)!.id)}">Older drafts</a>` : ''}
       ${before ? `<a href="${back(page)}">Most recent drafts</a>` : ''}
-    </aside></div>` : `<p>No drafts here. Only your paired agent can save private copy here before you have a source or a search report.</p>
+    </aside></div>` : `<p>No drafts here. Only your agent can save private copy here before you have a source or a search report.</p>
       ${before ? `<a href="${back(page)}">Most recent drafts</a>` : ''}`}
     </main></body></html>`
 }

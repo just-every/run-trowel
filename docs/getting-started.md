@@ -4,6 +4,10 @@ Open [Run Trowel](/run) and choose **Copy**. Paste the command into a terminal o
 
 If you see **Finish setup**, check the name and email, confirm the owner account and choose **Finish setup**. Your local copy keeps its own records. Only people who can reach the installation can open a published page.
 
+## Let your own agent in
+
+Claude Code, Codex or another agent on your computer can do the work for you. No Business account and no mail set-up is needed. Signed in as the owner, open **+**, choose **Let your own agent in**, name the agent and choose **Look only** or **Look and work**. **Make key** shows the key once, with a command to copy. The same page shows what each key did last and stops it.
+
 ## Make a private preview
 
 Open **Answers** and choose **New page**. Bring a [search report](/docs/recorded-search) and a [quote from your site](/docs/sources). **Save and preview** creates a private revision. Only the owner can publish it in the app.

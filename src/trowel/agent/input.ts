@@ -118,7 +118,7 @@ export const campaignOutput: JsonSchemaObject = {
 export const qualificationOutput = closed({
   criterion:{const:criterion}, definition:{const:definition}, coverage:{const:coverage},
   releases:{type:'array', minItems:1, maxItems:2, items:closed({
-    releaseId:releaseKey, total:inquiries, qualified:inquiries, ruledOut:inquiries, unknown:inquiries,
+    id:releaseKey, releaseId:releaseKey, total:inquiries, qualified:inquiries, ruledOut:inquiries, unknown:inquiries,
   })},
 })
 

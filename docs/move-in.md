@@ -1,6 +1,6 @@
 ## Let your agent bring everything
 
-Give your agent the files and say what you used. It can bring up to 40 page variants, their old results and your own list of keywords and changes in one step, then each lead file and each Google Search Console export. It previews before it stores anything, and sending the same file twice changes nothing. The steps are in the agent guide under **Move from another product**.
+Give your agent a **Look and work** key from `/agents/keys` and the files, and say what you used. It can bring up to 40 page variants, their old results and your own list of keywords and changes in one step, then each lead file and each Google Search Console export. It previews before it stores anything, and sending the same file twice changes nothing. The steps are in the agent guide under **Move from another product**.
 
 Three things stay with you. Download the files, because only your sign-in opens your old account. Decide when the old address moves here. Keep the original files, because phone numbers, messages and other form answers are not stored in Trowel.
 

@@ -30,14 +30,23 @@ export const answers: Record<string, AnswerEntry> = {
     message: "This call would widen another person's access, which an agent cannot do.",
     next: "Stay within existing access. Do not seek wider permissions to recover a result.",
   },
+  // Beside a Business the owner may have made this agent a key here. A stopped key has no token to refresh.
+  unauthenticated: fields => {
+    const answer = doorAnswers.unauthenticated(fields)
+    return { ...answer, next: `${answer.next} A key that starts with rerk_ was made by the owner at /agents/keys here. It was stopped or its time is over: ask the owner for a new one.` }
+  },
 }
 
-/** Without a Business pairing no server issues agent credentials, so asking for one cannot succeed. */
+/** Without a Business the only key an agent can have is one the owner made here. */
 export const unpairedAnswers: Record<string, AnswerEntry> = {
   ...answers,
+  insufficient_scope: fields => {
+    const answer = doorAnswers.insufficient_scope(fields)
+    return { ...answer, next: `${answer.next} A Look only key never changes anything. For new work that does, tell the owner: they decide whether to make you a Look and work key at /agents/keys. That key does not open every tool either.` }
+  },
   unauthenticated: {
-    message: 'This installation is not connected to a Business, so no agent can sign in to /mcp yet.',
-    next: 'Ask the owner to connect this installation to their Business, then use the access it issues. Until then the signed-in owner can do the same work in the app. Do not use the private owner link as a credential.',
+    message: 'This call has no key that works here. A key the owner stopped, or whose time is over, does not come back.',
+    next: 'Ask the owner to sign in here, open /agents/keys and make a key for you. It goes in the header Authorization: Bearer <key>. Keep it out of chats and files that others read. Never use the private owner link as a credential.',
   },
 }
 

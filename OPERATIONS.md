@@ -9,11 +9,11 @@ To keep an installation, read the one section you need. Each has its steps in or
 
 The rest is reference for single features and releases.
 
-Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.278 dev just-every/run-trowel`.
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 dev just-every/run-trowel`.
 It clones Trowel, installs dependencies, sets up a local owner and starts the app.
 For later runs, enter `run-trowel` and run `rer dev`. Run first-party operations
 from the checkout root. `rer VERB` below means
-`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.278 VERB`, matching Trowel's pin
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 VERB`, matching Trowel's pin
 in `package.json`. See [local commands](RUN-LOCALLY.md) and the
 [command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
 
@@ -228,6 +228,21 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 * Local: `rer dev --stop`, `git switch before-0.1.39`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
 * Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.39`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating from v0.1.39
+
+Start from v0.1.39. There are two migrations, `0047_business_open.sql` and then `0048_outside_events.sql`. They add empty sign-in tables and two indexes and change no row. Both must be applied before the new Worker serves, and `rer dev` and `rer deploy` do that. Without them the new version answers 503 on `/health` with `migrations_missing`. rer moves to 0.2.281 with a new frozen lock, so run `rer install`. No tool, scope or saved policy is taken away. `trowel.outside.list` and the scope `events:read` are new. People, roles, waiting approvals and the access of Business agents stay. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch,** on an installation connected to a Business: make sure that the owner can open Trowel from that Business. From this version on, only a session opened there, or by the person's own mail link or company sign-in, may decide a request or make a key. A session from the setup token or `rer signin` still shows everything, works in the app, Pauses and stops agents. If it is asked to decide, it is told to open Trowel from the Business. Nothing changes for an installation without a Business: the signed-in owner decides.
+
+**New for the owner:** `/agents/keys` makes a key for an agent on the owner's own computer, with or without a Business. [Let your own agent in](README.md#let-your-own-agent-in) has the steps.
+
+**To undo,** put back the complete v0.1.39 Worker and assets on the same store and keep the tables, indexes and ledger. On a hosted installation that is `npx wrangler rollback VERSION_ID --name trowel-production`, because there were migrations. Before you do:
+
+1. Tell whoever runs an agent with an own key. v0.1.39 refuses all these keys, and it has no page to see them. They stay stored and work again once you go forward, until their end date. Stop the ones you no longer want first.
+2. Export from the newer version. `rer export` of v0.1.39 refuses this store.
+
+Approvals that wait, people, policy, Pause and Business agents go on in v0.1.39.
 
 ## Updating to v0.1.39
 
@@ -625,7 +640,7 @@ use the pinned CLI to generate Trowel's offline plan:
 rer deploy --dry-run --json
 ```
 
-Version 0.2.278 builds locally and uses Base's `local-plan` for Trowel's
+Version 0.2.281 builds locally and uses Base's `local-plan` for Trowel's
 `deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
 `"providerChecked": false`. The plan makes zero provider requests. Hosted
 readiness still requires an owner-authorized deployment and evidence of upload

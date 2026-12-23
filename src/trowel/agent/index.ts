@@ -1,6 +1,7 @@
 import branding from '../../branding.json' with { type: 'json' }
 import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
-import { createAgentDoor, isAgentDoorPath, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
+import { createAgentDoor, isAgentDoorPath, operatorAuthPeople } from '../../modules/agent-door/index.ts'
+import { businessTrust } from '../../business-trust.ts'
 import type { Command } from '../model.ts'
 import { replyMail } from '../leads/reply/mail.ts'
 import { relayMail, replyGaps } from '../leads/reply/relay-mail.ts'
@@ -11,32 +12,12 @@ import { businessRelay } from '../outcomes/business-relay.ts'
 import { maxBodyBytes, privateQualificationCalls } from './qualification-wire.ts'
 import { answers, unpairedAnswers } from './answers.ts'
 import { firstPage, instructions } from './guidance.ts'
+import { ownKeys } from './own-keys.ts'
 import { agentAccess, agentRegistry } from './tools.ts'
 import { capabilities, seed, specialist } from './surface.ts'
 
 export { agentInvocation, bindAgentCommands, type AgentAccess, type AgentInvocation } from './tools.ts'
 export { agentSurface } from './surface.ts'
-
-interface OwnerClaimBindings {
-  RER_OWNER_CLAIM_ISSUER?: string
-  RER_OWNER_CLAIM_INSTALLATION_ID?: string
-  RER_OWNER_CLAIM_APP_ORIGIN?: string
-  RER_OWNER_CLAIM_PUBLIC_KEYS?: string
-}
-
-function trust(env: Bindings & OwnerClaimBindings): Trust | null {
-  const { RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: installationId,
-    RER_OWNER_CLAIM_APP_ORIGIN: appOrigin, RER_OWNER_CLAIM_PUBLIC_KEYS: keys } = env
-  if ([issuer, installationId, appOrigin, keys].every(value => value === undefined)) return null
-  if (!issuer || !installationId || !keys || appOrigin !== undefined && appOrigin !== env.AUTH_ORIGIN) {
-    throw new TypeError('Invalid owner-claim trust for the agent door')
-  }
-  const publicKeys: unknown = JSON.parse(keys)
-  if (!publicKeys || typeof publicKeys !== 'object' || Array.isArray(publicKeys) || !Object.keys(publicKeys).length) {
-    throw new TypeError('Invalid owner-claim public key ring')
-  }
-  return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: publicKeys as Trust['publicKeys'] }
-}
 
 const prompts = [
   ['launch_campaign', 'Launch a campaign', firstPage],
@@ -53,14 +34,16 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
   const access = agentAccess(commands)
+  const business = businessTrust(bindings)
   const people = operatorAuthPeople({
     db: bindings.DB,
     allowList: authConfig(bindings).allowList,
     session: request => operatorAuth(bindings).getSession(request),
+    // Without a Business there is no Open to prove anybody by, and the signed-in owner decides.
+    ...(business ? { provesPerson: (request: Request) => operatorAuth(bindings).provesPerson!(request) } : {}),
   })
-  const business = trust(bindings)
   return createAgentDoor({
-    limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB,
+    limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB, ownKeys,
     people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), !!optOutRelay(bindings), replyGaps(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
     instructions,
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
