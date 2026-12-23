@@ -1,6 +1,7 @@
 import { head,nav,date } from './shell.ts'
 import { e,hidden,input } from './fields.ts'
 import type { Context, Release } from './model.ts'
+import { latestInquiries, latestLimit } from './leads/inbox.ts'
 import { commands } from './move/index.ts'
 import { reviewSource, type Source } from './move/source.ts'
 import { eraseImported, importedLeads, type leadCounts } from './move/leads.ts'
@@ -29,13 +30,20 @@ export async function checks(ctx:Context,brand:string){
  }).join('')||'<p>No crawls recorded. This view shows saved checks for verified sites.</p>'}
  <h2>Site changes</h2>${changes.results.map(c=>`<div class="item"><a href="/app?revision=${e(encodeURIComponent(c.revision))}&amp;tab=changes">${e(c.url)}</a> · ${e(c.phase??'staged')} · ${date(c.at)}</div>`).join('')||'<p>No changes staged.</p>'}`)
 }
+// Who wrote, across every page. Without it the owner opens each release to find out.
+async function newest(ctx:Context){
+ const list=await latestInquiries(ctx)
+ return `<h2>Newest requests</h2>${list.map(row=>`<div class="spread item"><div><b>${e(row.email)}</b>${row.stopped?' <span class="pill amber">Do not contact</span>':''}<p>/p/${e(row.slug)} · ${date(row.capturedAt)}</p></div>
+ <a href="/app/leads?release=${e(encodeURIComponent(row.releaseId))}&amp;receipt=${e(encodeURIComponent(row.id))}">Open</a></div>`).join('')||'<p>No requests here. Contacts expire after 30 days or sooner.</p>'}
+ ${list.length===latestLimit?`<p>These are the newest ${latestLimit}. The download has all of them.</p>`:''}`
+}
 export async function releases(ctx:Context,brand:string,requests:boolean,restore:boolean,params:URLSearchParams){
  const at="json_extract(r.body,'$.publishedAt')"
  const list=await ctx.db.prepare(`SELECT r.rowid seq,r.body,r.action,t.current_id=r.id active FROM tw_releases r LEFT JOIN tw_routes t ON r.slug=t.slug
  WHERE coalesce((${at},r.rowid)<(SELECT ${at},r.rowid FROM tw_releases r WHERE r.rowid=?),1) AND r.action!='unpublish' AND (${requests?'1':restore?"json_extract(r.body,'$.verifiedAt') IS NOT NULL AND t.current_id!=r.id":'t.current_id=r.id'})
  ORDER BY ${at} DESC,r.rowid DESC LIMIT 26`).bind(Number(params.get('before'))||null).all<{seq:number,body:string,action:string,active:number}>()
  const title=requests?'Requests':restore?'Restore a release':'Retire a page'
- return screen(brand,title,(requests?download:'')+(list.results.slice(0,25).map(row=>{
+ return screen(brand,title,(requests?(params.has('before')?'':await newest(ctx))+download+'<h2>By page and release</h2>':'')+(list.results.slice(0,25).map(row=>{
  const r=JSON.parse(row.body) as Release
  return `<div class="spread item"><div><b>${e(new URL(r.url).pathname)}</b> · Release ${e(r.id.slice(0,8))} · Revision ${e(r.revision.slice(0,8))}${row.active?' · Current':''}<p>${date(r.publishedAt)}</p></div>
  <a href="${requests?'/app/leads?release='+e(r.id):'/app?revision='+e(r.revision)+'&amp;tab=checks#history'}">${requests?'Open requests':'Review release history'}</a></div>`

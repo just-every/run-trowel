@@ -363,6 +363,10 @@ test('a company moves in and works its first week', async t => {
   const revision = (await pagesNow(plus(6))).items[0].revisionId
   for (const path of ['/app', '/app?revision=' + revision, '/app?revision=' + revision + '&tab=checks', '/app/move', '/app/requests', '/app?window=' + encodeURIComponent(long.start + '/' + long.end)]) await owner(path)
 
+  // One screen names everybody who wrote, whatever page they came from.
+  const [, people] = (await owner('/app/requests')).match(/Newest requests(.*)By page and release/)
+  assert.deepEqual(people.match(/\S+@\S+ \/p\/\S+/g), ['dee@mail.example.net /p/new-boiler-quote', 'cas@mail.example.net /p/emergency-repair',
+    'bo@mail.example.net /p/boiler-service', 'ana@mail.example.net /p/boiler-service'])
   // She can take every contact with her. The forgotten caller is not among them, and what nobody told us stays empty.
   const contacts = headers => request(origin + '/app/contacts.csv', { headers, redirect: 'manual' })
   assert.notEqual((await contacts({})).status, 200)

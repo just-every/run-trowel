@@ -55,6 +55,19 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
     results:visible.map((row,i)=>({...row,stop:stops[i] ?? null,suppressed:!!stops[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
 }
 
+/** The newest inquiries of every page and release in one list. Each opens in its own release. */
+export const latestLimit = 50
+export async function latestInquiries(ctx: Context) {
+  await expireLeads(ctx)
+  const { results } = await ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.release_id AS releaseId,l.slug
+    FROM lead_receipts r JOIN tw_releases l ON l.id=r.release_id
+    WHERE r.erased_at IS NULL AND r.synthetic=0 AND r.email IS NOT NULL AND ${withinRetention}
+    ORDER BY r.captured_at DESC,r.id LIMIT ${latestLimit}`).bind(ctx.now)
+    .all<{ id: string, email: string, capturedAt: string, releaseId: string, slug: string }>()
+  const stops = await stopsFor(ctx.db, results.map(row => row.email))
+  return results.map((row, i) => ({ ...row, stopped: !!stops[i] }))
+}
+
 export async function reconcile(ctx: Context, form: URLSearchParams, action: 'record'|'delegate'|'withdraw') {
   const fields = ['releaseId','id','attempt','latest','generation','windowVersion',action==='withdraw'?'reference':'outcome']
   if (!form.has('generation') || !form.has('windowVersion')) throw new Invalid('Reopen Requests to check the current delegation.',409)
