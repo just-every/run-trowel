@@ -111,7 +111,9 @@ const check = await trowel.release.verify({releaseId: live.id, idempotency_key: 
 const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 ```
 
-`current.counts.visits` is how often people opened the page and `current.counts.clicks` how often they went on to the form. `leads` stays 0, because Trowel never sees that form: ask the tool that holds it who sent it. When `prepared.goalHandoff` is null the link goes out exactly as you wrote it, so that tool cannot tell who came from this page.
+`current.counts.visits` is how often people opened the page and `current.counts.clicks` how often they went on to the form. `leads` stays 0, because Trowel never sees that form: ask the tool that holds it who sent it. When `prepared.goalHandoff` is null the link goes out as you wrote it, so that tool cannot tell who came from this page unless the visitor arrived with labels.
+
+**Labels pass through.** Somebody who opens the page with `utm_source`, `utm_medium`, `utm_campaign` or `utm_content` in its address, as an advertisement or mailing sends them, takes these on to the form. One page therefore serves several campaigns, and a checkout that saves the labels with an order says which campaign sold it. Do not write labels into `href`: a destination with its own keeps them, and then every buyer has the same. No other parameter goes along, nor does a label that is repeated or is not a plain name of up to 100 characters. Somebody who asked not to be measured arrives there without labels.
 
 - **Offer.** Words such as prices, amounts, limits and "coming soon" are terms. Quote them whole in the answer and keep them out of the offer. Without them, "A closer look at" and the `topic` always fits.
 - **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". Never promise on the button what the other address does.

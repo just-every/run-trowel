@@ -1,10 +1,12 @@
 import branding from '../branding.json' with { type: 'json' }
 import { Invalid, type Context, type Release, type Revision } from './model.ts'
 import { attachReference, type Handoff } from './outcomes/handoff.ts'
+import { carryLabels, readLabels } from './outcomes/labels.ts'
 import { experimentClick, experimentPage } from './experiments/public.ts'
 import { routedExperiment } from './experiments/store.ts'
 import { record } from './outcomes/index.ts'
 import { fromMachine } from './outcomes/machines.ts'
+import { actionLink } from './pages/render.ts'
 import { loopbackOrigin } from './publishing.ts'
 import { accept, submittedForm } from './leads/public-capture.ts'
 import { leadPage, publicRequest } from './leads/form.ts'
@@ -56,6 +58,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
   const experiment = await routedExperiment(ctx, release.url)
   const running = experiment?.started?.expected && !experiment.finished
   const measure = allowed && !running
+  const labels = allowed ? readLabels(request.url) : {}
   if (kind === 'p') {
     if (experiment && (running || request.method === 'POST')) return experimentPage(ctx, request, release, experiment, allowed, headers, handoff)
     if (request.method !== 'GET') return new Response(null, { status: 405 })
@@ -63,11 +66,13 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     if (page.brief.href === 'lead') html = row.leadForm ? leadPage(row.html, release.id, publicRequest(measure)) : null
     if (html === null) throw new Invalid('Lead form unavailable', 503)
     if (measure) await record(ctx, release, 'visit', crypto.randomUUID())
+    html = html.replace(actionLink(page.id), () => actionLink(page.id, labels))
     return new Response(html, { headers: { ...headers, 'Cache-Control': 'no-store, no-transform' } })
   }
   if (kind === 'go' && page.brief.href !== 'lead') {
     const target = new URL(page.brief.href)
     if (target.protocol !== 'https:' || target.username || target.password) throw new Invalid('Invalid destination')
+    carryLabels(target, labels, handoff)
     if (measure) {
       if (handoff && !page.omitGoalReference) await attachReference(target, ctx.origin, release.id, handoff)
       await record(ctx, release, 'click', crypto.randomUUID())

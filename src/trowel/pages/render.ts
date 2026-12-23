@@ -1,6 +1,7 @@
 import { notice } from '../leads/form.ts'
 import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
+import { labelled, type Labels } from '../outcomes/labels.ts'
 
 function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -110,6 +111,11 @@ input[type="checkbox"] { width: 1.125rem; height: 1.125rem; margin: .1875rem 0 0
 }
 `
 
+/** The opening tag of a page's link, with the labels its visitor arrived with. */
+export function actionLink(id: string, labels: Labels = {}) {
+  return `<a class="cta" href="${escape(labelled('/go/' + id, labels))}">`
+}
+
 function visitorAction(id:string,cta:string,form:boolean,receiver?:string) {
   const label = escape(cta) + ' <span aria-hidden="true">→</span>'
   return form ? `
@@ -132,7 +138,7 @@ function visitorAction(id:string,cta:string,form:boolean,receiver?:string) {
       </form>
     </div>` : `
     <div class="action action--link">
-      <a class="cta" href="/go/${id}">${label}</a>
+      ${actionLink(id)}${label}</a>
     </div>`
 }
 
