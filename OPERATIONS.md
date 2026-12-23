@@ -1,5 +1,14 @@
 # Trowel operations
 
+To keep an installation, read the one section you need. Each has its steps in order:
+
+* [Back up and prove the copy](#back-up-and-prove-the-copy)
+* [Update, and go back](#update-and-go-back)
+* [When it stops working](#when-it-stops-working)
+* [Delete a person, and restore a backup afterwards](#delete-a-person-and-restore-a-backup-afterwards)
+
+The rest is reference for single features and releases.
+
 Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.273 dev just-every/run-trowel`.
 It clones Trowel, installs dependencies, sets up a local owner and starts the app.
 For later runs, enter `run-trowel` and run `rer dev`. Run first-party operations
