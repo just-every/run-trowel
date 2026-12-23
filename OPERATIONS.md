@@ -122,6 +122,20 @@ An owner opens **Requests**, chooses **Answer**, writes, reads the whole mail an
 
 **What is kept.** The time, the result and digests, not the words. Sending an answer to a request that nobody had assessed also records it as qualified. Correct that on the request afterwards if it is wrong.
 
+## The company's look
+
+An owner chooses a colour, a logo and up to 12 photos under **+ → Colour, logo and photos**, or lets an agent do it. Page versions made from then on take the look. Pages published before stay exactly as they are.
+
+**Pictures.** PNG, JPEG or WebP, up to 750 KB and 4,096 pixels on each side. They stand in D1 without position, device and time, and backups include them. While an agent's call waits for a yes, it keeps the picture as it was sent until the decision or the deadline. A picture opens for the public only once a page that shows it is published.
+
+**Delete a picture for good.** Take it off the live pages first. Deleting removes it from every page version, and copies can remain in visitors' browsers. Backups made before that no longer restore, so make a new one.
+
+**Update and way back.** Apply `0052_company_look.sql` before switching the Worker. The new Worker reports unhealthy without it. It adds `tw_looks` and `tw_pictures`, both empty, so no page changes. Before you go back to an older Worker, publish the pages that show a look again without it: an older Worker does not know colours and pictures and shows those pages in its own green. Keep both tables. The look returns with the newer Worker.
+
+## Check a page of your own website
+
+**Site checks** opens one page at a time, on a hosted copy with a public address. An owner adds the website and proves it with the file or tag the screen shows. Trowel reads the proof again before each check, so removing it ends the checks. Before each request it asks `cloudflare-dns.com` for the name and stops when any address of it is private. It respects `robots.txt`, follows no link and changes nothing. The website sees the name `TrowelAudit/1.0`. Removing a website deletes its checks. An agent needs the scopes `trowel:site:read` and `trowel:site:write`, which keys made before this version do not have. This needs no migration. An older Worker keeps the recorded checks.
+
 ## Business inquiry reports
 
 Trowel tells the company's Run Edit Run Business about each measured, non-synthetic inquiry once. This needs `MAIL_PROVIDER=rer`, the assigned `MAIL_RELAY_URL` and its private `MAIL_API_KEY`, the same settings that send sign-in mail through the Business. Nothing else has to be switched on. With any other mail provider, a missing or invalid setting, local sign-in or demo mode, Trowel queues and sends nothing, and campaign results say `relay-not-configured`.

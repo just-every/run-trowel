@@ -105,6 +105,16 @@ A sentence used as the offer then stands in the answer too. That is allowed.
 
 A refused proposal names every cited field to correct in one answer. Fix them together and use a new key. The rules are under [Check the citations](#check-the-citations).
 
+### Show the company's look
+
+Read `trowel.page.look`. With the owner's choice, call `trowel.page.set_look` with its `version`, and tell the owner `colourNotes`: they say what Trowel changed so that text stays readable. A field you leave out stays as it is, but `photos` is the complete list. Use only pictures the company may publish. While the call waits for a yes, it keeps each picture as you sent it, so send a file without place and time.
+
+No page changes by this. Propose a new revision to show the look, with `ownHeading` for a heading in the owner's words and `photos` for this page alone. An own heading has no source, so it cannot state a number, price, time, offer or promise.
+
+### Check a page of the company's website
+
+`trowel.site.check_page({url})` opens one page of a website the owner has proven under **Site checks** and records what a search engine would find. `trowel.site.list` shows which websites are proven, what the others wait for, and the last checks. `issues: null` means that the page was not read. Say so, never that it has no problems. Trowel's own pages are read by `trowel.release.verify`.
+
 ## Send buyers to a form somewhere else
 
 Use this when the form or checkout is at another address. The page quotes the company's own site and links there. It needs no search report. It needs the scopes above without `trowel:search:write` and `trowel:lead:read`, and `trowel:workspace:read` to find the page again.
@@ -167,7 +177,7 @@ This brings a company from Leadpages, Unbounce, Instapage or another page builde
 
 `imports_closed` means that the owner lets agents bring no records in. Nothing ran. Its `next` says who can change that: ask them once and wait. An undo, `trowel.stops.take` and `trowel.lead.record_stop` still work.
 
-**Say first what will differ.** Trowel's form asks for an email address and, when the owner wants it, [a question and a telephone number](#ask-visitors-what-they-want-to-know) that the visitor may leave out. It has no other fields and no field for a file. Each owner gets a mail about a new request where a mail service is set up. Without one somebody opens **Requests** every working day, or you read `trowel.lead.requests` for each live release and say how many wrote, for which page and since when. Only the owner sees who. An answer you write to a new request needs [one yes of the owner](reply.md#ask-the-owner-once). New contacts expire after 30 days or sooner, so the owner keeps the **Download all contacts** file or copies them out. The new pages carry no photos and only what the company's own site says. When the company must have a phone number before it can do anything, [send buyers to a form somewhere else](#send-buyers-to-a-form-somewhere-else).
+**Say first what will differ.** Trowel's form asks for an email address and, when the owner wants it, [a question and a telephone number](#ask-visitors-what-they-want-to-know) that the visitor may leave out. It has no other fields and no field for a file. Each owner gets a mail about a new request where a mail service is set up. Without one somebody opens **Requests** every working day, or you read `trowel.lead.requests` for each live release and say how many wrote, for which page and since when. Only the owner sees who. An answer you write to a new request needs [one yes of the owner](reply.md#ask-the-owner-once). New contacts expire after 30 days or sooner, so the owner keeps the **Download all contacts** file or copies them out. The new pages carry only what the company's own site says, in [the company's look](#show-the-companys-look) once somebody chose one. When the company must have a phone number before it can do anything, [send buyers to a form somewhere else](#send-buyers-to-a-form-somewhere-else).
 
 **Ask once.** Everything the owner alone can fetch fits in one message:
 
