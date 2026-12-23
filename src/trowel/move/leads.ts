@@ -186,7 +186,11 @@ export async function withoutErased(ctx: Context, parsed: Parsed): Promise<Parse
     .bind(erasedMark.campaign, erasedMark.namespace).all<{ source_id: string }>()
   if (!results.length) return parsed
   const marks = new Set(results.map(row => row.source_id)), salt = await markSalt(ctx)
-  const erased = await Promise.all(parsed.rows.map(async row => marks.has(await addressMark(salt, row.email))))
+  // An accented letter can be written in two ways. A mark is made from the shorter one, an older mark from what was typed.
+  const erased = await Promise.all(parsed.rows.map(async ({ email }) => {
+    const known = await Promise.all([...new Set([email.normalize(), email])].map(spelling => addressMark(salt, spelling)))
+    return known.some(mark => marks.has(mark))
+  }))
   const rows = parsed.rows.filter((_, index) => !erased[index])
   return { ...parsed, rows, erased: parsed.rows.length - rows.length }
 }
@@ -221,10 +225,10 @@ export function removeLeads(ctx: Context, planId: string) {
 
 /** An address in every spelling the files brought. The database folds only the letters A to Z. */
 async function spellings(ctx: Context, email: string) {
-  const wanted = email.trim().toLowerCase()
+  const wanted = email.trim().normalize().toLowerCase()
   const { results } = await ctx.db.prepare("SELECT DISTINCT email FROM tw_move_leads WHERE email <> '' AND (lower(email) = ? OR ?)")
     .bind(wanted, /[^\x00-\x7f]/.test(wanted) ? 1 : 0).all<{ email: string }>()
-  return results.map(row => row.email).filter(found => found.toLowerCase() === wanted)
+  return results.map(row => row.email).filter(found => found.normalize().toLowerCase() === wanted)
 }
 
 /** The owner's own lookup by exact address, across every imported file. */
@@ -242,7 +246,7 @@ export async function eraseImported(ctx: Context, email: string) {
   const found = await spellings(ctx, email), them = JSON.stringify(found)
   const mark = ctx.db.prepare('INSERT INTO tw_move_leads (campaign, namespace, source_id, email, imported_at, actor, plan_id) ' +
     "SELECT ?, ?, ?, '', ?, ?, plan_id FROM tw_move_leads WHERE email IN (SELECT value FROM json_each(?)) LIMIT 1 ON CONFLICT DO NOTHING")
-    .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email), ctx.now, ctx.actor, them)
+    .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email.normalize()), ctx.now, ctx.actor, them)
   const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
     // Many products use the address as the ID.
     ', source_id = CASE WHEN instr(lower(source_id), lower(email)) > 0 THEN lower(hex(randomblob(32))) ELSE source_id END ' +

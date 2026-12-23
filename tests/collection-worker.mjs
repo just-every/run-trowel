@@ -162,6 +162,13 @@ test('an approved search report records every row once', async t => {
   assert.equal((await call('search.report_import',long)).recorded,1100)
   const {items:[most]} = await call('search.observations',{view:'ranked',start:report.start,end:report.end,source:long.source,limit:1})
   assert.deepEqual([most.query,most.source,most.coverage,most.impressions,most.position],[long.rows[1099].query,long.source,long.coverage,1099,3.5])
+  // The owner types an accented letter in the usual way, whatever way the file wrote it.
+  const accented = {campaign:'trial',kind:'leads',leads:{...leads,csv:'Email,Date\njo\u0308rg@example.invalid,2026-01-02\n'}}
+  const named = await call('page.import_plan',accented,undefined,scope)
+  await call('page.import_apply',{campaign:'trial',planId:named.planId,csv:accented.leads.csv},undefined,scope)
+  const gone = await request(origin+'/app/move?leads',{method:'POST',headers:{origin,cookie},body:new URLSearchParams({erase:'J\u00f6rg@example.invalid'})})
+  assert.match(await gone.text(),/1 imported records erased/)
+  assert.equal((await call('page.import_plan',accented,undefined,scope)).review.erased,1)
 })
 
 test('approval can send before collection, leaving an uncertain delivery on hold', async t => {
