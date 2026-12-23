@@ -135,7 +135,7 @@ With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, s
 
 Start from signed 0.1.36 `bbf1b8e10d63fe485ed5aaf9ed539d06e2acc633`.
 
-1. Have the owner decide every waiting request on `/agents`. A request the new version words differently is refused as `approval_evidence_changed` when the yes comes later. Nothing runs, and the agent asks again with a new key.
+1. Have the owner decide every waiting request on `/agents`. An inquiry reply that is still waiting is sent once when the yes comes after the update. Any request the new version words differently is refused then as `approval_evidence_changed`. Nothing runs, and the agent asks again with a new key.
 2. Read the company's `external` rules. They decide whether the owner is asked before the first inquiry reply, as described below.
 3. Apply `0045_agent_standing_approvals.sql` after 0044, before the new Worker serves. It adds one empty table. The 0.1.36 Worker runs unchanged on a store that has it. The new Worker reports unhealthy without it.
 4. Install with the new frozen lock, because the rer pin moves to 0.2.278. Switch the Worker and assets together and refresh `tools/list`.
