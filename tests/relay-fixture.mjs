@@ -7,10 +7,10 @@ const refuse = (status,code,reason) => Response.json({code,...(reason && {reason
 const person = email => email.toLowerCase()
 
 export function mailRelay() {
-  const messages = [], asked = [], calls = [], optedOut = new Map(), outcomes = new Map()
+  const messages = [], asked = [], notices = [], calls = [], optedOut = new Map(), outcomes = new Map()
   const relay = {
     /** Answers to enquiries, and the sign-in mail a person asked for. */
-    messages, links:asked, calls, optedOut, outcomes, outside:'on', signed:true,
+    messages, links:asked, notices, calls, optedOut, outcomes, outside:'on', signed:true,
     /** People who confirmed the newsletter. A new stop ends that, as the contract says. */
     subscribed:new Set(),
     bindings:{MAIL_PROVIDER:'rer',MAIL_FROM:'owner@example.invalid',MAIL_API_KEY:key,MAIL_RELAY_URL:base+'send'},
@@ -32,6 +32,7 @@ export function mailRelay() {
       assert.ok(request.url.startsWith(base),request.url)
       assert.equal(request.headers.get('authorization'),'Bearer '+key)
       const door = request.url.slice(base.length), body = await request.json()
+      if (door==='send' && body.messageKey?.startsWith('notice:')) return doors.send(body)
       calls.push({door,body})
       const early = await relay.instead[door]?.(door==='outside/opt-outs' ? {...body,emails:body.opt_outs.map(stop=>stop.email)} : body)
       if (early) return early
@@ -47,6 +48,13 @@ export function mailRelay() {
         if (mail.listUnsubscribe) return refuse(400,'managed_mail_message_invalid')
         asked.push(mail)
         return Response.json({accepted:true,queued:true,messageId:'<asked.'+asked.length+'@relay.example.invalid>'},{status:202})
+      }
+      if (mail.messageKey?.startsWith('notice:')) {
+        // Told to the people who work here. It names the page and leaves out the visitor.
+        assert.deepEqual([mail.to,mail.kind],['owner@example.invalid','transactional'])
+        assert.equal(mail.text.match(/\S+@\S+/),null)
+        notices.push(mail)
+        return Response.json({accepted:true,queued:true,messageId:'<notice.'+notices.length+'@relay.example.invalid>'},{status:202})
       }
       assert.equal(mail.kind,undefined,'an answer to an enquiry is neither a code nor a confirmation')
       // Without this field the relay takes an app's mail for sign-in mail, which opt-outs do not hold.

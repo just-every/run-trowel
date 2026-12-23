@@ -6,10 +6,18 @@ const relayKey = 'test-only-relay-key'
 // A fake Business relay at the network edge. It records each key once and
 // answers a repeat as a duplicate. Set answer to refuse, pause or stay silent.
 function businessRelay() {
-  const relay = {calls:[],recorded:new Set(),answer:null}
+  const relay = {calls:[],notices:[],recorded:new Set(),answer:null}
   relay.fetch = async request => {
     const {method,url,headers} = request
     const body = await request.json()
+    if (url==='https://relay.example.invalid/api/managed-mail/send') {
+      // The mail about a new request goes to the owner and leaves out the visitor.
+      assert.equal(headers.get('authorization'),'Bearer '+relayKey)
+      assert.deepEqual([body.to,body.kind],['owner@example.invalid','transactional'])
+      assert.doesNotMatch(JSON.stringify(body),/buyer@/)
+      relay.notices.push(body)
+      return Response.json({accepted:true,queued:true,messageId:'<notice.'+relay.notices.length+'@relay.example.invalid>'},{status:202})
+    }
     relay.calls.push({method,url,authorization:headers.get('authorization'),body})
     const reply = await relay.answer?.(body)
     if (reply) return reply

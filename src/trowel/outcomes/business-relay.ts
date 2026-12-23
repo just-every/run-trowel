@@ -29,8 +29,8 @@ export function businessRelay(env: RelayBindings): Relay | undefined {
   } catch { return }
 }
 
-const stopped = 'EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)'
-const paused = `EXISTS (SELECT 1 FROM agent_door_state WHERE id=1
+export const stopped = 'EXISTS (SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)'
+export const paused = `EXISTS (SELECT 1 FROM agent_door_state WHERE id=1
   AND (local_paused=1 OR json_extract(envelope,'$.paused')=1))`
 
 /** Queue the receipt this capture transaction has just written, if it won. */

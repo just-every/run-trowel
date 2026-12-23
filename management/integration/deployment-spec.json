@@ -306,6 +306,12 @@
       "name": "0050_request_answers.sql",
       "sha256": "5bc098f6b7ff9fe7c826ac41a283cb4882dc88c52c1fe705c3b5e047fbce8273",
       "sql": "-- What a visitor chose to write in a request form that asks for it. Null when the page\n-- did not ask, or the visitor left it out. Part of the request like its address.\nALTER TABLE lead_receipts ADD COLUMN question TEXT;\nALTER TABLE lead_receipts ADD COLUMN telephone TEXT;\n-- How often the same form came again with another address, question or number. An answer\n-- that waits for a yes rests on this count, so it is asked for again after such a change.\nALTER TABLE lead_receipts ADD COLUMN resent INTEGER NOT NULL DEFAULT 0;\n\n-- Also for an older Worker, which erases and expires requests without knowing these columns.\nCREATE TRIGGER lead_answers_erase AFTER UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL AND (NEW.question IS NOT NULL OR NEW.telephone IS NOT NULL)\nBEGIN\n  UPDATE lead_receipts SET question=NULL,telephone=NULL WHERE id=NEW.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0051_request_notices.sql",
+      "sha256": "d433a9437e9ebd253db2bb726172a71810021af5a6abb6cac8db4e0c205b2b91",
+      "sql": "-- One row for each request and each person who can answer it, written in the capture\n-- transaction once a mail service is set up. No backfill: nobody is told about older requests.\nCREATE TABLE lead_notices (\n  lead_id TEXT NOT NULL REFERENCES lead_receipts(id),\n  operator_id TEXT NOT NULL,\n  queued_at INTEGER NOT NULL,\n  state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'sending', 'told', 'uncertain')),\n  mail_id TEXT,\n  sent_at INTEGER,\n  PRIMARY KEY (lead_id, operator_id)\n) STRICT;\nCREATE INDEX lead_notices_due ON lead_notices (state, operator_id);\nCREATE INDEX lead_notices_mail ON lead_notices (mail_id);\n\n-- What one person chose, and when their next mail may go. No row means that mails are on.\nCREATE TABLE lead_notice_people (\n  operator_id TEXT PRIMARY KEY,\n  off INTEGER NOT NULL DEFAULT 0 CHECK (off IN (0, 1)),\n  next_at INTEGER NOT NULL DEFAULT 0,\n  failures INTEGER NOT NULL DEFAULT 0,\n  answer TEXT\n) STRICT;\n\n-- Also for an older Worker, which erases and expires requests without knowing this table.\nCREATE TRIGGER lead_notices_erase AFTER UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL\nBEGIN\n  DELETE FROM lead_notices WHERE lead_id=NEW.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -334,7 +340,7 @@
     "INSTALLATION_KEY_PREVIOUS"
   ],
   "schedules": [
-    "17 * * * *"
+    "2-59/5 * * * *"
   ],
   "queueConsumers": [],
   "healthPath": "/health",

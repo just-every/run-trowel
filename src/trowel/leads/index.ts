@@ -13,6 +13,7 @@ import { deliver, receiver } from './delivery.ts'
 import { inquiriesBySearch, inquiryOrigin } from './searches.ts'
 import { eraseLead, withinRetention } from './retention.ts'
 import { withoutContacts } from './asks.ts'
+import { noticeReport } from './notices/report.ts'
 
 async function capture(
   ctx: Context, releaseId: string, id: string, email: string, marketing: boolean, synthetic: boolean
@@ -127,6 +128,7 @@ function recovery(status: unknown, releaseId: string, id: string) {
 // Keep the contact, telephone number, marketing choice and delivery identifier out of agent results.
 async function requests(ctx: Context, input: Input) {
   if (input.view === 'searches') return inquiriesBySearch(ctx, input)
+  if (input.view === 'notices') return noticeReport(ctx, input)
   if (input.deals !== undefined) throw new Invalid('Supply deals with view searches')
   if (input.releaseId === undefined) {
     if (input.limit !== undefined || input.after !== undefined) throw new Invalid('Select a release to page through requests')

@@ -13,14 +13,23 @@ export const sender = 'team@studio.example.invalid'
 
 function resend() {
   const domain = randomUUID()
-  const messages = [], calls = []
+  const messages = [], notices = [], calls = []
   const edge = {
-    messages, calls,
+    messages, notices, calls,
     bindings:{MAIL_PROVIDER:'resend',MAIL_FROM:sender,TROWEL_REPLY_DOMAIN_ID:domain},
     domain:{id:domain,name:'studio.example.invalid',status:'verified',capabilities:{sending:'enabled'}},
     event:'sent',
     async fetch(request) {
       const {method,url} = request
+      if (method==='POST' && url==='https://api.resend.com/emails') {
+        const body = await request.clone().json()
+        // The mail about a new request goes to the owner and leaves out the visitor.
+        if (body.to[0]==='owner@example.invalid') {
+          assert.doesNotMatch(body.text,/\S+@\S+/)
+          notices.push(body)
+          return Response.json({id:randomUUID()})
+        }
+      }
       calls.push([method,url])
       if (method==='GET' && url==='https://api.resend.com/domains/'+domain) {
         if (edge.verify) return edge.verify()

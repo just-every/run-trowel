@@ -8,6 +8,7 @@ import { relayMail, replyGaps } from '../leads/reply/relay-mail.ts'
 import { optOutRelay } from '../leads/stops/relay.ts'
 import { STOP_ROUND } from '../leads/stops/company-stops.ts'
 import { requestReceiver } from '../leads/delivery.ts'
+import { noticeSetup } from '../leads/notices/mail.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
 import { businessRelay } from '../outcomes/business-relay.ts'
 import { maxBodyBytes, privateQualificationCalls } from './qualification-wire.ts'
@@ -48,7 +49,7 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   return createAgentDoor({
     limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB, ownKeys,
     imports: { setting: bindings.RER_IMPORT_DOOR },
-    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), relay, replyGaps(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
+    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), relay, replyGaps(bindings), noticeSetup(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
     instructions: `${instructions} ${STOP_ROUND(seed, !!relay)}`,
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),
