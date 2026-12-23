@@ -83,17 +83,19 @@ async function planned({ kind, source, leads }: Input) {
 }
 /** The records one apply or undo touches, and the live pages that visitors to an old address start or stop reaching. */
 async function touched({ planId, campaign, csv, undo }: Input, { db }: Pick<ToolContext, 'db'>) {
-  const row = await db.prepare(`SELECT kind, body, CASE kind
+  const row = await db.prepare(`SELECT kind, body, applied_at IS NOT NULL AS applied, CASE kind
       WHEN 'leads' THEN (SELECT count(*) FROM tw_move_leads WHERE plan_id=p.id AND email<>'')
       ELSE json_array_length(body,'$.pages')+json_array_length(body,'$.history')+coalesce(json_array_length(body,'$.notes'),0) END AS records,
       (SELECT count(DISTINCT t.slug) FROM json_each(p.body,'$.pages') page JOIN tw_routes t ON '/p/'||t.slug=rtrim(page.value->>'$.targetPath','/')
         JOIN tw_releases r ON r.id=t.current_id AND r.action!='unpublish') AS live
     FROM tw_move_plans p WHERE id=? AND campaign=? AND kind IN ('source','leads')`)
-    .bind(planId, campaign).first<{ kind: string; body: string; records: number; live: number }>()
-  if (!row) return { kind: null, records: 1, live: 0, underneath: [] }
+    .bind(planId, campaign).first<{ kind: string; body: string; applied: number; records: number; live: number }>()
+  if (!row) return { kind: null, records: 1, live: 0, underneath: [], settled: false }
   const { kind, body, live } = row
+  // Undoing what is not applied changes nothing, nor does applying old pages twice. A lead file sent again can still bring leads back.
+  if (undo === true ? !row.applied : kind === 'source' && !!row.applied) return { kind, records: 1, live: 0, underneath: [], settled: true }
   const records = kind === 'leads' && undo !== true ? (await confirmLeadCsv(csv, JSON.parse(body) as LeadPlan)).total : row.records
-  return { kind, records: records || 1, live, underneath: kind === 'source' ? await pagesUnderneath(db, String(planId), undo === true) : [] }
+  return { kind, records: records || 1, live, underneath: kind === 'source' ? await pagesUnderneath(db, String(planId), undo === true) : [], settled: false }
 }
 const standard = (measure: number): ClassAndFacts => ({ class: 'standard', facts: { measure } })
 const sensitive = (kind: string, measure: number): ClassAndFacts => ({ class: 'sensitive', facts: { kind, measure } })
@@ -117,14 +119,16 @@ export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
     outputSchema: { type: 'object' },
     classes: ['standard', 'sensitive', 'destructive', 'live'],
     async classify(input, ctx) {
-      const { records, underneath, ...own } = await touched(input, ctx)
+      const { records, underneath, settled, ...own } = await touched(input, ctx)
+      if (settled) return [standard(records)]
       const live = own.live + underneath.length
       return [standard(records), sensitive('imported records', records),
         ...(input.undo === true ? [{ class: 'destructive' as const, facts: { measure: records } }] : []),
         ...(live ? [{ class: 'live' as const, facts: { measure: live, service: 'old page addresses' } }] : [])]
     },
     async summary(input, ctx) {
-      const { kind, records, live, underneath } = await touched(input, ctx)
+      const { kind, records, live, underneath, settled } = await touched(input, ctx)
+      if (settled) return { target: { id: String(input.planId) }, items: [`Nothing changes. This plan is ${input.undo === true ? 'not applied' : 'applied already'}.`, 'Campaign ' + input.campaign] }
       const pages = some(live, 'live page', 'live pages')
       const items = kind === 'leads'
         ? input.undo === true ? [`Remove ${some(records, 'imported lead', 'imported leads')}. Nothing was sent to them.`]

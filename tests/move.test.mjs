@@ -179,6 +179,16 @@ test('says when a later plan takes a working old address away, and when undoing 
     return [risk?.facts.measure ?? 0, (await summary(input, { db })).items.filter(item => item.includes('/p/'))]
   }
   const first = await plan('/p/boiler'), second = await plan('/p/boiler-new')
+  // Applying again what is applied, or undoing what is not, touches nothing and says so.
+  const nothing = async (planId, undo) => {
+    const input = { campaign, planId, ...(undo && { undo }) }, { classify, summary } = moveTools['page.import_apply']
+    const stored = () => JSON.stringify(sqlite.prepare('SELECT * FROM tw_move_plans ORDER BY id').all()), before = stored()
+    assert.deepEqual(await classify(input, { db }), [{ class: 'standard', facts: { measure: 1 } }])
+    assert.match((await summary(input, { db })).items[0], undo ? /^Nothing changes\. This plan is not applied\.$/ : /^Nothing changes\. This plan is applied already\.$/)
+    await call('import_apply', { planId, ...(undo && { undo }) })
+    assert.equal(stored(), before)
+  }
+  await nothing(first, true)
   assert.deepEqual(await says(second), [0, []])
   assert.deepEqual(await says(first), [1, []])
   await call('import_apply', { planId: first })
@@ -186,6 +196,8 @@ test('says when a later plan takes a working old address away, and when undoing 
   assert.deepEqual(await says(second), [1, ['Visitors to an old address stop reaching /p/boiler, because its new page here is not live.']])
   await call('import_apply', { planId: second })
   assert.deepEqual(await says(second), [0, []])
+  await nothing(first)
+  await nothing(second)
   assert.deepEqual(await says(second, true), [1, ['Visitors to an old address go to /p/boiler again.']])
 })
 
