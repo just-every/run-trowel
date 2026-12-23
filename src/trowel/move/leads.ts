@@ -244,6 +244,8 @@ export async function eraseImported(ctx: Context, email: string) {
     "SELECT ?, ?, ?, '', ?, ?, plan_id FROM tw_move_leads WHERE email IN (SELECT value FROM json_each(?)) LIMIT 1 ON CONFLICT DO NOTHING")
     .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email), ctx.now, ctx.actor, them)
   const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
+    // Many products use the address as the ID.
+    ', source_id = CASE WHEN instr(lower(source_id), lower(email)) > 0 THEN lower(hex(randomblob(32))) ELSE source_id END ' +
     'WHERE email IN (SELECT value FROM json_each(?))').bind(them)
   const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db),
     ...heldCallErasure(ctx.db, [email, ...found]), mark, erase])
