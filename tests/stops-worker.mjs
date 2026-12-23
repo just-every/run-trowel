@@ -545,6 +545,101 @@ test('the two calls every tool shares carry stops through a company with its own
   assert.equal(messages.length,1)
 })
 
+const dayLong = 86_400_000, ago = (days,time) => {
+  const at = new Date(Date.now()-days*dayLong).toISOString()
+  return time ? at.slice(0,11)+time : at
+}
+
+test('the later of two stops counts and travels, whoever heard it',async t=>{
+  const site = await fixture(t)
+  const {call,capture,qualified,database,scheduled,posts,suppress,view} = site
+  const db = await database()
+  const read = since => call('stops.read',{since},undefined,reading)
+  const take = (stops,since) => call('stops.take',key({stops,...(since!==undefined && {since})}),undefined,taking)
+  const record = (source,...stops) => call('lead.record_stop',key({source,stops}),undefined,shared)
+  const yes = async (email,at) => {
+    const item = await capture(email)
+    await db.prepare('UPDATE lead_receipts SET marketing=1,captured_at=? WHERE id=?').bind(at,item.id).run()
+    return item
+  }
+  // The person told Trowel again since. Whoever hands over the older stop hears of the later one, once.
+  const ana = {email:'ana@example.invalid',at:ago(20),said_to:buoy}
+  const {mark} = await take([ana],'')
+  await suppress((await qualified('ana@example.invalid')).item)
+  const round = await take([ana],mark)
+  assert.deepEqual([round.already,round.stops.map(stop=>[stop.email,stop.said_to])],[1,[['ana@example.invalid','Trowel, after their inquiry']]])
+  const next = await take(round.stops,mark)
+  assert.deepEqual([next.already,next.stops],[1,[]])
+  // A later day counts from any tool, also in the older call. The same day may be the stop that went there from here.
+  await take([{email:'bea@example.invalid',at:ago(9),said_to:buoy}])
+  const bea = await yes('bea@example.invalid',ago(6))
+  assert.match(await view(assessment(site).path(bea)),/Marketing allowed/)
+  assert.deepEqual(await record('mailing-list',{email:'bea@example.invalid',stoppedAt:ago(3)}),{recorded:1,alreadyStopped:0,invalid:[]})
+  assert.deepEqual(await record('mailing-list',{email:'bea@example.invalid',stoppedAt:ago(5)}),{recorded:0,alreadyStopped:1,invalid:[]})
+  assert.match(await view(assessment(site).path(bea)),/Marketing off/)
+  // A day alone on the day of a known stop is news when the person wrote in between.
+  await take([{email:'cy@example.invalid',at:ago(4,'08:00:00Z'),said_to:buoy},{email:'di@example.invalid',at:ago(4,'08:00:00Z'),said_to:buoy}])
+  const cy = await yes('cy@example.invalid',ago(4,'12:00:00.000Z'))
+  const evening = ['cy','di'].map(name=>({email:name+'@example.invalid',at:ago(4).slice(0,10),said_to:'A call in the evening'}))
+  const taken = await take(evening)
+  assert.deepEqual([taken.taken,taken.already],[1,1])
+  assert.equal((await take(evening)).already,2)
+  for (const item of [bea,cy]) await call('lead.handoff',item)
+  assert.deepEqual(posts.map(post=>JSON.parse(post.raw)).map(body=>[body.email,body.marketing]),[['bea@example.invalid',false],['cy@example.invalid',false]])
+  // One word is a place where somebody said it and no name of a tool. It travels as it came.
+  await take([{email:'word@example.invalid',at:ago(2),said_to:'phone'}])
+  assert.equal((await read('')).stops.find(stop=>stop.email==='word@example.invalid').said_to,'phone')
+  assert.equal(await db.prepare("SELECT source FROM lead_stops WHERE email='word@example.invalid'").first('source'),'“phone”')
+  // A lost answer can be collected. Run again later under another key, the call says the same.
+  const again = {stops:[ana],since:'',idempotency_key:'lost'}, answered = await call('stops.take',again,undefined,taking)
+  await scheduled()
+  assert.deepEqual(await call('stops.take',again,undefined,taking),answered)
+  assert.deepEqual(await call('stops.take',key(again),undefined,taking),answered)
+})
+
+test('a later stop that only the relay heard counts here, and an unclear answer never lets mail or a yes through',async t=>{
+  const {relay,qualified,capture,call,status,plan,send,database,posts,kept,until} = await company(t)
+  const db = await database()
+  const take = stops => call('stops.take',key({stops}),undefined,taking)
+  const yes = async (name,at=ago(5)) => {
+    const item = await capture(name+'@example.invalid')
+    await db.prepare('UPDATE lead_receipts SET marketing=1,captured_at=? WHERE id=?').bind(at,item.id).run()
+    return item
+  }
+  await take([{email:'eve@example.invalid',at:ago(9),said_to:buoy}])
+  for (let i=0;i<100 && await kept();i++) await new Promise(resolve=>setTimeout(resolve,50))
+  const eve = await yes('eve'), fay = await yes('fay'), gil = await yes('gil'), hal = await yes('hal'), ida = await yes('ida')
+  const later = ago(1)
+  relay.stop('eve@example.invalid',later)
+  relay.stop('fay@example.invalid',later)
+  relay.stop('hal@example.invalid',ago(8))
+  for (const item of [eve,fay,hal]) await call('lead.handoff',item)
+  relay.instead['outside/status'] = () => new Response(null,{status:503})
+  await call('lead.handoff',gil)
+  delete relay.instead['outside/status']
+  await call('lead.handoff',ida)
+  assert.deepEqual(posts.map(post=>JSON.parse(post.raw)).map(body=>[body.email.split('@')[0],body.marketing]),
+    [['eve',false],['fay',false],['hal',true],['gil',false],['ida',true]])
+  const {stop} = await status((await plan(await capture('eve@example.invalid',false))).selection)
+  assert.deepEqual([stop.source,stop.stoppedAt,stop.relay],['mail-relay',later,'given'])
+  // The relay already has a later day than the one handed over here.
+  const newest = ago(2)
+  relay.stop('jo@example.invalid',newest)
+  await take([{email:'jo@example.invalid',at:ago(7),said_to:buoy}])
+  await until(['given','given','given','given'])
+  const jo = (await call('stops.read',{},undefined,reading)).stops.length
+  assert.equal(relay.optedOut.get('jo@example.invalid'),1)
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM lead_stops WHERE source='mail-relay' AND stopped_at=?").bind(Date.parse(newest)).first('n'),1)
+  assert.equal(jo,3,'eve, fay and hal are contacts')
+  // A day for somebody who is not on the list is no clear answer.
+  const odd = await qualified('odd@example.invalid')
+  relay.instead['outside/status'] = ({emails}) => Response.json({outside:'on',opted_out:[],opt_outs:emails.map(email=>({email,at:later})),invalid:[]})
+  await send(odd.args,'relay_unanswered')
+  assert.deepEqual(relay.messages,[])
+  delete relay.instead['outside/status']
+  assert.equal((await send(key(odd.args))).disposition,'accepted')
+})
+
 test('one stop taken here reaches every tool on the company’s relay, with the day it was said',async t=>{
   const {relay,qualified,call,status,kept,send} = await company(t)
   const take = stops => call('stops.take',key({stops}),undefined,taking)

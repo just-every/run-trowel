@@ -1,5 +1,5 @@
 import { redactionStatements } from '@runeditrun/rer/modules/portability/journal'
-import { complained, learnStop, own } from './store.ts'
+import { complained, laterDay, learnLater, learnStop, own } from './store.ts'
 import { saidStop, type OptOutRelay } from './relay.ts'
 import type { ReplyMail } from '../reply/mail.ts'
 
@@ -12,6 +12,7 @@ const longest = 86_400_000
 const retention = 30 * 86_400_000
 const settling = 2 * 86_400_000
 const complaining = 7 * 86_400_000
+const collecting = 3_600_000 // How long an agent that lost the answer of one call can still collect it
 
 interface Due { digest: string; email: string; source: string; stopped: number | null; recorded: number; state: 'waiting' | 'sending'; known: number | null; next: number }
 interface Run { db: D1Database; relay: OptOutRelay; calls: number }
@@ -96,6 +97,11 @@ async function give(run: Run, stops: Due[]): Promise<Step> {
       standing === 'relay_unanswered' ? standing : 'send'].push({ ...stop, known: Number(listed) })
   })
   await settle(db, next.given, 'given', 'opted_out')
+  // Said again elsewhere on a later day. That day counts here too.
+  await learnLater(db, stops.flatMap((stop, i) => {
+    const { standing, optedOutAt: at } = heard[i]!
+    return standing === 'opted_out' && at !== null && laterDay(at, stop.stopped ?? stop.recorded) ? [{ block: stop.digest, at }] : []
+  }))
   await settle(db, next.unconfirmed, 'unconfirmed', 'opted_out')
   await settle(db, next.refused, 'refused', 'recipient_invalid')
   if (next.relay_unanswered.length) return { answer: 'relay_unanswered', delay: 0 }
@@ -119,8 +125,9 @@ async function mark({ db }: Run, stops: Due[]) {
 async function hand(run: Run, part: Due[]): Promise<Step> {
   const { db, relay } = run, stops = await mark(run, part)
   if (!stops.length) return 'done'
-  // With its time, a stop that arrives late leaves alone what the person said yes to since.
-  const { status, delay, invalid } = await relay.optOut(stops.map(({ email, stopped, recorded }) => ({ email, at: new Date(stopped ?? recorded).toISOString() })))
+  // With its time, a stop that arrives late leaves alone what the person said yes to since. A place in a long list can lie just ahead of now.
+  const at = (time: number) => new Date(Math.min(time, Date.now())).toISOString()
+  const { status, delay, invalid } = await relay.optOut(stops.map(({ email, stopped, recorded }) => ({ email, at: at(stopped ?? recorded) })))
   const answer = status ? String(status) : 'no answer'
   if (status >= 200 && status < 300) {
     await settle(db, stops.filter(stop => invalid.has(stop.email.toLowerCase())), 'refused', 'recipient_invalid')
@@ -178,12 +185,17 @@ export async function expireStops(db: D1Database) {
   // An approved read of the stops saved its answer. After the request's deadline nobody collects it.
   const read = `state='executed' AND json_extract(saved,'$.tool') IN ('trowel.lead.stops','trowel.stops.read','trowel.stops.take')
     AND json_extract(saved,'$.expires_at')<=? AND json_type(result,'$.result') IS NOT NULL`
+  // The saved answer of trowel.stops.take names people too. It is there for an agent that lost the answer. Later the same call
+  // simply runs again, and what it handed over then is known.
+  const answered = `created_at<=? AND json_type(outcome,'$.result.stops')='array' AND json_type(outcome,'$.result.mark')='text'`
   const found = await db.prepare(`SELECT EXISTS (SELECT 1 FROM lead_stops WHERE ${overdue})
-    OR EXISTS (SELECT 1 FROM agent_door_approvals WHERE ${read}) AS found`).bind(old, deadline).first('found')
+    OR EXISTS (SELECT 1 FROM agent_door_approvals WHERE ${read}) OR EXISTS (SELECT 1 FROM agent_door_calls WHERE ${answered}) AS found`)
+    .bind(old, deadline, now - collecting).first('found')
   if (!found) return
   await db.batch([
     db.prepare(`UPDATE lead_stops SET state=CASE state WHEN 'waiting' THEN 'local' ELSE 'unconfirmed' END,email=NULL WHERE ${overdue}`).bind(old),
     db.prepare(`UPDATE agent_door_approvals SET result=json_remove(result,'$.result') WHERE ${read}`).bind(deadline),
+    db.prepare(`DELETE FROM agent_door_calls WHERE ${answered}`).bind(now - collecting),
     ...await redactionStatements(db),
   ])
 }

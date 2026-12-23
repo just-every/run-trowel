@@ -60,4 +60,4 @@ const read: OutsideRead = async ({ since, limit }, ctx) => {
 
 const shared = outsideTool('trowel', ['PAGE-AGENT-001', 'PAGE-006'], read)
 export const outsideList = { ...shared, description: shared.description +
-  ' The kind answer_proposed is a request that already has an answer waiting for the owner, so propose no other. It turns back into wrote when the owner says no or nobody decides in time.' }
+  ' The kind answer_proposed is a request that already has an answer waiting for the owner, so propose no other. trowel.lead.reply_status shows that answer: with outdated true a yes would send nothing, so ask the owner to say no to it. It turns back into wrote when the owner says no or nobody decides in time.' }

@@ -40,7 +40,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
   const optOuts=optOutRelay(env)
   // A stop is recorded and answered whatever the relay does. The schedule gives what is left.
   const share=() => { if (optOuts && request.method==='POST') waitUntil?.(shareStops(env.DB,optOuts)) }
-  const base={db:env.DB,inquiryRelay:!!relay,sharedOptOuts:!!optOuts,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
+  const base={db:env.DB,inquiryRelay:!!relay,sharedOptOuts:optOuts,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
       if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)

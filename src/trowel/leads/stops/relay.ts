@@ -78,15 +78,14 @@ export function optOutRelay(env: Parameters<typeof businessRelay>[0]) {
     const { opted_out: listed, invalid, outside } = body
     const at = times(body.opt_outs)
     const rest = outside === 'on' ? 'allowed' : outside === 'off' ? 'outside_mail_off' : 'relay_unanswered'
+    const dated = Array.isArray(body.opt_outs) ? body.opt_outs.map(row => plain(row?.email)) : []
+    // A day for a stop of somebody who is not on the list is no clear answer about them.
+    const standing = (out: boolean, bad: boolean, day: boolean) => out ? 'opted_out' : day ? 'relay_unanswered' : bad ? 'recipient_invalid' : rest
     // With one address asked about, any entry is about this person, however the relay writes it.
-    if (emails.length === 1) return [{ standing: listed.length ? 'opted_out' : invalid.length ? 'recipient_invalid' : rest,
-      optedOutAt: [...at.values()][0] ?? null }]
-    const asked = new Set(emails.map(plain)), out = new Set(listed.map(plain)), bad = new Set(invalid.map(plain))
-    const timed = Array.isArray(body.opt_outs) ? body.opt_outs.map(row => plain(row?.email)) : []
-    if ([...out, ...bad, ...timed].some(email => !asked.has(email))) return 'unplaced'
-    return emails.map(plain).map(email => ({
-      standing: out.has(email) ? 'opted_out' : bad.has(email) ? 'recipient_invalid' : rest, optedOutAt: at.get(email) ?? null,
-    }))
+    if (emails.length === 1) return [{ standing: standing(!!listed.length, !!invalid.length, !!dated.length), optedOutAt: [...at.values()][0] ?? null }]
+    const asked = new Set(emails.map(plain)), out = new Set(listed.map(plain)), bad = new Set(invalid.map(plain)), days = new Set(dated)
+    if ([...out, ...bad, ...days].some(email => !asked.has(email))) return 'unplaced'
+    return emails.map(plain).map(email => ({ standing: standing(out.has(email), bad.has(email), days.has(email)), optedOutAt: at.get(email) ?? null }))
   }
 
   return {

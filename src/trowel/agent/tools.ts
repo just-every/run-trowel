@@ -118,7 +118,7 @@ function allows(role: Role | null, required: Role): role is Role {
 export function agentRegistry(
   commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>,
   goalDestination?: string, requestReceiver?: string, mail?: ReplyMail, inquiryRelay = false,
-  sharedOptOuts = false, senderMissing: string[] = [],
+  sharedOptOuts?: Context['sharedOptOuts'], senderMissing: string[] = [],
 ): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const access = agentAccess(commands)
   const requiredRoles = new Map<string, Role>()

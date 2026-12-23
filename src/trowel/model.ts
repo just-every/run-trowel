@@ -79,7 +79,7 @@ export interface Context {
   /** This installation has a Business relay, so measured inquiries are queued for it. */
   inquiryRelay?: boolean
   /** The company sends through a relay that keeps one opt-out list for all its tools. */
-  sharedOptOuts?: boolean
+  sharedOptOuts?: import('./leads/stops/relay.ts').OptOutRelay
   /** Who sends this inquiry, for the limit on new ones from one network. */
   sender?: import('./leads/intake-limit.ts').Sender
   origin: string

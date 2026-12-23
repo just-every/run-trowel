@@ -1,7 +1,7 @@
 import { blockingAttempt, disclosed, optedIn } from './state.ts'
 import { withinRetention } from './retention.ts'
 import type { Context } from '../model.ts'
-import { stopsFor, yesStands } from './stops/store.ts'
+import { learnStop, stopsFor, yesStands } from './stops/store.ts'
 
 const sendTimeout = 10_000
 const leaseTime = 60_000
@@ -76,6 +76,17 @@ async function send(payload: Payload, expiresAt: number): Promise<Result> {
   }
 }
 
+/** No tool of the company, as far as it shares a relay with this one, heard a stop after this yes. No clear answer is no yes. */
+async function stillYes(ctx: Context, { email, capturedAt }: Payload) {
+  const heard = await ctx.sharedOptOuts?.standing(email)
+  if (heard?.standing === 'opted_out') {
+    await learnStop(ctx, email, heard.optedOutAt)
+    if (!(Date.parse(capturedAt) > (heard.optedOutAt ?? Infinity))) return false
+  } else if (heard && heard.standing !== 'allowed' && heard.standing !== 'outside_mail_off') return false
+  const [stop] = await stopsFor(ctx.db, [email])
+  return yesStands(stop, capturedAt)
+}
+
 export async function deliver(ctx: Context, releaseId: string, id: string, eventKey: string, approvedReceiver?: string): Promise<void> {
   const now = Date.now()
   const expiresAt = now + leaseTime
@@ -111,8 +122,7 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
   if (!attempt || !('id' in attempt) || !payload || !('endpoint' in payload)) return
 
   // A yes to marketing that a later stop took back does not travel with the request.
-  const [stop] = payload.marketing ? await stopsFor(ctx.db, [payload.email]) : []
-  if (!yesStands(stop, payload.capturedAt)) payload.marketing = 0
+  if (payload.marketing && !await stillYes(ctx, payload)) payload.marketing = 0
   const result = await send(payload, expiresAt)
   await ctx.db.prepare(`
     UPDATE lead_attempts SET outcome = ?, failure = ?, http_status = ?

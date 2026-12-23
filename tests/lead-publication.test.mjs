@@ -356,6 +356,21 @@ test('an inquiry that expires takes along what was written to the person, and le
   assert.deepEqual(references(),[old])
 })
 
+test('the saved answer of a round between tools goes after an hour and other saved answers stay',async t=>{
+  const {db}=await setup(t)
+  const now=Date.now(),hour=3_600_000
+  const save=(key,age,result,state='done')=>db.sql.prepare(`INSERT INTO agent_door_calls(agent,key,digest,decision_id,created_at,state,outcome,expires_at)
+    VALUES('agent',?,'digest',?,?,?,?,?)`).run(key,'decision-'+key,now-age,state,result===null?null:JSON.stringify({outcome:'done',result}),now+hour)
+  const round={taken:0,already:1,newer_yes:[],unreadable:[],stops:[{email:'left@example.invalid',at:'2026-03-01T10:00:00.000Z',said_to:'Buoy'}],mark:'1',more:false}
+  save('old',hour+1000,round)
+  save('new',hour-60_000,round)
+  save('counts only',2*hour,{taken:1,already:0,newer_yes:[],unreadable:[]})
+  save('another tool',2*hour,{id:'page'})
+  save('waits',2*hour,null,'pending')
+  await expireStops(db)
+  assert.deepEqual(db.sql.prepare('SELECT key FROM agent_door_calls ORDER BY key').all().map(row=>row.key),['another tool','counts only','new','waits'])
+})
+
 test('qualification follows the shorter capture policy across reconfiguration and role loss',async t=>{
   const {ctx,db,release,submit,count}=await setup(t)
   db.sql.exec(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)

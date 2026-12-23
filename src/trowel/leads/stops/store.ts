@@ -47,6 +47,11 @@ export function wroteAgain(stop: Stop, capturedAt: string, resent?: number | nul
 /** A yes to marketing counts only when it is surely newer than the last stop. */
 export const yesStands = (stop: Stop | null | undefined, capturedAt: string) => !stop || wroteAgain(stop, capturedAt) === true
 
+const day = (time: number) => Math.floor(time / 86_400_000)
+export const saidAt = (stop: Stop) => Date.parse(stop.stoppedAt ?? stop.recordedAt)
+/** Said again on a later day than the stop that is known. */
+export const laterDay = (said: number, known: number) => day(said) > day(known)
+
 /** Whom the person told, in words for a person or an agent. */
 export const toldWhom = ({ source }: Stop) => source === own ? 'this installation' :
   source === fromRelay ? 'another of the company’s tools (the mail relay does not say which)' :
@@ -94,27 +99,43 @@ export interface Given { block: string; email: string; stoppedAt: number | null;
 
 /** Where stops came from. They are owed to the relay where the company sends through one, and to its agents
  * where it does not. Either way the address goes with the inquiry's 30 days.
- * A list from another tool never replaces what the person told Trowel or a third tool meanwhile. */
-export function originRows(ctx: Pick<Context, 'db' | 'sharedOptOuts'>, stops: Given[], replaces = 'lead_stops.source=excluded.source AND') {
+ * A list from another tool never replaces a later stop told to Trowel or a third tool meanwhile. */
+export function originRows(ctx: Pick<Context, 'db' | 'sharedOptOuts'>, stops: Given[]) {
   return ctx.db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state,email,answer)
     SELECT json_extract(value,'$.block'),json_extract(value,'$.source'),json_extract(value,'$.stoppedAt'),'waiting',json_extract(value,'$.email'),? FROM json_each(?) WHERE true
     ON CONFLICT(digest) DO UPDATE SET source=excluded.source,stopped_at=excluded.stopped_at,state=excluded.state,
       email=excluded.email,known=NULL,next_at=0,answer=excluded.answer
-      WHERE excluded.source='${own}' OR ${replaces} COALESCE(lead_stops.stopped_at,-1)<excluded.stopped_at`)
+      WHERE excluded.source='${own}' OR COALESCE(lead_stops.stopped_at,-1)<excluded.stopped_at`)
     .bind(ctx.sharedOptOuts ? null : forAgents, JSON.stringify(stops))
 }
 
 /** Keep a stop that a mail service told us. The relay's own is final here too, and never goes back to it.
  * `at` is when the person said it, null when nobody knows. */
 export async function learnStop(ctx: Pick<Context, 'db' | 'sharedOptOuts'>, email: string, at: number | null, source = fromRelay) {
-  const { db } = ctx, block = await blockId(await namespace(db), email)
-  if (await findStop(db, block)) return
+  const { db } = ctx, block = await blockId(await namespace(db), email), known = await findStop(db, block)
+  if (known) return source === fromRelay && at !== null && laterDay(at, saidAt(known)) ? learnLater(db, [{ block, at }]) : undefined
   await db.batch([
     source === fromRelay ? db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state)
       SELECT ?,?,?,'given' WHERE NOT EXISTS (SELECT 1 FROM lead_reply_suppressions WHERE digest=?) ON CONFLICT DO NOTHING`)
       .bind(block, source, at, block) : originRows(ctx, [{ block, email, stoppedAt: at, source }]),
     db.prepare(`INSERT INTO lead_reply_suppressions(digest,recorded_at,actor) VALUES(?,${place},?) ON CONFLICT DO NOTHING`)
       .bind(block, Date.now(), source === fromRelay ? source : 'mail-provider'),
+    ...await redactionStatements(db),
+  ])
+}
+
+/** The relay heard these people say stop again, after the stop known here. */
+export async function learnLater(db: D1Database, stops: { block: string; at: number }[]) {
+  if (!stops.length) return
+  const list = JSON.stringify(stops)
+  await db.batch([
+    db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state,answer)
+      SELECT json_extract(value,'$.block'),'${fromRelay}',json_extract(value,'$.at'),'given','opted_out' FROM json_each(?) WHERE true
+      ON CONFLICT(digest) DO UPDATE SET source=excluded.source,stopped_at=excluded.stopped_at,state=excluded.state,
+        email=NULL,known=NULL,next_at=0,answer=excluded.answer WHERE COALESCE(lead_stops.stopped_at,-1)<excluded.stopped_at`).bind(list),
+    db.prepare(`UPDATE lead_reply_suppressions SET recorded_at=${place}+said.key FROM json_each(?) said
+      WHERE digest=json_extract(said.value,'$.block') AND EXISTS (SELECT 1 FROM lead_stops s
+        WHERE s.digest=lead_reply_suppressions.digest AND s.source='${fromRelay}' AND s.stopped_at=json_extract(said.value,'$.at'))`).bind(Date.now(), list),
     ...await redactionStatements(db),
   ])
 }
