@@ -50,6 +50,15 @@ test('a delayed signed completion follows the clicked release across replacement
       body:JSON.stringify({releaseId,eventId,timestamp,signature})}),env)
     assert.equal(response.status,204)
   }
+  // Anyone can reach these two. Neither reads on past the longest honest message, whether or not its length was told.
+  for (const [path,status] of [['/api/trowel/goal',413],['/go/'+b.revision,400]]) {
+    let read = 0
+    const body = new ReadableStream({pull(out) { read++ < 64 ? out.enqueue(new Uint8Array(65536).fill(97)) : out.close() }})
+    const response = await trowel(new Request(origin+path,{method:'POST',body,duplex:'half',
+      headers:{origin,'Content-Type':'application/x-www-form-urlencoded'}}),env)
+    assert.equal(response.status,status)
+    assert.ok(read<8,path+' read '+read)
+  }
   const report = await call('search.compare',{releaseId:b.id,previousReleaseId:a.id})
   assert.deepEqual([report.previous.counts.goals,report.current.counts.goals],[1,0])
   assert.deepEqual(report.search.reports,[])

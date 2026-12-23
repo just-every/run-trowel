@@ -1,3 +1,4 @@
+import { boundedText } from '../body.ts'
 import { e, hidden } from '../fields.ts'
 import { Invalid, type Context, type Release } from '../model.ts'
 import { attachReference, type Handoff } from '../outcomes/handoff.ts'
@@ -10,10 +11,8 @@ import { releaseFor, routedExperiment, type Experiment } from './store.ts'
 
 async function submission(ctx: Context, request: Request) {
   if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
-  if (!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded') ||
-      Number(request.headers.get('Content-Length')) > 1024) throw new Invalid('Check experiment form')
-  const text = await request.text()
-  if (text.length > 1024) throw new Invalid('Check experiment form')
+  if (!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) throw new Invalid('Check experiment form')
+  const text = await boundedText(request, 1024, new Invalid('Check experiment form')) ?? ''
   const params = new URLSearchParams(text)
   if (params.getAll('consent').length > 1 || params.getAll('qualityConsent').length > 1) throw new Invalid('Check experiment consent')
   return Object.fromEntries(params)

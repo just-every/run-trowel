@@ -1,4 +1,5 @@
 import { Invalid, type Context, type Release } from '../model.ts'
+import { boundedText } from '../body.ts'
 import { receiptHash } from '../outcomes/receipts.ts'
 import { queueReport } from '../outcomes/business-relay.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
@@ -9,23 +10,8 @@ export async function submittedForm(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
     throw new Invalid('Check form format', 415)
   }
-  const reader = request.body?.getReader()
-  if (!reader) throw new Invalid('Missing form')
-  const decoder = new TextDecoder()
-  let text = '', size = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > 4096) throw new Invalid('Form too large', 413)
-      text += decoder.decode(value, { stream: true })
-    }
-    text += decoder.decode()
-  } finally {
-    await reader.cancel().catch(() => {})
-    reader.releaseLock()
-  }
+  const text = await boundedText(request, 4096, new Invalid('Form too large', 413))
+  if (text === null) throw new Invalid('Missing form')
   return new URLSearchParams(text)
 }
 

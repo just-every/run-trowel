@@ -8,6 +8,7 @@ import { agentResponse } from './agent/index.ts'
 import { configuredHandoff } from './outcomes/handoff.ts'
 import { requestReceiver } from './leads/delivery.ts'
 import { movedAddress } from './move/records.ts'
+import { boundedText } from './body.ts'
 import { publicPage } from './public.ts'
 import { sender } from './leads/intake-limit.ts'
 import { app } from './app.ts'
@@ -38,8 +39,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
       if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)
-      if (Number(request.headers.get('Content-Length'))>4096) throw new Invalid('Receipt too large',413)
-      const input = await request.json<Record<string,unknown>>()
+      const input: Record<string,unknown> = JSON.parse(await boundedText(request,4096,new Invalid('Receipt too large',413)) ?? '')
       await recordSignedGoal({...base,actor:'downstream'},input,{secret:env.TROWEL_GOAL_SECRET})
       return new Response(null,{status:204})
     }
