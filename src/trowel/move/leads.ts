@@ -113,6 +113,8 @@ function unsafe(value: string): boolean {
   return /^[=+\-@＝＋－＠]/u.test(value.trim()) || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(value) || concealed(value)
 }
 
+const onlyDash = /^\s*[-‐-―−－]+\s*$/u
+
 async function parse(csv: string, mapping: Mapping): Promise<Parsed> {
   const input = records(csv)
   const first = input.next()
@@ -130,7 +132,8 @@ async function parse(csv: string, mapping: Mapping): Promise<Parsed> {
   const seen = new Set<string>()
   for (const { line, cells } of input) {
     if (++result.total > leadLimit) throw new Invalid(`Lead CSV is limited to ${leadLimit} data rows`)
-    const values = indexes.map(index => cells[index] ?? '')
+    // Somebody who gave only a dash as their name gave none.
+    const values = indexes.map((index, at) => at > 2 && onlyDash.test(cells[index]) ? '' : cells[index] ?? '')
     const [givenId, email, createdAt, ...parts] = values.map(value => value.trim())
     const name = parts.filter(Boolean).join(' ')
     const time = timestamp(createdAt)

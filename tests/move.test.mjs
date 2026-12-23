@@ -241,6 +241,16 @@ test('brings a whole account at once, from files without IDs, and takes it back'
   assert.equal((await call('import_apply', { planId: leads.planId, csv })).staged, 3)
   assert.equal(sqlite.prepare('SELECT name FROM tw_move_leads LIMIT 1').get().name, 'Lee Sam')
   assert.doesNotMatch(sqlite.prepare('SELECT group_concat(source_id) ids FROM tw_move_leads').get().ids, /example/)
+  // A dash where the name belongs is no name. The person still comes over, and a formula still does not.
+  const dashed = await call('import_plan', { kind: 'leads', leads: { namespace: 'dashes', mapping, csv: 'Date Submitted,email,first,last\r\n' +
+    '2026-12-07 09:00 UTC,four@example.test,-,\r\n2026-12-07 09:01 UTC,five@example.test,Kim, – \r\n' +
+    '2026-12-07 09:02 UTC,six@example.test,-1+2,\r\n2026-12-07 09:03 UTC,-,Kim,Lee\r\n' } })
+  assert.deepEqual([dashed.review.eligible, dashed.review.rejected.map(row => row.row)], [2, [4, 5]])
+  await call('import_apply', { planId: dashed.planId, csv: 'Date Submitted,email,first,last\r\n' +
+    '2026-12-07 09:00 UTC,four@example.test,-,\r\n2026-12-07 09:01 UTC,five@example.test,Kim, – \r\n' +
+    '2026-12-07 09:02 UTC,six@example.test,-1+2,\r\n2026-12-07 09:03 UTC,-,Kim,Lee\r\n' })
+  assert.deepEqual(sqlite.prepare("SELECT name FROM tw_move_leads WHERE namespace='dashes' ORDER BY source_created_at").all().map(row => row.name), [null, 'Kim'])
+  sqlite.exec("DELETE FROM tw_move_leads WHERE namespace='dashes'")
   // Erased contacts stay erased through a repeat, an undo and another apply.
   sqlite.exec("UPDATE tw_move_leads SET email='', name=NULL WHERE email='two@example.test'")
   assert.equal((await call('import_apply', { planId: leads.planId, csv })).staged, 0)

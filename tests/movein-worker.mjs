@@ -156,8 +156,8 @@ test('a company moves in and works its first week', async t => {
   const namespace = 'unbounce'
   const mapping = item => ({ sourceId: null, email: item.columns.find(name => /mail/i.test(name)), createdAt: 'Date Submitted',
     name: item.columns.includes('first_name') ? ['first_name', 'last_name'] : item.columns.find(name => /^(?:Full )?Name$|^Imię$/.test(name)) })
-  const importLeads = async (item, csv, map = mapping(item)) => {
-    const { planId, review } = await ask('page.import_plan', { campaign: item.slug, kind: 'leads', leads: { namespace, csv, mapping: map } })
+  const importLeads = async (item, csv) => {
+    const { planId, review } = await ask('page.import_plan', { campaign: item.slug, kind: 'leads', leads: { namespace, csv, mapping: mapping(item) } })
     const applied = await ask('page.import_apply', { campaign: item.slug, planId, csv })
     assert.deepEqual([applied.staged, applied.outboundDelivery], [review.eligible, false])
     return { planId, csv, review, staged: applied.staged }
@@ -169,13 +169,8 @@ test('a company moves in and works its first week', async t => {
     return { rows: total(reviews, row => row.total), staged: total(Object.values(brought), row => row.staged), twice: total(reviews, row => row.duplicatesInFile),
       rejected: Object.entries(brought).flatMap(([slug, { review }]) => review.rejected.map(row => ({ slug, ...row }))) }
   })
-  assert.deepEqual([result.rows, result.twice, result.rejected.length], [1400, 4, 4])
-  // A name of "-" is no reason to lose somebody. Without the name column that row fits, and the others are known already.
-  const named = result.rejected.filter(row => /formula/.test(row.reason))
-  for (const { slug } of named) {
-    const item = story.pages.find(page => page.slug === slug)
-    result.staged += (await importLeads(item, brought[slug].csv, { ...mapping(item), name: null })).staged
-  }
+  assert.deepEqual([result.rows, result.twice, result.rejected.length], [1400, 4, 3])
+  // A name of "-" is no reason to lose somebody. That row came over without a name.
   const lost = result.rejected.filter(row => /email/.test(row.reason))
   assert.deepEqual([result.staged, lost.length], [1393, 3])
   say(`Leads: ${result.rows} rows in the files, ${result.staged} kept, ${result.twice} were the same form sent twice, ${lost.length} have no usable address: ${lost.map(row => row.slug + ' line ' + row.row).join(', ')}.`)
