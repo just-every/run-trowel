@@ -64,21 +64,22 @@ const brief = closed({
   href: { ...text(2048), description: '"lead" for the built-in inquiry form on the page, or one HTTPS destination.' },
 } satisfies Record<keyof Brief, JsonSchema>)
 const copy = closed({
-  title: { ...text(250), description: 'The observation query as a question, or authored words with support.' },
-  heading: { ...text(300), description: 'The observation query as a question, or authored words with support.' },
-  answer: text(2000), description: text(2000),
+  title: { ...text(250), description: 'Browser tab and search result only. The observation query or the site read question, with a question mark, or authored words with support.' },
+  heading: { ...text(300), description: 'First on the page. The observation query or the site read question, with a question mark, or authored words with support.' },
+  answer: { ...text(2000), description: 'On the page under brief.offer. The page shows heading, offer and answer, so do not repeat the answer in the offer.' },
+  description: { ...text(2000), description: 'Search results only. Never shown on the page.' },
   indexed: { type: 'boolean', description: 'true lets search engines index the page. false adds noindex.' },
 } satisfies Record<keyof Copy, JsonSchema>)
 const support = {
   ...closed({
     siteReadId: token,
-    topic: { type:'string', maxLength:80, description:'Optional informational subject of one to four words present in the query and citation. Use this to introduce a qualified quotation without asserting its terms separately.' },
+    topic: { type:'string', maxLength:80, description:'Optional informational subject of one to four words that stand together in both the query and one cited sentence. Use this to introduce a qualified quotation without asserting its terms separately.' },
     citations: closed({
       heading: text(2000), offer: text(2000), answer: text(2000), title: text(2000), description: text(2000),
       cta: { anyOf: [text(2000), { type: 'null' }] },
     }),
   }, ['topic']),
-  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query as a question. Elsewhere use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: ' + editorial,
+  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query or the site read question, with a question mark. Elsewhere use exact content phrases in your own order. The company name as its web address spells it fits anywhere. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. Outside the answer a whole sentence of them also fits word for word when it names no price, time, offer, promise or exception and the next sentence adds no condition. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: ' + editorial,
 }
 
 const paging = { after: text(200), limit: { type:'integer', minimum:1, maximum:100 } }

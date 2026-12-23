@@ -34,15 +34,28 @@ export function citedFields({ copy, brief, support }: Revision) {
 // sentence and the entire following passage together, including exceptions
 // or billing conditions in later sentences.
 const negative = /n['’]t\b|\b(?:cannot|no|not|never|none|without|except\w*|exclud\w*|unless|unavailable)\b/iu
-const signals = [
-  negative, /[\p{N}\p{Sc}%+<>=*]/u,
-  /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|half|percent|minutes?|hours?|days?|weeks?|months?|years?|fees?|dollars?|usd|eur|gbp)\b/i,
-  /\b(?:only|if|when|while|until|after|before|subject|terms|conditions?|require\w*|eligible|qualif\w*|selected|certain|some|limit\w*|maximum|minimum|per|from|may|might|could|can|must|will|typically|depend\w*|availab\w*)\b/i,
+// A price, a time, an offer or a promise is never quoted without what follows it.
+const bound = [
+  negative, /[\p{Sc}%+<>=*]/u,
+  /\b(?:percent|minutes?|hours?|days?|weeks?|months?|years?|fees?|dollars?|usd|eur|gbp)\b/i,
   /\b(?:free|trial\w*|complimentary|cost\w*|pric\w*|pay\w*|paid|bill\w*|renew\w*|cancel\w*|refund\w*|discount\w*|save\w*|daily|weekly|monthly|annual\w*|yearly)\b/i,
-  /\b(?:always|all|unlimited|forever|lifetime|guarantee\w*|confirm\w*|book\w*|reserv\w*|approv\w*|immediate\w*|instant\w*|best|fastest|first|last|every|each|up\s+to|at\s+least)\b/i,
+  /\b(?:always|unlimited|forever|lifetime|guarantee\w*|confirm\w*|book\w*|reserv\w*|approv\w*|immediate\w*|instant\w*|best|fastest|up\s+to|at\s+least)\b/i,
+]
+const restricts = /\b(?:only|but|however|if|when|until|subject|terms|conditions?|require\w*|eligible|qualif\w*|selected|certain|some|limit\w*|maximum|minimum|may|might|depend\w*|availab\w*)\b/i
+const signals = [
+  ...bound, restricts, /\p{N}/u,
+  /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|half)\b/i,
+  /\b(?:while|after|before|per|from|could|can|must|will|typically|all|first|last|every|each)\b/i,
 ]
 const qualified = (value: string) => signals.some(pattern => pattern.test(value))
 const boundary = /(?<=[.!?])\s+/g
+
+// Word for word, a whole sentence says no more here than on the company's own page, and the answer still ends
+// with the complete terms. The sentence after it must not take anything back, as in "Every plan has support. Except Solo."
+function standsAlone(value: string, after: string) {
+  const next = after.trimStart().split(boundary)[0]!
+  return !bound.some(pattern => pattern.test(value)) && !negative.test(next) && !restricts.test(next)
+}
 
 function sentences(assertion: string) {
   const starts = [0, ...Array.from(assertion.matchAll(boundary), match => match.index + match[0].length)]
@@ -67,7 +80,9 @@ function checkTopic(topic: string, query: string, assertion: string) {
   const subject = words(topic)
   if (!/^\p{L}+(?: \p{L}+){0,3}$/u.test(topic) || qualified(topic) || !contains(words(query), subject) ||
       subject.every(w => connectors.has(w)) || !namesTopic(assertion, subject)) {
-    throw new Invalid('Use a short, unqualified topic found in both the query and a positive source sentence')
+    const shared = [...new Set(words(query))].filter(word => /^\p{L}/u.test(word) && !connectors.has(word) && !qualified(word) && namesTopic(assertion, [word]))
+    throw new Invalid('Topic ' + excerpt(topic) + ' does not fit. Use one to four words that stand together, in this order, in both the search and one sentence of the quotation without a negation. ' +
+      (shared.length ? 'Words in both: ' + shared.slice(0, 12).map(excerpt).join(', ') + '.' : 'They share no such word, so leave topic out.'))
   }
 }
 
@@ -80,11 +95,28 @@ function informational(text: string, topic: string, quote: string) {
   return parts.some(w => prompts.has(w)) && parts.every(w => framing.has(w) || /^[.,?!:—–|]$/.test(w))
 }
 
-function checkWords(name: string, text: string, quote: string, open: string, terms: string | null) {
+// The company's name as its own web address spells it asserts nothing, wherever it stands.
+// Marlow Street Pianos is marlowstreetpianos.example.org. The last part of a host is never a name.
+function withoutName(parts: string[], companySite: string) {
+  const names = new URL(companySite).hostname.split('.').slice(0, -1)
+    .map(label => label.replaceAll('-', '')).filter(label => label.length > 2 && label !== 'www')
+  const kept: string[] = []
+  for (let i = 0; i < parts.length;) {
+    let joined = '', length = 0
+    for (let j = i; j < parts.length && joined.length < 63 && !length; j++) {
+      joined += parts[j]!.replace(/[^\p{L}\p{N}]/gu, '')
+      if (names.includes(joined)) length = j - i + 1
+    }
+    if (length && !qualified(parts.slice(i, i + length).join(' '))) { kept.push('|'); i += length } else kept.push(parts[i++]!)
+  }
+  return kept
+}
+
+function checkWords(name: string, parts: string[], quote: string, open: string, terms: string | null, asked: string) {
   const cited = words(open)
   const phrases: string[][] = []
   let phrase: string[] = []
-  for (const part of words(text)) {
+  for (const part of parts) {
     if (connectors.has(part) || /^[.,!?;:—–|&]$/.test(part)) {
       phrase = []
     } else {
@@ -97,11 +129,15 @@ function checkWords(name: string, text: string, quote: string, open: string, ter
   const unsupported = phrases.find(group => !contains(cited, group))
   if (!unsupported) return
   const phraseText = excerpt(unsupported.join(' '))
+  const trigger = terms && signals.map(pattern => terms.split(boundary)[0]!.match(pattern)).filter(match => match !== null)
+    .sort((a, b) => a.index! - b.index!)[0]?.[0]
   throw new Invalid(terms && contains(words(quote), unsupported)
-    ? 'In ' + name + ', ' + phraseText + ' belongs to the terms. Use everything from ' + excerpt(terms) + ' to the end of the quotation, or leave it out.' +
-      (name === 'cta' ? ' A standard label such as “Send request” or “Learn more” needs no citation (null).' : '')
+    ? 'In ' + name + ', ' + phraseText + ' belongs to the terms, which start with the sentence that says ' + excerpt(trigger ?? terms) +
+      '. Use everything from ' + excerpt(terms) + ' to the end of the quotation, or leave it out.' +
+      (name === 'cta' ? ' A standard label such as “Send request” or “Learn more” needs no citation (null).'
+        : name === 'answer' ? '' : ' A whole sentence also fits word for word when it names no price, time, offer, promise or exception and the sentence after it adds no condition.')
     : 'In ' + name + ', ' + phraseText + ' is not a phrase in the cited passage. Use its exact words with editorial words between them' +
-      (name === 'heading' || name === 'title' ? ', or ask the recorded question itself.' : '.'))
+      (name === 'heading' || name === 'title' ? ', or ask the recorded search with a question mark: ' + excerpt(asked) + '.' : '.'))
 }
 
 export function readSupport(input: Input, read: Observation | null, query: string, brief: Brief, copy: Copy): CopySupport {
@@ -117,7 +153,12 @@ export function readSupport(input: Input, read: Observation | null, query: strin
   if (topic) checkTopic(topic, query, assertion)
   const { start, locate } = sentences(assertion)
   const terms = assertion.slice(start) || null
-  const asked = questions(query)
+  // The site read's own question is as recorded as the search is, and asserts as little.
+  const asked = [...questions(query), ...questions(read.query)]
+  const named = (value: string) => withoutName(words(value), read.siteRead!.companySite)
+  // "How long does a repair take? | Fernside" is still the question.
+  const asks = (value: string) => asked.includes(normalized(value)) || value.split(/\s[|–—-]\s/).length === 2 &&
+    value.split(/\s[|–—-]\s/).some((part, i, parts) => asked.includes(normalized(part)) && named(parts[1 - i]!).join('') === '|')
   function check(name: keyof CopySupport['citations'], value: string) {
     const quote = field(supplied, name, 2000)
     const index = locate(quote)
@@ -131,9 +172,11 @@ export function readSupport(input: Input, read: Observation | null, query: strin
     } else if (terms && name === 'answer') {
       throw new Invalid('End the answer with the complete terms, from ' + excerpt(terms) + ' to the end of the quotation, and cite them.')
     }
-    if ((name === 'heading' || name === 'title') && asked.includes(normalized(value))) return quote
+    if ((name === 'heading' || name === 'title') && asks(value)) return quote
+    const at = name === 'answer' || name === 'cta' ? undefined : locate(value)
+    if (at !== undefined && quote.includes(value) && standsAlone(value, assertion.slice(at + value.length))) return quote
     if (!topic || !informational(value, topic, quote)) {
-      checkWords(name, value, quote, assertion.slice(index, Math.max(index, Math.min(start,end))), terms)
+      checkWords(name, named(value), quote, assertion.slice(index, Math.max(index, Math.min(start,end))), terms, query.trim().replace(/\?+$/, '') + '?')
     }
     return quote
   }
