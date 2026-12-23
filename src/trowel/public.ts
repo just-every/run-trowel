@@ -54,7 +54,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     FROM tw_routes t JOIN tw_releases r ON t.current_id=r.id
     JOIN tw_revisions p ON p.id=json_extract(r.body,'$.revision')
     LEFT JOIN lead_forms f ON f.release_id=r.id
-    WHERE ${kind === 'p' ? 't.slug' : 'p.id'}=?`).bind(key)
+    WHERE ${kind === 'p' ? 't.slug=?1' : 't.slug=(SELECT slug FROM tw_revisions WHERE id=?1) AND p.id=?1'}`).bind(key)
     .first<{body:string, action:string, revision:string, html:string, leadForm:string|null}>()
   if (!row) return new Response('Page unavailable', { status: 404 })
   const release: Release = JSON.parse(row.body)
