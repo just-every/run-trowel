@@ -1,4 +1,4 @@
-import { recordStops, stops } from './stops/index.ts'
+import { readCompanyStops, recordStops, stops, takeCompanyStops } from './stops/index.ts'
 import { suppressInquiry } from './reply/suppression.ts'
 import { replyHistory } from './reply/history.ts'
 import { proposeReply, reply } from './reply/send.ts'
@@ -191,6 +191,8 @@ async function handoff(ctx: Context, input: Input) {
 export const commands: Record<string, Command> = {
   'lead.stops': stops,
   'lead.record_stop': recordStops,
+  'stops.read': readCompanyStops,
+  'stops.take': takeCompanyStops,
   'lead.suppress': suppressInquiry,
   'lead.reply_history': replyHistory,
   'lead.reply': reply,

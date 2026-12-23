@@ -6,6 +6,7 @@ import type { Command } from '../model.ts'
 import { replyMail } from '../leads/reply/mail.ts'
 import { relayMail, replyGaps } from '../leads/reply/relay-mail.ts'
 import { optOutRelay } from '../leads/stops/relay.ts'
+import { STOP_ROUND } from '../leads/stops/company-stops.ts'
 import { requestReceiver } from '../leads/delivery.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
 import { businessRelay } from '../outcomes/business-relay.ts'
@@ -34,7 +35,7 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
   const access = agentAccess(commands)
-  const business = businessTrust(bindings)
+  const business = businessTrust(bindings), relay = optOutRelay(bindings)
   const people = operatorAuthPeople({
     db: bindings.DB,
     allowList: authConfig(bindings).allowList,
@@ -47,8 +48,8 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   return createAgentDoor({
     limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB, ownKeys,
     imports: { setting: bindings.RER_IMPORT_DOOR },
-    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), !!optOutRelay(bindings), replyGaps(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
-    instructions,
+    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), !!relay, replyGaps(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
+    instructions: `${instructions} ${STOP_ROUND(seed, !!relay)}`,
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),
     ...(access.currentScopes ? { currentScopes: access.currentScopes } : {}),

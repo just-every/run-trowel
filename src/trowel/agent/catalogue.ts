@@ -1,4 +1,5 @@
 import type { ClassAndFacts, ClassId } from '../../modules/agent-door/index.ts'
+import { STOP_CALLS } from '../leads/stops/company-stops.ts'
 import { schemas } from './input.ts'
 
 export type Role = 'reader' | 'editor' | 'owner'
@@ -36,6 +37,8 @@ export const essentials: Record<keyof typeof schemas, Essential> = {
     description:'With trowel:lead:stops, record people who told another of the company’s tools to stop, up to 500 in one call. Their inquiries are then never answered from here. A repeat changes nothing. No undo. Never record a person who did not ask to stop.',
     role:'owner', readOnly:false, clauses:['PAGE-006'], facts:[sensitive('people who opted out'),destructive],
   },
+  'stops.read': { description:STOP_CALLS.read.description, role:'owner', readOnly:true, clauses:['PAGE-006'], facts:[standard] },
+  'stops.take': { description:STOP_CALLS.take.description, role:'owner', readOnly:false, clauses:['PAGE-006'], facts:[standard] },
   'lead.reply_history': {
     description:'With trowel:lead:recover read a numbered attempt by original releaseId and replyRef. Compare the saved key hash after a lost result. No dispatch. Recovery also requires reply authority and fresh reply_status.',
     role:'owner', readOnly:true, clauses:['PAGE-006'], facts:[sensitive('reply attempt')],

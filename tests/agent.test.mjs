@@ -187,6 +187,8 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['lead.record_stop', {source:'mailing-list',stops:[{email:'left@example.invalid',stoppedAt:'2026-08-01T00:00:00Z'}]}, ['sensitive','destructive']],
     ['lead.stops', {since:'2026-08-01T00:00:00Z'}, ['sensitive']],
     ['outside.list', {since:'2026-08-01T00:00:00Z'}, ['standard']],
+    ['stops.read', {}, ['standard']],
+    ['stops.take', {stops:[{email:'left@example.invalid',at:'2026-08-01',said_to:'mailing-list'}],since:from('stops.read','/mark')}, ['standard']],
     ['lead.handoff', {...release,id:from('lead.requests','/items/0/id'),receiver:'https://receiver.example.invalid/request'}, ['sensitive','external']],
     ['lead.confirm', {attemptRef:'check-00000000-0000-4000-8000-000000000000'}, ['sensitive']],
     ['campaign.results', release, ['sensitive']],
@@ -235,8 +237,8 @@ test('signed Business access carries an observation through a guarded, replay-sa
       expected.map(item => [item.name,item.scope]))
     return tools
   }
-  const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:') && tool.scope !== 'events:read'))
-  for (const scope of ['events:read','trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:lead:reply','trowel:lead:recover','trowel:lead:suppress','trowel:lead:stops','trowel:page:read','']) {
+  const listed = await discover(undefined, surface.tools.filter(tool => !/^(trowel:lead|stops|events):/.test(tool.scope)))
+  for (const scope of ['events:read','trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:lead:reply','trowel:lead:recover','trowel:lead:suppress','trowel:lead:stops','stops:read','stops:write','trowel:page:read','']) {
     await discover({scope}, surface.tools.filter(tool => tool.scope === scope && tool.name !== 'trowel.experiment.qualification'))
   }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')

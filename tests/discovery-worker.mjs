@@ -11,8 +11,8 @@ import { autonomousPolicy } from './agent-signing.mjs'
 import { receiver, requestFixture, step } from './hosted-worker.mjs'
 
 const all = surface.tools.map(tool => tool.name)
-const ownerOnly = ['experiment.qualification','experiment.start','experiment.finish','lead.reply','lead.propose_reply','lead.reply_status','lead.stops','lead.record_stop','lead.suppress','lead.reply_history','lead.assessment','lead.qualify','lead.confirm','lead.qualification','lead.handoff','page.import_apply','release.publish','release.rollback','release.unpublish']
-const previous = all.filter(name => !name.startsWith('trowel.page.import_') && name !== 'trowel.lead.stops' && name !== 'trowel.lead.record_stop' && name !== 'trowel.lead.suppress' && name !== 'trowel.lead.reply_history' && name !== 'trowel.lead.reply' && name !== 'trowel.lead.propose_reply' &&name !== 'trowel.lead.reply_status' && name !== 'trowel.experiment.qualification' && name !== 'trowel.lead.assessment' && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.confirm' && name !== 'trowel.lead.qualification')
+const ownerOnly = ['experiment.qualification','experiment.start','experiment.finish','lead.reply','lead.propose_reply','lead.reply_status','lead.stops','lead.record_stop','stops.read','stops.take','lead.suppress','lead.reply_history','lead.assessment','lead.qualify','lead.confirm','lead.qualification','lead.handoff','page.import_apply','release.publish','release.rollback','release.unpublish']
+const previous = all.filter(name => !name.startsWith('trowel.page.import_') && !name.startsWith('trowel.stops.') && name !== 'trowel.lead.stops' && name !== 'trowel.lead.record_stop' && name !== 'trowel.lead.suppress' && name !== 'trowel.lead.reply_history' && name !== 'trowel.lead.reply' && name !== 'trowel.lead.propose_reply' &&name !== 'trowel.lead.reply_status' && name !== 'trowel.experiment.qualification' && name !== 'trowel.lead.assessment' && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.confirm' && name !== 'trowel.lead.qualification')
 const editable = all.filter(name => !ownerOnly.includes(name.slice('trowel.'.length)))
 
 async function list(rpc, expected) {

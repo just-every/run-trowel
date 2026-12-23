@@ -24,7 +24,7 @@ export const answers: Record<string, AnswerEntry> = {
   // Erasing one person closes a waiting call that names others too. Their stops must not get lost with it.
   subject_erased: {
     message: doorAnswers.subject_erased.message,
-    next: `${doorAnswers.subject_erased.next} Only trowel.lead.record_stop still needs them: send all of its stops again as new work. A stop keeps no contact record.`,
+    next: `${doorAnswers.subject_erased.next} Only trowel.stops.take and trowel.lead.record_stop still need them: send all of the stops again as new work. A stop keeps no contact record.`,
   },
   authority_widening_forbidden: {
     message: "This call would widen another person's access, which an agent cannot do.",
