@@ -53,6 +53,10 @@ try {
     assert.equal(await page.locator('[data-leads]').getAttribute('data-leads'),'1')
     await page.getByRole('link',{name:'Requests',exact:true}).click()
     assert.ok(await page.getByText('sample@example.invalid',{exact:true}).isVisible())
+    // The menu lists every release, so a request to an earlier version of the page is never hidden.
+    assert.equal(new URL(page.url()).pathname,'/app/requests')
+    await page.getByRole('link',{name:'Open',exact:true}).click()
+    await page.getByRole('button',{name:'Erase contact',exact:true}).waitFor()
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     const receipt=page.url()
     assert.equal((await visitor.goto(receipt)).status(),200)

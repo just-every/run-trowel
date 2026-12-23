@@ -54,8 +54,6 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
  const selected=id||(!obs?first?.revision:undefined)||undefined
  const w=await appWorkspace(ctx,selected)
  let body='',script=''
- const current=w.current
- const requests=selected&&current&&current.action!=='unpublish'?'/app/leads?release='+e(current.release.id):undefined
  if(editing&&!params.has('new')&&w.page?.support){
   body=editAuthored(w.page)
  }else if(editing){
@@ -90,6 +88,6 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
   body=`<div class="${panel?(id||params.has('observation')?'answers chosen':'answers'):''}">${ledger(list,owner,closed?undefined:selected,closed?undefined:obs||undefined)}${panel}</div>`
  }else throw new Invalid('Page unavailable',404)
  return `${head(brand+' · Search and landing pages',editing?editorStyle:reviewStyle)}
- ${nav(brand,owner,'Answers',selected,requests)}<main id="main" tabindex="-1">${body}</main>
+ ${nav(brand,owner,'Answers',selected)}<main id="main" tabindex="-1">${body}</main>
  <script nonce="${nonce}">${script}</script></body></html>`
 }
