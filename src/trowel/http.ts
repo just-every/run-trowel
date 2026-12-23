@@ -51,6 +51,11 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
     if (pathname==='/app'||pathname.startsWith('/app/')) {
       const session=await operatorAuth(env).getSession(request)
       if (!session) return new Response(null,{status:303,headers:{Location:'/signin','Cache-Control':'no-store'}})
+      if (pathname==='/app/signout' && request.method==='POST') {
+        if (request.headers.get('Origin')!==env.AUTH_ORIGIN) throw new Invalid('Invalid origin',403)
+        const {cookie}=await operatorAuth(env).signOut(request)
+        return new Response(null,{status:303,headers:{Location:'/signin','Set-Cookie':cookie,'Cache-Control':'no-store'}})
+      }
       const role = workspaceRole({role:session.operator.role, active:session.operator.status==='active'})
       if (!role) throw new Invalid('Workspace access required',403)
       const {displayName}=await business().publicBrand()

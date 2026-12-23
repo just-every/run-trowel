@@ -14,9 +14,10 @@ export function nav(brand:string,owner:boolean,active:string,revision?:string|nu
  return `${skip}<nav class="top"><a href="${back('/app')}" class="logo"><img src="/brand/trowel-mark-32.svg" width="32" height="32" alt="">
  <span>${e(brand)}<small>Search and landing pages</small></span></a>
  <div class="tabs">${tabs.map(([text,url])=>`<a href="${url}" ${text===active?'aria-current="page"':''}>${text}</a>`).join('')}</div>
- <div class="tools">${owner?`<details class="more"><summary aria-label="More actions" data-tip="More actions">+</summary>
- <div><a href="/app/move">Move in from another tool</a><a href="/app/move?leads">Import exports</a>
- <a href="/app/releases?restore">Restore a release</a><a href="/app/releases">Retire a page</a></div></details>`:''}
+ <div class="tools"><details class="more"><summary aria-label="More actions" data-tip="More actions">+</summary>
+ <div>${owner?`<a href="/app/move">Move in from another tool</a><a href="/app/move?leads">Import exports</a>
+ <a href="/app/releases?restore">Restore a release</a><a href="/app/releases">Retire a page</a>`:''}
+ <form action="/app/signout" method="post"><button class="secondary">Sign out</button></form></div></details>
  <a class="button secondary" href="${back('/app?new')}">New page</a></div></nav>`
 }
 export const head=(title:string,css='')=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

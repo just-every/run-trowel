@@ -287,6 +287,21 @@ test('whoever approves a publication sees where the new button leads', async t =
   }
 })
 
+test('whoever leaves a shared computer signs out from any screen', async t => {
+  const {request,origin,cookie} = await worker(t)
+  const open = path => request(origin+path,{headers:{cookie},redirect:'manual'})
+  for (const path of ['/app','/app/requests','/app/drafts','/app/move']) {
+    assert.match(await (await open(path)).text(),/<form action="\/app\/signout" method="post"><button[^>]*>Sign out</)
+  }
+  const leave = from => request(origin+'/app/signout',{method:'POST',headers:{origin:from,cookie},redirect:'manual'})
+  assert.equal((await leave('https://elsewhere.example')).status,403)
+  assert.equal((await open('/app/contacts.csv')).status,200)
+  const left = await leave(origin)
+  assert.deepEqual([left.status,left.headers.get('location')],[303,'/signin'])
+  assert.match(left.headers.get('set-cookie'),/Max-Age=0/)
+  assert.equal((await open('/app/contacts.csv')).status,303)
+})
+
 test('MCP can resume beyond the recent revision and release summaries', async t => {
   const {call} = await worker(t)
   const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
