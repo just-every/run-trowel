@@ -45,7 +45,7 @@ async function answerOnce(ctx:Context, input:Input, proposed:boolean) {
   if (!mail || !sender || !ready) return {disposition:'sender_unavailable',delivery:'unconfirmed'}
   if (ready.standing!=='allowed') {
     if (ready.standing==='opted_out') await learnStop(ctx,email,ready.optedOutAt)
-    throw held(ready)
+    throw held(ready,row.capturedAt!)
   }
 
   const hash = await digest(agent.key)

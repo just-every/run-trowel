@@ -550,7 +550,7 @@ test('one stop taken here reaches every tool on the company’s relay, with the 
   // The relay names the day of a stop it alone knows, and so does the refusal.
   const other = await qualified('other@example.invalid')
   relay.stop('other@example.invalid','2026-02-03T08:00:00Z')
-  assert.match(await send(other.args,'recipient_opted_out'),/told another of the company’s tools to stop on 2026-02-03/)
+  assert.match(await send(other.args,'recipient_opted_out'),/told another of the company’s tools to stop on 2026-02-03[^]*They wrote in again since/)
   const {stops} = await call('stops.read',{},undefined,reading)
   assert.deepEqual(stops,[{email:'buyer@example.invalid',at:'2026-03-05T09:00:00.000Z',said_to:buoy},
     {email:'other@example.invalid',at:'2026-02-03T08:00:00.000Z',said_to:'The company’s mail relay'}])
