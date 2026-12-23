@@ -30,8 +30,8 @@ interface Saved {
 export const siteLimit = 20
 export const pageMegabytes = networkLimits.bodyBytes.page / 1024 / 1024
 export const proofName = 'trowel-verification'
-export const localCopy = 'This copy runs on somebody’s computer. A web address opened from here could lead into the network around it, so Trowel opens none. ' +
-  'Check pages once Trowel has its public address.'
+export const localCopy = 'This is a trial copy. A web address opened from here could lead into the network around it, so Trowel opens none. ' +
+  'Check pages once Trowel runs at its public address.'
 export const notMeasured = 'One page, read as its server sends it. Its scripts were not run and its links not opened. Speed and the place in search results were not measured.'
 
 /** Only a hosted installation opens pages. A copy on somebody's computer stands in a private network itself. */
