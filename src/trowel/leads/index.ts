@@ -144,7 +144,7 @@ async function requests(ctx: Context, input: Input) {
       CASE WHEN ${activeOwner} THEN t.reference END AS replyRef,
       CASE WHEN ${activeOwner} THEN r.assessment_ref END AS assessmentRef,
       CASE WHEN ${usableCheck} THEN c.reference END AS attemptRef,
-      ${checkDeadline} AS deadline,
+      ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.rowid) AS first,
       CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
     FROM lead_receipts r ${currentAttempt}
     LEFT JOIN lead_reply_routes t ON t.lead_id=r.id AND t.release_id=r.release_id
@@ -154,16 +154,20 @@ async function requests(ctx: Context, input: Input) {
       AND (? IS NULL OR r.rowid < (SELECT rowid FROM lead_receipts WHERE release_id=? AND id=?))
     ORDER BY r.rowid DESC LIMIT ?`)
     .bind(now, ctx.replyAgent?.sponsor ?? null, ctx.qualificationAgent?.sponsor ?? null, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,deadline:number|null}>()
-  const items = results.slice(0,limit).map(({id,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline}) => ({
-    id, capturedAt, status, confirmation, ...recovery(status, releaseId, id),
+    .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,deadline:number|null,first:string}>()
+  const items = results.slice(0,limit).map(({id,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline,first}) => ({
+    id, capturedAt, ...(first !== id && { sameSenderAs: first }), status, confirmation, ...recovery(status, releaseId, id),
     ...(replyRef ? { replyRef } : {}),
     ...(assessmentRef ? { assessmentRef } : {}),
     ...(consented && attemptRef && deadline
       ? {attemptRef,confirmBefore:new Date(deadline).toISOString(),next:'record_confirmation'} : {}),
     receiver: consented ? form.receiver : null,
   }))
-  return { ...await deliveryStatus(ctx, {releaseId}), origin: await inquiryOrigin(ctx, releaseId), items, next: results.length > limit ? items.at(-1)!.id : null }
+  // Tell people from requests without naming anyone. An erased or expired address can no longer be told apart.
+  const senders = await ctx.db.prepare(`SELECT COUNT(DISTINCT lower(r.email)) AS addresses, COUNT(*) AS requests FROM lead_receipts r
+    WHERE r.release_id=? AND r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention}`)
+    .bind(releaseId, ctx.now).first<{addresses:number,requests:number}>()
+  return { ...await deliveryStatus(ctx, {releaseId}), senders, origin: await inquiryOrigin(ctx, releaseId), items, next: results.length > limit ? items.at(-1)!.id : null }
 }
 
 async function handoff(ctx: Context, input: Input) {

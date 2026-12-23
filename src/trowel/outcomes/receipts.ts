@@ -24,7 +24,7 @@ export async function receiptHash(releaseId: string, kind: Kind, eventId: string
 const mark = 'people-'
 export const personReceipt = (hash: string) => mark + hash
 
-export const countingNote = 'Visits, clicks and measured inquiries leave out requests that say or show they are a machine: crawlers, link previews, uptime checks, scripts and headless browsers. A machine that sends all a browser sends still counts, and a person counts once per opening of the page. ' +
+export const countingNote = 'Visits, clicks and measured inquiries leave out requests that say or show they are a machine: crawlers, link previews, uptime checks, scripts and headless browsers. A machine that sends all a browser sends still counts, and somebody who opens the page twice counts twice, so say visits, not people. leads counts requests: senders in lead.requests says how many addresses sent them. ' +
   'since is the first visit or click counted that way, or null when there is none yet. earlier is the part of these counts from before it, which can include machines: say so, and never compare it with a later count. ' +
   'A click means that somebody left for the other address. It does not show that they opened, started or finished anything there.'
 

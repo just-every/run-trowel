@@ -26,6 +26,18 @@ access or at `/signin`. The same one-click entry opens `/app` with their assigne
 role. Each local browser profile first opens `RER_OPEN` for the checkout key
 cookie. Mail is silently suppressed; there is no email-reading step.
 
+## Give it a public address
+
+A private copy serves its pages on this computer only. `trowel.release.verify` says so with `reach: this-computer`. For buyers to open a page, the owner puts Trowel on their own Cloudflare account. An agent can prepare all of it except the account, the token and the domain's DNS.
+
+1. In Cloudflare, choose the account's workers.dev subdomain under **Workers & Pages**. Create an API token. `rer setup` lists what the deploy still needs, with the permissions of the token.
+2. Save the account ID, the token and the other settings `rer setup` names in a private file outside Git, for example `.env.trowel` with `chmod 600`.
+3. For your own domain, add `PUBLIC_ORIGIN=https://pages.example.com` to that file, without a slash at the end. Attach that host name to the Worker in Cloudflare, under **Settings > Domains & Routes**. Without this line the address is the workers.dev one.
+4. Stop the private copy with `rer dev --stop`. Check the plan with `rer deploy --dry-run --env-file .env.trowel`, then run `rer deploy --env-file .env.trowel`.
+5. Sign in at the new address and connect it to the Business. Agents then use its `/mcp`.
+
+The hosted installation starts empty. Pages, searches and requests of the private copy stay on this computer, so make the pages again there. A page also carries the address it was saved under as its canonical address. After any later change of address propose each page again with its current revision as `previous`, then publish and verify it. Publishing the old revision again keeps the old address in the page.
+
 ## Finding older approvals and reviews
 
 Sign in at `/agents`. Follow **Older approvals** and **Older reviews** independently, even when a queue has no visible items. Each link keeps the other position and the selected revision. Each **Newest** link resets one queue. For a native session client, follow each list’s own `Link` through empty arrays until the header is absent. Preserve query strings and response headers through proxies. Keep cursors and decision links private. A cursor confers no access. See [Find older decisions](src/trowel/agent/README.md#find-older-decisions).

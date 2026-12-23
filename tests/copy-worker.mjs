@@ -49,7 +49,7 @@ async function publish(t, {call, request, origin, cookie}, args, expected) {
   const release = await call('release.publish', {revisionId, expected, operation:revisionId})
   const proof = await call('release.verify', {releaseId:release.id})
   assert.deepEqual([proof.outcome,proof.digest], ['verified',digest])
-  assert.deepEqual([proof.scope,proof.claimAccuracy], ['served-artifact','unverified'])
+  assert.deepEqual([proof.scope,proof.claimAccuracy,proof.reach], ['served-artifact','unverified',undefined])
   const live = await request(release.url)
   assert.equal(live.headers.get('X-Trowel-Release'), release.id)
   const html = await live.text()
