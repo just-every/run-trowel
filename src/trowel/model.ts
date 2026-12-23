@@ -95,6 +95,12 @@ export class Invalid extends Error {
   }
 }
 
+const written = /\u{1f3f4}[\u{e0061}-\u{e007a}\u{e0030}-\u{e0039}]{3,6}\u{e007f}|(?<=\p{Script=Han})[\u{e0100}-\u{e01ef}]/gu
+const concealing = /[\u202d\u202e\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]|[\u200b-\u200f\u2060-\u2064\ufe00-\ufe0f\ufeff]{4}/u
+/** Holds text that a program reads and a person does not see, or sees in another order.
+ * Flags of regions, Han variants and the joiners of Persian, Hindi and emoji are ordinary writing. */
+export const concealed = (value: string) => concealing.test(value.replace(written, ''))
+
 export function field(input: Input, key: string, limit = 500): string {
   const value = input[key]
   if (typeof value !== 'string' || !value.trim() || value.length > limit || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) {

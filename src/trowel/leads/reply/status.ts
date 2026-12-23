@@ -1,4 +1,4 @@
-import { Invalid, type Context, type Input } from '../../model.ts'
+import { concealed, Invalid, type Context, type Input } from '../../model.ts'
 import { digest } from '../../revisions.ts'
 import { latestQualification } from '../qualification.ts'
 import { withinRetention } from '../retention.ts'
@@ -98,6 +98,7 @@ export async function prepared(db:D1Database, input:Input, sponsor:string, mail?
     throw new Invalid('This person told '+toldWhom(result.stop)+' to stop, so nothing goes to them from here.'+
       (result.stop.wroteAgain ? ' They wrote in again since. Tell the owner, who decides whether to answer from their own mailbox.' : ''),409)
   }
+  if (concealed(String(input.text))) throw new Invalid('Remove the invisible characters from the answer')
   const answer = await digest(JSON.stringify([row.salt,input.replyRef,String(input.text).trim().replace(/\s+/g,' ')]))
   if (input.version!==result.version || input.precondition!==result.precondition ||
       !['eligible','correction_required','sender_unavailable'].includes(result.eligibility) ||

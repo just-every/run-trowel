@@ -1,4 +1,4 @@
-import { field, Invalid, type Context } from '../model.ts'
+import { concealed, field, Invalid, type Context } from '../model.ts'
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { heldCallErasure } from '../../modules/agent-door/index.ts'
 import { date, fits, list, object, sha256, string } from './input.ts'
@@ -110,7 +110,7 @@ function timestamp(value: string): { at: string; zoned: boolean } | null {
 }
 
 function unsafe(value: string): boolean {
-  return /^[=+\-@＝＋－＠]/u.test(value.trim()) || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(value)
+  return /^[=+\-@＝＋－＠]/u.test(value.trim()) || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(value) || concealed(value)
 }
 
 async function parse(csv: string, mapping: Mapping): Promise<Parsed> {

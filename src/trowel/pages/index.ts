@@ -1,4 +1,4 @@
-import { Invalid, field } from '../model.ts'
+import { Invalid, concealed, field } from '../model.ts'
 import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../model.ts'
 import { normalized, questions, readSupport } from './support.ts'
 
@@ -14,6 +14,7 @@ function record(value: unknown, name: string): Input {
 function plain(input: Input, key: string, limit?: number): string {
   const value = field(input, key, limit)
   if (/<\s*[!/?a-z]/i.test(value)) throw new Invalid('Use plain text for ' + key)
+  if (concealed(value)) throw new Invalid('Remove the invisible characters from ' + key)
   return value
 }
 

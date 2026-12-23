@@ -132,15 +132,16 @@ test('previews, confirms and deduplicates historical leads with no delivery', as
     '02,two@example.test,Jo,2026-12-02T14:00:00Z,\r\n' +
     '03,no-email,Invalid,2026-12-02,\r\n' +
     '04,four@example.test,=1+2,2026-12-02,\r\n' +
-    '05,five@example.test,Invalid day,2026-02-30,'
+    '05,five@example.test,Invalid day,2026-02-30,\r\n' +
+    '06,six@example.test,Sam\u{e0049}\u{e0067}\u{e006e},2026-12-02,'
   const leads = { namespace: 'export-2026', csv, mapping: { sourceId: 'ID', email: 'Email', name: 'Name', createdAt: 'Date' } }
   const first = await call('import_plan', { kind: 'leads', leads })
-  assert.equal(first.review.total, 6)
+  assert.equal(first.review.total, 7)
   assert.equal(first.review.eligible, 2)
   assert.equal(first.review.duplicatesInFile, 1)
   assert.equal(first.review.unmappedColumns, 1)
-  assert.equal(first.review.rejectedCount, 3)
-  assert.deepEqual(first.review.rejected.map(row => row.row), [6, 7, 8])
+  assert.equal(first.review.rejectedCount, 4)
+  assert.deepEqual(first.review.rejected.map(row => row.row), [6, 7, 8, 9])
   assert.doesNotMatch(JSON.stringify(first), /@example\.test|Lee,/)
   assert.doesNotMatch(sqlite.prepare('SELECT body FROM tw_move_plans').get().body, /@example\.test|Lee,/)
   await assert.rejects(call('import_apply', { planId: first.planId, csv: csv + '\r\n' }), { status: 409 })

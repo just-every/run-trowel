@@ -115,7 +115,7 @@ test('only the reply scope reveals selection, exact resource and current evidenc
   await send({...args,version:0},'revision_conflict')
   for (const change of [{to:'other@example.invalid'},{recipient:'other@example.invalid'},{cc:[]},{replyTo:'x'},
     {bcc:['a']},{email:'x'},{url:'https://foreign.invalid/'},{from:'x'},{headers:{}},{subject:'x'},{marketing:true},
-    {text:'foo@example.invalid'},{text:'\r\nBcc: other'},{text:' '},{text:'x'.repeat(2001)}]) {
+    {text:'foo@example.invalid'},{text:'\r\nBcc: other'},{text:' '},{text:'Yes.\u{e0048}\u{e0069}'},{text:'x'.repeat(2001)}]) {
     await send({...args,...change},'invalid_arguments')
   }
   await send({...args,idempotency_key:'buyer@example.invalid'},'idempotency_key_required')
