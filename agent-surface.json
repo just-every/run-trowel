@@ -4689,7 +4689,7 @@
                   "data": {
                     "type": "string",
                     "maxLength": 1000000,
-                    "description": "Or a new one as base64: PNG, JPEG or WebP, up to 750 KB and 4,096 pixels on each side. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored."
+                    "description": "Or a new one as base64: PNG, JPEG or WebP, up to 750 KB and 4,096 pixels on each side. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored. A call that waits for a person keeps what you sent until the decision."
                   },
                   "alt": {
                     "type": "string",
@@ -4732,7 +4732,7 @@
                 "data": {
                   "type": "string",
                   "maxLength": 1000000,
-                  "description": "Or a new one as base64: PNG, JPEG or WebP, up to 750 KB and 4,096 pixels on each side. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored."
+                  "description": "Or a new one as base64: PNG, JPEG or WebP, up to 750 KB and 4,096 pixels on each side. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored. A call that waits for a person keeps what you sent until the decision."
                 },
                 "alt": {
                   "type": "string",
