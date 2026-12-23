@@ -29,6 +29,11 @@ test('one yes records that a request fits and sends the answer, and the owner se
   assert.deepEqual([waiting.approval.state,waiting.approval.url,waiting.approval.outdated],['waiting',origin+'/agents/approvals/'+id,false])
   // Nobody is told to propose a second answer while the first waits for the owner.
   assert.equal(waiting.mayPropose,false)
+  // Any agent that may answer reads the words in front of the owner. Any that may look learns that there are some.
+  assert.equal(waiting.approval.text,words)
+  const outside = async () => (await call('outside.list',{since:'2026-01-01T00:00:00Z'},undefined,{scope:'events:read'})).events.find(event=>event.id===ana.id)
+  const proposed = await outside()
+  assert.deepEqual([proposed.kind,proposed.waits,proposed.open],['answer_proposed',true,{tool:'trowel.lead.requests',args:{releaseId:ana.releaseId}}])
 
   // What the approval keeps is readable outside this installation.
   assert.doesNotMatch(await stored(id),/ana@|901820|a trial</)
@@ -50,6 +55,7 @@ test('one yes records that a request fits and sends the answer, and the owner se
   assert.deepEqual(await decisions(ana),[{version:1,decision:'qualified',sponsor,agent:null}])
   const after = await status(ana)
   assert.deepEqual([after.decision,after.disposition,after.attemptedVersion,after.approval.state,after.mayPropose],['qualified','accepted',1,'approved',false])
+  assert.equal(after.approval.text,undefined)
   await propose(await args(ana),'revision_conflict')
 
   const read = async path => (await request(origin+path,{headers:{cookie:site.cookie}})).text()
@@ -59,7 +65,10 @@ test('one yes records that a request fits and sends the answer, and the owner se
   // The page its link opens says that it shows one request of several.
   const all = '/app/leads?release='+ana.releaseId
   assert.match(await read(all+'&receipt='+ana.id),/This page shows one request/)
-  assert.doesNotMatch(await read(all),/This page shows one request/)
+  const every = await read(all)
+  assert.doesNotMatch(every,/This page shows one request/)
+  assert.match(every,/<h2>Which requests fit your offer<\/h2>[^]*Not passed on to another company\./)
+  assert.doesNotMatch(every,/Release qualification|Processor handoff/)
   // The next one asks again, and says that the same person was answered before.
   const again = await write('ana@example.invalid')
   const second = await propose(await args(again),'approval_required')
@@ -83,6 +92,8 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
   const id = await propose(await args(declined),'approval_required')
   assert.equal((await decide(id,'reject',{reason:'We do not work there.'})).approval.state,'rejected')
   assert.deepEqual([(await status(declined)).approval.reason,(await status(declined)).decision],['We do not work there.','unknown'])
+  const {events} = await site.call('outside.list',{since:'2026-01-01T00:00:00Z'},undefined,{scope:'events:read'})
+  assert.deepEqual(events.map(event=>[event.id,event.kind,event.waits]),[[declined.id,'wrote',true]])
   assert.deepEqual(await decisions(declined),[])
 
   // The owner ruled it out in Requests while the question waited. Nobody asks again.

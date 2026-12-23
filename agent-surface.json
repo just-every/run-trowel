@@ -3716,6 +3716,10 @@
                     "type": "boolean",
                     "description": "True when something the question rests on changed after it: what the visitor sent, the assessment or the sender, and for trowel.lead.propose_reply also the page. A yes then sends nothing: ask the owner to decline it, or let it expire, and ask again."
                   },
+                  "text": {
+                    "type": "string",
+                    "description": "While it waits: the answer in front of the owner, word for word. The words around it are in mail."
+                  },
                   "declinedAt": {
                     "anyOf": [
                       {

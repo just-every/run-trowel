@@ -1,7 +1,7 @@
 import { blockingAttempt, disclosed, optedIn } from './state.ts'
 import { withinRetention } from './retention.ts'
 import type { Context } from '../model.ts'
-import { stopsFor, wroteAgain } from './stops/store.ts'
+import { stopsFor, yesStands } from './stops/store.ts'
 
 const sendTimeout = 10_000
 const leaseTime = 60_000
@@ -112,7 +112,7 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
 
   // A yes to marketing that a later stop took back does not travel with the request.
   const [stop] = payload.marketing ? await stopsFor(ctx.db, [payload.email]) : []
-  if (stop && wroteAgain(stop, payload.capturedAt) !== true) payload.marketing = 0
+  if (!yesStands(stop, payload.capturedAt)) payload.marketing = 0
   const result = await send(payload, expiresAt)
   await ctx.db.prepare(`
     UPDATE lead_attempts SET outcome = ?, failure = ?, http_status = ?

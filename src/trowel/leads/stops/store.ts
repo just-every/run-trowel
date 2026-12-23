@@ -1,6 +1,7 @@
 import { redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { digest } from '../../revisions.ts'
 import type { Context } from '../../model.ts'
+import { stopAddress } from './company-stops.ts'
 
 /** A person told Trowel itself. A stop recorded before 0044 has no row and is one of these. */
 export const own = 'trowel'
@@ -12,7 +13,8 @@ export const complained = 'Trowel, an answer reported as spam'
  * that keeps the address for that. A relay connected in time takes the row like any other. */
 export const forAgents = 'for agents'
 
-export const blockId = (salt: string, email: string) => digest(JSON.stringify(['reply', salt, email.toLowerCase()]))
+/** One mark for every spelling of an address, as the company's tools share it. */
+export const blockId = (salt: string, email: string) => digest(JSON.stringify(['reply', salt, stopAddress(email) ?? email.toLowerCase()]))
 
 export interface Stop {
   source: string
@@ -35,11 +37,15 @@ export function describeStop({ source, recorded, stopped, state, answer }: StopR
   }
 }
 
-/** True when this inquiry came in after the stop, null when nobody knows the order. The relay can hear of a stop late. */
-export function wroteAgain(stop: Stop, capturedAt: string) {
+/** True when this inquiry came in after the stop, null when nobody knows the order. The relay can hear of a stop late,
+ * and a form sent again (`resent`) keeps only the time of its first send. */
+export function wroteAgain(stop: Stop, capturedAt: string, resent?: number | null) {
   if (Date.parse(capturedAt) > Date.parse(stop.stoppedAt ?? stop.recordedAt)) return true
-  return stop.stoppedAt === null || stop.source === fromRelay ? null : false
+  return stop.stoppedAt === null || stop.source === fromRelay || resent ? null : false
 }
+
+/** A yes to marketing counts only when it is surely newer than the last stop. */
+export const yesStands = (stop: Stop | null | undefined, capturedAt: string) => !stop || wroteAgain(stop, capturedAt) === true
 
 /** Whom the person told, in words for a person or an agent. */
 export const toldWhom = ({ source }: Stop) => source === own ? 'this installation' :

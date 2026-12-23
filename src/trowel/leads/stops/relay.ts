@@ -1,9 +1,11 @@
 import { businessRelay } from '../../outcomes/business-relay.ts'
+import { RELAY_STOPS } from './company-stops.ts'
 
 // The company's shared opt-out list, beside its mail relay. Contract:
 // https://app.runeditrun.com/agents/mail-relay.md, "Mail to people outside the company".
 const timeout = 10_000
-export const optedOutCode = 'business_mail_recipient_opted_out'
+/** The relay turned a mail down because the person said stop. */
+export const saidStop = (code: unknown) => RELAY_STOPS.includes(String(code))
 
 /** Whose limit a 429 of the relay hit. By the contract an unknown one counts as the company's. */
 export const relayLimits = ['person', 'opted_out', 'tool', 'email_domain', 'company', 'owner', 'platform'] as const

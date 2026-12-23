@@ -3,7 +3,7 @@ import { e,hidden } from './fields.ts'
 
 import { mailbox, requestTime } from './leads/reply/mail.ts'
 import { standingLine } from './leads/reply/standing.ts'
-import { canRenew, toldWhom, wroteAgain, type Stop } from './leads/stops/store.ts'
+import { canRenew, toldWhom, wroteAgain, yesStands, type Stop } from './leads/stops/store.ts'
 import { criterion, definition, type QualificationCounts } from './leads/qualification.ts'
 import { windowHours, type CheckWindow } from './leads/window.ts'
 import type { inbox } from './leads/inbox.ts'
@@ -48,8 +48,8 @@ const told: Record<Stop['relay'],string> = {
   refused:'Your mail relay refused the address. Tell your other mail tools yourself.',
 }
 
-function stopDetails(stop:Stop,capturedAt:string) {
-  const again = wroteAgain(stop,capturedAt)
+function stopDetails(stop:Stop,{capturedAt,resent}:RequestRow) {
+  const again = wroteAgain(stop,capturedAt,resent)
   return `<p>Replies suppressed for this address. They told <b>${e(toldWhom(stop))}</b> to stop ${stop.stoppedAt ? 'at '+e(stop.stoppedAt) : '· time unknown'}.
       ${told[stop.relay]}</p>
     ${again ? '<p><b>They wrote in again after they stopped.</b> No answer goes out from here. You decide whether to write to them yourself from your own mailbox.</p>' :
@@ -63,7 +63,7 @@ function replyDetails(row:RequestRow,releaseId:string) {
   const via = row.providerId?.startsWith('<') ? 'mail relay' : 'Resend'
   const label = row.reply==='accepted' ? 'Accepted by '+via+' · delivery unconfirmed' : row.reply.replace('_',' ')
   const control = row.invalid || !mailbox(row.email) ? 'Address unavailable' :
-    (stop ? stopDetails(stop,row.capturedAt) : '')+(stop && !canRenew(stop,row.capturedAt) ? '' :
+    (stop ? stopDetails(stop,row) : '')+(stop && !canRenew(stop,row.capturedAt) ? '' :
     '<p>Stop future inquiry replies to this address across all releases, even after erasure. This cannot recall mail or cancel an active send.</p>'+
     action('leads/suppress',stop ? 'They told us again to stop' : 'Permanently suppress replies',{releaseId,id,replyRef},true))
   return `<details><summary>Inquiry reply · ${e(label)}${stop?' · suppressed':''}${stop && wroteAgain(stop,row.capturedAt)?' · wrote in again':''}</summary>
@@ -99,14 +99,21 @@ function checkStatus(row: RequestRow, now: number) {
   return 'An authorised agent can record this answer before '+new Date(row.expires).toISOString()+'.'
 }
 
+/** Whether a request went on to the company that handles it for this one, where the visitor agreed to that. */
+const passedOn: Record<string,string> = {
+  captured:'Not passed on to another company.',
+  sending:'Being passed on to another company.',
+  delivered:'Passed on to another company, which confirmed receipt.',
+  rejected:'Not passed on. The other company refused it.',
+}
+
 function delivery(row: RequestRow, releaseId: string, window: CheckWindow, now: number) {
   const check = row.reference ? `<p>Processor check by ${e(row.verifier)} at ${e(row.checkedAt)} · ${e(row.checked)}.</p>` : ''
   if (row.confirmation) return `<p>Processor confirmed ${row.confirmation==='received'?'receipt':'nonreceipt'}.
     Attempt ${e(row.attempt)} · Recorded by ${e(row.actor)} at ${e(row.started)}.</p>${check}`
-  if (row.delivery === 'captured') return '<small>Processor handoff · no attempt</small>'
-  if (row.delivery !== 'uncertain') return `<small>Processor handoff · ${e(row.delivery)}</small>`
+  if (row.delivery !== 'uncertain') return `<small>${e(passedOn[row.delivery] ?? row.delivery)}</small>`
   const fields = {releaseId,id:row.id,attempt:row.attempt,latest:row.latest,generation:row.generation,windowVersion:window.version}
-  const details = `<p><b>Processor handoff · uncertain</b> · Attempt ${e(row.attempt)} at ${e(row.started)}</p>
+  const details = `<p><b>Passed on to another company, your processor. Whether it arrived is not known.</b> Attempt ${e(row.attempt)} at ${e(row.started)}</p>
     <p>Processor ${e(row.endpoint)}<br>Delivery ID <code>${e(row.deliveryId)}</code></p>
     ${row.reference ? `${check}
       <p>${checkStatus(row,now)}</p>
@@ -134,16 +141,16 @@ export function leadView({ counts, window, now, publication, results, more }: Aw
   return `${head('Requests · '+brand)}${nav(brand,true,'Requests',publication.revision)}
     <main id="main"><header><div><a href="/app?revision=${e(publication.revision)}">Back to revision</a> · <a href="${e(link)}">All requests for this release</a> · <a href="/app/requests">All releases</a><h1>Requests</h1><p>${e(new URL(publication.url).pathname)} · release ${e(publication.id.slice(0,8))}</p></div></header>
     <article class="stack">
-    ${counts ? `<h2>Release qualification · ${criterion}</h2>${qualificationSummary(counts)}
+    ${counts ? `<h2>Which requests fit your offer</h2>${qualificationSummary(counts)}
     <p>${definition}</p>
-    <small>All requests for this release. Erasure and expiry remove decisions and leave the inquiry unknown.
+    <small>This rule is called ${criterion}. All requests for this release. Erasure and expiry remove decisions and leave the inquiry unknown.
     Qualification sends nothing and is independent of delivery and sales.</small>` : ''}
     ${windowForm(window,publication.id)}
     <p>Contact details expire after 30 days or sooner if the destination requires it. Erasure clears the address, the telephone number and the question of one request and keeps the anonymous count.
     When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.</p>
     ${single ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>` : ''}
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
-      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing?'allowed':'off'}</p>${wrote(row)}${standingLine(row.standing)}
+      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing && yesStands(row.stop,row.capturedAt)?'allowed':'off'}</p>${wrote(row)}${standingLine(row.standing)}
       ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || '<p>No current contact details for this release.</p>'}
     <p class="actions">${page>1?`<a href="${e(link)}&amp;page=${page-1}">Previous</a>`:''}

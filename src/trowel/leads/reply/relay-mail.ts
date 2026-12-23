@@ -1,7 +1,7 @@
 import type { Bindings } from '../../../auth.server.ts'
 import { createMailSender } from '../../../modules/mail/index.mjs'
 import { digest } from '../../revisions.ts'
-import { optedOutCode, optOutRelay, relayBody, relayLimit } from '../stops/relay.ts'
+import { optOutRelay, relayBody, relayLimit, saidStop } from '../stops/relay.ts'
 import { reconsider } from './refusal.ts'
 import { requestKey } from '../form.ts'
 import { footer, mailbox, replyMail, subject, type ReplyMail, type Sent, type Unsent } from './mail.ts'
@@ -70,7 +70,7 @@ export function relayMail(env:Bindings): ReplyMail|undefined {
         if (result.status==='rate_limited' && status===429 ||
             result.status==='rejected' && status>=400 && status<500 && ![408,409,429].includes(status)) {
           return {disposition:result.status,providerId:null,refusedStatus:status,retryAt:reconsider(status,delay,Date.now()),
-            ...(limit && {limit}), ...(status===403 && code===optedOutCode && {reason:'opted_out' as const})}
+            ...(limit && {limit}), ...(status===403 && saidStop(code) && {reason:'opted_out' as const})}
         }
       } catch { /* A lost response may hide an accepted mail. */ }
       return {disposition:'uncertain',providerId:null}
@@ -78,7 +78,7 @@ export function relayMail(env:Bindings): ReplyMail|undefined {
     async delivery(id) {
       const sent = (await relay.outcomes([id])).get(id)
       if (sent?.outcome==='handed_on') return 'handed_on'
-      if (sent?.outcome==='refused') return sent.reason===optedOutCode ? 'suppressed' : 'refused'
+      if (sent?.outcome==='refused') return saidStop(sent.reason) ? 'suppressed' : 'refused'
       return 'unconfirmed'
     },
   }

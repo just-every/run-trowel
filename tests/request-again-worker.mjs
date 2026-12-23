@@ -59,6 +59,31 @@ test('the last question and number stand for the whole request, and an answer to
   assert.deepEqual(await row(first.id),gone)
 })
 
+test('a yes to marketing from before a stop never counts again, and a newer one counts until the next stop',async t=>{
+  const site = await asked(t)
+  const {write,status,call,origin,request,cookie} = site
+  const get = async path => (await request(origin+path,{headers:{cookie}})).text()
+  const take = at => call('stops.take',{stops:[{email:'ana@example.invalid',at,said_to:'A call with the owner'}],idempotency_key:randomUUID()},undefined,{scope:'stops:write'})
+  /** What the download says of every request from this address, newest first. */
+  const choices = async () => (await get('/app/contacts.csv')).split('\r\n').filter(line=>line.startsWith('ana@'))
+    .map(line=>line.split(',').slice(5,7))
+  const inbox = async () => (await get('/app/leads?release='+first.releaseId)).match(/Marketing \w+/g)
+  const first = await write('ana@example.invalid',{marketing:'on'})
+  assert.deepEqual([await choices(),await inbox()],[[['yes','']],['Marketing allowed']])
+  assert.equal((await take(new Date().toISOString())).taken,1)
+  assert.deepEqual([await choices(),await inbox()],[[['no','yes']],['Marketing off']])
+  assert.equal((await status(first)).stop.wroteAgain,false)
+  // The form still open from before comes back with its old yes. When that was sent nobody can tell from here.
+  await write('ana@example.invalid',{request:first.request,marketing:'on',question:'Are you still there?'})
+  assert.deepEqual(await choices(),[['no','yes']])
+  assert.equal((await status(first)).stop.wroteAgain,null)
+  // A new form after the stop is a new yes for this one tool. The stop stays, and a later one ends that yes too.
+  await write('ana@example.invalid',{marketing:'on'})
+  assert.deepEqual(await choices(),[['yes','yes'],['no','yes']])
+  assert.equal((await take(new Date().toISOString())).taken,1)
+  assert.deepEqual([await choices(),await inbox()],[[['no','yes'],['no','yes']],['Marketing off','Marketing off']])
+})
+
 test('an answer to a request that already fits also ends when the visitor asks something else',async t=>{
   const site = await asked(t)
   const {write,status,args,decide,messages,call} = site

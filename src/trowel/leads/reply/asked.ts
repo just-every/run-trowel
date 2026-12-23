@@ -12,7 +12,16 @@ const iso = (value:string|null) => value===null || Number.isNaN(Date.parse(value
 
 interface Row {
   id:string, state:string, expires:string, asked:string|null, agent:string|null, withdrawn:string|null,
-  precondition:string|null, declinedAt:string|null, reason:string|null, code:string|null
+  precondition:string|null, text:string|null, declinedAt:string|null, reason:string|null, code:string|null
+}
+
+/** Which of these requests have an answer in front of the owner. */
+export async function proposedFor(db:D1Database, references:string[], now:number) {
+  const {results} = await db.prepare(`SELECT json_extract(p.saved,'$.summary.target.id') AS reference,p.state,json_extract(p.saved,'$.expires_at') AS expires
+    FROM agent_door_approvals p WHERE p.state='pending' AND json_extract(p.saved,'$.withdrawn') IS NULL AND json_extract(p.saved,'$.tool') IN ${replyTools}
+      AND json_extract(p.saved,'$.summary.target.id') IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(references)).all<{reference:string,state:string,expires:string}>()
+  return new Set(results.filter(row=>approvalState(row.state,row.expires,now)==='pending').map(row=>row.reference))
 }
 
 /** The answer a person was asked about for this inquiry, or null when nobody was. One that waits comes before
@@ -20,7 +29,7 @@ interface Row {
 export async function asked(db:D1Database, replyRef:string, accepted:string[], agentId:string, origin:string, now:number) {
   const {results} = await db.prepare(`SELECT p.id,p.state,json_extract(p.saved,'$.expires_at') AS expires,log.at AS asked,
       json_extract(p.saved,'$.principal.agent.id') AS agent,json_extract(p.saved,'$.withdrawn') AS withdrawn,
-      json_extract(p.saved,'$.args.precondition') AS precondition,
+      json_extract(p.saved,'$.args.precondition') AS precondition,json_extract(p.saved,'$.args.text') AS text,
       json_extract(p.saved,'$.declined.at') AS declinedAt,json_extract(p.saved,'$.declined.reason') AS reason,
       json_extract(p.result,'$.code') AS code
     FROM agent_door_approvals p LEFT JOIN agent_door_audit log ON log.id=json_extract(p.saved,'$.decision_id')
@@ -33,7 +42,7 @@ export async function asked(db:D1Database, replyRef:string, accepted:string[], a
   const {state} = row, yours = row.agent===agentId
   return {
     state, yours, url:origin+'/agents/approvals/'+row.id, askedAt:iso(row.asked), expiresAt:iso(row.expires),
-    ...(state==='waiting' && {outdated:!accepted.includes(String(row.precondition))}),
+    ...(state==='waiting' && {outdated:!accepted.includes(String(row.precondition)),...(row.text!==null && {text:row.text})}),
     ...(state==='declined' && {declinedAt:iso(row.declinedAt),...(yours && row.reason && {reason:row.reason})}),
     ...(state==='refused' && {code:row.code ?? row.withdrawn ?? 'refused'}),
   }

@@ -346,6 +346,11 @@ test('an unanswered question holds the reply and every other refusal stays apart
   relay.instead.send = () => relay.stop('quick@example.invalid')
   assert.deepEqual(await send(quick.args),{disposition:'rejected',delivery:'unconfirmed',reason:'opted_out'})
   assert.equal((await status(quick.selection)).stop.source,'mail-relay')
+  // The relay has a second word for somebody who wants no letters. It counts the same.
+  const never = await qualified('never@example.invalid')
+  relay.instead.send = () => Response.json({code:'business_mail_recipient_did_not_ask'},{status:403})
+  assert.deepEqual(await send(never.args),{disposition:'rejected',delivery:'unconfirmed',reason:'opted_out'})
+  assert.equal((await status(never.selection)).eligibility,'suppressed')
   delete relay.instead.send
   // This one stops while the relay still has the accepted mail in its queue.
   const [id] = relay.outcomes.keys()
@@ -362,7 +367,7 @@ test('an unanswered question holds the reply and every other refusal stays apart
   await later()
   assert.equal((await status(buyer.selection)).eligibility,'suppressed')
   assert.deepEqual((await stops()).map(stop=>[stop.source,stop.stoppedAt]),
-    [['mail-relay',null],['mail-relay',relay.heardAt.get('buyer@example.invalid')]])
+    [['mail-relay',null],['mail-relay',null],['mail-relay',relay.heardAt.get('buyer@example.invalid')]])
   assert.deepEqual(relay.asked('outside/opt-outs'),[])
   // Asked about one person, the relay names a stop that nobody can read. It counts, and the answer stays here.
   const odd = await qualified('odd@example.invalid'), before2 = relay.asked('send').length
@@ -482,18 +487,23 @@ test('the two calls every tool shares carry stops through a company with its own
   assert.equal((await status(buyer.selection)).eligibility,'suppressed')
   assert.match(await view(assessment(site).path(buyer.item)),/told <b>the company \(Buoy, the stop link in a message\)<\/b> to stop at 2026-03-01/)
   assert.deepEqual(messages,[])
-  // The same stop again, and one repeated by another tool later, change nothing.
-  const again = await take([said,{...said,at:'2026-04-01',said_to:'Dial, a call'}],first.mark)
+  // The same stop again, with its time or its day alone, and an older one change nothing.
+  const again = await take([said,{...said,at:'2026-03-01'},{...said,at:'2025-12-24T10:00:00Z'}],first.mark)
   assert.deepEqual([again.taken,again.already,again.stops,again.mark],[0,1,[],first.mark])
-  const buyerSaid = {email:'buyer@example.invalid',at:'2026-03-01T10:00:00.000Z',said_to:buoy}
-  assert.deepEqual((await read()).stops,[buyerSaid])
+  assert.deepEqual((await read()).stops,[{email:'buyer@example.invalid',at:'2026-03-01T10:00:00.000Z',said_to:buoy}])
+  // Said again on a later day, it goes on with that day to every tool, whatever mark that tool has. Then it is a repeat too.
+  const later = await take([{...said,at:'2026-04-01T08:00:00Z',said_to:'Dial, a call'}],first.mark)
+  assert.deepEqual([later.taken,later.already,later.stops],[1,0,[]])
+  const buyerSaid = {email:'buyer@example.invalid',at:'2026-04-01T08:00:00.000Z',said_to:'Dial, a call'}
+  assert.deepEqual((await read(first.mark)).stops,[buyerSaid])
+  assert.equal((await take([buyerSaid])).already,1)
   // Somebody else gets the answer and reports it as spam. The schedule finds out from the provider.
   assert.equal((await send(other.args)).disposition,'accepted')
   await scheduled()
   assert.equal((await status(other.selection)).stop,null)
   edge.event = 'complained'
   await scheduled()
-  const [spam] = (await read(first.mark)).stops
+  const [spam] = (await read(later.mark)).stops
   assert.deepEqual([spam.email,spam.said_to],['other@example.invalid','Trowel, an answer reported as spam'])
   assert.ok(Math.abs(Date.now()-Date.parse(spam.at))<60_000)
   assert.equal((await status((await qualified('other@example.invalid')).selection)).eligibility,'suppressed')

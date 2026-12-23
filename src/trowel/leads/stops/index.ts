@@ -3,7 +3,7 @@ import { Invalid, type Context, type Input } from '../../model.ts'
 import { write } from '../../write.ts'
 import { emailAddress } from '../email.ts'
 import { withinRetention } from '../retention.ts'
-import { readStops, stopAddress, STOPS_AT_ONCE, type Stop as Said } from './company-stops.ts'
+import { readStops, stopAddress, STOPS_AT_ONCE, stopTime, type Stop as Said } from './company-stops.ts'
 import { blockId, describeStop, forAgents, fromRelay, namespace, originRows, own, place, stopColumns, stopsFor, stopTables, type Given } from './store.ts'
 
 const overlap = 60_000 // A stop is stamped just before it commits. Reading a minute again misses none.
@@ -121,11 +121,15 @@ export const readCompanyStops = (ctx: Context, input: Input) => since(ctx, input
 export async function takeCompanyStops(ctx: Context, input: Input) {
   const { stops, unreadable } = readStops(input.stops as unknown[], Date.parse(ctx.now))
   const known = await stopsFor(ctx.db, stops.map(stop => stop.email))
-  // Agents without a relay tell every tool themselves. A relay hears it from here, so a stop said on a later day goes to it:
-  // the person may have said yes to another tool in between.
-  const fresh = stops.filter(({ at }, i) => {
+  // Said again later is news, here and for every tool that hears it from here: the person may have said yes in between.
+  // A day alone means its last moment, so on the day Trowel knows it is a repeat. A time travels unchanged, so no round goes on for ever.
+  const timed = new Set((input.stops as { email?: unknown; at?: unknown }[]).filter(row => String(row?.at).includes('T'))
+    .map(row => stopAddress(row.email) + ' ' + stopTime(row.at, Date.parse(ctx.now))))
+  const fresh = stops.filter(({ email, at }, i) => {
     const stop = known[i]
-    return !stop || !!ctx.sharedOptOuts && day(Date.parse(at)) > day(Date.parse(stop.stoppedAt ?? stop.recordedAt))
+    if (!stop) return true
+    const said = Date.parse(at), before = Date.parse(stop.stoppedAt ?? stop.recordedAt)
+    return day(said) > day(before) || said > before && timed.has(email + ' ' + at)
   })
   await record(ctx, fresh.map(({ email, at, said_to }) => ({ email, stoppedAt: Date.parse(at), source: sourceOf(said_to) })), '')
   return { taken: fresh.length, already: stops.length - fresh.length, newer_yes: [], unreadable,

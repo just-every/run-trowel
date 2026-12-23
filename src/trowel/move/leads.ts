@@ -1,6 +1,7 @@
 import { concealed, field, Invalid, type Context } from '../model.ts'
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { heldCallErasure } from '../../modules/agent-door/index.ts'
+import { stopAddress } from '../leads/stops/company-stops.ts'
 import { forgetHeld } from '../leads/stops/store.ts'
 import { date, fits, list, object, sha256, string } from './input.ts'
 
@@ -243,9 +244,9 @@ export async function importedLeads(ctx: Context, email: string) {
   return results
 }
 
-/** A call that waits can hold a file that writes the address in accented letters of its own. */
+/** A call that waits can hold a file that writes the address in accented letters of its own, or a stop as the company's tools spell it. */
 const inCalls = (spellings: string[]) => [...new Set(spellings.flatMap(email =>
-  [email, ...['NFC', 'NFD'].flatMap(form => [email.normalize(form).toLowerCase(), email.normalize(form).toUpperCase()])]))]
+  [email, stopAddress(email) ?? email, ...['NFC', 'NFD'].flatMap(form => [email.normalize(form).toLowerCase(), email.normalize(form).toUpperCase()])]))]
 
 /** Remove a person for good. Only source IDs and the address digest stay. */
 export async function eraseImported(ctx: Context, email: string) {

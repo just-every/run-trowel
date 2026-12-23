@@ -99,7 +99,7 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
     attemptedVersion:row.retained ? row.attemptedVersion : null,
     startedAt:row.retained && row.started!==null ? new Date(row.started).toISOString() : null,
     callHash:row.retained ? row.callHash : null, delivery:'unconfirmed',
-    stop:stop && {...stop,wroteAgain:wroteAgain(stop,row.capturedAt!)},
+    stop:stop && {...stop,wroteAgain:wroteAgain(stop,row.capturedAt!,row.resent)},
   }
   return {row,email,block,sender,accepted,result}
 }

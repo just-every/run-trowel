@@ -1,6 +1,6 @@
 import { redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { complained, learnStop, own } from './store.ts'
-import { optedOutCode, type OptOutRelay } from './relay.ts'
+import { saidStop, type OptOutRelay } from './relay.ts'
 import type { ReplyMail } from '../reply/mail.ts'
 
 const perBatch = 500 // What one lead.record_stop carries. The relay takes 1,000 in one call.
@@ -155,7 +155,7 @@ export async function settleReplies(db: D1Database, relay: OptOutRelay) {
     ORDER BY a.started_at DESC LIMIT 100`).bind(Date.now() - settling).all<{ id: string; email: string }>()
   if (!results.length) return
   const outcomes = await relay.outcomes(results.map(row => row.id))
-  const gone = results.filter(({ id }) => outcomes.get(id)?.outcome === 'refused' && outcomes.get(id)?.reason === optedOutCode)
+  const gone = results.filter(({ id }) => outcomes.get(id)?.outcome === 'refused' && saidStop(outcomes.get(id)?.reason))
   if (!gone.length) return
   const heard = await relay.standings(gone.map(row => row.email))
   for (const [i, { email }] of gone.entries()) await learnStop({ db }, email, Array.isArray(heard) ? heard[i]!.optedOutAt : null)
