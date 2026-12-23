@@ -190,7 +190,7 @@ test('withdrawal stops attribution and an explicit click test never reports a co
     const notice = participation(await (await get('/p/trial')).text())
     assert.equal(notice.includes(args.goal),args.metric !== 'clicks')
     const consent = { start,consent:'granted',assignmentId:randomUUID(),visitId:randomUUID() }
-    const shown = await post('/p/trial',consent)
+    const shown = await post('/p/trial?utm_campaign=spring',consent)
     const html = await shown.text()
     const releaseId = shown.headers.get('X-Trowel-Release')
     const clickId = html.match(/name="clickId" value="([0-9a-f]+)"/)[1]
@@ -213,7 +213,10 @@ test('withdrawal stops attribution and an explicit click test never reports a co
   delete env.TROWEL_GOAL_SECRET
   const next = {...plan,id:'links',metric:'clicks',treatmentReleaseId:publishedReleaseId}
   const clicked = await join(next)
-  assert.equal(clicked.url,href)
+  const labelled = new URL(href)
+  labelled.search += '&utm_campaign=spring'
+  assert.equal(clicked.url,labelled.href)
+  assert.ok((await (await get('/p/trial?utm_campaign=spring')).text()).includes('href="' + labelled.href.replace('&','&amp;') + '"'))
   const links = done(await tool('experiment.results',{id:next.id})).report
   assert.equal(links.metric,'clicks')
   const arm = clicked.releaseId===a.id ? links.control : links.treatment
