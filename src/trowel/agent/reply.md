@@ -47,7 +47,9 @@ Company policy evaluates one sensitive record and one external recipient classif
 
 Where no policy rule names external work, for example under a single rule for everything, the first answer waits for the owner once a sender is installed. The owner says yes to that answer only, or gives a lasting yes to answers of this kind. Read `_meta["com.runeditrun/standing"]` in `tools/list` before you call: for `trowel.inquiry-reply`, `needed` means the next one waits, `standing` means the owner gave a lasting yes and `not_needed` means policy names it.
 
-A held answer carries `business_request`. Pass its `arguments` unchanged to the Business tool it names, once, so that the request shows on the owner's Today. It holds no words and no address. The Business reads the exact answer from this installation. The owner still decides at the approval link here.
+A held answer carries `business_request`. Pass its `arguments` unchanged to the Business tool it names, once, so that the request shows on the owner's Today. It holds no words and no address. The Business reads the exact answer from this installation. The owner still decides at the approval link here. Give the owner that link yourself when you have no access to the Business.
+
+A held answer cannot be edited. When the owner wants other words, they decline it. Nothing is sent, and you make a new call with the new text and a new key. The contact can expire before the approval does. A yes after that sends nothing.
 
 A lasting yes replaces only that question. Each later answer still needs its own qualified inquiry, fresh status and new key. Stops, opt-outs, erasure, retirement, policy limits, Pause and Stop hold as before, and one inquiry gets one answer. The owner takes the yes back on `/agents`, also while an answer is being prepared. `standing_approval_withdrawn` means that happened first: read `reply_status`, and if nothing was sent, make the same call with the same key so that it waits for the owner. The receipt's `yes` says `once` or `standing`.
 
@@ -76,11 +78,11 @@ if (matched && state.disposition === 'accepted') {
 | `accepted` | The provider returned an ID. The receiving server may still reject mail. |
 | `delivered` | Resend reported delivery to the receiving mail server. This proves neither inbox placement nor reading, signup or sale. |
 | `bounced`, `complained`, `suppressed` | Stop. Use the complaint procedure below. Have the owner verify the provider record privately. |
-| `unconfirmed` | No verified delivery outcome on this read. A missing, mismatched, delayed or inaccessible record cannot prove nonreceipt. |
+| `unconfirmed` | With `disposition: none` and `attempt: null` nothing was sent. Otherwise no verified delivery outcome on this read. A missing, mismatched, delayed or inaccessible record cannot prove nonreceipt. |
 
 The optional lookup is a sensitive read and an external request to a known provider. It reports only a matching current event. It stores no event history. A local read always reports delivery as unconfirmed. The provider may retain records longer than Trowel.
 
-`eligible` covers local prerequisites. The provider checks the sender at dispatch. `sender_unavailable` means no sender is set up. `sender.missing` names each setting that is still open, for example `TROWEL_REPLY_DOMAIN_ID`, and it does so before the inquiry is qualified too. Read it early, so that the owner hears about it before they expect an answer to go out. Their operator follows [Enable one reply per inquiry](../../../OPERATIONS.md#enable-one-reply-per-inquiry) for Resend or [the company's mail relay](../../../OPERATIONS.md#through-the-run-edit-run-mail-relay). An erased, expired, suppressed, changed or missing address cannot be supplied or replaced. Respect page retirement and fresh qualification edits. A qualification edit never clears an earlier attempt. Do not change keys, widen grants, create another receipt or use handoff to work around any hold.
+`eligible` covers local prerequisites. `not_qualified` also stands where nobody has assessed the inquiry yet. The provider checks the sender at dispatch. `sender_unavailable` means no sender is set up. `sender.missing` names each setting that is still open, for example `TROWEL_REPLY_DOMAIN_ID`, and it does so before the inquiry is qualified too. Read it early, so that the owner hears about it before they expect an answer to go out. Their operator follows [Enable one reply per inquiry](../../../OPERATIONS.md#enable-one-reply-per-inquiry) for Resend or [the company's mail relay](../../../OPERATIONS.md#through-the-run-edit-run-mail-relay). An erased, expired, suppressed, changed or missing address cannot be supplied or replaced. Respect page retirement and fresh qualification edits. A qualification edit never clears an earlier attempt. Do not change keys, widen grants, create another receipt or use handoff to work around any hold.
 
 ## Handle a complaint or opt-out
 

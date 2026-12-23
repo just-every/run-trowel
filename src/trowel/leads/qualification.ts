@@ -46,7 +46,7 @@ export function assessmentHead(db: D1Database, input: Input, now: string, sponso
 export async function assessment(ctx: Context, input: Input) {
   if (!ctx.qualificationAgent) throw new Invalid('Qualification authority required',403)
   const row = await assessmentHead(ctx.db,input,ctx.now,ctx.qualificationAgent.sponsor)
-  if (!row) throw new Invalid('Assessment unavailable. Every decision gives the inquiry a new assessmentRef. Read lead.requests again and use the current one.',404)
+  if (!row) throw new Invalid('Assessment unavailable. Every decision gives the inquiry a new reference to assess it by. Read lead.requests again and use the one it shows now.',404)
   return { criterion, definition, ...row }
 }
 
