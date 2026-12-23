@@ -2,11 +2,11 @@
 
 Give your agent a **Look and work** key from `/agents/keys` and the files, and say what you used. It can bring up to 40 page variants, their old results and your own list of keywords and changes in one step, then each lead file and each Google Search Console export. It previews before it stores anything, and sending the same file twice changes nothing. The steps are in the agent guide under **Move from another product**.
 
-Three things stay with you. Download the files, because only your sign-in opens your old account. Decide when the old address moves here. Keep the original files, because phone numbers, messages and other form answers are not stored in Trowel.
+Three things stay with you. Download the files, because only your sign-in opens your old account. Decide when the old address moves here. Keep the original files, because phone numbers, messages and other form answers in them are not stored in Trowel.
 
 ## What changes
 
-- The form here asks for an email address only. No name, phone number or question.
+- The form here asks for an email address. You can add a question and a telephone number, which visitors may leave out, and one sentence about what happens next. It has no field for a name.
 - Trowel sends no mail when a request arrives. Open **Requests** every working day. It names the newest 50 people who wrote. Your agent can look for you and say how many wrote and for which page, but not who.
 - If your agent answers people who wrote, the first answer usually waits for your yes under **Agent access**. You can say yes once or for later answers too.
 - Visits, clicks and requests are also counted by campaign when your links carry labels such as `utm_campaign`. Results of the old product stay separate.

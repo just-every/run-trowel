@@ -2,6 +2,7 @@ import { workspaceRole } from '../access.ts'
 import { commands } from '../commands.ts'
 import { field, type Revision } from '../model.ts'
 import { release } from '../publishing.ts'
+import type { RequestForm } from '../leads/asks.ts'
 import { requireExperiment, routedExperiment } from '../experiments/store.ts'
 import { digest as hash, revision } from '../revisions.ts'
 import { moveCommands, moveTools } from './move.ts'
@@ -11,6 +12,13 @@ import { bindAgentCommands } from './tools.ts'
 // Brackets are written as a browser may also send them, so that the whole address is shown.
 const action = ({ brief }: Revision) => brief.href === 'lead' ? 'the inquiry form on the page' :
   (URL.parse(brief.href)?.href ?? brief.href).replaceAll('(', '%28').replaceAll(')', '%29')
+
+// The words of the company beside the address field, and what a new version stops asking.
+const asks = (form: RequestForm = {}, before: RequestForm = {}) => [
+  ...(form.question ? ['The form also asks “' + form.question + '”, optional'] : before.question ? ['The form no longer asks “' + before.question + '”'] : []),
+  ...(form.telephone ? ['The form asks for a telephone number, optional, and says “' + form.telephone + '”'] : before.telephone ? ['The form no longer asks for a telephone number'] : []),
+  ...(form.next ? ['After sending, the visitor reads “' + form.next + '”'] : before.next ? ['The visitor no longer reads “' + before.next + '”'] : []),
+]
 
 // One installation has one workspace. Match the operator checks in the app.
 // The door independently resolves the current sponsor, company policy and Pause.
@@ -40,8 +48,9 @@ export const nativeCommands = bindAgentCommands({ ...commands, ...moveCommands }
     if (name !== 'release.unpublish') {
       // Whoever approves sees where the page sends people and whether that changes.
       const live = input.expected == null ? null : await release(ctx, field(input, 'expected'))
-      const before = live && live.action !== 'unpublish' ? action((await revision(ctx, live.body.revision)).body) : null
-      details.push('Heading “' + body.copy.heading.replace(/\s+/g, ' ') + '”', 'Button leads to ' + action(body),
+      const shown = live && live.action !== 'unpublish' ? (await revision(ctx, live.body.revision)).body : null
+      const before = shown && action(shown)
+      details.push(...asks(body.form, shown?.form),'Heading “' + body.copy.heading.replace(/\s+/g, ' ') + '”', 'Button leads to ' + action(body),
         ...(before && before !== action(body) ? ['Now the button leads to ' + before] : []),
         'Read the page at /app?revision=' + body.id)
     }

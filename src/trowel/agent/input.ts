@@ -7,6 +7,7 @@ import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
 import { relayLimits } from '../leads/stops/relay.ts'
+import { askLimits } from '../leads/asks.ts'
 import { askedStates } from '../leads/reply/asked.ts'
 import { fromRelay, own } from '../leads/stops/store.ts'
 import { editorial } from '../pages/support.ts'
@@ -271,8 +272,13 @@ export const schemas = {
     observationId: token, slug: { type: 'string', maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
     previous: nullableToken, brief, copy, support, rationale: text(2000),
     requestReceiver: { ...text(2048), description: 'Optional exact public company receiver URL. Offer a separate opt-in for request forms.' },
+    form: { ...closed({
+      question: { ...text(askLimits.question), description: 'The label of an optional text field, such as “What would you like to know?”. The visitor can write up to 1,000 characters.' },
+      telephone: { ...text(askLimits.telephone), description: 'Adds an optional telephone field. Say here, in one line for the visitor, what the company uses the number for.' },
+      next: { ...text(askLimits.next), description: 'One sentence for the thank-you page about what happens next. A promise in the company’s name, so take it from the owner.' },
+    }, ['question', 'telephone', 'next']), description: 'What a request form asks beside the email address, in the company’s words. Only with href lead. Leave out to keep what the previous revision has. {} removes all of it.' },
     omitGoalReference: { type: 'boolean', description: 'Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false.' },
-  }, ['support', 'requestReceiver', 'omitGoalReference']),
+  }, ['support', 'requestReceiver', 'form', 'omitGoalReference']),
   'page.preview': closed({ revisionId: token }),
   'release.prepare': closed({ revisionId: token }),
   'release.publish': closed({
@@ -310,6 +316,7 @@ export function members(argument: unknown): string | null {
     if (typeof nested !== 'object' || !nested.properties) continue
     const required: string[] = Array.isArray(nested.required) ? nested.required : []
     const optional = Object.keys(nested.properties).filter(key => !required.includes(key))
+    if (!required.length) return argument + ' takes ' + optional.join(', ') + ', all optional. No other members.'
     return argument + ' needs ' + required.join(', ') + (optional.length ? '. Optional ' + optional.join(', ') : '') + '. No other members.'
   }
   return null

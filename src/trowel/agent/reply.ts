@@ -28,7 +28,7 @@ export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail,missing
       !permission || !ctx.scopes.includes(permission)) return {}
   return {replyAgent:{
     sponsor:ctx.person.id,agentId:ctx.agent.id,operationId:ctx.operationId,
-    key:ctx.idempotencyKey,consent:ctx.consent,suppress,recover:ctx.scopes.includes(recoveryScope),
+    key:ctx.idempotencyKey,consent:ctx.consent,suppress,reads:ctx.scopes.includes(replyScope),recover:ctx.scopes.includes(recoveryScope),
     ...(permission===replyScope && {mail,missing,standing:ctx.standing}),
   }}
 }

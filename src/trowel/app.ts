@@ -4,6 +4,7 @@ import { qualify } from './leads/qualification.ts'
 import { contactsCsv } from './leads/download.ts'
 import { inbox, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
+import { readFormFields } from './editor.ts'
 import { editorialView } from './editorial-view.ts'
 import { leadView } from './lead-view.ts'
 import { type Context, type Observation, Invalid, field } from './model.ts'
@@ -29,6 +30,7 @@ async function draft(ctx:Context, data:Record<string,string>) {
     const {heading,answer,title,description,offer,cta,rationale}=data
     const result=await propose(ctx,{observationId:observation.id,previous:id,slug,rationale,
       requestReceiver:originalPage.requestReceiver,omitGoalReference:originalPage.omitGoalReference,
+      form:brief.href==='lead'?readFormFields(data):undefined,
       copy:{...copy,heading,answer,title,description},brief:{...brief,offer,cta},
       support:{siteReadId:support.siteReadId,topic:support.topic,citations:support.citations}})
     return openRevision(result.revision.id)
@@ -57,6 +59,7 @@ async function draft(ctx:Context, data:Record<string,string>) {
     { source:data.factSource, assertion:data.assertion, capturedAt:ctx.now }
   const result=await propose(ctx,{observationId,slug,previous:previous||null,rationale,
     requestReceiver:href==='lead'?originalPage?.requestReceiver:undefined,
+    form:href==='lead'?readFormFields(data):undefined,
     omitGoalReference:href!=='lead'?originalPage?.omitGoalReference:undefined,
     brief:{audience,channel,offer:assertion,goal,cta,href,fact},
     copy:{title:heading,heading,answer:assertion,description:assertion,indexed:data.indexed==='yes'}})

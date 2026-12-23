@@ -17,6 +17,8 @@ export interface ReplyAgent {
   key:string|null
   consent?:string
   suppress?:boolean
+  /** May answer inquiries, and so reads what the visitor wrote. */
+  reads?:boolean
   recover?:boolean
   mail?:ReplyMail
   /** Settings that keep this installation from answering anybody, by name. */

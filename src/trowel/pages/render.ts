@@ -1,4 +1,5 @@
 import { notice } from '../leads/form.ts'
+import { answerLimits, suggested, type RequestForm } from '../leads/asks.ts'
 import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
 import { labelled, type Labels } from '../outcomes/labels.ts'
@@ -113,12 +114,39 @@ input[type="checkbox"] { width: 1.125rem; height: 1.125rem; margin: .1875rem 0 0
 }
 `
 
+// Only on a page that asks more than the address, so that every other page keeps its exact bytes.
+const askStyles = `textarea, input[type="tel"] {
+  width: 100%;
+  min-height: 3rem;
+  padding: .625rem .75rem;
+  border: 0;
+  border-radius: .5rem;
+  color: var(--fir);
+  background: #f7fbf3;
+  font: inherit;
+}
+textarea { min-height: 6.5rem; resize: vertical; }
+textarea:focus-visible { outline: .1875rem solid white; outline-offset: .25rem; }
+.asked { display: grid; gap: .375rem; }
+`
+
+function asked({question,telephone}:RequestForm) {
+  return (question ? `<label class="email" data-ask="question"><span>${escape(question)} <small>(optional)</small></span>
+          <textarea name="question" maxlength="${answerLimits.question}" rows="4"></textarea>
+        </label>
+        ` : '')+(telephone ? `<div class="asked" data-ask="telephone"><label class="email"><span>Telephone <small>(optional)</small></span>
+          <input type="tel" name="telephone" autocomplete="tel" maxlength="${answerLimits.telephone}" aria-describedby="telephone-use">
+        </label>
+        <p class="notice" id="telephone-use">${escape(telephone)}</p></div>
+        ` : '')
+}
+
 /** The opening tag of a page's link, with the labels its visitor arrived with. */
 export function actionLink(id: string, labels: Labels = {}) {
   return `<a class="cta" href="${escape(labelled('/go/' + id, labels))}">`
 }
 
-function visitorAction(id:string,cta:string,form:boolean,receiver?:string) {
+function visitorAction(id:string,cta:string,form:boolean,receiver?:string,asks:RequestForm={}) {
   const label = escape(cta) + ' <span aria-hidden="true">→</span>'
   return form ? `
     <div class="action">
@@ -126,7 +154,7 @@ function visitorAction(id:string,cta:string,form:boolean,receiver?:string) {
         <label class="email">Email address
           <input type="email" name="email" autocomplete="email" required aria-describedby="lead-notice">
         </label>
-        <p class="notice" id="lead-notice">${notice}</p>
+        ${asked(asks)}<p class="notice" id="lead-notice">${notice}</p>
         <label class="choice"><input type="checkbox" name="consent" value="on" required>
           <span>I agree to be contacted about this request.</span>
         </label>
@@ -148,16 +176,16 @@ function visitorAction(id:string,cta:string,form:boolean,receiver?:string) {
 // The editor only updates text nodes and which of the two actions is visible.
 export function visitorPreview() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-  <style>${styles}body{min-height:0}[hidden]{display:none!important}</style></head>
+  <style>${styles}${askStyles}body{min-height:0}[hidden]{display:none!important}</style></head>
   <body><main inert><div class="message"><h1></h1><p class="answer"></p></div>
-  ${visitorAction('','Send request',true)}${visitorAction('','Learn more',false)}</main></body></html>`
+  ${visitorAction('','Send request',true,undefined,suggested)}${visitorAction('','Learn more',false)}</main></body></html>`
 }
 
 export function renderPage(revision: Revision, origin: string): string {
   const { copy, brief } = revision
   const canonical = new URL('/p/' + encodeURIComponent(revision.slug), origin)
   const id = escape(encodeURIComponent(revision.id))
-  const action = visitorAction(id,brief.cta,brief.href==='lead',revision.requestReceiver)
+  const action = visitorAction(id,brief.cta,brief.href==='lead',revision.requestReceiver,revision.form)
   const offer = revision.support ? `<p class="offer"><strong>${escape(brief.offer)}</strong></p>\n      ` : ''
 
   return `<!doctype html>
@@ -169,7 +197,7 @@ export function renderPage(revision: Revision, origin: string): string {
   <meta name="description" content="${escape(copy.description)}">
   <meta name="robots" content="${copy.indexed ? 'index, follow' : 'noindex, follow'}">
   <link rel="canonical" href="${escape(canonical.href)}">
-  <style>${styles}</style>
+  <style>${styles}${revision.form?.question || revision.form?.telephone ? askStyles : ''}</style>
 </head>
 <body>
   <main${revision.omitGoalReference ? ' data-goal-reference="off"' : ''}>

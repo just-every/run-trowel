@@ -9,6 +9,11 @@ import type { inbox } from './leads/inbox.ts'
 
 type RequestRow = Awaited<ReturnType<typeof inbox>>['results'][number]
 
+/** What the visitor chose to add. Their own words, so it is set apart from ours. */
+export const wrote = ({question,telephone}:{question:string|null,telephone:string|null}) =>
+  (question ? `<blockquote style="white-space:pre-line;overflow-wrap:anywhere">${e(question)}</blockquote>` : '')+
+  (telephone ? `<p>Telephone <b>${e(telephone)}</b> · for this request only, as the form said</p>` : '')
+
 export function qualificationSummary(counts: QualificationCounts) {
   return `<p><b>${counts.total} inquiries</b> · ${counts.qualified} qualified · ${counts.ruledOut} ruled out · ${counts.unknown} unknown</p>`
 }
@@ -136,7 +141,7 @@ export function leadView({ counts, window, now, publication, results, more }: Aw
     <p>Contact details expire after 30 days or sooner if the destination requires it. Erasure clears the contact details of one request and keeps the anonymous count.
     When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.</p>
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
-      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing?'allowed':'off'}</p>
+      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing?'allowed':'off'}</p>${wrote(row)}
       ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || '<p>No current contact details for this release.</p>'}
     <p class="actions">${page>1?`<a href="${e(link)}&amp;page=${page-1}">Previous</a>`:''}

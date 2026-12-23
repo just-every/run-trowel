@@ -25,7 +25,8 @@ select[name=observationId] option:checked{background:var(--mint)}
 .intent{display:grid;gap:12px}
 input[readonly],textarea[readonly]{background:#f4f9f7}
 fieldset.actions label{display:flex;align-items:center;gap:8px;min-height:44px}
-input[type=radio]{width:20px;height:20px;min-height:0;accent-color:var(--fir)}
+input[type=radio],.tick input{width:20px;height:20px;min-height:0;accent-color:var(--fir)}
+.tick{display:flex;align-items:center;gap:8px;min-height:44px}
 .sizes{display:flex;gap:6px}.sizes button{font-size:14px}
 .sizes [aria-pressed=true]{background:var(--mint);border-color:var(--fir);color:var(--fir)}
 aside.recap{position:sticky;top:18px}

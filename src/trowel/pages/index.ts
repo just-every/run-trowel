@@ -1,5 +1,6 @@
 import { Invalid, concealed, field } from '../model.ts'
 import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../model.ts'
+import { askLimits, askNames, type RequestForm } from '../leads/asks.ts'
 import { normalized, ownAction, questions, readSupport } from './support.ts'
 
 export { renderPage } from './render.ts'
@@ -122,6 +123,20 @@ function checkQuotation({ title, heading, answer, description }: Copy, observati
   }
 }
 
+// What the form asks beside the address stays with the page until somebody changes it.
+function readForm(value: unknown, href: string, previous: Revision | null): RequestForm | undefined {
+  if (value === undefined) return href === 'lead' ? previous?.form : undefined
+  const given = value === null ? {} : record(value, 'form')
+  const form = Object.fromEntries(askNames.filter(name => given[name] !== undefined).map(name => {
+    const words = plain(given, name, askLimits[name])
+    if (/[\r\n]/.test(words)) throw new Invalid('Use one line for form ' + name)
+    return [name, words]
+  })) as RequestForm
+  if (!Object.keys(form).length) return undefined
+  if (href !== 'lead') throw new Invalid('Only a request form can ask a question or a telephone number, or say what happens next')
+  return Object.freeze(form)
+}
+
 export function makeRevision(
   input: Input, observation: Observation, previous: Revision | null, actor: string, now: string,
   siteRead: Observation | null = null,
@@ -146,6 +161,7 @@ export function makeRevision(
   const requestReceiver = draft.requestReceiver === undefined ? undefined :
     https(field(draft, 'requestReceiver', 2048), 'request receiver')
   if (requestReceiver && brief.href !== 'lead') throw new Invalid('Only a request form can offer a receiver')
+  const form = readForm(draft.form, brief.href, previous)
   const omitReference = draft.omitGoalReference ?? (brief.href !== 'lead' && previous?.omitGoalReference)
   if (omitReference && brief.href === 'lead') throw new Invalid('Only a link can omit a goal reference')
   return Object.freeze({
@@ -157,6 +173,7 @@ export function makeRevision(
     brief,
     copy,
     ...(requestReceiver && { requestReceiver }),
+    ...(form && { form }),
     ...(omitReference === true && { omitGoalReference: true as const }),
     ...(support && { support }),
     rationale: plain(draft, 'rationale', 2000),
@@ -181,6 +198,9 @@ function editable(revision: Revision) {
     'brief.cta': brief.cta,
     'brief.href': brief.href,
     requestReceiver: revision.requestReceiver ?? null,
+    'form.question': revision.form?.question ?? null,
+    'form.telephone': revision.form?.telephone ?? null,
+    'form.next': revision.form?.next ?? null,
     omitGoalReference: revision.omitGoalReference ?? null,
     'copy.title': copy.title,
     'copy.heading': copy.heading,

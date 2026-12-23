@@ -12,6 +12,7 @@ import { checkDeadline, confirm, usableCheck } from './checks.ts'
 import { deliver, receiver } from './delivery.ts'
 import { inquiriesBySearch, inquiryOrigin } from './searches.ts'
 import { eraseLead, withinRetention } from './retention.ts'
+import { withoutContacts } from './asks.ts'
 
 async function capture(
   ctx: Context, releaseId: string, id: string, email: string, marketing: boolean, synthetic: boolean
@@ -123,7 +124,7 @@ function recovery(status: unknown, releaseId: string, id: string) {
     : {}
 }
 
-// Keep the contact, marketing choice and delivery identifier out of agent results.
+// Keep the contact, telephone number, marketing choice and delivery identifier out of agent results.
 async function requests(ctx: Context, input: Input) {
   if (input.view === 'searches') return inquiriesBySearch(ctx, input)
   if (input.deals !== undefined) throw new Invalid('Supply deals with view searches')
@@ -144,7 +145,7 @@ async function requests(ctx: Context, input: Input) {
       CASE WHEN ${activeOwner} THEN t.reference END AS replyRef,
       CASE WHEN ${activeOwner} THEN r.assessment_ref END AS assessmentRef,
       CASE WHEN ${usableCheck} THEN c.reference END AS attemptRef,
-      ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.captured_at,r.rowid) AS first,
+      r.question, r.telephone IS NOT NULL AS telephone, ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.captured_at,r.rowid) AS first,
       CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
     FROM lead_receipts r ${currentAttempt}
     LEFT JOIN lead_reply_routes t ON t.lead_id=r.id AND t.release_id=r.release_id
@@ -156,9 +157,13 @@ async function requests(ctx: Context, input: Input) {
         AND coalesce((r.captured_at,r.rowid)<(c.captured_at,c.rowid),r.rowid<c.rowid)))
     ORDER BY r.captured_at DESC,r.rowid DESC LIMIT ?`)
     .bind(now, ctx.replyAgent?.sponsor ?? null, ctx.qualificationAgent?.sponsor ?? null, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,deadline:number|null,first:string}>()
-  const items = results.slice(0,limit).map(({id,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline,first}) => ({
+    .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,question:string|null,telephone:number,deadline:number|null,first:string}>()
+  // Only an agent that may answer or assess people reads what they wrote.
+  const reads = !!ctx.replyAgent?.reads || !!ctx.qualificationAgent
+  const items = results.slice(0,limit).map(({id,question,telephone,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline,first}) => ({
     id, capturedAt, ...(first !== id && { sameSenderAs: first }), status, confirmation, ...recovery(status, releaseId, id),
+    ...(question && (reads ? { visitorWrote: withoutContacts(question) } : { hasQuestion: true })),
+    ...(telephone && { leftTelephone: true }),
     ...(replyRef ? { replyRef } : {}),
     ...(assessmentRef ? { assessmentRef } : {}),
     ...(consented && attemptRef && deadline

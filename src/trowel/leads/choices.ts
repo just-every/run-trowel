@@ -10,16 +10,37 @@ const corrections = async (releaseId: string, form: string) =>
 export const correctedId = async (releaseId: string, form: string, email: string) => await corrections(releaseId, form) +
   (await digest(JSON.stringify([releaseId, 'corrected', form, email.toLowerCase()]))).slice(0, 32)
 
-interface Sent { releaseId: string; form: string; first: string; delivery: string; marketing: boolean; sharing: boolean }
+/** One send of a form: the ID of the first request it made and the delivery ID of this send. */
+interface Sent { releaseId: string; form: string; first: string; delivery: string }
+
+/** What earlier sends of the same form left here, under every address it brought. An erased request has no delivery ID. */
+const earlier = '(r.id=? OR r.id BETWEEN ? AND ?) AND r.delivery_id<>?'
+async function earlierSends({ releaseId, form, first, delivery }: Sent) {
+  const from = await corrections(releaseId, form)
+  return [first, from, from + 'g', delivery]
+}
+
+/** The question and the number of the last send stand for the whole request, also when it leaves one out.
+ * An older backup must not bring back what the visitor changed. */
+export async function newestAnswers(db: D1Database, { question, telephone, ...sent }: Sent & { question: string | null; telephone: string | null }) {
+  const changed = `${earlier} AND (r.question IS NOT ? OR r.telephone IS NOT ?)`
+  const values = [...await earlierSends(sent), question, telephone]
+  const replaced = await db.prepare(`SELECT MAX(r.question IS NOT NULL AND r.question IS NOT ? OR r.telephone IS NOT NULL AND r.telephone IS NOT ?)
+    AS replaced FROM lead_receipts r WHERE ${changed}`).bind(question, telephone, ...values).first<number | null>('replaced')
+  if (replaced === null) return
+  await db.batch([
+    db.prepare(`UPDATE lead_receipts AS r SET question=?,telephone=? WHERE ${changed}`).bind(question, telephone, ...values),
+    ...replaced ? await redactionStatements(db) : [],
+  ])
+}
 
 /** The same form again without a choice takes that choice back for every address it brought, and never adds one.
  * What was shared already stays on record. An older backup must not bring the choice back. */
-export async function takeBack(db: D1Database, { releaseId, form, first, delivery, marketing, sharing }: Sent) {
+export async function takeBack(db: D1Database, { marketing, sharing, ...sent }: Sent & { marketing: boolean; sharing: boolean }) {
   if (marketing && sharing) return
   const gone = `?=0 AND r.destination_id='request-v1' AND (${blockingAttempt}) IS NULL`
-  const from = await corrections(releaseId, form)
-  const changed = `(r.id=? OR r.id BETWEEN ? AND ?) AND r.delivery_id<>? AND (?=0 AND r.marketing=1 OR ${gone})`
-  const values = [first, from, from + 'g', delivery, Number(marketing), Number(sharing)]
+  const changed = `${earlier} AND (?=0 AND r.marketing=1 OR ${gone})`
+  const values = [...await earlierSends(sent), Number(marketing), Number(sharing)]
   if (!await db.prepare(`SELECT 1 FROM lead_receipts r WHERE ${changed} LIMIT 1`).bind(...values).first()) return
   await db.batch([
     db.prepare(`UPDATE lead_receipts AS r SET marketing=MIN(marketing,?),

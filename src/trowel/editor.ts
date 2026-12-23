@@ -3,8 +3,28 @@ import { withRevision } from './links.ts'
 import { visitorPreview } from './pages/render.ts'
 import { citedFields } from './pages/support.ts'
 import { question } from './search-view.ts'
+import { askLimits, suggested, type RequestForm } from './leads/asks.ts'
 import type { Workspace } from './workspace.ts'
 import type { Revision } from './model.ts'
+
+// The words are the owner's. An unticked box or an empty sentence leaves the field out.
+function formFields(form:RequestForm={}) {
+  const ask=(name:'question'|'telephone',title:string,label:string)=>
+    `<div class="stack"><label class="tick"><input type="checkbox" name="${name}Asked" value="on" ${form[name]?'checked':''}>${title}</label>
+    <label>${label}<input name="${name}Words" maxlength="${askLimits[name]}" value="${e(form[name]??suggested[name])}"></label></div>`
+  return `<fieldset class="stack"><legend>What else can visitors tell you? Both are optional for them.</legend>
+    ${ask('question','Let them write a question','Words above the field')}
+    ${ask('telephone','Let them leave a telephone number','What you use the number for · visitors read this beside it')}
+    <label>What happens next · one sentence on the thank-you page, or empty<input name="nextWords" maxlength="${askLimits.next}" value="${e(form.next)}"></label>
+    </fieldset>`
+}
+
+/** The form fields as the editor sent them. An empty object takes all of them off the page. */
+export function readFormFields(data:Record<string,string>):RequestForm {
+  const next=data.nextWords?.trim()
+  return {...(data.questionAsked==='on' && {question:data.questionWords}),
+    ...(data.telephoneAsked==='on' && {telephone:data.telephoneWords}), ...(next && {next})}
+}
 
 // Editing a cited revision must not silently project it back into the
 // quotation composer. Reuse its evidence, destination and measurement setup.
@@ -17,6 +37,7 @@ export function editAuthored(page:Revision) {
     <form class="editor" action="/app/draft" method="post">
       ${hidden('previous',page.id)}
       <div class="card stack">${inputs}
+        ${brief.href==='lead'?formFields(page.form):''}
         ${area('rationale','Why change this page?',page.rationale)}
         <button>Save and preview</button>
       </div>
@@ -81,7 +102,7 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
       <label><input type="radio" name="actionType" value="form" ${link?'':'checked'}>Request form</label>
     </fieldset>
     <div id="link">${input('href','HTTPS destination',link?b.href:'','url')}<small>Learn more</small></div>
-    <div id="request">${hidden('href','lead')}Email and consent · Send request <small>Destination: lead</small></div>
+    <div id="request">${hidden('href','lead')}Email and consent · Send request <small>Destination: lead</small>${formFields(p?.form)}</div>
     <div class="intent">${input('audience','Audience',b?.audience)}${input('channel','Channel',b?.channel)}
       ${input('goal','Goal',b?.goal)}</div>
     <div class="actions"><button type="submit">Save and preview</button>

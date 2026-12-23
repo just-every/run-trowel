@@ -18,6 +18,7 @@ export const retentionDeadline = `(CAST(ROUND((julianday(r.captured_at)-2440587.
 
 const redact = `UPDATE lead_receipts AS r SET
   email=NULL, marketing=NULL, destination_id=NULL, delivery_id=NULL, captured_at=NULL,
+  question=NULL, telephone=NULL,
   erased_at=?, erased_by=?`
 
 async function journal(ctx: Context) {
@@ -30,14 +31,16 @@ const reviewErasure = (db: D1Database, named: string[]) =>
     .bind(JSON.stringify(named))
 
 export async function eraseLead(ctx: Context, releaseId: string, id: string) {
-  const existing = await ctx.db.prepare('SELECT erased_at,email FROM lead_receipts WHERE release_id=? AND id=?')
-    .bind(releaseId, id).first<{erased_at: string | null, email: string | null}>()
+  const existing = await ctx.db.prepare('SELECT erased_at,email,telephone FROM lead_receipts WHERE release_id=? AND id=?')
+    .bind(releaseId, id).first<{erased_at: string | null, email: string | null, telephone: string | null}>()
   if (!existing) throw new Invalid('Lead receipt unavailable', 404)
   if (existing.erased_at) return
   // What names this person in calls that wait for approval and in saved answers. An answer to them carries only its reference.
   const references = await ctx.db.prepare('SELECT reference FROM lead_reply_routes WHERE release_id=? AND lead_id=?')
     .bind(releaseId, id).all<{reference: string}>()
-  const named = [id, existing.email, ...references.results.map(row => row.reference)].filter(value => value !== null)
+  // Text shorter than a number would select other people's calls. The references find those that show the question.
+  const number = (existing.telephone ?? '').replace(/\D/g, '').length >= 6 ? existing.telephone : null
+  const named = [id, existing.email, number, ...references.results.map(row => row.reference)].filter(value => value !== null)
   const now = Date.parse(ctx.now)
   const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
     WHERE lead_id=? AND outcome='sending' AND expires_at<=?`).bind(id, now)
@@ -69,9 +72,16 @@ export async function expireLeads(ctx: Context) {
     AND NOT EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=r.id AND outcome='sending')
     AND NOT EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=r.id AND disposition='sending' AND started_at>?)`)
     .bind(ctx.now, ctx.actor, ctx.now, Date.parse(ctx.now)-lease)
+  // A saved answer can hold what a visitor wrote. It goes first, so that it never outlasts their request.
+  const { results: wrote } = await ctx.db.prepare(`SELECT r.id FROM lead_receipts r WHERE ${pending} AND r.question IS NOT NULL`)
+    .bind(ctx.now).all<{id: string}>()
+  for (const ids of parts(wrote.map(row => row.id))) await ctx.db.batch(heldCallErasure(ctx.db, ids))
   await ctx.db.batch([expire, ...await journal(ctx), update])
   await forgetWritten(ctx.db)
 }
+
+// Each search reads every request, so a long list goes in parts.
+const parts = (values: string[]) => Array.from({ length: Math.ceil(values.length / 100) }, (_, at) => values.slice(at * 100, at * 100 + 100))
 
 /** What was written to people whose inquiry is gone, in requests for a yes and in reviews. Their reference outlives the
  * inquiry and names nobody. The address is not searched for, so a stop that waits for a yes stays. */
@@ -79,9 +89,7 @@ export async function forgetWritten(db: D1Database) {
   const { results } = await db.prepare(`SELECT reference FROM lead_reply_routes WHERE lead_id IS NULL AND reference IN (
       SELECT json_extract(saved,'$.summary.target.id') FROM agent_door_approvals WHERE state<>'executing'
       UNION SELECT json_extract(saved,'$.summary.target.id') FROM agent_door_reviews)`).all<{reference: string}>()
-  // Each search reads every request, so a long list goes in parts.
-  for (let at = 0; at < results.length; at += 100) {
-    const named = results.slice(at, at + 100).map(row => row.reference)
+  for (const named of parts(results.map(row => row.reference))) {
     await db.batch([...heldCallErasure(db, named), reviewErasure(db, named)])
   }
 }

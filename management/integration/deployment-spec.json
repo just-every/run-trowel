@@ -300,6 +300,12 @@
       "name": "0049_campaign_days.sql",
       "sha256": "d0a7d88657e3a041cecce3091a1dbc708fc341c2292cadad0ffe36001e5a71f6",
       "sql": "-- A count keeps its UTC day. Counts are read by day, campaign and page only.\nUPDATE tw_outcome_receipts SET recorded_at=recorded_at-recorded_at%86400000 WHERE recorded_at%86400000<>0;\nUPDATE tw_inquiry_reports SET queued_at=queued_at-queued_at%86400000 WHERE queued_at%86400000<>0;\n\n-- The same for a backup made before this file.\nCREATE TRIGGER tw_outcome_days_restored\nAFTER UPDATE OF import_job ON rer_portability_state\nWHEN OLD.import_job IS NOT NULL AND NEW.import_job IS NULL AND OLD.applying=1\nBEGIN\n  UPDATE tw_outcome_receipts SET recorded_at=recorded_at-recorded_at%86400000 WHERE recorded_at%86400000<>0;\n  UPDATE tw_inquiry_reports SET queued_at=queued_at-queued_at%86400000 WHERE queued_at%86400000<>0;\nEND;\n\n-- And for whatever an older Worker writes on this store.\nCREATE TRIGGER tw_outcome_day AFTER INSERT ON tw_outcome_receipts\nWHEN NEW.recorded_at%86400000<>0\nBEGIN\n  UPDATE tw_outcome_receipts SET recorded_at=NEW.recorded_at-NEW.recorded_at%86400000\n    WHERE release_id=NEW.release_id AND kind=NEW.kind AND receipt_hash=NEW.receipt_hash;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0050_request_answers.sql",
+      "sha256": "beb50b6cf0c086c5fd250dc4ba54ddd6cab256ab5842df0120cde56dee272606",
+      "sql": "-- What a visitor chose to write in a request form that asks for it. Null when the page\n-- did not ask, or the visitor left it out. Part of the request like its address.\nALTER TABLE lead_receipts ADD COLUMN question TEXT;\nALTER TABLE lead_receipts ADD COLUMN telephone TEXT;\n\n-- Also for an older Worker, which erases and expires requests without knowing these columns.\nCREATE TRIGGER lead_answers_erase AFTER UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL AND (NEW.question IS NOT NULL OR NEW.telephone IS NOT NULL)\nBEGIN\n  UPDATE lead_receipts SET question=NULL,telephone=NULL WHERE id=NEW.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

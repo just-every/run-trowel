@@ -70,6 +70,11 @@ function paintPreview() {
   doc.querySelector('.answer').textContent=fields.assertion.value.trim()
   doc.querySelector('.action').hidden=link
   doc.querySelector('.action--link').hidden=!link
+  const question=doc.querySelector('[data-ask=question]'), telephone=doc.querySelector('[data-ask=telephone]')
+  question.hidden=!fields.questionAsked.checked
+  question.querySelector('span').firstChild.data=fields.questionWords.value.trim()+' '
+  telephone.hidden=!fields.telephoneAsked.checked
+  telephone.querySelector('p').textContent=fields.telephoneWords.value.trim()
   const width=preview.classList.contains('mobile')?390:1000
   frame.style.width=width+'px'
   frame.style.zoom=String(Math.min(1,preview.clientWidth/width))
@@ -101,6 +106,10 @@ function update() {
   const link=fields.actionType.value==='link'
   one('#link').hidden=one('#link input').disabled=!link
   one('#request').hidden=one('#request input').disabled=link
+  for (const name of ['question','telephone']) {
+    fields[name+'Words'].required=!link && fields[name+'Asked'].checked
+    fields[name+'Words'].closest('label').hidden=!fields[name+'Asked'].checked
+  }
   form.querySelectorAll('[type=url]').forEach(field=>{
     const readout=field.parentElement.nextElementSibling
     readout.hidden=field.scrollWidth<=field.clientWidth
