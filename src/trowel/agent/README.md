@@ -266,7 +266,7 @@ To watch an invented company go through such a week on a disposable store, build
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 38 tools. A native admin acts as an editor and sees 20. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 40 tools. A native admin acts as an editor and sees 21. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 **Arguments.** One `invalid_arguments` answer names up to six places to correct, as paths such as `rows[1].position`, and what fits there. A new write with an argument the tool does not declare is refused with `undeclared_arguments`. Nothing ran and the same key still works. A read still answers and names what it left out in `_notice`, so check for `_notice` before you rely on a filter. The private assessment, reply and split qualification tools drop a call with an undeclared argument whole, and then name even the arguments you sent as missing.
 

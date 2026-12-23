@@ -199,7 +199,7 @@ export const replyStatusOutput = closed({
   attempt:{anyOf:[attempt,{type:'null'}]},retryAfter:{anyOf:[datetime,{type:'null'}]},
   eligibility:{enum:['correction_required','backoff','eligible','not_qualified','sender_unavailable','already_attempted',
     'suppressed','address_unavailable','retired','expired','erased']},
-  mayPropose:{type:'boolean',description:'True when nobody has decided whether the request fits and nothing else stands against an answer. trowel.lead.propose_reply then asks the owner for both decisions in one step.'},
+  mayPropose:{type:'boolean',description:'True when nobody has decided whether the request fits, no answer you or another agent proposed still waits for the owner, and nothing else stands against one. trowel.lead.propose_reply then asks the owner for both decisions in one step.'},
   precondition, version, decision, disposition:{enum:[...outcomes,'none','sending','unavailable']},
   attemptedVersion:{anyOf:[version,{type:'null'}]}, startedAt:{anyOf:[datetime,{type:'null'}]},
   callHash:{anyOf:[precondition,{type:'null'}],description:'SHA-256 of the original lowercase random call key, or null.'},
@@ -226,7 +226,7 @@ export const replyStatusOutput = closed({
 })
 
 const answerText = {type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$',
-  description:'Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments. The @ sign is refused, also in the company’s own address.'}
+  description:'Plain answer only. Use line feeds. No personal details, addresses or advertising. Give a price, a date or a promise only as the company gave it to you. The @ sign is refused, also in the company’s own address.'}
 
 export const schemas = {
   'lead.stops': closed({

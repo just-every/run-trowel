@@ -43,7 +43,7 @@ function said({state,release,url,lead,email,capturedAt,question,telephone,others
     <p>Sent ${e(requestTime(capturedAt))}${url ? ' on '+e(url) : ''}</p>
     ${question || telephone ? wrote({question,telephone},'class="words"') : '<p>They left their email address only.</p>'}
     ${more}${stop ? `<p><b>They told ${e(toldWhom(stop))} to stop. A yes sends nothing.</b></p>` : ''}
-    <p class="meta">Only you see this. It is read from <a href="/app/leads?release=${e(encodeURIComponent(release))}&amp;receipt=${e(lead)}">Requests</a> now and is not part of the approval.</p></div>`
+    <p class="meta">Only you see this. It is not part of the approval. It stays in <a href="/app/leads?release=${e(encodeURIComponent(release))}&amp;receipt=${e(lead)}">Requests</a> after your decision, until you erase it there or it expires.</p></div>`
 }
 
 /** Puts the person above each answer on the page: the one it is about and the ones it offers to tick beside it. */

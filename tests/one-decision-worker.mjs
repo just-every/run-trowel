@@ -27,6 +27,8 @@ test('one yes records that a request fits and sends the answer, and the owner se
   assert.deepEqual(await decisions(ana),[])
   const waiting = await status(ana)
   assert.deepEqual([waiting.approval.state,waiting.approval.url,waiting.approval.outdated],['waiting',origin+'/agents/approvals/'+id,false])
+  // Nobody is told to propose a second answer while the first waits for the owner.
+  assert.equal(waiting.mayPropose,false)
 
   // What the approval keeps is readable outside this installation.
   assert.doesNotMatch(await stored(id),/ana@|901820|a trial</)
@@ -50,7 +52,14 @@ test('one yes records that a request fits and sends the answer, and the owner se
   assert.deepEqual([after.decision,after.disposition,after.attemptedVersion,after.approval.state,after.mayPropose],['qualified','accepted',1,'approved',false])
   await propose(await args(ana),'revision_conflict')
 
-  assert.match(await (await request(origin+'/app/requests',{headers:{cookie:site.cookie}})).text(),/<b>Answered from here\./)
+  const read = async path => (await request(origin+path,{headers:{cookie:site.cookie}})).text()
+  assert.match(await read('/app/requests'),/<b>Answered from here\./)
+  // The decided page still names the person, and says where that stays and for how long.
+  assert.match(await (await open(id)).text(),/ana@example\.invalid[^]+after your decision, until you erase it there or it expires/)
+  // The page its link opens says that it shows one request of several.
+  const all = '/app/leads?release='+ana.releaseId
+  assert.match(await read(all+'&receipt='+ana.id),/This page shows one request/)
+  assert.doesNotMatch(await read(all),/This page shows one request/)
   // The next one asks again, and says that the same person was answered before.
   const again = await write('ana@example.invalid')
   const second = await propose(await args(again),'approval_required')

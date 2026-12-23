@@ -87,7 +87,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       const rawPage = searchParams.get('page') ?? '1'
       if (!/^\d{1,6}$/.test(rawPage) || Number(rawPage)<1) throw new Invalid('Invalid page')
       const page = Number(rawPage)
-      return new Response(leadView(await inbox(ctx, releaseId, page, searchParams.get('receipt')), brand, page), {headers:privateHeaders})
+      const receipt = searchParams.get('receipt')
+      return new Response(leadView(await inbox(ctx, releaseId, page, receipt), brand, page, receipt!==null), {headers:privateHeaders})
     }
     if (pathname.startsWith('/app/preview/')) {
       const page=await revision(ctx,pathname.slice('/app/preview/'.length))

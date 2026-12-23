@@ -115,7 +115,9 @@ export async function replyStatus(ctx:Context, input:Input) {
   // Said whatever the eligibility is, so that nobody qualifies an inquiry first and then learns that nothing can leave.
   // The owner can read the whole mail before anybody sends it: these words stand around the answer.
   const approval = await asked(ctx.db,String(input.replyRef),accepted,ctx.replyAgent.agentId,ctx.origin,Date.now())
-  return {...result,approval,sender:{via:mail?.via ?? null,missing:ctx.replyAgent.missing ?? []},mail:{subject,closing:footer}}
+  // One question at a time: while the owner has an answer in front of them that a yes would send, nobody proposes another.
+  const open = approval?.state==='running' || approval?.state==='waiting' && !approval.outdated
+  return {...result,mayPropose:result.mayPropose && !open,approval,sender:{via:mail?.via ?? null,missing:ctx.replyAgent.missing ?? []},mail:{subject,closing:footer}}
 }
 
 /** With `proposed`, the owner decides with the answer itself whether the request fits. */
