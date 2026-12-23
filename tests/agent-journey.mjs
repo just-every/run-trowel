@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { answered } from './agent-answer.mjs'
 
 // The isolated network has no route back into the hosted worker. Capture the
 // real visitor response after publication and expose it only at that URL.
-export async function afterStep({step,args,request,origin,result,fixtures}) {
+export async function afterStep({step,args,request,origin,result:answer,fixtures}) {
+  const result=answered({structuredContent:answer})
   if (step.tool==='trowel.release.publish') {
     assert.equal(new URL(result.url).origin,origin)
     const response=await request(result.url)
