@@ -78,6 +78,21 @@
       "optional": true
     },
     {
+      "binding": "TROWEL_REQUEST_RECEIVER",
+      "environment": "TROWEL_REQUEST_RECEIVER",
+      "optional": true
+    },
+    {
+      "binding": "TROWEL_GOAL_SECRET",
+      "environment": "TROWEL_GOAL_SECRET",
+      "optional": true
+    },
+    {
+      "binding": "TROWEL_GOAL_DESTINATION",
+      "environment": "TROWEL_GOAL_DESTINATION",
+      "optional": true
+    },
+    {
       "binding": "MAIL_ACCOUNT_ID",
       "environment": "MAIL_ACCOUNT_ID",
       "optional": true
