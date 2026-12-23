@@ -1,3 +1,5 @@
+import { labelled, type Labels } from '../outcomes/labels.ts'
+
 // Live verification removes this exact, release-bound envelope. A split
 // supplies a stable reference for each explicitly measured presentation.
 const form = /<form method="post" action="\/lead\/[a-z0-9-]+">/
@@ -20,9 +22,9 @@ export const notice = 'The company uses your email to respond to your request. C
 const fields = (release: string, request: string) =>
   `<input type="hidden" name="release" value="${release}"><input type="hidden" name="request" value="${request}">`
 
-export function leadPage(html: string, release: string, request: string = crypto.randomUUID()) {
+export function leadPage(html: string, release: string, request: string = crypto.randomUUID(), labels: Labels = {}) {
   if (!requestKey.test(release) || (!requestKey.test(request) && !ordinaryRequest.test(request) && !measuredRequest.test(request)) || !form.test(html)) return null
-  return html.replace(form, opening => opening + fields(release, request))
+  return html.replace(form, opening => opening.replace(/\/lead\/[a-z0-9-]+/, path => labelled(path, labels).replaceAll('&', '&amp;')) + fields(release, request))
 }
 
 export function withoutLeadEnvelope(html: string, release: string) {

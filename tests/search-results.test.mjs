@@ -259,7 +259,7 @@ test('one report ranks the searches to answer, then dates show what each live pa
   assert.deepEqual((await ranked({ query })).items.map(r => [r.impressions, r.position]), [[95, 13.9]])
 
   const second = await release('trial', 3, first, list.items[1].id)
-  const receipt = (page, kind, day, i = 0) => sql.prepare('INSERT INTO tw_outcome_receipts VALUES (?,?,?,?)')
+  const receipt = (page, kind, day, i = 0) => sql.prepare('INSERT INTO tw_outcome_receipts(release_id,kind,recorded_at,receipt_hash) VALUES (?,?,?,?)')
     .run(page.id, kind, Date.parse(at(day)) + i, kind + day + i)
   receipt(first, 'lead', 1)
   receipt(first, 'lead', 2)

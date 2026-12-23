@@ -6,7 +6,7 @@ import { autonomousPolicy } from './agent-signing.mjs'
 import { contactPolicy, fixture } from './reply-fixture.mjs'
 import spec from '../management/integration/deployment-spec.json' with {type:'json'}
 
-test('v0.1.36 runs on a store with 0045, and the lasting yes and what it held come back with the update',async t=>{
+test('v0.1.36 runs on a store with 0045 and 0046, and the lasting yes and what it held come back with the update',async t=>{
   const old = process.env.TROWEL_V036_DIST
   assert.ok(old)
   const dir = await mkdtemp('.first-yes-return-')
@@ -56,4 +56,7 @@ test('v0.1.36 runs on a store with 0045, and the lasting yes and what it held co
   assert.equal((await send((await qualified('later@example.invalid')).args)).disposition,'accepted')
   assert.equal(await yeses(),kept)
   assert.deepEqual(sent(),['first','earlier','held','later'])
+  // Nobody looked at the address of the three the earlier version took. That is not the same as no label.
+  const labels = await (await database()).prepare("SELECT labels, COUNT(*) AS leads FROM tw_outcome_receipts WHERE kind='lead' GROUP BY labels").all()
+  assert.deepEqual(labels.results,[{labels:null,leads:3},{labels:'{}',leads:3}])
 })

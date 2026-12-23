@@ -59,6 +59,8 @@ test('0040 then 0041 preserve evidence and close only unbound Business work on p
 
 test('a reply held before 0045 is sent once after it, and nothing on the store changes with the migration',async t=>{
   const {adopt,tool,call,sql,env,send,cookie} = await installation(t,()=>nativeCommands,undefined,'0045')
+  // Today's code cannot count without the column of 0046. It touches no table of 0045, so it can go first.
+  migrate(sql,name=>name.startsWith('0046'))
   Object.assign(env,{AUTH_LOCAL:'false',MAIL_PROVIDER:'resend',MAIL_API_KEY:'synthetic',TROWEL_REPLY_DOMAIN_ID:crypto.randomUUID()})
   const visit = (path,init) => publicPage({origin,db:env.DB,actor:'visitor',now:new Date().toISOString()},new Request(origin+path,visitor(init)))
   // Only the mail provider beyond the network is simulated.
@@ -105,7 +107,7 @@ test('a reply held before 0045 is sent once after it, and nothing on the store c
   const rows = () => JSON.stringify(tables.map(name=>[name,sql.prepare(`SELECT * FROM "${name}"`).all()]))
   const before = rows()
   assert.equal(await storageReady(env.DB),false)
-  migrate(sql,name=>name>='0045')
+  migrate(sql,name=>name.startsWith('0045'))
   assert.equal(await storageReady(env.DB),true)
   assert.equal(rows(),before)
 

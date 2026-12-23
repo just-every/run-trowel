@@ -38,9 +38,11 @@ export async function experimentClick(ctx: Context, request: Request, revisionId
   const target = new URL(body.brief.href)
   const signed = test.config.metric !== 'clicks'
   if (measure && (!signed || target.href === handoff?.destination)) {
-    if (!await click(ctx, releaseId, clickId)) throw new Invalid('Experiment changed. Reload the page.', 409)
+    // The way to the signed receiver carries no labels, so there is nothing to look at.
+    const labels = target.href === handoff?.destination ? undefined : readLabels(request.url)
+    if (!await click(ctx, releaseId, clickId, labels)) throw new Invalid('Experiment changed. Reload the page.', 409)
     if (signed && handoff) await attachReference(target, ctx.origin, releaseId, handoff, clickId)
-    else carryLabels(target, readLabels(request.url), handoff)
+    else if (labels) carryLabels(target, labels, handoff)
   }
   return new Response(null, { status: 303, headers: {
     Location: target.href, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
@@ -97,7 +99,7 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
   const { body, html } = await revision(ctx, saved.body.revision)
   const target = body.brief.href === 'lead' ? null : new URL(body.brief.href)
   const link = actionLink(body.id)
-  const labels = measure && target?.href !== handoff?.destination ? readLabels(request.url) : {}
+  const labels = measure ? readLabels(request.url) : {}
   if (leads !== (target === null) || (target && !html.includes(link)) || saved.body.url !== live.url ||
       saved.action === 'unpublish' || (visit && signed && target?.href !== handoff?.destination)) {
     throw new Invalid('Experiment page unavailable', 409)
@@ -106,7 +108,7 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
   const nonce = crypto.randomUUID().replaceAll('-', '')
   let participation = '', reference: string | undefined
   if (visit && assignment) {
-    reference = await present(ctx, id, assignment.arm, visit, releaseId, leads)
+    reference = await present(ctx, id, assignment.arm, visit, releaseId, leads, labels)
     participation = `<form method="post">
         ${hidden('start', started.id)}${hidden('assignmentId', visit.assignmentId)}
         <button id="leave" name="consent" value="denied">Leave test and clear this assignment</button>
@@ -128,7 +130,7 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
   let page: string
   let policy = headers['Content-Security-Policy']
   if (!target) {
-    const rendered = leadPage(html, releaseId, reference)
+    const rendered = leadPage(html, releaseId, reference, labels)
     if (!rendered) throw new Invalid('Lead form unavailable', 503)
     // A tab may still have the acceptance-only notice from before the update.
     // Carry the additional opt-in only on the resulting measured form.
@@ -136,8 +138,10 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
     page = rendered.replace('</form>', () => hidden('start', started.id) + quality + '</form>' + participation)
   } else {
     const label = `${e(body.brief.cta)} <span aria-hidden="true">→</span>`
+    const go = '/go/' + body.id
+    const path = target.href === handoff?.destination ? go : labelled(go, labels)
     carryLabels(target, labels, handoff)
-    const action = reference ? `<form action="${e(labelled('/go/' + body.id, labels))}" method="post">
+    const action = reference ? `<form action="${e(path)}" method="post">
       ${hidden('releaseId', releaseId)}${hidden('clickId', reference)}
       <button class="cta">${label}</button></form>${participation}` :
       `${participation}<a class="cta" rel="noreferrer" href="${e(target.href)}">${label}</a>`

@@ -1,5 +1,6 @@
 import { Invalid, type Context } from '../model.ts'
-import { personReceipt, receiptHash } from '../outcomes/receipts.ts'
+import type { Labels } from '../outcomes/labels.ts'
+import { kept, personReceipt, receiptHash } from '../outcomes/receipts.ts'
 import { digest, visitKeys, type Visit } from './receipts.ts'
 import type { Arm } from './store.ts'
 
@@ -8,7 +9,7 @@ const unmarked = 'NOT EXISTS (SELECT 1 FROM tw_outcome_receipts WHERE release_id
 
 // A replay of the same presentation must generate the same handoff. Neither
 // raw identifier goes in a URL or in the outcome ledger.
-export async function present(ctx: Context, id: string, arm: Arm, visit: Visit, releaseId: string, leads = false) {
+export async function present(ctx: Context, id: string, arm: Arm, visit: Visit, releaseId: string, leads: boolean, labels: Labels) {
   const [assignment, key] = await visitKeys(id, visit)
   const reference = await digest(id, leads ? 'form' : 'handoff', visit.visitId)
   const column = leads ? 'form_hash' : 'click_hash'
@@ -22,15 +23,15 @@ export async function present(ctx: Context, id: string, arm: Arm, visit: Visit, 
         SELECT 1 FROM tw_experiment_assignments a JOIN tw_experiments e ON e.id=a.experiment_id
         WHERE e.id=? AND a.id=? AND a.arm=? AND a.expires_at>? AND a.withdrawn=0 AND e.finished IS NULL
       )`).bind(now, hash, id, key, assignment, id, assignment, arm, now),
-    ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
-      SELECT ?, 'visit', ?, ? FROM tw_experiment_visits WHERE ${column}=? AND ${unmarked}`)
-      .bind(releaseId, personReceipt(visitHash), now, hash, releaseId, 'visit', visitHash),
+    ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at,labels)
+      SELECT ?, 'visit', ?, ?, ? FROM tw_experiment_visits WHERE ${column}=? AND ${unmarked}`)
+      .bind(releaseId, personReceipt(visitHash), now, kept(labels), hash, releaseId, 'visit', visitHash),
   ])
   if (!shown.meta.changes) throw new Invalid('The experiment changed. Reload the page.', 409)
   return reference
 }
 
-export async function click(ctx: Context, releaseId: string, clickId: string) {
+export async function click(ctx: Context, releaseId: string, clickId: string, labels?: Labels) {
   const hash = await receiptHash(releaseId, 'click', clickId)
   const now = Date.parse(ctx.now)
   const [clicked] = await ctx.db.batch([
@@ -40,9 +41,9 @@ export async function click(ctx: Context, releaseId: string, clickId: string) {
         WHERE e.id=tw_experiment_visits.experiment_id AND a.id=tw_experiment_visits.assignment_id
           AND a.expires_at>? AND a.withdrawn=0 AND e.finished IS NULL
       )`).bind(now, hash, now),
-    ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at)
-      SELECT ?, 'click', ?, clicked_at FROM tw_experiment_visits WHERE click_hash=? AND clicked_at IS NOT NULL AND ${unmarked}`)
-      .bind(releaseId, personReceipt(hash), hash, releaseId, 'click', hash),
+    ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at,labels)
+      SELECT ?, 'click', ?, clicked_at, ? FROM tw_experiment_visits WHERE click_hash=? AND clicked_at IS NOT NULL AND ${unmarked}`)
+      .bind(releaseId, personReceipt(hash), kept(labels), hash, releaseId, 'click', hash),
   ])
   return clicked.meta.changes === 1
 }
