@@ -478,6 +478,56 @@ capabilities. `rer check --profile first-party` validates the
 declared command contract; it does not run application journeys or contact a
 provider.
 
+## Back up and prove the copy
+
+An archive alone is not the whole installation. Keep these together, private and encrypted, on another computer:
+
+| Keep | It holds |
+|---|---|
+| The archive from `rer export` (local copy) or the SQL export (hosted) | Every record |
+| `.dev.vars` | The private settings of a local copy, your own additions included. Archives never hold them. Save it as `/private/path/dev.vars` |
+| `.rer/deploy/` (hosted) | The deployment record and the secrets rer made, such as `INSTALLATION_KEY`. Without it another checkout cannot update the installation |
+| The `--env-file` you deploy with (hosted) | Mail and Trowel settings. The provider does not show them again |
+| `git bundle create /private/path/trowel.bundle --all` | Your own commits. The application name and colour are one of them |
+
+**A copy on this computer:**
+
+```sh
+rer dev --stop
+rer export --output /private/path/trowel-2026-12-23.rer
+```
+
+**A hosted installation.** `rer export` saves only the local copy and refuses `--target remote`. A backup of the local copy holds none of the hosted records. Take the database name from `rer deploy --dry-run --json` (`plan.d1`), then:
+
+```sh
+npx wrangler d1 export trowel-production-db --remote --output /private/path/trowel-2026-12-23.sql
+```
+
+The database answers no requests while this runs, so choose a quiet hour. Cloudflare also keeps D1 Time Travel, for 30 days on a paid plan and 7 on the free one. Do not rely on it alone.
+
+**Restore**, into a new and empty checkout, never over the installation:
+
+```sh
+git clone /private/path/trowel.bundle trowel-restored && cd trowel-restored
+rer install
+rer import --input /private/path/trowel-2026-12-23.rer --yes
+install -m 600 /private/path/dev.vars .dev.vars
+rer setup
+rer dev
+```
+
+`.dev.vars` goes in before `rer setup`. Without it, setup makes a new file: your own settings are missing and nothing says so.
+
+**Prove it** the same way while the installation stays as it is. For a check beside it, leave out `.dev.vars` and use `rer setup --owner-email you@example.com --port 8809`. `rer import` checks the archive's integrity and prints its tables and rows. Then compare the rows of each table in both copies, a few published pages, Requests, imported leads and stops. Check the saved `.dev.vars` against the original by name and digest, never by printing values. These differ and are no loss: `oa_*` (everyone signs in again, and people other than the owner need a new invite), the times in `d1_migrations`, and `rer_portability_*`, the bookkeeping of the copy itself.
+
+For a hosted SQL file, load it into an empty local store and count there. `rer import` does not read it:
+
+```sh
+npx wrangler d1 execute marketing-trowel --local --persist-to /private/path/check --file /private/path/trowel-2026-12-23.sql
+```
+
+A copy holds the same waiting reports and stops as the original. Never connect it to the company's mail or relay while the original runs, or both send them.
+
 ## Local data and recovery
 
 Setup and development use explicit owner identity and real local migrations.
@@ -485,15 +535,7 @@ Dev and preview use the same owner and canonical `.wrangler/state`. Local dev
 sign-in uses the checkout’s private key; keep `RER_OPEN` private. Private
 settings are kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
-To back up and restore a local installation, stop dev and preview before
-exporting. Check that the export succeeded, keep the archive private and run
-the import in an empty destination. See the [local recovery steps](RUN-LOCALLY.md#back-up-and-restore-this-installation).
-
-```sh
-rer export --output exports/installation.rer
-# In the empty destination, restore the latest archive.
-rer import --input /private/path/installation.rer --yes
-```
+To back up, restore and prove a copy follow [the steps above](#back-up-and-prove-the-copy).
 
 When restoring an earlier archive, supply the latest trusted archive from the same installation
 with `--journal /private/path/latest.rer`. Erasure and expiry advance the portability epoch.
