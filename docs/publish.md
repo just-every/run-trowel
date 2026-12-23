@@ -10,4 +10,6 @@ If the check is unverified, compare the current release and the revision you int
 
 ## Existing sites
 
-Trowel does not check or repair the website you already have. **Site checks** is there for recorded crawls, but nothing in this version can record one, so the screen stays empty. Trowel opens no pull request either. Fix a broken address or a redirect loop where your website is made.
+**Site checks** opens one page of the website you already have and says what a search engine would find there: whether it opens, its title and description, and problems such as a request not to be listed. First you prove once that the website is yours, with a small file or a tag in its head. Trowel reads that proof again before each check, respects `robots.txt` and never opens an address inside a private network. A copy on your own computer opens no page. Where a page could not be read, the check says so and names no result.
+
+Trowel repairs nothing on that website and opens no pull request. Fix a broken address or a redirect loop where your website is made.

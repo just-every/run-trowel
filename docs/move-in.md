@@ -11,7 +11,7 @@ Three things stay with you. Download the files, because only your sign-in opens 
 - You answer people under **Requests**: choose **Answer**, write, read the whole mail and send it. On a hosted copy it goes through your company's mail service, once for each request. A key from `/agents/keys` answers nobody. An agent of a connected Run Edit Run Business can write an answer for you, where mail goes through Resend or the Business. It waits for your yes under **Agent access**, where you see who asked, what they wrote and the whole mail. One yes says that the request fits and sends the mail.
 - Visits, clicks and requests are also counted by campaign when your links carry labels such as `utm_campaign`. Results of the old product stay separate.
 - New contacts expire after 30 days or sooner. **Download all contacts** under **Requests** saves them as a CSV.
-- The new pages have no photos or logo and say what your own website says. Ask your agent to put your company's name in the heading or the text.
+- The new pages say what your own website says, in Trowel's green until you choose **+ → Colour, logo and photos**. Pages that are already live change only when you publish a new version of them.
 - Old leads keep their name, email, time and page. Status, quote, phone number and notes stay in your spreadsheet.
 - A "do not contact" mark in your spreadsheet, a tag or a note stops nothing here until your agent records it. Tell it who asked to stop, and how your files say so.
 

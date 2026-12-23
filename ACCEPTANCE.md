@@ -64,8 +64,8 @@ Core · target · **partial**
 3. A keyboard user can read the preview, reach the form, recover from a validation error and activate the CTA.
 4. With no observation, provider connection or import, save editorial copy through the paired agent. Reopen it by ID and find it as the signed-in owner. A replay preserves the ID, a stale edit conflicts and a draft ID cannot be released. Check the original version after a new save.
 
-**Evidence.** `tests/pages.test.mjs`
-**Gap.** One responsive design supports sourced text and actions. A section library and media controls remain open.
+**Evidence.** `tests/pages.test.mjs`, `tests/look.test.mjs`
+**Gap.** One responsive design supports sourced text and actions, in the company's colour, with its logo, photos and own heading. A section library remains open.
 
 #### PAGE-003 — Move in a campaign with known coverage
 
@@ -167,8 +167,8 @@ Core · target · **partial**
 1. Verify a company homepage and crawl its approved subpaths without creating a campaign or moving its hosting. The operator can see both the provider's URL form and the resolved public canonical.
 2. One property cannot write through another property's credentials. Confine crawling and redirects to the declared scope and show skipped destinations, budgets and skipped protected sources in the receipt.
 
-**Evidence.** `tests/sites.test.mjs`
-**Gap.** Published-token verification works in the site adapter. Additional property proof methods and agent integration remain open.
+**Evidence.** `tests/sites.test.mjs`, `tests/site-pages.test.mjs`
+**Gap.** An owner proves a website with a published token under Site checks, and each check reads it again. Additional property proof methods and registration by an agent remain open.
 
 #### SEARCH-002 — Find and reproduce crawl and index problems
 
@@ -181,8 +181,8 @@ Core · target · **partial**
 1. On a bounded company site, identify a redirect loop, missing internal destination, conflicting canonical and page accidentally excluded from indexing. Each issue shows the affected URL, evidence, known scope and the method used to see it.
 2. Re-audit an edited page and confirm the old issue is resolved against the live response. A crawl blocked by robots, an unauthorised page, a crawl with unrendered JS and a URL with unknown search index state remain distinguishable.
 
-**Evidence.** `tests/sites.test.mjs`
-**Gap.** Bounded HTML audits need agent integration, rendered checks and performance evidence.
+**Evidence.** `tests/sites.test.mjs`, `tests/site-pages.test.mjs`
+**Gap.** An owner or agent checks one page at a time. Checks of a whole website, rendered checks and performance evidence remain open.
 
 #### SEARCH-003 — Read first-party organic search evidence
 
@@ -327,6 +327,8 @@ Agent surface · target · **partial**
 | `goal.connect`, `goal.check`, `campaign.results` | Bind native or external goal definitions, validate event receipts and read aggregate outcomes | PAGE-007, SEARCH-010 | standard, access, external, sensitive |
 | `experiment.qualification` | Compare current fit-v1 outcomes per mature assignment and per submission for one native lead split under both experiment read and owner-sponsored quality access | PAGE-006, PAGE-007, PAGE-008 | sensitive |
 | `experiment.prepare`, `experiment.start`, `experiment.results`, `experiment.finish` | Set up a measured comparison, manage the live split and read evidence | PAGE-008 | standard, external, live |
+| `page.look`, `page.set_look` | Read or choose the company's colour, logo and photos for new page versions, with the contrast that was checked | PAGE-002 | standard, sensitive |
+| `site.check_page`, `site.list` | Read one page of a website the owner has proven and list the recorded checks | SEARCH-001, SEARCH-002 | standard, external |
 | `site.register`, `site.verify`, `site.crawl` | Verify site scope, run a bounded crawl and return evidence and skipped URLs | SEARCH-001, SEARCH-002 | standard, external, access, security, money |
 | `provider.connection_prepare`, `provider.connection_state`, `provider.connection_disconnect` | Describe provider scopes and the actual consent entry point, check or revoke stored access | SEARCH-001, SEARCH-003, SEARCH-004, SEARCH-005, SEARCH-006, SEARCH-009 | standard, accounts, gated, access, security, sensitive |
 | `search.sync`, `search.observations`, `search.snapshot_import`, `search.report_import` | Sync or stage real provider reporting, explain coverage and inspect retained observations | SEARCH-003, SEARCH-004, SEARCH-007 | standard, external, access, sensitive |
