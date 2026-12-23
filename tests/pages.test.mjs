@@ -230,7 +230,9 @@ test('a whole harmless sentence, the recorded question and the company name fit 
   create(d => { d.brief.offer = 'Multi-site is for businesses with two to six locations. Every location keeps its own rota.' })
   const refused = (value, message, name = 'offer') => assert.throws(() => create(d => { (name === 'offer' ? d.brief : d.copy)[name] = value }),
     error => error instanceof Invalid && message.test(error.message))
-  refused('Every location keeps its rota', /start with the sentence that says “two”/)
+  // The refusal hands over the one sentence that fits, and the next call takes it.
+  refused('Every location keeps its rota', /start with the sentence that says “two”.*word for word, cited in that field: “Multi-site is for businesses with two to six locations\.” or “Every location keeps its own rota\.”$/)
+  create(d => { d.support.topic = 'locations'; d.brief.offer = 'A closer look at Rotahut for locations' })
   refused('Multi-site costs £59 per month.', /“£” needs its complete source passage/)
   // The next sentence takes it back.
   refused('Every plan has phone support.', /belongs to the terms/)
