@@ -76,7 +76,8 @@ function written(name: string, input: Input): { text?: string } {
   const lines = (...parts: unknown[]) => ({ text: parts.filter(part => part !== undefined && part !== '').join('\n') })
   const number = (value: unknown) => value === null || value === undefined ? 'unknown' : String(value)
   if (name === 'search.snapshot_import') return lines(`Search “${input.query}”`, `Page ${input.url}`, `${input.start} to ${input.end}`,
-    `Impressions ${number(input.impressions)} · clicks ${number(input.clicks)}`, `${input.source} · ${input.coverage}`)
+    `Impressions ${number(input.impressions)} · clicks ${number(input.clicks)} · average position ${number(input.position)}`,
+    `${input.source}, read on ${input.capturedAt} · ${input.coverage}`)
   if (name === 'change.observe_site') {
     const fact = input.fact as Input
     return lines(input.question, `“${fact.assertion}”`, `Read at ${fact.source} on ${fact.capturedAt}`)
@@ -86,8 +87,9 @@ function written(name: string, input: Input): { text?: string } {
     return lines(draft.title, draft.body, draft.notes)
   }
   if (name === 'change.propose') {
-    const { heading, answer } = input.copy as Input, { offer, cta, href } = input.brief as Input
+    const { heading, answer, title, description, indexed } = input.copy as Input, { offer, cta, href } = input.brief as Input
     return lines(heading, answer, `Offer ${offer}`, `Button “${cta}” leads to ${href === 'lead' ? 'the inquiry form on the page' : URL.parse(String(href))?.href ?? href}`,
+      `Title for search ${title}`, `Description for search ${description}`, indexed ? 'Search engines may list the page' : 'Search engines are asked not to list the page',
       input.requestReceiver && `Optional request sharing with ${input.requestReceiver}`)
   }
   return {}

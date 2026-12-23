@@ -19,7 +19,7 @@ export async function submittedForm(request: Request) {
 
 // The split can serve a historical release. Resolve its authority at capture
 // time, in the same transaction as the lead and its optional attribution.
-export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean, labels?: Labels) {
+export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean, labels?: Labels): Promise<{ id: string }> {
   // The public endpoint only accepts native inquiries. Never promote a labelled test.
   if (form.has('synthetic')) throw new Invalid('Use the public request form')
   const request = form.get('request')
@@ -132,10 +132,13 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     if (ctx.inquiryRelay) steps.push(queueReport(ctx, release.id, reportId))
   }
   if (ctx.sender) steps.push(ctx.db.prepare(countInquiry(fresh)).bind(...from, id, delivery))
-  const accepted = ctx.db.prepare(`SELECT 1 ${active} AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`)
-    .bind(...args, id)
-  const result = await ctx.db.batch([...steps, accepted])
-  if (!result.at(-1)?.results.length) {
+  const accepted = ctx.db.prepare(`SELECT (SELECT email FROM lead_receipts WHERE id=?) AS email ${active}
+    AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`).bind(id, ...args, id)
+  const result = await ctx.db.batch<{ email: string | null }>([...steps, accepted])
+  const held = result.at(-1)?.results[0]
+  // Both came at once and the other address was first. It is there to be read now, so this one is kept as the correction.
+  if (held?.email && held.email.toLowerCase() !== email.toLowerCase()) return accept(ctx, release, form, measure, labels)
+  if (!held) {
     if (ctx.sender && await ctx.db.prepare(`SELECT 1 ${active} AND ${full}`).bind(...args, ...from).first()) {
       throw new Invalid('Your request was not sent. Too many came from your network. Try again in 15 minutes.', 429)
     }

@@ -74,6 +74,21 @@ test('an address corrected on the same form reaches the company and counts one v
   assert.deepEqual(kept(),[null,null])
 })
 
+test('two addresses sent at once from the same form both reach the company',async t=>{
+  const {ctx,db,release,submit,form}=await setup(t)
+  // The first submission is stored after the correction has looked for it and before the correction is written.
+  let waiting=true
+  const batch=async steps=>{
+    if (waiting) {waiting=false;form.set('email','ann@exmaple.invalid');assert.equal((await submit(form)).status,200)}
+    return db.batch(steps)
+  }
+  const corrected=new URLSearchParams(form)
+  corrected.set('email','ann@example.invalid')
+  await accept({...ctx,db:{prepare:sql=>db.prepare(sql),batch}},release,corrected,true)
+  assert.deepEqual(db.sql.prepare('SELECT email FROM lead_receipts ORDER BY email').all().map(row=>row.email),['ann@example.invalid','ann@exmaple.invalid'])
+  assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,1)
+})
+
 test('a failed inquiry count rolls back the capture and reply route together',async t=>{
   const {db,submit,count}=await setup(t)
   const leads=()=>db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n
