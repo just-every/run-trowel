@@ -1,7 +1,7 @@
 // Hosted isolated proof. Never expose the private development entry in logs.
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { openRunSite } from './run-site.mjs'
+import { companyPage, openRunSite } from './run-site.mjs'
 import { chromium } from '@playwright/test'
 import { browser as person } from './visitor.mjs'
 
@@ -17,6 +17,10 @@ try {
   const page=await browser.newPage()
   await page.goto(address)
   await page.waitForURL(url=>url.pathname==='/app')
+  for (const path of ['/app','/','/signin','/agents/keys']) {
+    await page.goto(origin+path)
+    await companyPage(page)
+  }
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:940})
     await page.goto(origin+'/app?new')
@@ -44,6 +48,7 @@ try {
     const response=await visitor.goto(origin+'/p/'+slug)
     assert.equal(response.status(),200)
     assert.ok(response.headers()['x-trowel-release'])
+    await companyPage(visitor)
     await visitor.locator('input[name=email]').fill('sample@example.invalid')
     await visitor.locator('input[name=consent]').check()
     await visitor.locator('form button').click()

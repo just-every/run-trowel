@@ -10,6 +10,7 @@ import { runPageHtml, siteNotFoundHtml, type RunData, type SiteBuild, type SiteC
 import { identity } from '../identity'
 import { runPricing } from '../base/run-pricing'
 import { homeHtml } from './home'
+import { partOf } from './part-of'
 import run from './run.json'
 
 export function sitePages({ contract, hosting }: Partial<SiteContext> = {}): SiteBuild {
@@ -23,7 +24,7 @@ export function sitePages({ contract, hosting }: Partial<SiteContext> = {}): Sit
       ...(hosting !== undefined ? [{ path: '/docs/hosting', html: hostingPageHtml(identity, data, hosting, contract) }] : []),
       ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, data, contract) }] : []),
       { path: '/404', html: siteNotFoundHtml(identity, data, contract) },
-    ],
+    ].map(page => ({ ...page, html: partOf(page.html) })),
     assets: ['rer-theme.css', 'fonts', 'brand', 'favicon.ico', 'apple-touch-icon.png'],
   }
 }

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import run from '../src/site/run.json' with { type: 'json' }
 
+// An installation is the company's own and names no maker beyond Trowel.
+export const companyPage = async page =>
+  assert.doesNotMatch(await page.content(), /justevery\.com|Part of JustEvery/, page.url())
+
 // Exercise the public site before opening the private installation.
 export async function openRunSite(browser, site) {
   assert.ok(site && ['localhost', '127.0.0.1'].includes(new URL(site).hostname))
@@ -18,6 +22,12 @@ export async function openRunSite(browser, site) {
     await command.waitFor()
     assert.ok((await command.textContent()).includes(new URL(run.repository).pathname.slice(1)))
     assert.equal(await page.locator('[data-copy]').getAttribute('data-copy'), await command.textContent())
+    for (const path of ['/', '/docs', '/docs/recorded-search', '/docs/hosting', '/run', '/contract', '/404']) {
+      await page.goto(new URL(path, site).href)
+      const link = page.getByRole('link', { name: 'JustEvery', exact: true })
+      assert.equal(await link.getAttribute('href'), 'https://justevery.com/', path)
+      assert.equal(await link.locator('..').innerText(), 'Part of JustEvery')
+    }
   } finally {
     await page.close()
   }
