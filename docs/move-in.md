@@ -22,7 +22,7 @@ Until that moment only the old product receives visitors and forms. Afterwards o
 
 ## Capture one page yourself
 
-Open **More actions** as the owner and choose **Move in from Unbounce**. Use your own saved HTML. Give the campaign a stable name, enter the original HTTPS URL, target path and variant, and paste the captured HTML. No provider account connection is required.
+Open **More actions** as the owner and choose **Move in from another tool**. Use your own saved HTML. Give the campaign a stable name, name the old product, enter the original HTTPS URL, target path and variant, and paste the captured HTML. No provider account connection is required.
 
 Choose **Review import**. Check the copy and missing assets, form fields, scripts and layout before staging. The stored capture stays private. Rebuild a [sourced page](/docs/sources) separately and check it on both screen sizes before publishing.
 

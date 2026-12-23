@@ -59,7 +59,7 @@ async function lookup(ctx:Context,email:string){
  <small>This cannot be undone. No later file brings this address back.</small>`:''}`
 }
 export async function moveIn(ctx:Context,brand:string,leads:boolean,data?:Record<string,string>){
- const title=leads?'Import exports':'Move in from Unbounce'
+ const title=leads?'Import exports':'Move in from another tool'
  const path='/app/move'+(leads?'?leads':'')
  const plans=await ctx.db.prepare('SELECT campaign,kind,applied_at FROM tw_move_plans WHERE applied_at IS NOT NULL ORDER BY applied_at DESC LIMIT 10')
  .all<{campaign:string,kind:string,applied_at:string}>()

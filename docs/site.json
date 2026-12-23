@@ -10,7 +10,7 @@
       {"slug":"publish","title":"Publish and check","file":"publish.md","summary":"Check the public address, release and digest."},
       {"slug":"revisions","title":"Revisions and releases","file":"revisions.md","summary":"Edit a copy, restore a release or retire a page."},
       {"slug":"experiments","title":"Counts and experiments","file":"experiments.md","summary":"Read requests, test coverage and inconclusive results."},
-      {"slug":"move-in","title":"Move in from Unbounce","file":"move-in.md","summary":"Stage a page capture or a mapped lead export."}
+      {"slug":"move-in","title":"Move in from Leadpages, Unbounce or Instapage","file":"move-in.md","summary":"Bring old pages, leads, results and a spreadsheet. Know when to cancel."}
     ]}
   ]
 }
