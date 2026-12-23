@@ -214,9 +214,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.38
+   git branch before-0.1.39
    git fetch origin --tags
-   git merge v0.1.38
+   git merge v0.1.39
    rer install
    ```
 
@@ -225,9 +225,33 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.38`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.38`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.39`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.39`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.39
+
+Start from signed 0.1.38 `5e1c795c735ef67c8feab3240208336831ccf274`. There is no migration. `0046_receipt_labels.sql` stays the last one. rer 0.2.278, the frozen lock, every tool, argument, scope and saved policy are unchanged. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch:**
+
+1. Have the owner decide every waiting request. Some kinds are worded anew: `trowel.lead.reply`, `trowel.search.snapshot_import`, `trowel.change.observe_site`, `trowel.change.save_draft`, `trowel.change.propose`, `trowel.release.verify`, a page whose button address has brackets, and an import that takes an old address away from a live page or changes nothing. A yes after the switch to one of these that already waited answers `approval_evidence_changed` and nothing runs. The agent asks again with a new key. The other kinds run once, as before.
+2. If a proxy of your own stands in front of the Worker, it must pass the configured address on unchanged, with `https`. Sign-in and agents already need that. A public page now needs it too, or it redirects without end.
+3. Make a new backup and [prove it](#back-up-and-prove-the-copy).
+
+Afterwards read one waiting reply under `/agents`. It shows the whole answer. The first scheduled run clears what earlier versions kept of answers to people whose inquiry has expired or was erased.
+
+These answers are different on purpose:
+
+* A page opened over `http` or under the `workers.dev` name answers 302 to the same page at the configured address, before anything is counted.
+* The same form sent again with another address keeps both addresses. It counts one visitor. `trowel.lead.requests` lists both.
+* A request for a yes carries the words that will be sent or saved in `summary.text`. A reply's words are no longer among `summary.items`. A search record without a position says `unknown`.
+* When a person is erased or an inquiry expires, a waiting answer to them closes as `subject_erased`. In requests already decided and in reviews the words give way to `withheld: ["erased"]`. The audit stays, and so does a waiting stop.
+* `trowel.page.import_apply` names the live pages that lose an old address. When old pages are applied already, or a plan to undo is not applied, it says that nothing changes. The company's rules hold for such a call as before.
+* `contacts.csv` puts `'` before whatever a spreadsheet would run as a formula, in any cell and after a semicolon.
+* Everybody signs out with **Sign out** in the **+** menu on every workspace screen, editors too.
+
+**To undo,** have the owner decide every waiting request, then put back the complete signed 0.1.38 Worker and assets on the same store. On a hosted installation that is `rer deploy --put-back VERSION_ID`, because there was no migration. 0.1.38 refuses a yes to a request of the kinds above that was asked on 0.1.39, as `approval_evidence_changed`, and nothing runs. Corrected addresses stay. 0.1.38 takes no further ones from a form already sent, shows an answer among the labels again, and does not clear written answers when somebody is erased. The next scheduled run of 0.1.39 does, once you go forward again.
 
 ## Updating to v0.1.38
 
