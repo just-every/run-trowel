@@ -299,6 +299,11 @@ test('a company moves in and works its first week', async t => {
     assert.deepEqual([ad.status, ad.headers.get('location')], [302, `${origin}/p/${page.slug}?utm_source=google&gclid=made-up`])
   }
   assert.notEqual((await follow(company.pages + '/never-existed/')).status, 302)
+  // A page opened over http or under the workers.dev name leads to the one address that takes its form.
+  for (const other of [origin.replace('https:', 'http:'), 'https://trowel.company.workers.dev']) {
+    const page = await follow(`${other}/p/${boiler.slug}?gclid=made-up`)
+    assert.deepEqual([page.status, page.headers.get('location')], [302, `${origin}/p/${boiler.slug}?gclid=made-up`])
+  }
   say('Eight ad addresses arrive at their new page with their tracking intact. Unbounce can be switched off.')
   const moved = { ...cost }
   console.log('MOVE', JSON.stringify(moved))

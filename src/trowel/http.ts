@@ -18,10 +18,14 @@ import { optOutRelay } from './leads/stops/relay.ts'
 import { shareStops } from './leads/stops/share.ts'
 import { Invalid } from './model.ts'
 
-/** A visitor sent to this installation from an address the company used before. */
+/** A visitor sent to this installation from an address the company used before, or to a page under another of its own names. */
 export async function moved(request:Request,env:Bindings) {
-  if (!env.AUTH_ORIGIN || !['GET','HEAD'].includes(request.method) || new URL(request.url).host===new URL(env.AUTH_ORIGIN).host) return null
-  const location=await movedAddress({db:env.DB,origin:env.AUTH_ORIGIN,now:new Date().toISOString(),actor:'visitor'},request)
+  const url=new URL(request.url)
+  if (!env.AUTH_ORIGIN || !['GET','HEAD'].includes(request.method) || url.origin===env.AUTH_ORIGIN) return null
+  const former=url.host===new URL(env.AUTH_ORIGIN).host ? null :
+    await movedAddress({db:env.DB,origin:env.AUTH_ORIGIN,now:new Date().toISOString(),actor:'visitor'},request)
+  // A form is taken only from the installation's own address. Over http or on workers.dev it would be refused after it was filled in.
+  const location=former ?? (env.AUTH_LOCAL!=='true' && /^\/p\/[a-z0-9-]+$/.test(url.pathname) ? env.AUTH_ORIGIN+url.pathname+url.search : null)
   // Temporary, so that undoing the import or retiring the page takes effect at once.
   return location && new Response(null,{status:302,headers:{Location:location,'Cache-Control':'no-store'}})
 }
