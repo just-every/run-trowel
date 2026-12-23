@@ -31,7 +31,7 @@ export async function reply(ctx:Context, input:Input) {
   const ready = mail && sender ? await mail.ready(email) : null
   if (!mail || !sender || !ready) return {disposition:'sender_unavailable',delivery:'unconfirmed'}
   if (ready.standing!=='allowed') {
-    if (ready.standing==='opted_out') await learnStop(ctx.db,email,ready.optedOutAt)
+    if (ready.standing==='opted_out') await learnStop(ctx,email,ready.optedOutAt)
     throw held(ready)
   }
 
@@ -74,7 +74,7 @@ export async function reply(ctx:Context, input:Input) {
     WHERE delivery_id=? AND disposition='sending' AND started_at>? RETURNING disposition`)
     .bind(outcome.disposition,outcome.providerId,outcome.refusedStatus ?? null,outcome.retryAt ?? null,
       id,Date.now()-lease).first<string>('disposition')
-  if (outcome.reason==='opted_out') await learnStop(ctx.db,email,null)
+  if (outcome.reason==='opted_out') await learnStop(ctx,email,null)
   return {disposition:saved ?? 'uncertain',delivery:'unconfirmed',...(outcome.reason && {reason:outcome.reason}),
     ...(outcome.limit && {limit:outcome.limit,...(outcome.retryAt && {retryAfter:new Date(outcome.retryAt).toISOString()})})}
 }

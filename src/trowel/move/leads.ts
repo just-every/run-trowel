@@ -1,6 +1,7 @@
 import { concealed, field, Invalid, type Context } from '../model.ts'
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { heldCallErasure } from '../../modules/agent-door/index.ts'
+import { forgetHeld } from '../leads/stops/store.ts'
 import { date, fits, list, object, sha256, string } from './input.ts'
 
 export const leadLimit = 5000
@@ -246,6 +247,6 @@ export async function eraseImported(ctx: Context, email: string) {
   const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
     'WHERE email IN (SELECT value FROM json_each(?))').bind(them)
   const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db),
-    ...heldCallErasure(ctx.db, [email, ...found]), mark, erase])
+    ...heldCallErasure(ctx.db, [email, ...found]), await forgetHeld(ctx.db, email), mark, erase])
   return results.at(-1)!.meta.changes
 }

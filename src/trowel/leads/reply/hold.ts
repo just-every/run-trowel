@@ -39,6 +39,10 @@ export function held(answer:Answer) {
       `The company’s mail relay takes no more questions for now, so nothing was sent. Limit: ${limit ?? 'not named'}. Wait ${seconds || 60} seconds.`,
       {next:unspent+'Wait that long, then call again with fresh reply_status values and a new key.'+(limit ? ' '+waits[limit] : '')})
   }
+  if (answer.standing==='opted_out' && answer.optedOutAt!==null) {
+    const [code,,next] = words.opted_out
+    return new ToolRefusal(code,`This person told another of the company’s tools to stop on ${new Date(answer.optedOutAt).toISOString().slice(0,10)}. The company’s mail relay holds their opt-out, so nothing was sent.`,{next})
+  }
   const [code,message,next] = words[answer.standing as keyof typeof words]
   return new ToolRefusal(code,message,{next})
 }

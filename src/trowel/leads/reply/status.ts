@@ -102,7 +102,8 @@ export async function prepared(db:D1Database, input:Input, sponsor:string, mail?
   const selected = await selection(db,input,sponsor,mail,recover)
   const {result,row,sender} = selected
   if (result.stop) {
-    throw new Invalid('This person told '+toldWhom(result.stop)+' to stop, so nothing goes to them from here.'+
+    throw new Invalid('This person told '+toldWhom(result.stop)+' to stop'+
+      (result.stop.stoppedAt ? ' on '+result.stop.stoppedAt.slice(0,10) : '')+', so nothing goes to them from here.'+
       (result.stop.wroteAgain ? ' They wrote in again since. Tell the owner, who decides whether to answer from their own mailbox.' : ''),409)
   }
   if (concealed(String(input.text))) throw new Invalid('Remove the invisible characters from the answer')

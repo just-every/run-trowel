@@ -106,7 +106,10 @@ export function optOutRelay(env: Parameters<typeof businessRelay>[0]) {
       }
       return found
     },
-    /** Every accepted call counts as a new stop of each person. Name each stop once. */
-    optOut: (emails: string[]) => ask('opt-outs', { emails }),
+    /** Each stop with the time it was said. `invalid` names those the relay cannot use, in lower case. */
+    async optOut(stops: { email: string; at: string }[]) {
+      const { status, body, delay } = await ask('opt-outs', { opt_outs: stops })
+      return { status, delay, invalid: new Set(Array.isArray(body?.invalid) ? body.invalid.map(plain) : []) }
+    },
   }
 }

@@ -6,6 +6,11 @@ import type { Context } from '../../model.ts'
 export const own = 'trowel'
 /** The relay said this person opted out of all the company's outside mail. */
 export const fromRelay = 'mail-relay'
+/** The person reported an answer from here as spam. */
+export const complained = 'Trowel, an answer reported as spam'
+/** Without a relay an agent carries stops to the company's other tools. In `answer` this marks a row
+ * that keeps the address for that. A relay connected in time takes the row like any other. */
+export const forAgents = 'for agents'
 
 export const blockId = (salt: string, email: string) => digest(JSON.stringify(['reply', salt, email.toLowerCase()]))
 
@@ -16,17 +21,17 @@ export interface Stop {
   stoppedAt: string | null
   relay: 'not_given' | 'waiting' | 'given' | 'unconfirmed' | 'refused'
 }
-interface StopRow { source: string | null; recorded: number; stopped: number | null; state: string | null }
+interface StopRow { source: string | null; recorded: number; stopped: number | null; state: string | null; answer: string | null }
 
-export const stopColumns = 'b.recorded_at AS recorded,s.source,s.stopped_at AS stopped,s.state'
+export const stopColumns = 'b.recorded_at AS recorded,s.source,s.stopped_at AS stopped,s.state,s.answer'
 export const stopTables = 'lead_reply_suppressions b LEFT JOIN lead_stops s ON s.digest=b.digest'
 
-export function describeStop({ source, recorded, stopped, state }: StopRow): Stop {
+export function describeStop({ source, recorded, stopped, state, answer }: StopRow): Stop {
   const at = source === null ? recorded : stopped
   return {
     source: source ?? own, recordedAt: new Date(recorded).toISOString(),
     stoppedAt: at === null ? null : new Date(at).toISOString(),
-    relay: state === null || state === 'local' ? 'not_given' : state === 'sending' ? 'waiting' : state as Stop['relay'],
+    relay: state === null || state === 'local' || answer === forAgents ? 'not_given' : state === 'sending' ? 'waiting' : state as Stop['relay'],
   }
 }
 
@@ -38,7 +43,11 @@ export function wroteAgain(stop: Stop, capturedAt: string) {
 
 /** Whom the person told, in words for a person or an agent. */
 export const toldWhom = ({ source }: Stop) => source === own ? 'this installation' :
-  source === fromRelay ? 'another of the company’s tools (the mail relay does not say which)' : source
+  source === fromRelay ? 'another of the company’s tools (the mail relay does not say which)' :
+  source === complained || /[^a-z0-9-]/.test(source) ? `the company (${source})` : source
+
+/** A stop gets its place when it is written, after every earlier one. A reader who saw the last one misses none. */
+export const place = 'MAX(?,(SELECT COALESCE(MAX(recorded_at),0)+1 FROM lead_reply_suppressions))'
 
 /** The installation's salt. A first stop can come from another tool before any inquiry. */
 export async function namespace(db: D1Database) {
@@ -75,29 +84,37 @@ export const renewable = `(EXISTS (SELECT 1 FROM lead_stops s WHERE s.digest=exc
   OR ?>COALESCE((SELECT s.stopped_at FROM lead_stops s WHERE s.digest=excluded.digest),lead_reply_suppressions.recorded_at))`
 export const canRenew = (stop: Stop, capturedAt: string) => stop.source !== own || !!wroteAgain(stop, capturedAt)
 
-/** Where stops came from. They are owed to the relay only where the company sends through one.
+export interface Given { block: string; email: string; stoppedAt: number | null; source: string }
+
+/** Where stops came from. They are owed to the relay where the company sends through one, and to its agents
+ * where it does not. Either way the address goes with the inquiry's 30 days.
  * A list from another tool never replaces what the person told Trowel or a third tool meanwhile. */
-export function originRows(ctx: Context, source: string, stops: { block: string; email: string; stoppedAt: number | null }[]) {
-  const owed = !!ctx.sharedOptOuts
-  return ctx.db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state,email)
-    SELECT json_extract(value,'$.block'),?,json_extract(value,'$.stoppedAt'),?,json_extract(value,'$.email') FROM json_each(?) WHERE true
+export function originRows(ctx: Pick<Context, 'db' | 'sharedOptOuts'>, stops: Given[], replaces = 'lead_stops.source=excluded.source AND') {
+  return ctx.db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state,email,answer)
+    SELECT json_extract(value,'$.block'),json_extract(value,'$.source'),json_extract(value,'$.stoppedAt'),'waiting',json_extract(value,'$.email'),? FROM json_each(?) WHERE true
     ON CONFLICT(digest) DO UPDATE SET source=excluded.source,stopped_at=excluded.stopped_at,state=excluded.state,
-      email=excluded.email,known=NULL,next_at=0,answer=NULL
-      WHERE excluded.source='${own}' OR lead_stops.source=excluded.source AND COALESCE(lead_stops.stopped_at,-1)<excluded.stopped_at`)
-    .bind(source, owed ? 'waiting' : 'local', JSON.stringify(stops.map(stop => owed ? stop : { ...stop, email: null })))
+      email=excluded.email,known=NULL,next_at=0,answer=excluded.answer
+      WHERE excluded.source='${own}' OR ${replaces} COALESCE(lead_stops.stopped_at,-1)<excluded.stopped_at`)
+    .bind(ctx.sharedOptOuts ? null : forAgents, JSON.stringify(stops))
 }
 
-/** Keep the relay's own refusal. It is final here too, and never goes back to the relay.
- * `at` is when the relay heard it, null when it did not say. */
-export async function learnStop(db: D1Database, email: string, at: number | null) {
-  const block = await blockId(await namespace(db), email)
+/** Keep a stop that a mail service told us. The relay's own is final here too, and never goes back to it.
+ * `at` is when the person said it, null when nobody knows. */
+export async function learnStop(ctx: Pick<Context, 'db' | 'sharedOptOuts'>, email: string, at: number | null, source = fromRelay) {
+  const { db } = ctx, block = await blockId(await namespace(db), email)
   if (await findStop(db, block)) return
   await db.batch([
-    db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state)
+    source === fromRelay ? db.prepare(`INSERT INTO lead_stops(digest,source,stopped_at,state)
       SELECT ?,?,?,'given' WHERE NOT EXISTS (SELECT 1 FROM lead_reply_suppressions WHERE digest=?) ON CONFLICT DO NOTHING`)
-      .bind(block, fromRelay, at, block),
-    db.prepare('INSERT INTO lead_reply_suppressions(digest,recorded_at,actor) VALUES(?,?,?) ON CONFLICT DO NOTHING')
-      .bind(block, Date.now(), fromRelay),
+      .bind(block, source, at, block) : originRows(ctx, [{ block, email, stoppedAt: at, source }]),
+    db.prepare(`INSERT INTO lead_reply_suppressions(digest,recorded_at,actor) VALUES(?,${place},?) ON CONFLICT DO NOTHING`)
+      .bind(block, Date.now(), source === fromRelay ? source : 'mail-provider'),
     ...await redactionStatements(db),
   ])
+}
+
+/** An erased person's address is not kept for the company's agents. The stop itself stays. */
+export async function forgetHeld(db: D1Database, email: string) {
+  return db.prepare("UPDATE lead_stops SET state='local',email=NULL,answer=NULL WHERE digest=? AND answer=?")
+    .bind(await blockId(await namespace(db), email), forAgents)
 }

@@ -4,7 +4,8 @@ import { expireReplayCalls } from './modules/agent-door/index.ts'
 import { expireLeads, forgetWritten } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
 import { optOutRelay } from './trowel/leads/stops/relay.ts'
-import { expireStops, settleReplies, shareStops } from './trowel/leads/stops/share.ts'
+import { expireStops, settleComplaints, settleReplies, shareStops } from './trowel/leads/stops/share.ts'
+import { replyMail } from './trowel/leads/reply/mail.ts'
 import { moved, trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
@@ -39,7 +40,7 @@ function noTransform(response: Response): Response {
 
 export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async scheduled(_event, env) {
-    const db = env.DB, relay = businessRelay(env), optOuts = optOutRelay(env)
+    const db = env.DB, relay = businessRelay(env), optOuts = optOutRelay(env), ownMail = replyMail(runtimeBindings(env))
     // What must be forgotten goes first. One failure holds up nothing else and is still reported.
     const work = [
       () => expireLeads({ db, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' }),
@@ -50,6 +51,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
       async () => operatorAuth(runtimeBindings(env)).expireLimits(),
       ...(relay ? [() => sendReports(db, relay)] : []),
       ...(optOuts ? [() => shareStops(db, optOuts), () => settleReplies(db, optOuts)] : []),
+      ...(ownMail ? [() => settleComplaints(db, ownMail)] : []),
     ]
     const errors: unknown[] = []
     for (const run of work) await run().catch(error => errors.push(error))
