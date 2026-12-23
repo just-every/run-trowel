@@ -31,8 +31,8 @@ const waits: Record<RelayLimit,string> = {
   platform: 'Hold every reply until then. Everyone at the relay shares this limit.',
 }
 
-/** Why the relay's answer keeps this reply here. Thrown before anything is claimed. */
-export function held(answer:Answer) {
+/** Why the relay's answer keeps this reply here. Thrown before anything is claimed. `capturedAt` is when the inquiry came in. */
+export function held(answer:Answer, capturedAt:string) {
   if (answer.standing==='relay_limited') {
     const {limit,delay} = answer, seconds = Math.ceil(delay/1000)
     return new ToolRefusal('relay_limited',
@@ -40,8 +40,10 @@ export function held(answer:Answer) {
       {next:unspent+'Wait that long, then call again with fresh reply_status values and a new key.'+(limit ? ' '+waits[limit] : '')})
   }
   if (answer.standing==='opted_out' && answer.optedOutAt!==null) {
-    const [code,,next] = words.opted_out
-    return new ToolRefusal(code,`This person told another of the company’s tools to stop on ${new Date(answer.optedOutAt).toISOString().slice(0,10)}. The company’s mail relay holds their opt-out, so nothing was sent.`,{next})
+    const [code,,next] = words.opted_out, again = Date.parse(capturedAt)>answer.optedOutAt
+    return new ToolRefusal(code,`This person told another of the company’s tools to stop on ${new Date(answer.optedOutAt).toISOString().slice(0,10)}. The company’s mail relay holds their opt-out, so nothing was sent.${
+      again ? ' They wrote in again since. Tell the owner, who decides whether to answer from their own mailbox.' : ''}`,
+      {next:again ? 'Send this person nothing else from any tool. trowel.lead.reply_status shows the stop.' : next})
   }
   const [code,message,next] = words[answer.standing as keyof typeof words]
   return new ToolRefusal(code,message,{next})
