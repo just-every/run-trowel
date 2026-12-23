@@ -974,6 +974,8 @@ WHERE id = 'request-v1' AND EXISTS (
 
 To accept downstream goals, bind one dedicated high-entropy secret (32 bytes or more) as `TROWEL_GOAL_SECRET` outside Git. [Set it through `rer deploy`](#optional-request-receiver), as `TROWEL_GOAL_DESTINATION` below. It signs goals for any release on this installation, so a new release counts goals without a redeploy. Send JSON to `POST /api/trowel/goal` with the releaseId returned by `release.publish`, an eventId, timestamp and signature. An unknown release answers 404. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.
 
+Without this secret, screens say **Not reported** and agents read `goals: null` with `goalReceiver: "none"`. Goals confirmed earlier stay counted. A running test on confirmed goals stays inconclusive until the secret is back.
+
 ### Carry the clicked release to a signup server
 
 For an owned, trusted receiver that signs goals, set the optional Worker variable `TROWEL_GOAL_DESTINATION` to its exact HTTPS CTA URL. Use the same URL for `brief.href`, including the path, query and fragment. Reserve `trowel_ref` for Trowel. Use a public URL free of credentials, personal data and visitor identifiers. Keep the installation secret on the two trusted servers. Anyone with this secret can sign goals across the installation.

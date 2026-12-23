@@ -59,7 +59,7 @@ function installation(t) {
       }
     },
   }
-  const ctx = (seconds = 0) => ({ db, actor: 'operator', origin: 'https://app.example', now: at(seconds) })
+  const ctx = (seconds = 0) => ({ db, goalReceiver: true, actor: 'operator', origin: 'https://app.example', now: at(seconds) })
   return { sqlite, ctx, run: (name, input = { id: plan.id }, seconds = 0) => commands['experiment.' + name](ctx(seconds), input) }
 }
 

@@ -58,7 +58,7 @@ export async function details(ctx:Context,w:Workspace,owner:boolean){
  WHERE json_extract(r.body,'$.revision')=? ORDER BY x.finished IS NULL DESC,json_extract(x.prepared,'$.at') DESC,x.rowid DESC LIMIT 1`).bind(page.id).first<{id:string,arm:string}>()
  const experiment=test?await findExperiment(ctx,test.id):null
  const measurement=experiment?.config.measurement
- const report=experiment?.started&&measurement?.source==='local'?await localReport(ctx,experiment.id,measurement.assignmentWindowSeconds,measurement.minimumSamplePerArm, experiment.config.metric, measurement.treatmentPercent):null
+ const report=experiment?.started&&measurement?.source==='local'?await localReport(ctx,experiment.id,measurement.assignmentWindowSeconds,measurement.minimumSamplePerArm, experiment.config.metric, measurement.treatmentPercent, !!experiment.finished):null
  const qualifications=owner && experiment?.config.metric==='leads' ?
   await qualificationCounts(ctx,experiment.config.controlReleaseId,experiment.config.treatmentReleaseId) : []
  const splitQuality=owner && experiment?.started && experiment.config.metric==='leads' ?

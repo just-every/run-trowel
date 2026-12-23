@@ -1551,8 +1551,12 @@
                     "minimum": 0
                   },
                   "goals": {
-                    "type": "integer",
-                    "minimum": 0
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Null means not reported, never zero."
                   }
                 },
                 "required": [
@@ -1573,6 +1577,15 @@
               "counts"
             ],
             "additionalProperties": false
+          },
+          "goalReceiver": {
+            "enum": [
+              "connected",
+              "none"
+            ]
+          },
+          "goalNote": {
+            "const": "goals counts what a connected receiver confirmed with its signature. null means not reported: no receiver is connected and none confirmed anything in this count. It is not zero. A number beside goalReceiver \"none\" was confirmed before the receiver was taken away."
           },
           "campaigns": {
             "type": "object",
@@ -1721,6 +1734,8 @@
           "inquiryRelay",
           "counting",
           "current",
+          "goalReceiver",
+          "goalNote",
           "campaigns"
         ]
       }

@@ -75,6 +75,8 @@ export interface Context {
   confirmationSponsor?: string
   qualificationAgent?: { sponsor:string, agentId:string, operationId:string }
   goalDestination?: string
+  /** Another server can confirm goals here. Without it a goal nobody confirmed is unknown, not zero. */
+  goalReceiver?: boolean
   requestReceiver?: string
   /** This installation has a Business relay, so measured inquiries are queued for it. */
   inquiryRelay?: boolean

@@ -1,5 +1,6 @@
 import type { Context } from '../model.ts'
 import type { Arm, Config } from './store.ts'
+import { receiverState } from '../outcomes/reported-goals.ts'
 
 // ?1 is the experiment id and ?2 the read time in milliseconds. Publication
 // closes native forms, so windows cut short at finish can never mature.
@@ -99,7 +100,7 @@ function summarize(controlCounts: ArmCounts, treatmentCounts: ArmCounts, minimum
 
 export async function localReport(
   ctx: Context, experimentId: string, assignmentWindowSeconds: number, minimumSamplePerArm: number, metric: Config['metric'] = 'confirmed',
-  treatmentPercent = 50,
+  treatmentPercent = 50, finished = false,
 ) {
   // Use assignment windows as units. Visit-level rates would treat repeat visits as independent.
   const converted = metric === 'clicks' ? 'clicks' : 'completions'
@@ -143,11 +144,21 @@ export async function localReport(
     return values
   }
   const summary = summarize(counts('control'), counts('treatment'), minimumSamplePerArm, treatmentPercent / 100)
+  // Without a receiver a goal can happen and stay unknown, so its absence is no result.
+  const silent = metric === 'confirmed' && !ctx.goalReceiver
+  const unreported = silent && !summary.control.completions && !summary.treatment.completions
+  const withheld = unreported || silent && !finished ? {
+    decision: 'inconclusive' as const,
+    reasons: ['goals_not_reported', ...summary.reasons.filter(reason => !unreported || reason !== 'interval_includes_parity')],
+    ...(unreported && { interval: null }),
+  } : {}
   const measured = (name: Arm, arm: typeof summary.control) => totals ? {
     ...arm, releaseId: totals[`${name}Release`], revisionId: totals[`${name}Revision`],
     acceptedInquiries: arm.completions,
   } : metric === 'clicks' ? {
     ...arm, completions: null, matureCompletionRate: null, matureClickRate: arm.matureCompletionRate,
+  } : unreported ? {
+    ...arm, completions: null, convertedAssignments: null, matureConverted: null, matureCompletionRate: null, interval: null,
   } : arm
   return {
     metric, assignmentWindowSeconds,
@@ -161,6 +172,7 @@ export async function localReport(
     method: `Simultaneous anytime Hoeffding bounds on mature assignment ${metric === 'clicks' ? 'click' : totals ? 'accepted inquiry' : 'confirmed goal'} rates. The difference is treatment minus control.`,
     coverage: (totals ? 'Accepted inquiries include unmeasured requests. Only consented, unexpired exposures can receive credit. Windows cut short by publication never mature. ' : '') +
       'Eligible first-party assignments only. A request that shows it is a machine takes none, as counting.since in campaign.results dates it. An assignment matures at expiry. The rate includes all mature assignments, including those with no recorded exposure. Repeat visitors across windows may limit independence.',
-    ...summary, control: measured('control', summary.control), treatment: measured('treatment', summary.treatment),
+    ...(metric === 'confirmed' && { goalReceiver: receiverState(ctx) }),
+    ...summary, ...withheld, control: measured('control', summary.control), treatment: measured('treatment', summary.treatment),
   }
 }

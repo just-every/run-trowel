@@ -82,7 +82,7 @@ async function compare({call, request, origin}, a, b, draft) {
   const result = await call('search.compare', {previousReleaseId:a.id,releaseId:b.id})
   assert.deepEqual([result.previous.revisionId,result.current.revisionId], [a.revision,b.revision])
   assert.equal(result.delta.clicks, 1)
-  assert.equal(result.delta.goals, 0)
+  assert.equal(result.delta.goals, null)
   const plan = await call('experiment.prepare', {...step('experiment.prepare'), id:'boards', url:a.url, minimumSamplePerArm:1000001, treatmentPercent:20,
     controlReleaseId:a.id,treatmentReleaseId:b.id})
   assert.equal(plan.config.measurement.minimumSamplePerArm,1000001)
@@ -242,7 +242,7 @@ test('built Worker binds handoff to the submitted disclosure and live authority 
   assert.equal((await call('lead.handoff',next)).status,'delivered')
   assert.equal((await call('lead.handoff',next)).status,'delivered')
   const counts = (await call('campaign.results',{releaseId:page.id})).current.counts
-  assert.equal(counts.goals,0)
+  assert.equal(counts.goals,null)
   assert.equal(counts.leads,4)
   const releases = await call('workspace.read',{view:'releases',limit:1})
   assert.equal((await call('workspace.read',{view:'releases',after:releases.next})).items[0].id,old.id)

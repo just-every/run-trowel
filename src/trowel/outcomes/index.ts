@@ -3,9 +3,11 @@ import { counting, countingNote, firstDays, inquiryCoverage, loadRelease, summar
 import { relayReport } from './business-relay.ts'
 import { byCampaign } from './campaigns.ts'
 import { searchSeries } from './search.ts'
+import { goalNote, receiverState, reportedGoals } from './reported-goals.ts'
 
 export { counting, countingNote, record, summary } from './receipts.ts'
 export { recordSignedGoal, type GoalConfig } from './goals.ts'
+export { goalNote, receiverState, reportedGoals } from './reported-goals.ts'
 
 async function describe(ctx: Context, release: Release, days?: number) {
   return {
@@ -14,7 +16,7 @@ async function describe(ctx: Context, release: Release, days?: number) {
     url: release.url,
     publishedAt: release.publishedAt,
     verifiedAt: release.verifiedAt,
-    counts: await summary(ctx, release, days),
+    counts: reportedGoals(ctx, await summary(ctx, release, days)),
   }
 }
 
@@ -61,15 +63,15 @@ const results: Command = async (ctx, input) => {
   ])
   const scope = previous && (current.url === previous.url ? 'same-url' : 'different-url')
   const comparable = !previous || sameRule({ ...current, ...currentRule }, { ...previous, ...previousRule! })
+  const difference = (value: number | null, before: number | null) =>
+    value === null || before === null ? null : value - before
   const delta = elapsed && previous && scope === 'same-url' ? {
     visits: comparable ? current.counts.visits - previous.counts.visits : null,
     clicks: comparable ? current.counts.clicks - previous.counts.clicks : null,
     leads: comparable ? current.counts.leads - previous.counts.leads : null,
-    goals: current.counts.goals - previous.counts.goals,
+    goals: difference(current.counts.goals, previous.counts.goals),
   } : null
   const selected = search.window, prior = previousSearch?.window
-  const difference = (value: number | null, before: number | null) =>
-    value === null || before === null ? null : value - before
   // A baseline ending on the new publication date can include both revisions.
   const sameSeries = scope === 'same-url' && previousSearch && search.query === previousSearch.query &&
     JSON.stringify(search.cohort) === JSON.stringify(previousSearch.cohort)
@@ -84,6 +86,8 @@ const results: Command = async (ctx, input) => {
     coverage: 'recorded-receipts-only',
     inquiryCoverage,
     inquiryRelay,
+    goalReceiver: receiverState(ctx),
+    goalNote,
     days: days ?? null,
     elapsed,
     counting: { ...currentRule, previous: previousRule, note: countingNote +

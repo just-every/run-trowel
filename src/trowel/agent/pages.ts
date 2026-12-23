@@ -1,6 +1,7 @@
 import { Invalid, type Context, type Input, type Observation, type Release, type Revision } from '../model.ts'
 import { importedPages } from '../move/records.ts'
 import { counting, countingNote } from '../outcomes/receipts.ts'
+import { goalNote, receiverState, reportedGoals } from '../outcomes/reported-goals.ts'
 import { number, recentWindow, text } from '../observations/validate.ts'
 
 const day = 86400000
@@ -66,7 +67,7 @@ export async function livePages(ctx: Context, input: Input) {
       const counts = count(entries.map(entry => entry.release.id), inside)
       if (!shown.length && !Object.values(counts).some(Boolean)) return null
       const open = shown.reduce((total, entry) => total + Math.min(entry.until, end, now) - Math.max(entry.from, start), 0)
-      return { ...counts, liveDays: Math.round(open / day * 100) / 100 }
+      return { ...reportedGoals(ctx, counts), liveDays: Math.round(open / day * 100) / 100 }
     }
     const later = siteReads.filter(read => read.url === source && Date.parse(read.capturedAt) > Date.parse(capturedAt))
     const latest = later[0]
@@ -90,7 +91,7 @@ export async function livePages(ctx: Context, input: Input) {
       releases: entries.map(entry => ({ ...entry, counts: count([entry.release.id], 1) }))
         .filter(entry => live(entry, from, to) || Object.values(entry.counts).some(Boolean)).map(({ release, until, counts }) => ({
           releaseId: release.id, revisionId: release.revision, publishedAt: release.publishedAt,
-          replacedAt: until === Infinity ? null : new Date(until).toISOString(), counts,
+          replacedAt: until === Infinity ? null : new Date(until).toISOString(), counts: reportedGoals(ctx, counts),
         })),
     }
   })
@@ -98,10 +99,11 @@ export async function livePages(ctx: Context, input: Input) {
     ...range, elapsed: to <= Date.parse(ctx.now),
     previous: { start: new Date(from - length).toISOString().slice(0, 10), end: new Date(from - day).toISOString().slice(0, 10) },
     items, next: live.results.length > limit ? items.at(-1)!.slug : null,
+    goalReceiver: receiverState(ctx),
     note: (chosen ? '' : `No dates were sent, so these are the last 28 days up to today, ${range.end}. Send start and end for others, and with after send these two. `) +
       'UTC dates. counts covers these dates and before covers the same number of days just before them, across every release of the page. ' +
       'liveDays is how many of those days the page has been live so far. Compare two counts only when their liveDays match. ' +
-      'leads are measured inquiries only: lead.requests also holds the unmeasured ones. null means the page was not live. ' +
+      'leads are measured inquiries only: lead.requests also holds the unmeasured ones. null in place of counts or before means the page was not live. ' + goalNote + ' ' +
       'During one of splits only visitors who joined it are counted, so these counts run low. ' +
       'imported counts notes on what was tried on this page before it moved here: read them with view imports and its slug before changing it. ' +
       'In counting, earlier belongs to counts and earlierBefore to before. ' + countingNote + ' ' +

@@ -13,6 +13,7 @@ import { publicPage } from './public.ts'
 import { sender } from './leads/intake-limit.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
+import { goalReceiver } from './outcomes/reported-goals.ts'
 import { businessRelay, sendReports } from './outcomes/business-relay.ts'
 import { optOutRelay } from './leads/stops/relay.ts'
 import { shareStops } from './leads/stops/share.ts'
@@ -43,7 +44,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
   const optOuts=optOutRelay(env)
   // A stop is recorded and answered whatever the relay does. The schedule gives what is left.
   const share=() => { if (optOuts && request.method==='POST') waitUntil?.(shareStops(env.DB,optOuts)) }
-  const base={db:env.DB,notices:noticeSetup(env),inquiryRelay:!!relay,sharedOptOuts:optOuts,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
+  const base={db:env.DB,notices:noticeSetup(env),inquiryRelay:!!relay,goalReceiver:goalReceiver(env),sharedOptOuts:optOuts,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
       if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)

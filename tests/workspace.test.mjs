@@ -61,7 +61,7 @@ test('workspace follows the public route after releases and checks are restored 
   })
   assert.deepEqual(state.history.map(({ release }) => release.id), ['new-b', 'new-a', 'live', 'old'])
   assert.deepEqual(state.history[2], state.current)
-  assert.deepEqual(state.totals, { visits: 1, clicks: 0, leads: 0, goals: 0 })
+  assert.deepEqual(state.totals, { visits: 1, clicks: 0, leads: 0, goals: null })
 
   // Fill the history with 25 newer releases. The routed release still has a slot.
   await db.batch(Array.from({ length: 23 }, (_, index) => {
@@ -139,7 +139,7 @@ test('workspace version tracks agent writes across ordinary public traffic', asy
   const live = await write('release.publish', { revisionId: revision.id, expected, operation: 'publish' })
   assert.equal((await visit(url)).status, 200)
   assert.equal((await visit('/go/' + revision.id)).status, 303)
-  assert.deepEqual((await call('workspace.read')).totals, { visits: 1, clicks: 1, leads: 0, goals: 0 })
+  assert.deepEqual((await call('workspace.read')).totals, { visits: 1, clicks: 1, leads: 0, goals: null })
   assert.equal(await version(), last)
 
   const check = await write('release.verify', { releaseId: live.id })

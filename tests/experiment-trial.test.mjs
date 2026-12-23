@@ -403,7 +403,7 @@ test('native forms count accepted inquiries once and attribute only consented ex
     assert.deepEqual([arm.releaseId,arm.revisionId],[release.id,release.revision])
     assert.deepEqual([arm.acceptedInquiries,arm.convertedAssignments,arm.clicks],[leads,1,0])
     const counts = done(await tool('campaign.results',{releaseId:release.id})).current.counts
-    assert.deepEqual([counts.leads,counts.goals,counts.clicks],[leads,0,0])
+    assert.deepEqual([counts.leads,counts.goals,counts.clicks],[leads,null,0])
   }
   const compared = done(await tool('search.compare',{releaseId:b.id,previousReleaseId:a.id}))
   assert.equal(compared.delta.leads,-1)

@@ -61,10 +61,10 @@ async function reads(db) {
   const dates = Array.from({ length: 7 }, (_, i) => new Date(at('2026-03-01') + i * day).toISOString().slice(0, 10))
   const pages = []
   for (const date of dates) pages.push(await livePages(ctx, { view: 'pages', start: date, end: date }))
-  const total0 = { visits: 0, clicks: 0, leads: 0, goals: 0 } // not listed on a day it brought nothing and was not live
+  const total0 = { visits: 0, clicks: 0, leads: 0, goals: null } // no receiver is connected; not listed on a day it brought nothing and was not live
   const daily = (id, from, to) => pages.slice(from, to).reduce((total, page) => {
     const { counts } = page.items[0].releases.find(entry => entry.releaseId === id) ?? { counts: total0 }
-    return { visits: total.visits + counts.visits, clicks: total.clicks + counts.clicks, leads: total.leads + counts.leads, goals: 0 }
+    return { visits: total.visits + counts.visits, clicks: total.clicks + counts.clicks, leads: total.leads + counts.leads, goals: counts.goals }
   }, total0)
   for (const [id, first] of [['one', 0], ['two', 2]]) {
     for (const days of [1, 2, 3]) assert.deepEqual(daily(id, first, first + days), out[id + days], `${id} by day for ${days}`)
@@ -84,8 +84,8 @@ test('counts keep their day, and every count by day, campaign and page agrees', 
   assert.ok(times(db.sql).every(time => time % day === 0))
   const read = await reads(db)
   assert.deepEqual([read.one, read.one1, read.two1, read.two3], [
-    { visits: 3, clicks: 1, leads: 1, goals: 0 }, { visits: 2, clicks: 0, leads: 1, goals: 0 },
-    { visits: 1, clicks: 0, leads: 1, goals: 0 }, { visits: 2, clicks: 0, leads: 1, goals: 0 }])
+    { visits: 3, clicks: 1, leads: 1, goals: null }, { visits: 2, clicks: 0, leads: 1, goals: null },
+    { visits: 1, clicks: 0, leads: 1, goals: null }, { visits: 2, clicks: 0, leads: 1, goals: null }])
   assert.deepEqual(read.daily.slice(0, 5), [[2, 0, 1], [1, 1, 0], [1, 0, 1], [0, 0, 0], [1, 0, 0]])
   // What this version writes, and what an older one writes on the same store.
   const ctx = { db, origin: 'https://go.example.org', actor: 'visitor', now: '2026-03-06T21:10:09.876Z' }
