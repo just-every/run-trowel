@@ -91,7 +91,7 @@ export async function fixture(t,wrangler,edge=resend(),policy=contactPolicy()) {
     assert.equal(approval.state,'pending')
     assert.equal(summary.target.id,args.replyRef)
     assert.deepEqual(summary.nativeTarget,{kind:'inquiry',id:args.replyRef})
-    assert.ok(summary.items.includes(args.text))
+    assert.equal(summary.text,args.text)
     assert.ok(summary.items.includes('Original release '+args.releaseId))
     assert.ok(!JSON.stringify(summary).includes('@'))
     return async (action='approve',expected=200) => {

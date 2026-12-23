@@ -42,10 +42,11 @@ export async function replyTarget(input:Input,ctx:ToolContext) {
 
 export async function replySummary(input:Input,ctx:ToolContext,mail?:ReplyMail) {
   const {result} = await prepared(ctx.db,input,ctx.person.id,mail,ctx.scopes.includes(recoveryScope))
-  return {target:{id:String(input.replyRef)}, items:[
+  // The answer goes in `text`, apart from the labels, so that it is shown word for word.
+  return {target:{id:String(input.replyRef)}, text:String(input.text), items:[
     ...(result.attempt ? ['New attempt after '+result.disposition+' on attempt '+result.attempt] : []),
     'One email to the original submitter · '+(mail?.via ?? 'Resend')+' · Cannot be recalled',
     'Original release '+input.releaseId, 'fit-v1 version '+input.version,
-    'Selection '+input.precondition, subject, String(input.text), footer,
+    'Selection '+input.precondition, subject, footer,
   ]}
 }

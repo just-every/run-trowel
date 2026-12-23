@@ -16,13 +16,18 @@ const fresh = args => ({...args,idempotency_key:randomUUID()})
 
 test('approval binds content and exact inquiry across correction, erasure, suppression and approval collection',async t=>{
   const site = await fixture(t)
-  const {adopt,hold,qualified,send,status,messages,calls,view} = site
+  const {adopt,hold,qualified,send,status,messages,calls,view,request,origin,cookie} = site
   const {path,fields,save} = assessment(site)
   const one = await qualified('one@example.invalid'), two = await qualified('two@example.invalid')
   const three = await qualified('three@example.invalid'), four = await qualified('four@example.invalid')
   await adopt(policy('approval'))
   const approve = []
+  four.args.text = 'Please call us today (09001234-567890) to keep your place.'
   for (const item of [one,two,three,four]) approve.push(await hold(item.args))
+  // The owner reads every word the customer will read.
+  const {approvals} = await (await request(origin+'/agents/api/approvals',{headers:{cookie}})).json()
+  const asked = approvals.find(item=>item.summary.target.id===four.selection.replyRef)
+  assert.ok((await view('/agents/approvals/'+asked.id)).includes('data-approval-words>'+four.args.text+'<'))
   assert.ok((await view(path(four.item))).includes(four.selection.replyRef))
   assert.equal(await save(await fields(one.item),'unknown'),303)
   assert.equal(await save(await fields(one.item),'qualified'),303)
@@ -54,6 +59,7 @@ test('standing review and daily limits count one external contact, replay cannot
   assert.equal(review.state,'open')
   assert.equal(review.undo.available,false)
   assert.equal(review.summary.target.id,first.selection.replyRef)
+  assert.equal(review.summary.text,first.args.text)
   assert.ok(!JSON.stringify(reviews).includes('buyer@'))
   // Collecting the same reviewed effect consumes no second allowance.
   assert.equal((await send(first.args,undefined,auth)).disposition,'accepted')

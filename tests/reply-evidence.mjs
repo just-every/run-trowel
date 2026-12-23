@@ -97,7 +97,7 @@ test('recovery approval and review disclose the intended answer only inside the 
   assert.equal((await send(second.args,undefined,recover)).disposition,'accepted')
   const reviews=await queue('reviews')
   assert.equal(reviews.length,1)
-  assert.ok(reviews[0].summary.items.includes(corrected))
+  assert.equal(reviews[0].summary.text,corrected)
   const db=await database()
   const publicEvidence=JSON.stringify([await decisions(),await db.prepare('SELECT * FROM agent_door_events').all(),
     await db.prepare('SELECT * FROM agent_door_audit').all()])
