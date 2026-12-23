@@ -80,6 +80,8 @@ export interface Context {
   inquiryRelay?: boolean
   /** Whether the people who can answer get a mail when a request arrives. */
   notices?: import('./leads/notices/mail.ts').NoticeSetup
+  /** How an answer the owner writes here leaves. */
+  answers?: import('./leads/reply/owner-mail.ts').OwnerMail
   /** The company sends through a relay that keeps one opt-out list for all its tools. */
   sharedOptOuts?: import('./leads/stops/relay.ts').OptOutRelay
   /** Who sends this inquiry, for the limit on new ones from one network. */

@@ -6,7 +6,7 @@ import { activeOwner } from '../window.ts'
 import { approvedFit } from '../qualification.ts'
 import { claimed, commitOnce } from './checkpoint.ts'
 import { learnStop } from '../stops/store.ts'
-import { lease, type Sent } from './mail.ts'
+import { lease, type ReplyMail, type Sent } from './mail.ts'
 import { prepared, source } from './status.ts'
 import { admitted } from './admission.ts'
 import { held } from './hold.ts'
@@ -37,10 +37,30 @@ export const proposeReply = (ctx:Context, input:Input) => answerOnce(ctx,input,t
 async function answerOnce(ctx:Context, input:Input, proposed:boolean) {
   const agent = ctx.replyAgent
   if (!agent?.key || !agent.consent) throw new Invalid('Delegated reply authority required',403)
-  const {sponsor,agentId,operationId,mail} = agent
-  const {row,email,sender,block,answer} = await prepared(ctx.db,input,sponsor,mail,agent.recover,proposed)
+  const {sponsor,agentId,operationId,mail,key} = agent
+  // A lasting yes that was taken back while the sender was checked stops the claim.
+  const lasting = agent.standing ?? {sql:'1',values:[]}
+  return sendOnce(ctx,input,{sponsor,agentId,operationId,mail,key,recover:agent.recover,proposed,
+    decides:()=>decidingOwner(ctx.db,agent.approvers),
+    gate:{sql:`${admitted} AND ${lasting.sql}`,values:[agentId,sponsor,operationId,
+      'trowel.lead.'+(proposed ? 'propose_reply' : 'reply'),agent.consent,...lasting.values]}})
+}
+
+export interface Sending {
+  sponsor:string, agentId:string, operationId:string, key:string, mail?:ReplyMail, recover?:boolean, proposed:boolean
+  /** Whose yes also says that the request fits, when nobody has decided that. */
+  decides():Promise<string>|string
+  /** What must still hold in the moment of the claim, beside everything that is true of the request. */
+  gate:Readonly<{sql:string, values:readonly unknown[]}>
+  closing?:string
+}
+
+/** The one way an answer leaves, whoever wrote it. */
+export async function sendOnce(ctx:Context, input:Input, sending:Sending) {
+  const {sponsor,agentId,operationId,mail,proposed,gate} = sending
+  const {row,email,sender,block,answer} = await prepared(ctx.db,input,sponsor,mail,sending.recover,proposed)
   if (!email || !block) throw new Invalid('Address unavailable',409)
-  const owner = proposed && mail ? await decidingOwner(ctx.db,agent.approvers) : null
+  const owner = proposed && mail ? await sending.decides() : null
   const ready = mail && sender ? await mail.ready(email) : null
   if (!mail || !sender || !ready) return {disposition:'sender_unavailable',delivery:'unconfirmed'}
   if (ready.standing!=='allowed') {
@@ -48,10 +68,8 @@ async function answerOnce(ctx:Context, input:Input, proposed:boolean) {
     throw held(ready,row.capturedAt!)
   }
 
-  const hash = await digest(agent.key)
+  const hash = await digest(sending.key)
   const now = Date.now(), id = crypto.randomUUID()
-  // A lasting yes that was taken back while the sender was checked stops the claim.
-  const lasting = agent.standing ?? {sql:'1',values:[]}
   // One durable claim per original receipt across keys, assessment edits,
   // restarts, sponsor changes and timeouts. A lease expiry never unlocks it.
   const claim = ctx.db.prepare(`INSERT INTO lead_replies
@@ -61,7 +79,7 @@ async function answerOnce(ctx:Context, input:Input, proposed:boolean) {
       AND f.notice=? AND original.action<>'unpublish' AND live.action<>'unpublish' AND route.current_id=?
       AND q.criterion='fit-v1' AND q.version=? AND q.decision='qualified' AND ${retainedNow}
       AND n.salt=? AND NOT EXISTS (SELECT 1 FROM lead_reply_suppressions WHERE digest=?)
-      AND ${activeOwner} AND ${admitted} AND ${lasting.sql}
+      AND ${activeOwner} AND ${gate.sql}
       AND NOT EXISTS (SELECT 1 FROM lead_reply_history WHERE lead_id=r.id AND call_hash=?)
       AND (? IS NULL OR EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=r.id AND delivery_id=?))
     ON CONFLICT(lead_id) DO UPDATE SET
@@ -73,15 +91,13 @@ async function answerOnce(ctx:Context, input:Input, proposed:boolean) {
       AND lead_replies.refused_status=? AND lead_replies.retry_at=? AND lead_replies.answer_hash=?
       AND lead_replies.retry_at<=unixepoch('subsec')*1000 AND lead_replies.call_hash<>excluded.call_hash`)
     .bind(operationId,sponsor,agentId,hash,now,id,sender,answer,input.releaseId,input.replyRef,email,row.resent,notice,row.currentId,
-      row.version+(owner ? 1 : 0),row.salt,block,sponsor,agentId,sponsor,operationId,
-      'trowel.lead.'+(proposed ? 'propose_reply' : 'reply'),agent.consent,...lasting.values,
-      hash,row.deliveryId,row.deliveryId,row.deliveryId,row.disposition,row.refusedStatus,row.retryAt,row.answerHash)
+      row.version+(owner ? 1 : 0),row.salt,block,sponsor,...gate.values,hash,row.deliveryId,row.deliveryId,row.deliveryId,row.disposition,row.refusedStatus,row.retryAt,row.answerHash)
   const conflict = 'Reply authority or request changed. Check lead.reply_status.'
   // The decision and the claim it opens stand or fall together.
   if (owner) await commitOnce(ctx,approvedFit(ctx.db,String(input.releaseId),String(input.replyRef),row.version,owner,now),conflict,[claim,claimed(ctx.db)])
   else await commitOnce(ctx,claim,conflict)
 
-  const outcome: Sent = Date.now()-now < lease/2 ? await mail.send(id,email,input.text as string)
+  const outcome: Sent = Date.now()-now < lease/2 ? await mail.send(id,email,input.text as string,sending.closing)
     : {disposition:'uncertain',providerId:null}
   if (outcome.disposition==='not_sent') {
     await release(ctx.db,id)

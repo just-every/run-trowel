@@ -59,8 +59,41 @@ export interface ReplyMail {
   fingerprint:Promise<string>
   /** Asked before every answer. Only 'allowed' lets one leave. Null when this sender cannot send at all. */
   ready(to:string): Promise<Answer|null>
-  send(deliveryId:string, to:string, text:string): Promise<Sent>
+  /** `closing` stands under the answer. Without one it says that an automated assistant wrote it. */
+  send(deliveryId:string, to:string, text:string, closing?:string): Promise<Sent>
   delivery(id:string, to:string): Promise<string>
+}
+
+type SenderConfig = Parameters<typeof createMailSender>[0]
+type Message = Parameters<ReturnType<typeof createMailSender>['send']>[0]
+
+/** One send. Only a definite refusal leaves the request open. Anything unclear counts as sent. */
+export async function dispatch(config:SenderConfig, binding:object, message:Message, known:(id:string|null)=>boolean): Promise<Sent> {
+  try {
+    // Per-call capture, including under concurrent sends. The pinned
+    // adapter still owns transport, validation and outcome classification.
+    let status = 0, delay:string|null = null
+    const sender = createMailSender(config,{...binding,timeoutMilliseconds:10000,async fetch(url,init) {
+      const response = await fetch(url,init)
+      status = response.status
+      delay = response.headers.get('Retry-After')
+      return response
+    }})
+    const result = await sender.send(message)
+    if (result.status==='accepted' && known(result.providerMessageId)) {
+      return { disposition:'accepted', providerId:result.providerMessageId }
+    }
+    // A service bound to the Worker answers with its own code and no HTTP status.
+    if ('EMAIL' in binding && !status) status = result.status==='rate_limited' ? 429 :
+      result.status==='rejected' && result.code?.startsWith('cloudflare_') ? 400 : 0
+    if (result.status==='rate_limited' && status===429 ||
+        result.status==='rejected' && (result.code==='provider_rejected' || config.provider!=='resend') &&
+        status>=400 && status<500 && ![408,409,429].includes(status)) {
+      return { disposition:result.status, providerId:null, refusedStatus:status,
+        retryAt:reconsider(status,delay,Date.now()) }
+    }
+  } catch { /* A lost response may hide a commit. */ }
+  return { disposition:'uncertain', providerId:null }
 }
 
 // Installing sign-in mail alone must never enable contact. Only the pinned
@@ -81,30 +114,8 @@ export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}): Repl
         return row?.status==='verified' && row.name===from.split('@')[1] &&
           (row.capabilities===undefined || row.capabilities?.sending==='enabled') ? {standing:'allowed',optedOutAt:null} : null
       },
-      async send(deliveryId, to, text) {
-        try {
-          // Per-call capture, including under concurrent sends. The pinned
-          // adapter still owns transport, validation and outcome classification.
-          let status = 0, delay:string|null = null
-          const sender = createMailSender(config,{timeoutMilliseconds:10000,async fetch(url,init) {
-            const response = await fetch(url,init)
-            status = response.status
-            delay = response.headers.get('Retry-After')
-            return response
-          }})
-          const result = await sender.send({deliveryId,from,to:[to],subject,text:text+'\n\n'+footer})
-          if (result.status==='accepted' && result.providerMessageId && requestKey.test(result.providerMessageId)) {
-            return { disposition:'accepted', providerId:result.providerMessageId }
-          }
-          if (result.status==='rate_limited' && status===429 ||
-              result.status==='rejected' && result.code==='provider_rejected' &&
-              status>=400 && status<500 && ![408,409,429].includes(status)) {
-            return { disposition:result.status, providerId:null, refusedStatus:status,
-              retryAt:reconsider(status,delay,Date.now()) }
-          }
-        } catch { /* A lost response may hide a commit. */ }
-        return { disposition:'uncertain', providerId:null }
-      },
+      send: (deliveryId, to, text, closing=footer) => dispatch(config,{},{deliveryId,from,to:[to],subject,text:text+'\n\n'+closing},
+        id=>!!id && requestKey.test(id)),
       async delivery(id, to) {
         const row = await lookup('emails',id,apiKey)
         if (row?.from===from && row.subject===subject && Array.isArray(row.to) && row.to.length===1 &&
