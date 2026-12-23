@@ -34,10 +34,12 @@ export function question(records:Observation[], selected?:Observation) {
     </select></label>
     ${searches.map(v=>recorded(v,selected?.id===v.id)).join('')}
     <button class="secondary" id="manual-choice" type="button" ${selected?'':'hidden'}>Add a search</button>`:'<b>Add a search</b>'}
-    <fieldset id="manual" class="stack" ${selected?'disabled hidden':''}>
+    <fieldset id="manual" class="stack" aria-describedby="manual-why" ${selected?'disabled hidden':''}>
+      <p class="sub" id="manual-why">What people search for becomes the heading of your page. The rest says where you saw that search, and only you and your team read it.</p>
       ${input('query','Search query')}
       ${input('url','Observed page URL',null,'url')}
       <details id="report"><summary>Source report</summary><div class="stack">
+        <p class="sub">A search report or your own notes. It stands beside the counts, so that you can judge them later.</p>
         ${input('source','Report source')}
         <div class="pair">${input('start','From',null,'date')}${input('end','Through',null,'date')}</div>
         <small>Leave unavailable counts empty.</small>

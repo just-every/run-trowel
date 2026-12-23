@@ -32,6 +32,7 @@ export function readFormFields(data:Record<string,string>):RequestForm {
 const headingField=(value:string|undefined,question='')=>
   `<div class="stack"><label>Heading in your own words · or empty for the question<input name="ownHeading" maxlength="${headingLimit}" value="${e(value)}" placeholder="${e(question)}" aria-describedby="heading-rule"></label>
     <small id="heading-rule">Greet, name or invite. A number, price, time, offer or promise stays in the answer, beside its source.</small></div>`
+const rationaleUse='A note for you and your team. It stays with this version.'
 const lookLink=(owner:boolean)=>owner?'<a href="/app/look">Colour, logo and photos</a>':''
 
 // Editing a cited revision must not silently project it back into the
@@ -46,7 +47,7 @@ export function editAuthored(page:Revision,owner=true) {
       ${hidden('previous',page.id)}
       <div class="card stack">${headingField(page.ownHeading,copy.heading)}${inputs}
         ${brief.href==='lead'?formFields(page.form):''}
-        ${area('rationale','Why change this page?',page.rationale)}
+        ${area('rationale','Why change this page?',page.rationale,false,rationaleUse)}
         <button>Save and preview</button>
       </div>
       <aside class="card stack recap"><h2>${e(page.observation.query)}</h2>
@@ -89,10 +90,10 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
       <option value="about" ${framing==='about'?'selected':''}>What should I know about …?</option>
     </select></label>
     ${headingField(p?.ownHeading)}
-    ${area('assertion','Answer · exact offer from your source',b?.fact.assertion,!!o?.siteRead)}
-    ${input('factSource','First-party source URL',b?.fact.source,'url',true,!!o?.siteRead)}
-    ${area('rationale','Why change this page?',p?.rationale)}
-    ${input('slug','Page address under /p/',p?.slug,'text',true,!!p)}
+    ${area('assertion','Answer · exact offer from your source',b?.fact.assertion,!!o?.siteRead,'Visitors read it under the heading, word for word.')}
+    ${input('factSource','First-party source URL',b?.fact.source,'url',true,!!o?.siteRead,'The page of your website that says so. It stays in your records.')}
+    ${area('rationale','Why change this page?',p?.rationale,false,rationaleUse)}
+    ${input('slug','Page address under /p/',p?.slug,'text',true,!!p,'The last part of the address that visitors open.')}
     <span role="alert" id="address-error" hidden>Enter a page address.</span>
     <label>Discovery<select name="indexed"><option value="yes">Allow indexing</option>
       <option value="no" ${c?.indexed===false?'selected':''}>Campaign only · noindex</option>
@@ -110,9 +111,10 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
       <label><input type="radio" name="actionType" value="link" ${link?'checked':''}>Link</label>
       <label><input type="radio" name="actionType" value="form" ${link?'':'checked'}>Request form</label>
     </fieldset>
-    <div id="link">${input('href','HTTPS destination',link?b.href:'','url')}<small>Learn more</small></div>
+    <div id="link">${input('href','HTTPS destination',link?b.href:'','url',true,false,'The page that the button “Learn more” opens.')}</div>
     <div id="request">${hidden('href','lead')}Email and consent · Send request <small>Destination: lead</small>${formFields(p?.form)}</div>
-    <div class="intent">${input('audience','Audience',b?.audience)}${input('channel','Channel',b?.channel)}
+    <div class="intent" role="group" aria-describedby="intent-why"><p class="sub" id="intent-why">Who the page is for, where they come from and what you want them to do. Only you and your team read this, beside the results.</p>
+      ${input('audience','Audience',b?.audience)}${input('channel','Channel',b?.channel)}
       ${input('goal','Goal',b?.goal)}</div>
     <div class="actions"><button type="submit">Save and preview</button>
       <small>Saving keeps the public page unchanged.</small></div>`
