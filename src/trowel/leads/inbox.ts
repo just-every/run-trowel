@@ -1,5 +1,6 @@
 import { stopsFor } from './stops/store.ts'
 import { disposition } from './reply/status.ts'
+import { standings } from './reply/standing.ts'
 import { latestQualification, qualificationQuery, type QualificationCounts } from './qualification.ts'
 import { field, Invalid, type Context } from '../model.ts'
 import { release } from '../publishing.ts'
@@ -51,8 +52,9 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const window = snapshot[2]!.results[0] as CheckWindow
   const visible = results.slice(0,50)
   const stops = await stopsFor(ctx.db,visible.map(row=>row.email ?? ''))
+  const stand = await standings(ctx.db,visible.map(row=>row.id),now)
   return { counts, window, now, publication: publication.body, more: results.length > 50,
-    results:visible.map((row,i)=>({...row,stop:stops[i] ?? null,suppressed:!!stops[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
+    results:visible.map((row,i)=>({...row,standing:stand[i]!,stop:stops[i] ?? null,suppressed:!!stops[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
 }
 
 /** The newest inquiries of every page and release in one list. Each opens in its own release. */
@@ -65,7 +67,8 @@ export async function latestInquiries(ctx: Context) {
     ORDER BY r.captured_at DESC,r.id LIMIT ${latestLimit}`).bind(ctx.now)
     .all<{ id: string, email: string, question: string | null, telephone: string | null, capturedAt: string, releaseId: string, slug: string }>()
   const stops = await stopsFor(ctx.db, results.map(row => row.email))
-  return results.map((row, i) => ({ ...row, stopped: !!stops[i] }))
+  const stand = await standings(ctx.db, results.map(row => row.id), Date.parse(ctx.now))
+  return results.map((row, i) => ({ ...row, standing: stand[i]!, stopped: !!stops[i] }))
 }
 
 export async function reconcile(ctx: Context, form: URLSearchParams, action: 'record'|'delegate'|'withdraw') {

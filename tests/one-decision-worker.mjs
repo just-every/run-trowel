@@ -50,7 +50,8 @@ async function asked(t, policy=autonomousPolicy()) {
 }
 
 test('one yes records that a request fits and sends the answer, and the owner sees who asked',async t=>{
-  const {write,status,args,propose,open,decide,stored,decisions,messages,call,origin,request,database} = await asked(t)
+  const site = await asked(t)
+  const {write,status,args,propose,open,decide,stored,decisions,messages,call,origin,request,database} = site
   const question = 'Do you have <b>a trial</b>?\nCall ana@work.example'
   const ana = await write('ana@example.invalid',{question,telephone:'+49 30 901820'})
   const before = await status(ana)
@@ -85,6 +86,7 @@ test('one yes records that a request fits and sends the answer, and the owner se
   assert.deepEqual([after.decision,after.disposition,after.attemptedVersion,after.approval.state,after.mayPropose],['qualified','accepted',1,'approved',false])
   await propose(await args(ana),'revision_conflict')
 
+  assert.match(await (await request(origin+'/app/requests',{headers:{cookie:site.cookie}})).text(),/<b>Answered from here\./)
   // The next one asks again, and says that the same person was answered before.
   const again = await write('ana@example.invalid')
   const second = await propose(await args(again),'approval_required')
@@ -92,6 +94,11 @@ test('one yes records that a request fits and sends the answer, and the owner se
   assert.match(page,/One other request came from this address/)
   assert.match(page,/An answer already went to one of them/)
   assert.match(page,/They left their email address only/)
+  // One answer can cover both, so what the same person wrote before stands here too, in their words and as text.
+  assert.match(page,/They also wrote, [^<]+:<\/p><blockquote class="words">Do you have &lt;b&gt;a trial/)
+  assert.doesNotMatch(await stored(second),/a trial<|ana@|901820/)
+  await (await database()).prepare("UPDATE lead_receipts SET captured_at='2020-01-01T00:00:00.000Z' WHERE id=?").bind(ana.id).run()
+  assert.doesNotMatch(await (await open(second)).text(),/They also wrote|other request/)
   assert.equal(messages.length,1)
 })
 
@@ -130,7 +137,18 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
 
   // A new version of the page makes the words out of date.
   const moved = await write('moved@example.invalid')
+  await write('new@example.invalid')
   const old = await propose(await args(moved),'approval_required')
+  // Requests says in one line each what waits for the owner and what is still open.
+  for (const path of ['/app/requests','/app/leads?release='+live.id]) {
+    const list = await (await site.request(site.origin+path,{headers:{cookie:site.cookie}})).text()
+    const line = email => list.slice(list.indexOf('<b>'+email+'</b>')).match(/<p><b>([^<]+)<\/b>(?: <a href="([^"]+)")?/)?.slice(1)
+    assert.deepEqual(line('moved@example.invalid'),['An answer waits for your decision.','/agents/approvals/'+old])
+    assert.deepEqual(line('no@example.invalid'),['Open. An answer was declined, and none has gone out from here.','/agents/approvals/'+id])
+    assert.deepEqual(line('new@example.invalid'),['Open. No answer has gone out from here.',undefined])
+    assert.match(line('out@example.invalid')[0],/^Ruled out\./)
+    assert.match(line('stop@example.invalid')[0],/does not want to be written to/)
+  }
   await adopt(contactPolicy())
   const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
   const {revision} = await call('change.propose',{...step('change.propose'),observationId,previous:live.revision,form:{}})

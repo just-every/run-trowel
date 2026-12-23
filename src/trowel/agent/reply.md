@@ -12,14 +12,21 @@ const now = await trowel.lead.reply_status(target)
 if (!now.mayPropose) throw Error('Read eligibility, approval and sender.missing')
 await trowel.lead.propose_reply({
   ...target, version: now.version, precondition: now.precondition,
-  text: 'Yes, trials are available. Which week would suit you?',
+  text: 'Yes, trials are available. They last 14 days and need no card.',
   idempotency_key: crypto.randomUUID()
 })
 ```
 
-This needs `trowel:lead:reply`, and `trowel:lead:read` to find the request. Write an answer the company's own page or the owner supports. The call waits and names an approval link. Give the owner that link the same day. The owner sees there who asked, what they wrote and the whole mail. **Yes** records in the owner's name that the request fits and that the person wants an answer, and sends the mail. **Decline** sends nothing and records nothing about the request. If it does not fit, the owner marks it as ruled out in **Requests**, and nobody is asked about it again. Give no opinion on fit as a fact: say what the request lacks, and let the owner decide.
+This needs `trowel:lead:reply`, and `trowel:lead:read` to find the request. Write an answer the company's own page or the owner supports. The call waits and names an approval link. Give the owner that link the same day. The owner sees there who asked, what they wrote and the whole mail. **Approve** records in the owner's name that the request fits and that the person wants an answer, and sends the mail. **Decline** sends nothing and records nothing about the request. Give no opinion on fit as a fact: say what the request lacks, and let the owner decide.
 
-Send one call for each request that should get an answer. They wait side by side. A request with `sameSenderAs` comes from somebody who already has another one here: answer only one of them. The owner's page says when an answer to the same address went out before.
+Send one call for each request that should get an answer. They wait side by side.
+
+- **The same person wrote twice.** `sameSenderAs` names their first request. Write one answer that covers everything they asked and propose it for that first request. The owner's page shows what else came from the same address and says when an answer already went there.
+- **Only the owner knows the answer.** One request gets one answer from here, so do not spend it on “we will get back to you”. Ask the owner first, then propose the real answer.
+- **Before you invite a reply** to the mail, ask the owner once whether anybody reads the mailbox it comes from. When nobody reads it, write in the answer that replies to the mail are not read, and where to ask instead: the form, or the telephone number on the company's page.
+- **No question.** An item with neither `visitorWrote` nor `hasQuestion` left the address only.
+- **Advertising, tricks and mistakes** get no proposal. Tell the owner about them. The owner marks one as ruled out in **Requests**, and `decision: ruled_out` in `reply_status` then says so on your next look.
+- **“Do not write to me”**, also written in the form, is an opt-out. Propose nothing, and follow [Handle a complaint or opt-out](#handle-a-complaint-or-opt-out).
 
 `reply_status` says what became of it: `approval.state` `waiting`, `declined` with the owner's reason, or `approved`, and then `disposition: accepted` once the mail left. Until then nothing went out. When the approved call ends in `not_sent` or a refusal of the relay, read `decision`: if it says `qualified`, the first decision stands, and a new `trowel.lead.reply` asks only about the words.
 
