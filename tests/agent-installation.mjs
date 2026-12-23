@@ -4,7 +4,9 @@ import { registerHooks } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
 import { accessToken, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
 import { browser } from './visitor.mjs'
+import { opaqueToken } from '../src/modules/operator-auth/crypto.mjs'
 import { createAuthHandler } from '../src/modules/operator-auth/index.mjs'
+import { ownerSigninDigest } from '../src/modules/operator-auth/owner-signin-grant.mjs'
 
 // Resolve the intact foundation's bundler-style imports under Node stripping.
 const foundation = registerHooks({
@@ -100,7 +102,7 @@ async function installation(t, setupCommands, file, before) {
   })
   const claim = await createAuthHandler(operatorAuth(env))(req('/auth/bootstrap', { token: env.SETUP_TOKEN, displayName: 'Owner' }))
   assert.equal(claim.status, 303)
-  const cookie = claim.headers.get('set-cookie').split(';')[0]
+  let cookie = claim.headers.get('set-cookie').split(';')[0]
   const session = await operatorAuth(env).getSession(req('/app', undefined, { cookie }))
   env.RER_BUSINESS_TRUST = JSON.stringify({ v:1, issuer:signer.issuer, audience:origin, subject:signer.installationId,
     email, keys:JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS) })
@@ -110,6 +112,24 @@ async function installation(t, setupCommands, file, before) {
     jti:crypto.randomUUID(), iat, exp:iat+300, rev:1, values:{}, logo:null, team:null,
   })
   assert.equal((await trowel(req('/api/rer/business-settings', { settings }), env)).status, 200)
+  // The claim shows only that somebody holds the deployment. The owner who decides opened Trowel from the Business.
+  const open = async () => {
+    const id = 'business_open:' + crypto.randomUUID(), token = opaqueToken(), now = Date.now()
+    sql.prepare(`INSERT INTO oa_business_opens(id,token_hash,operator_id,operator_version,created_at,expires_at,issuer_origin,tool_origin)
+      SELECT ?,?,id,version,?,?,?,? FROM oa_operators WHERE role='owner'`).run(id, await ownerSigninDigest(token), now, now + 60000, signer.issuer, origin)
+    const signed = await signJws(signer.privateKey, signer.kid, 'rer-business-open+jwt', {
+      v:1, iss:signer.issuer, aud:origin, installationId:signer.installationId, sub:subject, jti:id, iat:seconds(), exp:seconds()+60 })
+    const navigate = (path, from, fields, sent) => createAuthHandler(operatorAuth(env))(new Request(origin + path, {
+      method:'POST', body:new URLSearchParams({ ...fields, signed }), headers:{ origin:from, 'content-type':'application/x-www-form-urlencoded',
+        'sec-fetch-mode':'navigate', 'sec-fetch-dest':'document', 'cf-connecting-ip':'192.0.2.1', ...(sent && { cookie:sent }) } }))
+    const cookies = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    const page = await navigate('/auth/business-open', signer.issuer, { token })
+    assert.equal(page.status, 200)
+    const opened = await navigate('/auth/owner-signin', origin, { businessOpen:id }, cookies(page))
+    assert.equal(opened.status, 303)
+    return cookies(opened)
+  }
+  if (!before) cookie = await open()
 
   const commands = setupCommands({ sql, env, session, cookie, req })
   const send = (path, body, headers) => agentResponse(req(path, body, headers), env, commands)
@@ -130,7 +150,7 @@ async function installation(t, setupCommands, file, before) {
   }
   const tool = (name, args = {}, overrides, _meta, requestState) => call('tools/call', { name: 'trowel.' + name, arguments: args, _meta, requestState }, overrides)
   const get = (path, headers) => trowel(req(path, undefined, { ...browser, ...headers }), env)
-  return { send, adopt, tool, call, cookie, sql, commands, env, get }
+  return { send, adopt, tool, call, cookie, open, sql, commands, env, get }
 }
 
 function installEditor(sql) {

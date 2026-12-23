@@ -30,7 +30,7 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
   if (step.tool==='trowel.lead.qualification') {
     const qualified = Number(step.id==='lead.verified')
     assert.equal(result.criterion,'fit-v1')
-    assert.deepEqual(result.releases,[{releaseId:args.releaseId,total:1,qualified,ruledOut:0,unknown:1-qualified}])
+    assert.deepEqual(result.releases,[{id:args.releaseId,releaseId:args.releaseId,total:1,qualified,ruledOut:0,unknown:1-qualified}])
   }
   // This installation has no verified reply domain. Never use auth mail by default.
   if (step.tool==='trowel.lead.reply_status') {

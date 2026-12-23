@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { serveHosted } from '../node_modules/@runeditrun/rer/cli/hosted-output.mjs'
+import { businessOpenSession } from '../node_modules/@runeditrun/rer/cli/hosted-business-open.mjs'
 import { bootstrapOwner, hostedRequest, ownerBindings, ownerKeys, ownerSession } from '../node_modules/@runeditrun/rer/cli/hosted-owner.mjs'
 import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
 import { visitor } from './visitor.mjs'
 import surface from '../agent-surface.json' with {type:'json'}
 
 export const receiver = 'https://receiver.example.invalid/request'
-export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = !!reply, mail, meter, checkPairing = false, localOwner = false} = {}) {
+export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = true, mail, meter, checkPairing = false, localOwner = false} = {}) {
   const person = {email:'owner@example.invalid', sub:'owner'}
   const keys = await ownerKeys(process.cwd(), {}, person)
   const owner = localOwner ? {OWNER_EMAIL:person.email,SETUP_TOKEN:keys.token}
@@ -35,14 +36,14 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   const direct = hostedRequest(hosted)
   // Whoever opens a public page here is a person unless the test says otherwise.
   const request = (url, init) => direct(url, /^\/(?:p|go|lead)\//.test(new URL(url).pathname) ? visitor(init) : init)
-  const {cookie, failure} = await ownerSession(await bootstrapOwner({hosted, request, native:{},
+  let {cookie, failure} = await ownerSession(await bootstrapOwner({hosted, request, native:{},
     path:'/auth/bootstrap', claimToken:keys.token}))
   assert.equal(failure, undefined)
   const post = (path, body, headers) => request(origin + path, {method:'POST', body:JSON.stringify(body),
     headers:{origin, 'Content-Type':'application/json', ...headers}})
   const database = async () => (await hosted.preparation()).database('DB')
   const scheduled = async () => (await hosted.preparation()).scheduled()
-  if (localOwner) return {request,origin,cookie,database}
+  if (localOwner) return {request,origin,cookie,post,database,rebind:hosted.rebind}
   const {issuer, installationId, kid, pair, business} = keys
   async function settingsRevision(rev, detached = false) {
     const iat = seconds()
@@ -76,6 +77,10 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   if (checkPairing) await refuseFirstPolicy(business)
   await settingsRevision(1)
   if (checkPairing) await refuseFirstPolicy(randomUUID())
+  // The claim shows only that somebody holds the deployment. The owner who decides opened Trowel from the Business.
+  const claimed = cookie
+  const open = () => businessOpenSession(hosted, {signer:context.signer, ownerId:person.sub})
+  cookie = await open()
   await adopt(autonomousPolicy())
   // Keep one synthetic bearer across role changes and Worker restarts.
   async function connect(overrides) {
@@ -131,7 +136,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     const {policy} = await policyEnvelope(context,JSON.parse(source),{seq:revision,revision,...options},source)
     return policy
   }
-  return {signedSource, stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, businessRead, request, origin, cookie, adopt, post, rebind:hosted.rebind, database, scheduled}
+  return {signedSource, stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, businessRead, request, origin, cookie, claimed, open, adopt, post, rebind:hosted.rebind, database, scheduled}
 }
 
 /** A held answer without the classes of its reference for the owner's Business, and those classes. They say how much
@@ -243,6 +248,13 @@ export function assessment(site) {
     return data
   }
   const save = (data,decision,headers) => change('qualify',{...data,decision},headers)
-  const report = (releaseId,compareReleaseId) => call('lead.qualification',{releaseId,compareReleaseId},undefined,{scope:'trowel:lead:quality'})
+  // Each release also carries its own id as id. Builds up to v0.1.38 leave that out.
+  const report = async (releaseId,compareReleaseId) => {
+    const {releases,...result} = await call('lead.qualification',{releaseId,compareReleaseId},undefined,{scope:'trowel:lead:quality'})
+    return {...result,releases:releases.map(({id,...row})=>{
+      assert.equal(id ?? row.releaseId,row.releaseId)
+      return row
+    })}
+  }
   return {fields,save,report,path}
 }
