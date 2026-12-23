@@ -66,7 +66,7 @@ test('retained .22 → candidate → .22 → candidate keeps claims, withdrawals
     assert.ok((await queue('approvals')).some(row=>row.id===hold && row.state==='pending'))
     assert.ok((await queue('reviews')).some(row=>row.id===review.id && row.state==='open'))
     assert.deepEqual((await discovery(access)).map(tool=>tool.name),
-      build===old?[]:['trowel.lead.reply','trowel.lead.reply_status'])
+      build===old?[]:['trowel.lead.propose_reply','trowel.lead.reply','trowel.lead.reply_status'])
   }
   await switchTo('dist')
   const accepted = await plan(prior)
