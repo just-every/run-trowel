@@ -1,4 +1,5 @@
 import { Invalid, type Context, type Release } from '../model.ts'
+import type { Labels } from './labels.ts'
 
 export const inquiryCoverage = 'Measured non-synthetic public form captures only, once per accepted request. DNT, GPC, prefetch, verification and splits without eligible participation can leave intake unmeasured. So can a request that shows it is a machine. Outstanding ordinary forms from 0.1.24 count only toward intake. Earlier receipts retain their original coverage. A count proves neither delivery nor reading.'
 
@@ -71,12 +72,15 @@ export async function counting(ctx: Context, by: 'id' | 'slug', names: string[],
   }
 }
 
-export async function record(ctx: Context, release: Release, kind: Kind, eventId: string): Promise<void> {
+/** What a receipt keeps of the visitor's address. Without labels at hand it says that nobody looked. */
+export const kept = (labels?: Labels) => labels ? JSON.stringify(labels) : null
+
+export async function record(ctx: Context, release: Release, kind: Kind, eventId: string, labels?: Labels): Promise<void> {
   const hash = await receiptHash(release.id, kind, eventId)
   const result = await ctx.db.prepare(
-    'INSERT INTO tw_outcome_receipts (release_id, kind, receipt_hash, recorded_at) VALUES (?, ?, ?, ?) ' +
+    'INSERT INTO tw_outcome_receipts (release_id, kind, receipt_hash, recorded_at, labels) VALUES (?, ?, ?, ?, ?) ' +
     'ON CONFLICT (release_id, kind, receipt_hash) DO NOTHING',
-  ).bind(release.id, kind, kind === 'visit' || kind === 'click' ? personReceipt(hash) : hash, Date.parse(ctx.now)).run()
+  ).bind(release.id, kind, kind === 'visit' || kind === 'click' ? personReceipt(hash) : hash, Date.parse(ctx.now), kept(labels)).run()
   if (!result.success) throw new Error('Could not record outcome')
 }
 

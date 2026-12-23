@@ -1,6 +1,7 @@
 import { field, Invalid, type Command, type Context, type Release } from '../model.ts'
 import { counting, countingNote, inquiryCoverage, loadRelease, summary, type Earlier } from './receipts.ts'
 import { relayReport } from './business-relay.ts'
+import { byCampaign } from './campaigns.ts'
 import { searchSeries } from './search.ts'
 
 export { counting, countingNote, record, summary } from './receipts.ts'
@@ -48,7 +49,7 @@ const results: Command = async (ctx, input) => {
   const complete = (value: Release) => days === undefined ||
     Date.parse(ctx.now) >= Date.parse(value.publishedAt) + days * 86400000
   const elapsed = complete(release) && (!baseline || complete(baseline))
-  const [current, previous, search, previousSearch, inquiryRelay, currentRule, previousRule] = await Promise.all([
+  const [current, previous, search, previousSearch, inquiryRelay, currentRule, previousRule, campaigns] = await Promise.all([
     describe(ctx, release, days),
     baseline && describe(ctx, baseline, days),
     searchSeries(ctx, release, days),
@@ -56,6 +57,7 @@ const results: Command = async (ctx, input) => {
     relayReport(ctx, release, days),
     rule(ctx, release, days),
     baseline && rule(ctx, baseline, days),
+    byCampaign(ctx, release, days),
   ])
   const scope = previous && (current.url === previous.url ? 'same-url' : 'different-url')
   const comparable = !previous || sameRule({ ...current, ...currentRule }, { ...previous, ...previousRule! })
@@ -89,6 +91,7 @@ const results: Command = async (ctx, input) => {
     interpretation: days ? 'Receipt counts start at publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :
       'Lifetime totals by release. Exposure periods may differ. No causal inference.',
     current,
+    campaigns,
     previous,
     scope: scope ?? 'no-baseline',
     delta,

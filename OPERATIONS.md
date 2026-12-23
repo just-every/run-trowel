@@ -181,6 +181,14 @@ To undo, put back the previous Worker on the same store and keep the table and l
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 
+## Counts by campaign
+
+Trowel keeps `utm_source`, `utm_medium`, `utm_campaign` and `utm_content` from a visitor's address with each measured visit, click and inquiry, and nothing else of it. `trowel.campaign.results` adds them up as `campaigns`. Somebody who refuses measurement leaves no label, as they leave no count.
+
+**Update.** Apply `0046_receipt_labels.sql` after `0045_agent_standing_approvals.sql`, before switching the Worker. It adds one empty column. The previous Worker runs unchanged on a store that has it. The new Worker reports unhealthy without it. Earlier receipts keep null and read `unrecorded`, because nobody looked at their address.
+
+**Undo.** Put back the previous Worker on the same store and keep the column and ledger. It counts as before without looking at labels, so what it counts reads `unrecorded` after you go forward again. Its `rer export` refuses a store with this migration: export from a checkout of the newer version.
+
 ## Update, and go back
 
 Do this in order. It holds from any version since 0.1.30 to any newer one, also over several at once.

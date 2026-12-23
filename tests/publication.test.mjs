@@ -102,6 +102,12 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   assert.equal(await leaves(ad+'&utm_term=shop+near+me&click=1'),form+'?utm_source=ads.example&utm_medium=paid&utm_campaign=spring%20trade')
   for (const query of ['','?utm_campaign=buyer@example.org','?utm_campaign=one&utm_campaign=two','?utm_campaign=%22%3E%3Cb%3E']) assert.equal(await leaves(query),form)
   assert.equal(await leaves(ad,{headers:{DNT:'1'}}),form)
+  // The same labels split the counts. What was counted before anybody looked belongs to no campaign and is no zero.
+  await db.prepare("INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at) VALUES(?,'visit',?,?)").bind(back.id,'1'.repeat(64),Date.parse(ctx.now)).run()
+  const {campaigns,current}=await commands['campaign.results'](ctx,{releaseId:back.id,days:1})
+  assert.deepEqual(campaigns.named,[{utm_source:'ads.example',utm_medium:'paid',utm_campaign:'spring trade',utm_content:null,visits:1,clicks:1,leads:0}])
+  assert.deepEqual([campaigns.others,campaigns.unlabelled,campaigns.unrecorded],[{visits:0,clicks:0,leads:0},{visits:4,clicks:4,leads:0},{visits:1,clicks:0,leads:0}])
+  assert.deepEqual([current.counts.visits,current.counts.clicks],[6,5])
   // A destination that names its own campaign keeps it, and the signed receiver gets its exact address.
   const own=new URL(form+'?utm_campaign=fixed'),signed=new URL(form),labels=readLabels(release.url+ad)
   carryLabels(own,labels)
