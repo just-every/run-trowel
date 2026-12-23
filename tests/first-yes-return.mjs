@@ -1,5 +1,6 @@
 // TROWEL_V037_DIST is the untouched build from fc73f40485f9ea8e78f8b237997cedee96cfc0d5.
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
@@ -47,11 +48,14 @@ test('v0.1.37 runs on a store with 0045 and 0046, and the lasting yes and what i
   const asks = contactPolicy()
   asks.rules = asks.rules.map(rule=>rule.class==='external' ? {...rule,do:'approval',approver:['person:owner'],wait:'P30D'} : rule)
   await adopt(asks)
-  const held = await hold((await qualified('held@example.invalid')).args)
+  const later = await qualified('held@example.invalid'), held = await hold(later.args)
   assert.equal(await yeses(),kept)
 
   await swap('dist')
-  assert.equal((await decide(held)).approval.state,'executed')
+  // The earlier version asked without the whole answer apart from its labels, so that yes sends nothing. Asked again, it goes out.
+  assert.equal((await decide(held)).approval.code,'approval_evidence_changed')
+  assert.deepEqual(sent(),['first','earlier'])
+  assert.equal((await decide(await hold({...later.args,idempotency_key:randomUUID()}))).approval.state,'executed')
   await adopt(autonomousPolicy())
   assert.equal((await send((await qualified('later@example.invalid')).args)).disposition,'accepted')
   assert.equal(await yeses(),kept)
