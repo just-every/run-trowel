@@ -286,7 +286,11 @@ rer dev
 ```
 
 Protect archives in encrypted independent storage, including the latest archive needed as an erasure journal.
-When restoring an earlier snapshot, use `rer import --input /private/path/earlier.rer --journal /private/path/latest.rer`.
+When restoring an earlier snapshot, first copy the latest archive into this checkout as `.rer/recovery/latest.rer`
+(mode 0600, in a folder of mode 0700), because a journal outside it is refused. Then use
+`rer import --input /private/path/earlier.rer --journal .rer/recovery/latest.rer`. Without `--journal` an earlier snapshot
+brings erased people back and forgets later stops, and nothing warns of it:
+[what to do](OPERATIONS.md#delete-a-person-and-restore-a-backup-afterwards).
 Both inputs must come from the same installation. If an erasure checkpoint refuses the earlier snapshot,
 restore the latest clean archive before reopening writes.
 

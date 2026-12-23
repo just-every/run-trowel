@@ -537,11 +537,8 @@ settings are kept in `.dev.vars` with mode 0600 and are not copied into build ou
 
 To back up, restore and prove a copy follow [the steps above](#back-up-and-prove-the-copy).
 
-When restoring an earlier archive, supply the latest trusted archive from the same installation
-with `--journal /private/path/latest.rer`. Erasure and expiry advance the portability epoch.
-If the journal refuses the earlier snapshot, restore the newest clean archive. Never bypass the
-refusal by dropping the journal. Archive files can hold contact information and mode 0600 does
-not provide encryption. Protect backups and the latest journal in encrypted independent storage.
+Before you restore anything but the newest archive read [Delete a person, and restore a backup afterwards](#delete-a-person-and-restore-a-backup-afterwards). Never bypass a refusal by dropping the journal.
+Archive files hold contact information and mode 0600 does not encrypt them. Protect backups and the latest journal in encrypted independent storage.
 Scheduling, off-host storage and disaster recovery remain duties of the installation operator.
 
 The first signed version starts with an empty installation. Keep applied migration bytes.
@@ -551,6 +548,29 @@ Keep the trial database and its source separately if it contains work that matte
 destination to evaluate this release.
 
 Keep a private source reference and configuration backup. Stop writes before taking a database snapshot. Preserve all applied migration names and bytes. Restore to an empty target, validate owner access and revocations, then compare page digests, live routes and aggregate results. Keep sending and traffic off until the comparison succeeds.
+
+## Delete a person, and restore a backup afterwards
+
+As the signed-in owner, for each address the person used:
+
+1. In **Requests**, open every release they wrote to and choose **Erase contact**. If they also said stop, use **Permanently suppress replies** first, because it needs the address.
+2. Under **Import exports** (`/app/move?leads`), find the address and choose **Erase this person from imported leads**. Requests does not show imported leads, and erasing there does not reach them.
+3. Ask the company's request receiver and mail tools to delete their copies.
+4. Take a new backup now. Then delete the older ones as soon as the company can, because each still holds the person.
+
+An older backup brings back whoever was erased after it was taken and forgets every later stop. Nothing in the archive or in `rer import` warns of this. So:
+
+* **Restore the newest archive.** It holds the erasures and stops.
+* To be safe with any other archive, always give the newest one as the journal. It must lie inside the checkout:
+
+  ```sh
+  mkdir -p -m 700 .rer/recovery
+  install -m 600 /private/path/newest.rer .rer/recovery/newest.rer
+  rer import --input /private/path/older.rer --journal .rer/recovery/newest.rer --yes
+  ```
+
+  `erasure_epoch` means that somebody was erased, expired or stopped since the older one. The restore changed nothing. Restore the newest instead. Contacts expire after 30 days, so expect this answer for nearly every older archive.
+* **If only an old archive or SQL file is left**, restore it with the site, the schedule and mail still off. Before you turn them on, repeat every deletion since its date with the steps above, and record every stop since then with `trowel.lead.record_stop` or in Requests. Keep a dated private list of these requests for that day, apart from the backups. The same holds for `wrangler d1 time-travel restore`.
 
 ## Public routes and measurement
 
