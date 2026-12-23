@@ -748,7 +748,7 @@ As the signed-in owner, for each address the person used:
 An older backup brings back whoever was erased after it was taken and forgets every later stop. `rer import` only names the day of the backup and says that people erased since are back. It names nobody and says nothing of stops. So:
 
 * **Restore the newest archive.** It holds the erasures and stops.
-* To be safe with any other archive, always give the newest one as the journal. It must lie inside the checkout:
+* With any other archive, always give the newest one as the journal, so that nobody who was erased or stopped comes back. It must lie inside the checkout:
 
   ```sh
   mkdir -p -m 700 .rer/recovery
@@ -757,6 +757,8 @@ An older backup brings back whoever was erased after it was taken and forgets ev
   ```
 
   `erasure_epoch` means that somebody was erased, expired or stopped since the older one. The restore changed nothing. Restore the newest instead. Contacts expire after 30 days, so expect this answer for nearly every older archive.
+
+  An older archive that is accepted still holds everything else as it was on its day, and nothing warns of that. Before you turn the site, the schedule and mail on, do again what was done since: retire or roll back pages, revoke agents, take back a lasting yes and a changed company rule, and undo imports. The newest archive, restored into another empty checkout, shows what each should be.
 * **If only an old archive or SQL file is left**, restore it with the site, the schedule and mail still off. Before you turn them on, repeat every deletion since its date with the steps above, and record every stop since then with `trowel.lead.record_stop` or in Requests. Keep a dated private list of these requests for that day, apart from the backups. The same holds for `wrangler d1 time-travel restore`.
 
 ## Public routes and measurement
