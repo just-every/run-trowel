@@ -170,7 +170,8 @@ test('brings a whole account at once, from files without IDs, and takes it back'
   const pages = ['Pricing', 'Trial'].flatMap(name => ['A', 'B'].map(letter => ({
     url: 'https://go.example.test/' + name.toLowerCase(), targetPath: '/p/' + name.toLowerCase(), variant: name + ' ' + letter,
     html: letter === 'A' ? '<h1>' + name + '</h1>' : null })))
-  const source = { provider: 'unbounce', pages, goals: unbounce.goals,
+  // Any old product, by its own name.
+  const source = { provider: 'Leadpages', pages, goals: unbounce.goals,
     history: [{ variant: 'Pricing B', goal: 'signup', start: null, end: '2026-12-02', visits: null, conversions: 3 }],
     notes: [{ date: '2026-02-17', url: pages[0].url, query: 'trial cost', change: 'Price in the headline', result: 'Failed', by: 'Deniz' }] }
   const { planId, review } = await call('import_plan', { kind: 'source', source })
@@ -182,7 +183,7 @@ test('brings a whole account at once, from files without IDs, and takes it back'
   // A corrected plan names the one it stands beside until that is undone.
   const corrected = await call('import_plan', { kind: 'source', source: { ...source, notes: [] } })
   assert.deepEqual((await call('import_apply', { planId: corrected.planId })).otherPlans, [planId])
-  assert.deepEqual((await imported()).map(page => [page.slug, page.variants.length, page.notes.length]), [['pricing', 2, 1], ['trial', 2, 0]])
+  assert.deepEqual((await imported()).map(page => [page.slug, page.provider, page.variants.length, page.notes.length]), [['pricing', 'Leadpages', 2, 1], ['trial', 'Leadpages', 2, 0]])
   await call('import_apply', { planId: corrected.planId, undo: true })
   assert.equal((await call('import_apply', { planId, undo: true })).undone, true)
   assert.equal(sqlite.prepare('SELECT count(*) n FROM tw_move_plans WHERE applied_at IS NOT NULL').get().n, 0)
