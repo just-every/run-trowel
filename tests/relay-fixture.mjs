@@ -33,7 +33,7 @@ export function mailRelay() {
       assert.equal(request.headers.get('authorization'),'Bearer '+key)
       const door = request.url.slice(base.length), body = await request.json()
       calls.push({door,body})
-      const early = await relay.instead[door]?.(body)
+      const early = await relay.instead[door]?.(door==='outside/opt-outs' ? {...body,emails:body.opt_outs.map(stop=>stop.email)} : body)
       if (early) return early
       const answer = doors[door](body)
       return relay.lose.has(door) ? new Response(null,{status:504}) : answer
@@ -64,9 +64,13 @@ export function mailRelay() {
       opted_out:emails.filter(email=>optedOut.has(person(email))),
       opt_outs:emails.filter(email=>optedOut.has(person(email))).map(email=>({email,at:relay.heardAt.get(person(email))})),invalid:[],
       sends:messageIds.flatMap(id=>outcomes.get(id) ?? [])}),
-    'outside/opt-outs'({emails}) {
-      emails.forEach(email=>relay.stop(email))
-      return Response.json({})
+    // Each with the time it was said, so one that comes late is no new stop.
+    'outside/opt-outs'({opt_outs}) {
+      for (const {email,at} of opt_outs) {
+        assert.ok(Date.parse(at)<=Date.now()+2000,at)
+        relay.stop(email,at)
+      }
+      return Response.json({invalid:[]})
     },
   }
   return relay

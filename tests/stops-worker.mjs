@@ -59,7 +59,9 @@ test('a stop told to Trowel reaches the relay once, across a lost answer and a r
   await later()
   await call('lead.suppress',key(buyer.selection),'revision_conflict',block)
   await later()
-  assert.deepEqual(relay.asked('outside/opt-outs'),[{emails:['Buyer@example.invalid']}])
+  const told = relay.asked('outside/opt-outs')
+  assert.deepEqual(told.map(call=>call.opt_outs.map(stop=>stop.email)),[['Buyer@example.invalid']])
+  assert.ok(Math.abs(Date.now()-Date.parse(told[0].opt_outs[0].at))<60_000,'with the time it was said')
   assert.ok(relay.subscribed.has('buyer@example.invalid'))
   assert.equal(await kept(),0)
   // Everybody else is answered as before, as outside mail and nothing else.

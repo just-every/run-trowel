@@ -1,6 +1,7 @@
 import { invalidateTransfersStatements, redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { heldCallErasure } from '../../modules/agent-door/index.ts'
 import { lease } from './reply/mail.ts'
+import { forgetHeld } from './stops/store.ts'
 import { Invalid, type Context } from '../model.ts'
 
 // The shorter of the notice's 30-day maximum and the policy of the
@@ -52,7 +53,7 @@ export async function eraseLead(ctx: Context, releaseId: string, id: string) {
     .bind(ctx.now, ctx.actor, releaseId, id)
   try {
     await ctx.db.batch([expire, guard, ...await journal(ctx), update, ...heldCallErasure(ctx.db, named), reviewErasure(ctx.db, named),
-      ctx.db.prepare('DELETE FROM rer_erasure_guard')])
+      ...(existing.email ? [await forgetHeld(ctx.db, existing.email)] : []), ctx.db.prepare('DELETE FROM rer_erasure_guard')])
   } catch (error) {
     if (error instanceof Error && /CHECK constraint failed: value=1/.test(error.message)) {
       throw new Invalid('Delivery in progress. Retry erasure shortly.', 409)

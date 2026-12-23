@@ -1,6 +1,7 @@
 import { redactionStatements } from '@runeditrun/rer/modules/portability/journal'
-import { learnStop, own } from './store.ts'
+import { complained, learnStop, own } from './store.ts'
 import { optedOutCode, type OptOutRelay } from './relay.ts'
+import type { ReplyMail } from '../reply/mail.ts'
 
 const perBatch = 500 // What one lead.record_stop carries. The relay takes 1,000 in one call.
 const perRun = 2
@@ -10,8 +11,9 @@ const backoff = 300_000
 const longest = 86_400_000
 const retention = 30 * 86_400_000
 const settling = 2 * 86_400_000
+const complaining = 7 * 86_400_000
 
-interface Due { digest: string; email: string; source: string; stopped: number | null; state: 'waiting' | 'sending'; known: number | null; next: number }
+interface Due { digest: string; email: string; source: string; stopped: number | null; recorded: number; state: 'waiting' | 'sending'; known: number | null; next: number }
 interface Run { db: D1Database; relay: OptOutRelay; calls: number }
 /** Why the relay should be left alone for now. */
 interface Held { answer: string; delay: number }
@@ -28,7 +30,8 @@ async function claim(db: D1Database) {
       SELECT s.digest FROM lead_stops s JOIN lead_reply_suppressions b ON b.digest=s.digest
         WHERE s.state IN ('waiting','sending') AND s.next_at<=? AND b.recorded_at>?
         ORDER BY s.source<>'${own}',s.next_at,s.rowid LIMIT ${perBatch}) AND ${connected}
-    RETURNING digest,email,source,stopped_at AS stopped,state,known,next_at AS next`)
+    RETURNING digest,email,source,stopped_at AS stopped,state,known,next_at AS next,
+      (SELECT recorded_at FROM lead_reply_suppressions b WHERE b.digest=lead_stops.digest) AS recorded`)
     .bind(now + lease, now, now - retention).all<Due>()
   // RETURNING keeps no order, and one run may not reach the end of a list with bad addresses.
   return results.sort((a, b) => Number(a.source !== own) - Number(b.source !== own))
@@ -74,7 +77,7 @@ function repeated(stop: Due, optedOutAt: number | null): 'send' | 'given' | 'unc
   if (lost && !stop.known) return 'given'
   // The list names when it last heard them, perhaps in whole seconds. An older time is an older stop.
   if (optedOutAt !== null && stop.stopped !== null) return optedOutAt >= Math.floor(stop.stopped / 1000) * 1000 ? 'given' : 'send'
-  // Without the relay's time nobody can tell, and a repeat could end a subscription confirmed since.
+  // Without the relay's time nobody can tell.
   if (lost) return 'unconfirmed'
   // By the contract an opt-out without a time is an old one. A carried stop without a time may be that one.
   return stop.stopped === null ? 'given' : 'send'
@@ -116,10 +119,12 @@ async function mark({ db }: Run, stops: Due[]) {
 async function hand(run: Run, part: Due[]): Promise<Step> {
   const { db, relay } = run, stops = await mark(run, part)
   if (!stops.length) return 'done'
-  const { status, delay } = await relay.optOut(stops.map(stop => stop.email))
+  // With its time, a stop that arrives late leaves alone what the person said yes to since.
+  const { status, delay, invalid } = await relay.optOut(stops.map(({ email, stopped, recorded }) => ({ email, at: new Date(stopped ?? recorded).toISOString() })))
   const answer = status ? String(status) : 'no answer'
   if (status >= 200 && status < 300) {
-    await settle(db, stops, 'given', answer)
+    await settle(db, stops.filter(stop => invalid.has(stop.email.toLowerCase())), 'refused', 'recipient_invalid')
+    await settle(db, stops.filter(stop => !invalid.has(stop.email.toLowerCase())), 'given', answer)
     return 'done'
   }
   if (status === 400 && stops.length === 1) {
@@ -153,15 +158,25 @@ export async function settleReplies(db: D1Database, relay: OptOutRelay) {
   const gone = results.filter(({ id }) => outcomes.get(id)?.outcome === 'refused' && outcomes.get(id)?.reason === optedOutCode)
   if (!gone.length) return
   const heard = await relay.standings(gone.map(row => row.email))
-  for (const [i, { email }] of gone.entries()) await learnStop(db, email, Array.isArray(heard) ? heard[i]!.optedOutAt : null)
+  for (const [i, { email }] of gone.entries()) await learnStop({ db }, email, Array.isArray(heard) ? heard[i]!.optedOutAt : null)
+}
+
+/** Whoever reports an answer as spam has said stop. The company's own provider tells only when asked, about one mail at a time. */
+export async function settleComplaints(db: D1Database, mail: ReplyMail) {
+  const { results } = await db.prepare(`SELECT a.provider_id AS id,r.email FROM lead_replies a JOIN lead_receipts r ON r.id=a.lead_id
+    WHERE a.disposition='accepted' AND a.provider_id NOT GLOB '<*' AND a.started_at>? AND r.email IS NOT NULL AND ${connected}
+    ORDER BY random() LIMIT 20`).bind(Date.now() - complaining).all<{ id: string; email: string }>()
+  for (const { id, email } of results) {
+    if (await mail.delivery(id, email) === 'complained') await learnStop({ db }, email, Date.now(), complained)
+  }
 }
 
 /** Keep no address longer than an inquiry may be kept, whether or not a relay ever answered. */
 export async function expireStops(db: D1Database) {
   const now = Date.now(), old = now - retention, deadline = new Date(now).toISOString()
   const overdue = `state IN ('waiting','sending') AND digest IN (SELECT digest FROM lead_reply_suppressions WHERE recorded_at<=?)`
-  // An approved lead.stops saved its answer. After the request's deadline nobody collects it.
-  const read = `state='executed' AND json_extract(saved,'$.tool')='trowel.lead.stops'
+  // An approved read of the stops saved its answer. After the request's deadline nobody collects it.
+  const read = `state='executed' AND json_extract(saved,'$.tool') IN ('trowel.lead.stops','trowel.stops.read','trowel.stops.take')
     AND json_extract(saved,'$.expires_at')<=? AND json_type(result,'$.result') IS NOT NULL`
   const found = await db.prepare(`SELECT EXISTS (SELECT 1 FROM lead_stops WHERE ${overdue})
     OR EXISTS (SELECT 1 FROM agent_door_approvals WHERE ${read}) AS found`).bind(old, deadline).first('found')
