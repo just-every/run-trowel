@@ -60,7 +60,7 @@ test('pages are opened by a hosted installation only', async t => {
   const hosted = { AUTH_ORIGIN: 'https://go.coffee.example.com', AUTH_LOCAL: 'false' }
   assert.equal(pageChecks(hosted), true)
   for (const env of [{ ...hosted, AUTH_LOCAL: 'true' }, { ...hosted, RER_DEMO: '1' }, {}, { AUTH_ORIGIN: '' },
-    ...['http://127.0.0.1:8787', 'http://trowel.localhost:8787', 'https://trowel.local', 'https://192.168.1.4', 'https://go.coffee.example.com:8443'].map(AUTH_ORIGIN => ({ AUTH_ORIGIN }))]) {
+    ...['http://127.0.0.1:8787', 'http://trowel.localhost:8787', 'https://trowel.local', 'https://trowel.invalid', 'https://192.168.1.4', 'https://go.coffee.example.com:8443'].map(AUTH_ORIGIN => ({ AUTH_ORIGIN }))]) {
     assert.equal(pageChecks(env), false, JSON.stringify(env))
   }
   const { opened } = web(t)

@@ -34,9 +34,12 @@ export const localCopy = 'This is a trial copy. A web address opened from here c
   'Check pages once Trowel runs at its public address.'
 export const notMeasured = 'One page, read as its server sends it. Its scripts were not run and its links not opened. Speed and the place in search results were not measured.'
 
+// rer proves a finished build under this reserved name, cut off from every network.
+const provingOrigin = 'https://rer-hosted-check.invalid'
+
 /** Only a hosted installation opens pages. A copy on somebody's computer stands in a private network itself. */
-export function pageChecks(env: { AUTH_ORIGIN?: string; AUTH_LOCAL?: string; RER_DEMO?: string }): boolean {
-  return env.AUTH_LOCAL !== 'true' && env.RER_DEMO !== '1' && !!publicUrl(env.AUTH_ORIGIN ?? '')
+export function pageChecks({ AUTH_ORIGIN = '', AUTH_LOCAL, RER_DEMO }: { AUTH_ORIGIN?: string; AUTH_LOCAL?: string; RER_DEMO?: string }): boolean {
+  return AUTH_LOCAL !== 'true' && RER_DEMO !== '1' && (AUTH_ORIGIN === provingOrigin || !!publicUrl(AUTH_ORIGIN))
 }
 
 function requireChecks(ctx: Context) {
