@@ -7,7 +7,9 @@ Three things stay with you. Download the files, because only your sign-in opens 
 ## What changes
 
 - The form here asks for an email address only. No name, phone number or question.
-- Trowel sends no mail when a request arrives. Open **Requests** every working day. It names everybody who wrote, newest first.
+- Trowel sends no mail when a request arrives. Open **Requests** every working day. It names the newest 50 people who wrote. Your agent can look for you and say how many wrote and for which page, but not who.
+- If your agent answers people who wrote, the first answer usually waits for your yes under **Agent access**. You can say yes once or for later answers too.
+- Visits, clicks and requests are also counted by campaign when your links carry labels such as `utm_campaign`. Results of the old product stay separate.
 - New contacts expire after 30 days or sooner. **Download all contacts** under **Requests** saves them as a CSV.
 - The new pages have no photos or logo and say what your own website says. Ask your agent to put your company's name in the heading or the text.
 - Old leads keep their name, email, time and page. Status, quote, phone number and notes stay in your spreadsheet.
