@@ -1330,7 +1330,7 @@
                   "string",
                   "null"
                 ],
-                "description": "The first visit or click counted with machines left out."
+                "description": "The first UTC day with only visits and clicks counted with machines left out."
               },
               "earlier": {
                 "type": "object",
@@ -1369,7 +1369,7 @@
                           "string",
                           "null"
                         ],
-                        "description": "The first visit or click counted with machines left out."
+                        "description": "The first UTC day with only visits and clicks counted with machines left out."
                       },
                       "earlier": {
                         "type": "object",

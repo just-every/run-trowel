@@ -74,7 +74,7 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   assert.equal((await summary(ctx,release)).visits,5)
   // Counts from before the rule stay in the figure, and the figure says so.
   const report=async()=>(await commands['campaign.results'](ctx,{releaseId:release.id})).counting
-  const since=new Date(ctx.now).toISOString()
+  const since=new Date(Date.parse(ctx.now)-Date.parse(ctx.now)%86400000).toISOString()
   assert.deepEqual([(await report()).since,(await report()).earlier],[since,{visits:0,clicks:0,leads:0}])
   await db.prepare("INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at) VALUES(?,'visit',?,?)")
     .bind(release.id,'0'.repeat(64),Date.parse(ctx.now)-86400000).run()

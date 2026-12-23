@@ -2,10 +2,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
 
 // Run production SQL in SQLite with D1's statement and transaction interface.
-export function store() {
+export function store(before='~') {
   const sql = new DatabaseSync(':memory:')
   const folder = new URL('../migrations/core/',import.meta.url)
-  for (const file of readdirSync(folder).filter(f=>f.endsWith('.sql')).sort()) {
+  for (const file of readdirSync(folder).filter(f=>f.endsWith('.sql')&&f<before).sort()) {
     sql.exec(readFileSync(new URL(file,folder),'utf8'))
   }
   function prepare(query) {
