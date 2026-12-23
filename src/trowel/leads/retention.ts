@@ -25,12 +25,13 @@ async function journal(ctx: Context) {
 }
 
 export async function eraseLead(ctx: Context, releaseId: string, id: string) {
-  const existing = await ctx.db.prepare('SELECT erased_at,email FROM lead_receipts WHERE release_id=? AND id=?')
-    .bind(releaseId, id).first<{erased_at: string | null, email: string | null}>()
+  const existing = await ctx.db.prepare(`SELECT r.erased_at,r.email,t.reference FROM lead_receipts r
+    LEFT JOIN lead_reply_routes t ON t.lead_id=r.id WHERE r.release_id=? AND r.id=?`)
+    .bind(releaseId, id).first<{erased_at: string | null, email: string | null, reference: string | null}>()
   if (!existing) throw new Invalid('Lead receipt unavailable', 404)
   if (existing.erased_at) return
-  // What names this person in calls that wait for approval and in saved answers.
-  const named = [id, existing.email].filter(value => value !== null)
+  // What names this person in calls that wait for approval and in saved answers. An answer names them by its reference alone.
+  const named = [id, existing.email, existing.reference].filter(value => value !== null)
   const now = Date.parse(ctx.now)
   const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
     WHERE lead_id=? AND outcome='sending' AND expires_at<=?`).bind(id, now)
