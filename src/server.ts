@@ -1,4 +1,4 @@
-import { storageReady } from './trowel/readiness.ts'
+import { storageProblem } from './trowel/readiness.ts'
 import { expireReplayCalls } from './modules/agent-door/index.ts'
 import { expireLeads } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
@@ -20,7 +20,8 @@ import { identity } from './identity'
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', async context => {
   const { env } = context
-  if (!await storageReady(env.DB)) return context.json({ status: 'unavailable', ok: false }, 503)
+  const problem = await storageProblem(env.DB)
+  if (problem) return context.json({ status: 'unavailable', ok: false, ...problem }, 503)
   return context.json({ status: 'ok', ...deploymentHealth(env) })
 })
 

@@ -26,6 +26,27 @@ access or at `/signin`. The same one-click entry opens `/app` with their assigne
 role. Each local browser profile first opens `RER_OPEN` for the checkout key
 cookie. Mail is silently suppressed; there is no email-reading step.
 
+## When it stops working
+
+Look before you change anything. Keep the database: no fault below needs a reset, a restore or a new installation.
+
+1. Read `/health`. It answers 503 with a `reason` and a `next` step when the store does not fit the release.
+2. Open a published page, then `/app` and **Requests** as the owner.
+3. Read `trowel.campaign.results` for a live release (`inquiryRelay`) and `trowel.lead.stops` (`relay`). They name what waits and why.
+4. Compare the settings with your private copy. Print names only, never values.
+
+| What you see | What to do |
+|---|---|
+| `/health` 503, `migrations_missing` | An update stopped half way. Run it again from the same checkout: `rer deploy`, or `rer dev` for a local copy. It applies only what is missing. Do not go back to the older version first |
+| `rer dev` or `rer setup` stops at a migration with `already exists` | The table is there but the ledger does not say so. Take a copy of `.wrangler/state` first. Only if `SELECT sql FROM sqlite_master WHERE name='TABLE'` matches everything that migration file creates, record it: `INSERT INTO d1_migrations(name) VALUES('0044_lead_stops.sql')`. If it differs, change nothing and ask Trowel's maintainers |
+| `/health` 503, `database_unavailable` | The database did not answer. Try again, then check the `DB` binding and the provider's status |
+| A setting is missing from `.dev.vars` | Put it back from your private copy. Without one, `rer dev` makes a new `SESSION_SECRET`, `INSTALLATION_KEY` or `SETUP_TOKEN` by itself. A new `SESSION_SECRET` signs everybody out and loses nothing else |
+| A setting is missing on the hosted Worker | `rer deploy --set-secret NAME --env-file /private/path/settings.env` |
+| `inquiryRelay` is `held` with `relay-refused-sender`, or a stop reads `relay_refused_sender` | The mail relay key has expired or was withdrawn. Make a new one in Run Edit Run and set `MAIL_API_KEY` as above. What waited goes out by itself with its original keys, so nothing is sent twice. Do not send or record anything again. Sign-in mail was refused too: ask people to request a new link |
+| No error, but the other tools hear nothing | The hourly schedule may have stopped. List the Worker's Cron Triggers in the Cloudflare dashboard. `17 * * * *` must be there. `rer deploy` attaches it again. Then look at its past runs in the same place |
+
+The schedule clears expired contacts, passes on stops and sends waiting reports. After a gap its next run catches up by itself, reports at about 10 an hour. Contacts kept past their limit are cleared in that run. A stop that waited more than 30 days is no longer passed on: read those with `trowel.lead.stops` and tell the other tools yourself.
+
 ## Finding older approvals and reviews
 
 Sign in at `/agents`. Follow **Older approvals** and **Older reviews** independently, even when a queue has no visible items. Each link keeps the other position and the selected revision. Each **Newest** link resets one queue. For a native session client, follow each list’s own `Link` through empty arrays until the header is absent. Preserve query strings and response headers through proxies. Keep cursors and decision links private. A cursor confers no access. See [Find older decisions](src/trowel/agent/README.md#find-older-decisions).

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { commands, formNotice } from '../src/trowel/leads/index.ts'
 import { accept } from '../src/trowel/leads/public-capture.ts'
+import { storageProblem } from '../src/trowel/readiness.ts'
 import { store } from './store.mjs'
 
 const release = { id: crypto.randomUUID() }
@@ -173,4 +174,14 @@ test('an uncertain send blocks redelivery even with a fresh operation', async t 
   assert.equal((await call('delivery_status')).counts.uncertain, 1)
   assert.deepEqual([...accepted], [uncertain.deliveryId])
   assert.equal(network.mock.callCount(), 1)
+})
+
+test('an update that stopped half way is named, with what to run', async t => {
+  const { sqlite, ctx } = setup(t)
+  assert.equal(await storageProblem(ctx.db), undefined)
+  sqlite.exec('DROP TABLE lead_stops')
+  const problem = await storageProblem(ctx.db)
+  assert.equal(problem.reason, 'migrations_missing')
+  assert.equal(problem.missing, 'no such table: lead_stops')
+  assert.match(problem.next, /rer deploy/)
 })
