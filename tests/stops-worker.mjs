@@ -446,3 +446,113 @@ test('with its own mail provider an agent carries stops both ways, each safe to 
   assert.deepEqual(messages.map(({body})=>[body.to,body.text]),[[['other@example.invalid'],answer+footer]])
   assert.ok(calls.every(([,url])=>url.startsWith('https://api.resend.com/')))
 })
+
+const reading = {scope:'stops:read'}, taking = {scope:'stops:write'}
+const buoy = 'Buoy, the stop link in a message'
+
+test('the two calls every tool shares carry stops through a company with its own mail provider',async t=>{
+  const site = await fixture(t)
+  const {call,capture,plan,qualified,send,status,discovery,messages,adopt,hold,edge,scheduled,database,view,posts} = site
+  const read = since => call('stops.read',since===undefined ? {} : {since},undefined,reading)
+  const take = (stops,since) => call('stops.take',key({stops,...(since!==undefined && {since})}),undefined,taking)
+  assert.deepEqual([...await discovery(reading),...await discovery(taking)].map(tool=>[tool.name,tool.title]),
+    [['trowel.stops.read','Read who said stop'],['trowel.stops.take','Take stops said elsewhere']])
+  for (const scope of ['trowel:*','*','trowel:lead:stops']) await call('stops.read',{},403,{scope})
+  assert.deepEqual(await read(),{stops:[],mark:'',more:false,address_unknown:0})
+  assert.deepEqual(await take([]),{taken:0,already:0,newer_yes:[],unreadable:[]})
+  // An approved answer waits when the stop arrives, in another spelling and from a tool Trowel does not know.
+  const buyer = await qualified('Buyer@example.invalid'), other = await qualified('other@example.invalid')
+  const policy = autonomousPolicy()
+  policy.rules.push({id:'hold',class:'external',do:'approval',approver:['person:owner'],wait:'PT1H'})
+  await adopt(policy)
+  const decide = await hold(buyer.args)
+  const said = {email:' "Buyer" <BUYER@Example.invalid> ',at:'2026-03-01T10:00:00Z',said_to:buoy}
+  const first = await take([said,{email:'not an address',at:'2026-03-01',said_to:buoy},{email:'new@example.invalid',at:'someday',said_to:buoy}],'')
+  assert.deepEqual([first.taken,first.already,first.unreadable,first.stops],[1,0,[{row:1,why:'address'},{row:2,why:'day'}],[]])
+  const refused = await decide()
+  assert.equal(refused.state,'refused')
+  await adopt(contactPolicy())
+  assert.match(await send(key(buyer.args),'revision_conflict'),/told the company \(Buoy, the stop link in a message\) to stop on 2026-03-01/)
+  assert.equal((await status(buyer.selection)).eligibility,'suppressed')
+  assert.match(await view(assessment(site).path(buyer.item)),/told <b>the company \(Buoy, the stop link in a message\)<\/b> to stop at 2026-03-01/)
+  assert.deepEqual(messages,[])
+  // The same stop again, and one repeated by another tool later, change nothing.
+  const again = await take([said,{...said,at:'2026-04-01',said_to:'Dial, a call'}],first.mark)
+  assert.deepEqual([again.taken,again.already,again.stops,again.mark],[0,1,[],first.mark])
+  const buyerSaid = {email:'buyer@example.invalid',at:'2026-03-01T10:00:00.000Z',said_to:buoy}
+  assert.deepEqual((await read()).stops,[buyerSaid])
+  // Somebody else gets the answer and reports it as spam. The schedule finds out from the provider.
+  assert.equal((await send(other.args)).disposition,'accepted')
+  await scheduled()
+  assert.equal((await status(other.selection)).stop,null)
+  edge.event = 'complained'
+  await scheduled()
+  const [spam] = (await read(first.mark)).stops
+  assert.deepEqual([spam.email,spam.said_to],['other@example.invalid','Trowel, an answer reported as spam'])
+  assert.ok(Math.abs(Date.now()-Date.parse(spam.at))<60_000)
+  assert.equal((await status((await qualified('other@example.invalid')).selection)).eligibility,'suppressed')
+  // A person Trowel has never seen, and one who told Trowel, whom the owner then erases.
+  const mark = (await read()).mark
+  assert.equal((await take([{email:'gone@example.invalid',at:'2026-03-02',said_to:buoy}])).taken,1)
+  const erased = await qualified('erased@example.invalid')
+  await call('lead.suppress',key(erased.selection),undefined,block)
+  assert.deepEqual((await read(mark)).stops.map(stop=>[stop.email,stop.at.slice(0,10)===new Date().toISOString().slice(0,10),stop.said_to]),
+    [['gone@example.invalid',false,buoy],['erased@example.invalid',true,'Trowel, after their inquiry']])
+  assert.equal(await checks(site).change('erase',{id:erased.item.id,releaseId:erased.item.releaseId}),303)
+  assert.equal((await take([{email:'erased@example.invalid',at:'2026-06-01',said_to:buoy}])).already,1)
+  const left = await read(mark)
+  assert.deepEqual([left.stops.map(stop=>stop.email),left.address_unknown],[['gone@example.invalid'],1])
+  assert.equal((await status((await plan(await capture('gone@example.invalid',false))).selection)).eligibility,'suppressed')
+  const db = await database()
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM lead_stops WHERE email LIKE 'erased@%'").first('n'),0)
+  // A request still goes to the company's own receiver. The yes to marketing they have taken back since does not.
+  const keen = await capture('keen@example.invalid'), calm = await capture('calm@example.invalid')
+  await db.prepare('UPDATE lead_receipts SET marketing=1 WHERE id IN (?,?)').bind(keen.id,calm.id).run()
+  assert.equal((await take([{email:'keen@example.invalid',at:new Date().toISOString(),said_to:buoy}])).taken,1)
+  for (const item of [keen,calm]) await call('lead.handoff',item)
+  assert.deepEqual(posts.map(post=>JSON.parse(post.raw)).map(body=>[body.email,body.marketing]),[['keen@example.invalid',false],['calm@example.invalid',true]])
+  // A thousand old stops in one call, then page by page without a gap.
+  const old = Array.from({length:1000},(_,i)=>({email:'old-'+i+'@example.invalid',at:'2024-06-01',said_to:'An old list'}))
+  const before = await read()
+  const many = await take(old,before.mark)
+  assert.deepEqual([many.taken,many.stops,many.more],[1000,[],false])
+  const one = await read(''), two = await read(one.mark)
+  assert.deepEqual([one.more,two.more,two.mark],[true,false,many.mark])
+  assert.deepEqual([...one.stops,...two.stops],[...before.stops,...old.map(stop=>({...stop,at:'2024-06-01T23:59:59.999Z'}))])
+  // After 30 days the addresses of people who are no contact go. The stops stay.
+  await db.prepare('UPDATE lead_reply_suppressions SET recorded_at=recorded_at-31*86400000').run()
+  await scheduled()
+  assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM lead_stops WHERE email IS NOT NULL').first('n'),0)
+  assert.deepEqual([(await read()).stops.map(stop=>stop.email).sort(),(await read()).address_unknown],
+    [['buyer@example.invalid','gone@example.invalid','keen@example.invalid','other@example.invalid'],1001])
+  assert.equal((await status((await plan(await capture('old-7@example.invalid',false))).selection)).eligibility,'suppressed')
+  assert.equal(messages.length,1)
+})
+
+test('one stop taken here reaches every tool on the company’s relay, with the day it was said',async t=>{
+  const {relay,qualified,call,status,kept,send} = await company(t)
+  const take = stops => call('stops.take',key({stops}),undefined,taking)
+  const told = email => relay.asked('outside/opt-outs').flatMap(call=>call.opt_outs).filter(stop=>stop.email===email).map(stop=>stop.at)
+  const given = async (email,count) => {
+    for (let i=0;i<100 && (told(email).length<count || await kept());i++) await new Promise(resolve=>setTimeout(resolve,50))
+    return told(email)
+  }
+  const buyer = await qualified('buyer@example.invalid')
+  assert.equal((await take([{email:'Buyer@Example.invalid',at:'2026-03-01T10:00:00Z',said_to:'A call with the owner'}])).taken,1)
+  assert.deepEqual(await given('buyer@example.invalid',1),['2026-03-01T10:00:00.000Z'])
+  assert.match(await send(buyer.args,'revision_conflict'),/told the company \(A call with the owner\) to stop on 2026-03-01/)
+  // Said again on a later day: they may have said yes to another tool in between. The same day is no news.
+  assert.equal((await take([{email:'buyer@example.invalid',at:'2026-03-01',said_to:'A call with the owner'}])).already,1)
+  assert.equal((await take([{email:'buyer@example.invalid',at:'2026-03-05T09:00:00Z',said_to:buoy}])).taken,1)
+  assert.deepEqual(await given('buyer@example.invalid',2),['2026-03-01T10:00:00.000Z','2026-03-05T09:00:00.000Z'])
+  const {stop} = await status(buyer.selection)
+  assert.deepEqual([stop.source,stop.stoppedAt,stop.relay],[buoy,'2026-03-05T09:00:00.000Z','given'])
+  // The relay names the day of a stop it alone knows, and so does the refusal.
+  const other = await qualified('other@example.invalid')
+  relay.stop('other@example.invalid','2026-02-03T08:00:00Z')
+  assert.match(await send(other.args,'recipient_opted_out'),/told another of the company’s tools to stop on 2026-02-03/)
+  const {stops} = await call('stops.read',{},undefined,reading)
+  assert.deepEqual(stops,[{email:'buyer@example.invalid',at:'2026-03-05T09:00:00.000Z',said_to:buoy},
+    {email:'other@example.invalid',at:'2026-02-03T08:00:00.000Z',said_to:'The company’s mail relay'}])
+  assert.deepEqual(relay.messages,[])
+})

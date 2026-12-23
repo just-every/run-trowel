@@ -4,6 +4,7 @@ import {
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import type { ReplyMail } from '../leads/reply/mail.ts'
 import { replyContext, replyPermission, replyStanding, replySummary, replyTarget } from './reply.ts'
+import { STOP_CALLS, STOP_SCOPES } from '../leads/stops/company-stops.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
 import { loopbackOrigin } from '../publishing.ts'
@@ -105,6 +106,8 @@ const splitQuality = 'experiment.qualification'
 const qualificationScope = 'trowel:lead:qualify'
 const confirmationScope = 'trowel:lead:confirm'
 const stopsScope = 'trowel:lead:stops'
+/** Read and take, the same two calls in every tool of a company. */
+const companyStops = (name: string) => name === 'stops.read' ? 'read' : name === 'stops.take' ? 'take' : undefined
 const ownerEffects = new Set(['access', 'accounts', 'commitment', 'destructive', 'live', 'money', 'security'])
 
 function allows(role: Role | null, required: Role): role is Role {
@@ -126,7 +129,7 @@ export function agentRegistry(
     requiredRoles.set(fullName, requireRole)
     const [area] = name.split('.')
     const scope = definition.readOnly ? 'read' : requireRole === 'owner' ? 'manage' : 'write'
-    const { classify, target, summary, authority } = definition
+    const { classify, target, summary, authority } = definition, stopCall = companyStops(name)
     async function guard(input: Input, ctx: ToolContext): Promise<AgentInvocation> {
       // The door enforces quality as the primary scope. Require experiment
       // access again at classification and execution, including held reads.
@@ -153,8 +156,9 @@ export function agentRegistry(
     return {
       ...definition,
       name: fullName,
-      title: name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
+      title: stopCall ? STOP_CALLS[stopCall].title : name[0]!.toUpperCase() + name.slice(1).replace(/[._]/g, ' '),
       scope: replyPermission(name) ?? (
+        stopCall ? STOP_SCOPES[stopCall] :
         name === 'lead.stops' || name === 'lead.record_stop' ? stopsScope :
         name === 'lead.confirm' ? confirmationScope :
         name === 'lead.assessment' || name === 'lead.qualify' ? qualificationScope :
@@ -210,7 +214,7 @@ export function agentRegistry(
   for (const name of Object.keys(essentials) as Array<keyof typeof essentials>) {
     if (!Object.hasOwn(commands, name) || typeof commands[name] !== 'function') continue
     const { role, description, facts, readOnly, clauses, exactRelease } = essentials[name]
-    const inputSchema = schemas[name]
+    const inputSchema = schemas[name], stopCall = companyStops(name)
     async function release(input: Input, ctx: ToolContext) {
       try {
         const resolved = await access.describeRelease!(name as ReleaseAction, input, ctx)
@@ -225,7 +229,7 @@ export function agentRegistry(
     }
     tools.push(tool(name, role, {
       description, readOnly, clauses, inputSchema,
-      outputSchema: name === 'campaign.results' ? campaignOutput :
+      outputSchema: stopCall ? STOP_CALLS[stopCall].output : name === 'campaign.results' ? campaignOutput :
         name === 'lead.stops' ? stopsOutput : name === 'lead.record_stop' ? recordStopOutput :
         name==='lead.suppress' ? suppressionOutput : name==='lead.reply_history' ? historyOutput :
         name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
@@ -240,7 +244,7 @@ export function agentRegistry(
           classes[0]!.facts.measure = Number(input.limit ?? 50)
         }
         if (name === 'lead.stops') classes[0]!.facts.measure = Number(input.limit ?? 100)
-        if (name === 'lead.record_stop') for (const item of classes) item.facts.measure = (input.stops as unknown[]).length
+        if (name === 'lead.record_stop' || name === 'stops.take') for (const item of classes) item.facts.measure = (input.stops as unknown[]).length
         if (name === 'search.report_import') for (const item of classes) item.facts.measure = (input.rows as unknown[]).length
         if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
@@ -274,6 +278,7 @@ export function agentRegistry(
             return { items:[`Never answer ${people} ${people === 1 ? 'person' : 'people'} who told ${input.source} to stop. No undo.`,
               ...(sharedOptOuts ? ['The company’s mail relay is told about anyone it does not have yet.'] : [])] }
           }
+          if (name === 'stops.take') return { items:[`Never answer ${(input.stops as unknown[]).length} people who said stop. No undo.`] }
           if (name === 'lead.reply') {
             return replySummary(input,ctx,mail)
           }

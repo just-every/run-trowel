@@ -6,6 +6,7 @@ import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qu
 import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
+import { STOP_CALLS } from '../leads/stops/company-stops.ts'
 import { relayLimits } from '../leads/stops/relay.ts'
 import { fromRelay, own } from '../leads/stops/store.ts'
 import { editorial } from '../pages/support.ts'
@@ -223,6 +224,8 @@ export const schemas = {
       stoppedAt:{...datetime,description:'When the person said it. Leave out when that tool does not tell. Never guess it.'},
     },['stoppedAt'])},
   }),
+  'stops.read': STOP_CALLS.read.input as JsonSchemaObject,
+  'stops.take': STOP_CALLS.take.input as JsonSchemaObject,
   'lead.suppress': closed(replyTarget),
   'lead.reply_history': closed({...replyTarget,attempt}),
   'lead.reply_status': closed({...replyTarget,checkDelivery:{type:'boolean'}},['checkDelivery']),

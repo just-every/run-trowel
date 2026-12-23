@@ -53,6 +53,14 @@ export async function afterStep({step,args,request,origin,result,fixtures}) {
     assert.ok(own.length && own.every(item=>item.email?.startsWith('visitor-')))
     assert.equal(result.items.length,own.length+1)
   }
+  if (step.tool==='trowel.stops.read') {
+    // The company sends through no relay here, so the address of a carried stop is kept for its other tools.
+    assert.deepEqual(result.stops.filter(stop=>stop.said_to==='mailing-list'),[{email:'left@example.invalid',at:'2026-08-01T00:00:00.000Z',said_to:'mailing-list'}])
+    assert.ok(result.stops.some(stop=>stop.email.startsWith('visitor-') && stop.said_to==='Trowel, after their inquiry'))
+  }
+  if (step.tool==='trowel.stops.take') {
+    assert.deepEqual([result.taken,result.already,result.newer_yes,result.unreadable,result.stops],[0,1,[],[],[]])
+  }
   if (step.tool==='trowel.lead.reply') assert.deepEqual(result,{disposition:'sender_unavailable',delivery:'unconfirmed'})
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')
