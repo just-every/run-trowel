@@ -188,7 +188,7 @@ export async function withoutErased(ctx: Context, parsed: Parsed): Promise<Parse
   const marks = new Set(results.map(row => row.source_id)), salt = await markSalt(ctx)
   // An accented letter can be written in two ways. A mark is made from the shorter one, an older mark from what was typed.
   const erased = await Promise.all(parsed.rows.map(async ({ email }) => {
-    const known = await Promise.all([...new Set([email.normalize(), email])].map(spelling => addressMark(salt, spelling)))
+    const known = await Promise.all([...new Set([email.normalize(), email.normalize('NFD'), email])].map(spelling => addressMark(salt, spelling)))
     return known.some(mark => marks.has(mark))
   }))
   const rows = parsed.rows.filter((_, index) => !erased[index])
@@ -239,6 +239,10 @@ export async function importedLeads(ctx: Context, email: string) {
   return results
 }
 
+/** A call that waits can hold a file that writes the address in accented letters of its own. */
+const inCalls = (spellings: string[]) => [...new Set(spellings.flatMap(email =>
+  [email, ...['NFC', 'NFD'].flatMap(form => [email.normalize(form).toLowerCase(), email.normalize(form).toUpperCase()])]))]
+
 /** Remove a person for good. Only source IDs and the address digest stay. */
 export async function eraseImported(ctx: Context, email: string) {
   // The first inquiry here makes the installation's salt. A company that has just moved may have none yet.
@@ -248,10 +252,10 @@ export async function eraseImported(ctx: Context, email: string) {
     "SELECT ?, ?, ?, '', ?, ?, plan_id FROM tw_move_leads WHERE email IN (SELECT value FROM json_each(?)) LIMIT 1 ON CONFLICT DO NOTHING")
     .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email.normalize()), ctx.now, ctx.actor, them)
   const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
-    // Many products use the address as the ID.
-    ', source_id = CASE WHEN instr(lower(source_id), lower(email)) > 0 THEN lower(hex(randomblob(32))) ELSE source_id END ' +
+    // Many products use the address as the ID, in letters of their own.
+    ", source_id = CASE WHEN instr(source_id, '@') > 0 THEN lower(hex(randomblob(32))) ELSE source_id END " +
     'WHERE email IN (SELECT value FROM json_each(?))').bind(them)
   const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db),
-    ...heldCallErasure(ctx.db, [email, ...found]), mark, erase])
+    ...heldCallErasure(ctx.db, inCalls([email, ...found])), mark, erase])
   return results.at(-1)!.meta.changes
 }

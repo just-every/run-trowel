@@ -149,13 +149,14 @@ test('an approved search report records every row once', async t => {
   const again = await call('page.import_plan',{campaign:'other',kind:'leads',leads:{...leads,namespace:'sheet'}},undefined,scope)
   assert.deepEqual([again.review.eligible,again.review.erased],[1,1])
   // Many products use the address as the ID. It goes with the person.
-  const accounts = 'Login,Email,Date\nmia@example.invalid,Mia@example.invalid,2026-01-02\n'
+  const accounts = 'Login,Email,Date\nmia@example.invalid,Mia@example.invalid,2026-01-02\n\u00c5SA@example.invalid,\u00e5sa@example.invalid,2026-01-02\n'
   const known = {campaign:'trial',kind:'leads',leads:{namespace:'accounts',csv:accounts,mapping:{sourceId:'Login',email:'Email',createdAt:'Date'}}}
   const members = await call('page.import_plan',known,undefined,scope)
-  assert.equal((await call('page.import_apply',{campaign:'trial',planId:members.planId,csv:accounts},undefined,scope)).staged,1)
-  await request(origin+'/app/move?leads',{method:'POST',headers:{origin,cookie},body:new URLSearchParams({erase:'mia@example.invalid'})})
-  assert.equal((await (await site.database()).prepare("SELECT count(*) AS n FROM tw_move_leads WHERE instr(lower(source_id||email),'mia@')>0").first()).n,0)
-  assert.equal((await call('page.import_plan',known,undefined,scope)).review.erased,1)
+  assert.equal((await call('page.import_apply',{campaign:'trial',planId:members.planId,csv:accounts},undefined,scope)).staged,2)
+  for (const erase of ['mia@example.invalid','\u00e5sa@example.invalid'])
+    await request(origin+'/app/move?leads',{method:'POST',headers:{origin,cookie},body:new URLSearchParams({erase})})
+  assert.equal((await (await site.database()).prepare("SELECT count(*) AS n FROM tw_move_leads WHERE instr(lower(source_id||email),'mia@')>0 OR email='' AND instr(source_id,'@')>0").first()).n,0)
+  assert.equal((await call('page.import_plan',known,undefined,scope)).review.erased,2)
   // The largest report with the longest shared text exceeds one database value if that text is repeated for each row.
   const long = {...args,source:'検'.repeat(2048),coverage:'索'.repeat(500),idempotency_key:'long',
     rows:Array.from({length:1100},(_,i)=>({query:'問'.repeat(240)+i,url,impressions:i,clicks:0,position:3.5}))}
