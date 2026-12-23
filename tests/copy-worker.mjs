@@ -197,29 +197,33 @@ test('built Worker binds handoff to the submitted disclosure and live authority 
     const path = '/agents/api/approvals/'+id
     const {approval:{revision,summary_sha256,summary}} = await (await request(origin+path,{headers:{cookie}})).json()
     assert.ok(JSON.stringify(summary).includes(receiver))
-    return async () => assert.equal((await post(path+'/approve',{revision,summary_sha256},{cookie})).status,200)
+    return () => post(path+'/approve',{revision,summary_sha256},{cookie})
   }
   const removed = await submit(page,true)
   const erased = await approve(removed)
   const deletion = await request(origin+'/app/leads/erase',{method:'POST',headers:{origin,cookie},
     body:new URLSearchParams({releaseId:page.id,id:removed.id})})
   assert.equal(deletion.status,303)
-  await erased()
-  assert.equal((await call('lead.handoff',removed)).status,'erased')
+  // Erasing a person closes the held call that names them and empties what the owner read.
+  // A yes to the earlier text is refused, nothing runs and the agent learns why.
+  const late = await erased()
+  assert.deepEqual([late.status,(await late.json()).code],[409,'approval_summary_mismatch'])
+  await call('lead.handoff',removed,'subject_erased')
   const pending = await approve(accepted)
   const restore = await rebind(['TROWEL_REQUEST_RECEIVER'])
-  await pending()
+  assert.equal((await pending()).status,200)
   assert.equal((await call('lead.handoff',accepted)).status,'receiver_unavailable')
   assert.equal(deliveries.length,0)
   await restore()
   const reviewed = {...accepted,idempotency_key:randomUUID()}
-  await (await approve(reviewed))()
+  assert.equal((await (await approve(reviewed))()).status,200)
   assert.equal((await call('lead.handoff',reviewed)).status,'delivered')
   assert.deepEqual(deliveries[0].body,{email:'buyer@example.invalid',marketing:false,synthetic:false})
   assert.ok(deliveries[0].id)
   await adopt(autonomousPolicy())
   await rebind([])
   assert.equal((await call('lead.handoff',{...accepted,idempotency_key:randomUUID()})).status,'delivered')
+  assert.equal((await call('lead.handoff',{...removed,idempotency_key:randomUUID()})).status,'erased')
   assert.equal(deliveries.length,1)
   const next = await submit(page,true)
   const unset = autonomousPolicy()
