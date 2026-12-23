@@ -1,3 +1,4 @@
+import { PrivateAddress, publicName } from '../change/public.ts'
 import { Invalid, type Context } from '../model.ts'
 import { publicUrl, urlLimit } from './urls.ts'
 
@@ -7,13 +8,13 @@ export const networkLimits = {
   redirects: 5,
   intervalMs: 200,
   runMs: 18_000,
-  requestMs: 3500,
+  requestMs: 8000,
   totalBytes: 2 * 1024 * 1024,
-  bodyBytes: { proof: 1024, robots: 512 * 1024, sitemap: 256 * 1024, page: 256 * 1024 },
+  bodyBytes: { proof: 1024, robots: 512 * 1024, sitemap: 256 * 1024, page: 1024 * 1024 },
 } as const
 
 type Purpose = keyof typeof networkLimits.bodyBytes
-type Stop = 'request_limit' | 'time_limit' | 'origin_rate_limit' | 'timeout' | 'network_error'
+type Stop = 'request_limit' | 'time_limit' | 'origin_rate_limit' | 'timeout' | 'network_error' | 'private_address'
 export type Skip = Stop | 'outside_scope' | 'robots_blocked' | 'robots_unavailable' | 'invalid_redirect' |
   'redirect_loop' | 'redirect_limit'
 type BodyState = 'read' | 'omitted' | 'body_limit' | 'total_body_limit' | 'timeout' | 'network_error'
@@ -100,12 +101,15 @@ export class Network {
 
     const remaining = this.deadline - Date.now()
     if (remaining <= 0) return 'time_limit'
-    this.lastStart = Date.now()
     this.requests++
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), Math.min(remaining, networkLimits.requestMs))
     try {
-      // The Worker's global egress must filter resolved addresses at connect time.
+      // Every address is looked up again, redirects included. Fetch does its own lookup after this one, so a name
+      // could still change in between. A hosted Worker stands in no private network that this could open. A copy on
+      // somebody's computer does, so pages.ts opens nothing from there.
+      if (!await publicName(url.hostname, controller.signal)) return 'network_error'
+      this.lastStart = Date.now()
       const response = await fetch(url.href, {
         method: 'GET',
         redirect: 'manual',
@@ -170,7 +174,8 @@ export class Network {
         reader.releaseLock()
       }
       return result
-    } catch {
+    } catch (error) {
+      if (error instanceof PrivateAddress) return 'private_address'
       return controller.signal.aborted ? 'timeout' : 'network_error'
     } finally {
       clearTimeout(timer)

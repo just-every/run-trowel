@@ -17,22 +17,11 @@ function screen(brand:string,title:string,content:string){
 }
 const download=`<p><a href="/app/contacts.csv">Download all contacts (CSV)</a> · Requests from here and imported leads. Contacts from here expire after 30 days or sooner.
  Keep a copy only as long as you told people you would, and delete anyone you erase here from it too.</p>`
-type Audit={capturedAt:string,startUrl:string,issues:{id:string,url:string,code:string}[],recheck?:{auditId:string,issues:{issueId:string,outcome:string}[]}}
-export async function checks(ctx:Context,brand:string){
- const audits=await ctx.db.prepare(`SELECT a.receipt_json,p.receipt_json prior FROM trowel_site_audits a LEFT JOIN trowel_site_audits p ON p.id=json_extract(a.receipt_json,'$.recheck.auditId') AND p.site_id=a.site_id ORDER BY json_extract(a.receipt_json,'$.capturedAt') DESC,a.rowid DESC LIMIT 30`).all<{receipt_json:string,prior:string|null}>()
+export async function checks(ctx:Context,brand:string,pages:string){
  const changes=await ctx.db.prepare(`SELECT c.public_url url,c.staged_at at,json_extract(c.plan,'$.after.revision') revision,
  json_extract(x.state,'$.phase') phase FROM tw_changes c LEFT JOIN tw_change_events x ON c.id=x.change_id AND c.seq=x.seq ORDER BY c.staged_at DESC,c.rowid DESC LIMIT 30`)
  .all<{url:string,at:string,revision:string,phase:string|null}>()
- return screen(brand,'Site checks',`<h2>Recorded crawls</h2>${audits.results.map(row=>{
- const a=JSON.parse(row.receipt_json) as Audit
- const old:Audit|null=row.prior?JSON.parse(row.prior):null
- return `<section class="item stack"><h3>${e(a.startUrl)}</h3><small>${date(a.capturedAt)}</small>
- ${a.issues.map(i=>`<p>${e(i.url)} · ${e(i.code.replaceAll('_',' '))}</p>`).join('')||'No issues found in this sample.'}
- ${a.recheck?.issues.map(i=>{
- const issue=old?.issues.find(f=>f.id===i.issueId)
- return `<p>${issue&&old?e(issue.url)+' · '+e(issue.code.replaceAll('_',' '))+' · first checked '+date(old.capturedAt):e(i.issueId)} <span class="pill">${i.outcome==='resolved'?'Resolved':e(i.outcome)}</span></p>`
- }).join('')||''}</section>`
- }).join('')||'<p>No crawls recorded. This view shows saved checks for verified sites.</p>'}
+ return screen(brand,'Site checks',`${pages}
  <h2>Site changes</h2>${changes.results.map(c=>`<div class="item"><a href="/app?revision=${e(encodeURIComponent(c.revision))}&amp;tab=changes">${e(c.url)}</a> · ${e(c.phase??'staged')} · ${date(c.at)}</div>`).join('')||'<p>No changes staged.</p>'}`)
 }
 // Who wrote, across every page. Without it the owner opens each release to find out.

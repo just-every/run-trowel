@@ -50,7 +50,8 @@ test('what the page says of an agent is in the key an owner can make', () => {
 
 test('what no agent and no screen can do is not promised', () => {
   // When one of these is mounted, the page may say so again.
-  for (const prefix of ['site.', 'answer.', 'provider.', 'change.handoff']) {
+  // One page of a proven website can be checked. Nothing crawls a website.
+  for (const prefix of ['site.register', 'site.verify', 'site.crawl', 'answer.', 'provider.', 'change.handoff']) {
     assert.ok(!surface.tools.some(tool => tool.name.startsWith('trowel.' + prefix)), prefix)
   }
   assert.doesNotMatch(home, /\bPR #|pull request|AI answer|re-crawled|redirect loop|Semrush|Ahrefs|trial/i)

@@ -143,7 +143,7 @@ async function installation(t, setupCommands, file, before) {
     Object.assign(context, { revision: envelope.payload.revision, seq: envelope.payload.seq })
   }
   const call = async (method, params, overrides) => {
-    const scope = 'trowel:workspace:read trowel:search:read trowel:search:write trowel:change:write trowel:page:read trowel:page:write trowel:page:manage trowel:release:write trowel:release:manage trowel:campaign:read trowel:experiment:read trowel:experiment:write trowel:experiment:manage'
+    const scope = 'trowel:workspace:read trowel:search:read trowel:search:write trowel:change:write trowel:page:read trowel:page:write trowel:page:manage trowel:release:write trowel:release:manage trowel:campaign:read trowel:experiment:read trowel:experiment:write trowel:experiment:manage trowel:site:read trowel:site:write'
     const bearer = await accessToken(context, { scope, ...overrides })
     const response = await send('/mcp', { jsonrpc: '2.0', id: 1, method, params }, { authorization: 'Bearer ' + bearer })
     const payload = await response.json()

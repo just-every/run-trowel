@@ -131,6 +131,8 @@ export const titles: Partial<Record<string, string>> = {
   'lead.qualification': 'Count good and poor fits',
   'lead.stops': 'List people who asked for no more mail',
   'lead.record_stop': 'Record that someone wants no more mail',
+  'site.check_page': 'Check a page of your website',
+  'site.list': 'Read the site checks',
   'workspace.read': 'Read the workspace',
   'workspace.version': 'Check for changes',
 }
@@ -152,6 +154,8 @@ export const optional = {
   'lead.erase': ['owner', false, ['standard', 'sensitive', 'external', 'destructive', 'security'], ['PAGE-006']],
   'goal.connect': ['owner', false, ['standard', 'access', 'external', 'sensitive'], ['PAGE-007', 'SEARCH-010']],
   'goal.check': ['editor', false, ['standard', 'access', 'external', 'sensitive'], ['PAGE-007', 'SEARCH-010']],
+  'site.check_page': ['editor', false, ['standard', 'external'], ['SEARCH-001', 'SEARCH-002']],
+  'site.list': ['reader', true, ['standard'], ['SEARCH-001', 'SEARCH-002']],
   'site.register': ['owner', false, ['standard', 'external', 'access', 'security', 'money'], ['SEARCH-001', 'SEARCH-002']],
   'site.verify': ['owner', false, ['standard', 'external', 'access', 'security', 'money'], ['SEARCH-001', 'SEARCH-002']],
   'site.crawl': ['editor', false, ['standard', 'external', 'access', 'security', 'money'], ['SEARCH-001', 'SEARCH-002']],

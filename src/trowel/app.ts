@@ -17,6 +17,7 @@ import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
 import { draftSource } from './observations/store.ts'
 import { checks,moveIn,releases } from './utilities.ts'
+import { changeSites,siteChecks } from './sites/screen.ts'
 import { finish } from './experiments/native.ts'
 import { view } from './view.ts'
 
@@ -80,7 +81,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
   }
   const screen=(html:string)=>new Response(html,{headers:privateHeaders})
   if (request.method==='GET') {
-    if(pathname==='/app/checks')return screen(await checks(ctx,brand))
+    if(pathname==='/app/checks')return screen(await checks(ctx,brand,await siteChecks(ctx)))
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads')))
     if(pathname==='/app/requests'||pathname==='/app/releases')return screen(await releases(ctx,brand,pathname==='/app/requests',searchParams.has('restore'),searchParams))
     if (pathname==='/app/contacts.csv') return new Response(await contactsCsv(ctx),{headers:{...privateHeaders,
@@ -120,6 +121,11 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
     const form=new URLSearchParams(text)
     const args=Object.fromEntries(form)
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads'),args))
+    if(pathname==='/app/checks'){
+      const notice=await changeSites(ctx,args)
+      return notice ? new Response(await checks(ctx,brand,await siteChecks(ctx,notice)),{status:notice.status,headers:privateHeaders}) :
+        new Response(null,{status:303,headers:{...privateHeaders,Location:'/app/checks'}})
+    }
     if(pathname==='/app/finish'){
       const result=await finish(ctx,args)
       if (!result?.publishedReleaseId) throw new Invalid('Check the experiment decision',409)

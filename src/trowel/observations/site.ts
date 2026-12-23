@@ -1,6 +1,5 @@
 import { field, Invalid, type Context, type Input, type Observation } from '../model.ts'
 import { crawlable, requireUrl, urlLimit } from '../sites/urls.ts'
-import { verified } from '../sites/index.ts'
 import { digest, saveObservation } from './store.ts'
 import { instant, keys, object } from './validate.ts'
 
@@ -10,7 +9,7 @@ function pageUrl(input: Input, name: string) {
   return requireUrl(raw)
 }
 
-// A supplied brand source can support a draft before site enrolment (SEARCH-001).
+// A supplied brand source can support a draft whether or not its site is proven for Site checks (SEARCH-001).
 // It never registers a site, grants crawl access or supplies search metrics.
 export async function observeSite(ctx: Context, input: Input): Promise<Observation> {
   keys(input, ['companySite', 'question', 'fact'])
@@ -20,8 +19,6 @@ export async function observeSite(ctx: Context, input: Input): Promise<Observati
   const page = pageUrl(fact, 'source')
   const scope = { origin: site.origin, scope: site.pathname.replace(/\/$/, '') || '/' }
   if (!crawlable(scope, page)) throw new Invalid('Use a page on the declared company site', 403)
-  const enrolled = await ctx.db.prepare('SELECT 1 FROM trowel_sites LIMIT 1').first()
-  if (enrolled && !await verified(ctx, page.href)) throw new Invalid('Outside the verified site scope', 403)
 
   const capturedAt = instant(fact.capturedAt)
   if (Date.parse(capturedAt) > Date.parse(ctx.now)) throw new Invalid('The page read must already have happened')

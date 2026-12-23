@@ -33,6 +33,10 @@ function setup(t) {
   const unexpected = []
   t.after(() => assert.deepEqual(unexpected, []))
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    // Every address is looked up before it is opened. Here all names lead to one public address.
+    if (new URL(url).hostname === 'cloudflare-dns.com') {
+      return Response.json({ Status: 0, Answer: new URL(url).searchParams.get('type') === 'A' ? [{ type: 1, data: '93.184.216.34' }] : [] })
+    }
     urls.push(url)
     assert.equal(options.redirect, 'manual')
     assert.equal(options.cache, 'no-store')
