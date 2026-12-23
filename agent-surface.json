@@ -1465,6 +1465,145 @@
               "counts"
             ],
             "additionalProperties": false
+          },
+          "campaigns": {
+            "type": "object",
+            "properties": {
+              "named": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "utm_source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "utm_medium": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "utm_campaign": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "utm_content": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "visits": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "clicks": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "leads": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "utm_source",
+                    "utm_medium",
+                    "utm_campaign",
+                    "utm_content",
+                    "visits",
+                    "clicks",
+                    "leads"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "others": {
+                "type": "object",
+                "properties": {
+                  "visits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "clicks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leads": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "visits",
+                  "clicks",
+                  "leads"
+                ],
+                "additionalProperties": false
+              },
+              "unlabelled": {
+                "type": "object",
+                "properties": {
+                  "visits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "clicks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leads": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "visits",
+                  "clicks",
+                  "leads"
+                ],
+                "additionalProperties": false
+              },
+              "unrecorded": {
+                "type": "object",
+                "properties": {
+                  "visits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "clicks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "leads": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "visits",
+                  "clicks",
+                  "leads"
+                ],
+                "additionalProperties": false
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "named",
+              "others",
+              "unlabelled",
+              "unrecorded",
+              "note"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1473,7 +1612,8 @@
           "inquiryCoverage",
           "inquiryRelay",
           "counting",
-          "current"
+          "current",
+          "campaigns"
         ]
       }
     },

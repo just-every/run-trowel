@@ -30,6 +30,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
   const allowed = !refuses('Sec-GPC') && !refuses('DNT') &&
     !['Purpose', 'Sec-Purpose'].some(name => request.headers.get(name)?.toLowerCase().includes('prefetch')) &&
     !request.headers.has('X-Trowel-Check') && !fromMachine(request, loopbackOrigin(ctx.origin))
+  const labels = allowed ? readLabels(request.url) : {}
   if (kind === 'go' && request.method === 'POST') return experimentClick(ctx, request, key, allowed, handoff)
   if (kind === 'lead') {
     if (request.headers.get('Origin') !== ctx.origin) throw new Invalid('Invalid form origin', 403)
@@ -40,7 +41,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
       .bind(form.get('release'), key).first<{body:string}>()
     if (!row) throw new Invalid('This form has changed. Open the current page.', 409)
     const release: Release = JSON.parse(row.body)
-    await accept(ctx, release, form, allowed)
+    await accept(ctx, release, form, allowed, labels)
     const headers = { ...htmlHeaders, 'X-Trowel-Release': release.id }
     return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. The company received your request.</p></main></html>`, { headers })
   }
@@ -58,14 +59,13 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
   const experiment = await routedExperiment(ctx, release.url)
   const running = experiment?.started?.expected && !experiment.finished
   const measure = allowed && !running
-  const labels = allowed ? readLabels(request.url) : {}
   if (kind === 'p') {
     if (experiment && (running || request.method === 'POST')) return experimentPage(ctx, request, release, experiment, allowed, headers, handoff)
     if (request.method !== 'GET') return new Response(null, { status: 405 })
     let html: string | null = row.html
-    if (page.brief.href === 'lead') html = row.leadForm ? leadPage(row.html, release.id, publicRequest(measure)) : null
+    if (page.brief.href === 'lead') html = row.leadForm ? leadPage(row.html, release.id, publicRequest(measure), labels) : null
     if (html === null) throw new Invalid('Lead form unavailable', 503)
-    if (measure) await record(ctx, release, 'visit', crypto.randomUUID())
+    if (measure) await record(ctx, release, 'visit', crypto.randomUUID(), labels)
     html = html.replace(actionLink(page.id), () => actionLink(page.id, labels))
     return new Response(html, { headers: { ...headers, 'Cache-Control': 'no-store, no-transform' } })
   }
@@ -75,7 +75,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     carryLabels(target, labels, handoff)
     if (measure) {
       if (handoff && !page.omitGoalReference) await attachReference(target, ctx.origin, release.id, handoff)
-      await record(ctx, release, 'click', crypto.randomUUID())
+      await record(ctx, release, 'click', crypto.randomUUID(), labels)
     }
     return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } })
   }

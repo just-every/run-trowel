@@ -94,6 +94,8 @@ const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 
 **Labels pass through.** Somebody who opens the page with `utm_source`, `utm_medium`, `utm_campaign` or `utm_content` in its address, as an advertisement or mailing sends them, takes these on to the form. One page therefore serves several campaigns, and a checkout that saves the labels with an order says which campaign sold it. Do not write labels into `href`: a destination with its own keeps them, and then every buyer has the same. No other parameter goes along, nor does a label that is repeated or is not a plain name of up to 100 characters. Somebody who asked not to be measured arrives there without labels.
 
+`campaigns` in `trowel.campaign.results` splits the visits, clicks and inquiries of a release by the same labels, for pages with their own form too. `named` lists each campaign. `unlabelled` came without labels. `unrecorded` was counted without looking at them, so it can belong to any campaign: never call it zero or unlabelled. Set a campaign's spend from the tool that bought it beside the entry with the same `utm_source` and `utm_campaign`. A new revision is a new release: add up the releases that `trowel.workspace.read({view: "pages"})` lists to follow a campaign across them.
+
 - **Offer.** Words such as prices, amounts, limits and "coming soon" are terms. Quote them whole in the answer and keep them out of the offer. Without them, "A closer look at" and the `topic` always fits.
 - **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". Never promise on the button what the other address does.
 

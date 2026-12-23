@@ -91,6 +91,8 @@ const countingRule = {
   since: { type: ['string', 'null'], description: 'The first visit or click counted with machines left out.' },
   earlier: { ...closed({ visits: inquiries, clicks: inquiries, leads: inquiries }), description: 'The part of the counts from before since. It can include machines.' },
 } satisfies Record<string, JsonSchema>
+const actions = { visits: inquiries, clicks: inquiries, leads: inquiries } satisfies Record<string, JsonSchema>
+const label = { type: ['string', 'null'] } satisfies JsonSchema
 export const campaignOutput: JsonSchemaObject = {
   type: 'object',
   properties: {
@@ -105,8 +107,12 @@ export const campaignOutput: JsonSchemaObject = {
       publishedAt: { type:'string' }, verifiedAt: { type:['string','null'] },
       counts: closed({ visits: inquiries, clicks: inquiries, leads: inquiries, goals: inquiries }),
     }),
+    campaigns: closed({
+      named: { type: 'array', items: closed({ utm_source: label, utm_medium: label, utm_campaign: label, utm_content: label, ...actions }) },
+      others: closed(actions), unlabelled: closed(actions), unrecorded: closed(actions), note: { type: 'string' },
+    }),
   },
-  required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'counting', 'current'],
+  required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'counting', 'current', 'campaigns'],
 }
 export const qualificationOutput = closed({
   criterion:{const:criterion}, definition:{const:definition}, coverage:{const:coverage},
