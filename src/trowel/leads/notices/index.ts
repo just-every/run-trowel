@@ -117,7 +117,11 @@ export async function chooseNotices(ctx: Context, form: URLSearchParams) {
   ])
 }
 
-interface Counts { stopped: number; paused: number; people: number; off: number; waiting: number; uncertain: number; answer: string | null }
+interface Counts { stopped: number; paused: number; people: number; off: number; waiting: number; uncertain: number; refused: number }
+
+/** Somebody who can answer now and wants the mails. What was meant for anybody else is not waiting any more. */
+export const wantsNotices = `operator_id IN (SELECT o.id FROM oa_operators o LEFT JOIN lead_notice_people p ON p.operator_id=o.id
+  WHERE o.role='owner' AND o.status='active' AND COALESCE(p.off,0)=0)`
 
 /** Who hears of a new request. With `person`, what waits and what went for that one. */
 export async function noticeState(ctx: Context, person?: string) {
@@ -125,16 +129,18 @@ export async function noticeState(ctx: Context, person?: string) {
       (SELECT COUNT(*) FROM oa_operators o LEFT JOIN lead_notice_people p ON p.operator_id=o.id
         WHERE o.role='owner' AND o.status='active' AND COALESCE(p.off,0)=0) AS people,
       COALESCE((SELECT off FROM lead_notice_people WHERE operator_id=?1),0) AS off,
-      (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE state='waiting' AND (?1 IS NULL OR operator_id=?1)) AS waiting,
+      (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE state='waiting' AND ${wantsNotices} AND (?1 IS NULL OR operator_id=?1)) AS waiting,
       (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE (state='uncertain' OR state='sending' AND sent_at<?2)
         AND (?1 IS NULL OR operator_id=?1)) AS uncertain,
-      (SELECT answer FROM lead_notice_people WHERE answer IS NOT NULL AND off=0 AND (?1 IS NULL OR operator_id=?1) LIMIT 1) AS answer`)
+      (SELECT COUNT(*) FROM lead_notice_people WHERE answer IN ('rejected','rate_limited') AND ${wantsNotices}
+        AND (?1 IS NULL OR operator_id=?1)) AS refused`)
     .bind(person ?? null, Date.now() - lease).first<Counts>()
   if (!row) throw new Error('Could not read the notices')
   const setup: NoticeSetup = ctx.notices ?? { on: false, missing: [] }
   const reason = !setup.on ? 'no-mail-service' as const : !row.people ? 'everybody-turned-it-off' as const :
     row.stopped ? 'business-stopped' as const : row.paused ? 'agents-paused' as const :
-    row.answer === 'rejected' || row.answer === 'rate_limited' ? 'mail-service-refused' as const : null
+    // While one owner still gets the mails, a new request is told.
+    row.refused >= (person ? 1 : row.people) ? 'mail-service-refused' as const : null
   return { ...row, off: !!row.off, missing: setup.missing, reason,
     state: !setup.on || !row.people ? 'nobody' as const : reason ? 'held' as const : 'mail' as const }
 }

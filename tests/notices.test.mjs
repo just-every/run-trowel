@@ -147,7 +147,7 @@ test('each person turns the mails off and on for themselves', async t => {
 })
 
 test('a refused mail goes again with what came since, and an uncertain one never does', async t => {
-  const { sent, edge, ask, send, later, ctx, sql, db } = setup(t)
+  const { person, sent, edge, ask, send, later, ctx, sql, db } = setup(t)
   edge.status = 'rejected'
   await ask()
   await send(); await send()
@@ -161,6 +161,14 @@ test('a refused mail goes again with what came since, and an uncertain one never
   assert.equal(sent.length, 2)
   assert.equal(sent[1].subject, '2 new requests')
   assert.equal((await noticeState(ctx())).reason, null)
+  // One refused mailbox does not hold the others, and somebody who left counts no more.
+  person('noor')
+  sql.exec("INSERT INTO lead_notice_people(operator_id,answer) VALUES('noor','rejected')")
+  const { id } = db.sql.prepare('SELECT id FROM lead_receipts LIMIT 1').get()
+  sql.prepare("INSERT INTO lead_notices(lead_id,operator_id,queued_at) VALUES(?,'noor',1)").run(id)
+  assert.deepEqual([(await noticeState(ctx())).state, (await noticeState(ctx(), 'noor')).reason, (await noticeState(ctx())).waiting], ['mail', 'mail-service-refused', 1])
+  sql.exec("UPDATE oa_operators SET role='member' WHERE id='noor'")
+  assert.deepEqual([(await noticeState(ctx())).state, (await noticeState(ctx())).waiting], ['mail', 0])
   edge.lost = true
   await ask()
   later()
