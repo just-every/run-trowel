@@ -19,8 +19,9 @@ export function answerAction(row: { id: string; standing: { words: string }; sto
 const fields = (open: OpenRequest, text?: string) => hidden('releaseId', open.publication.id) + hidden('id', open.row.id) +
   (text === undefined ? '' : hidden('text', text))
 
-function write(open: OpenRequest, text: string) {
-  return `<form action="/app/answer" method="post" class="stack">${fields(open)}
+function write(ctx: Context, open: OpenRequest, text: string) {
+  return `<p>One request gets one answer from here. If they write back, their mail goes to ${e(ctx.answers?.from)}.</p>
+    <form action="/app/answer" method="post" class="stack">${fields(open)}
     <label>Your answer<textarea name="text" required maxlength="${longest}" rows="9" autofocus>${e(text)}</textarea></label>
     <small>Up to ${longest} characters, plain text. Nothing is sent yet. You read the whole mail first.</small>
     <p class="actions"><button name="step" value="read">Read the mail</button></p></form>`
@@ -31,7 +32,7 @@ function review(ctx: Context, open: OpenRequest, text: string) {
   return `<h2>The mail</h2>
     <dl class="rows"><dt>From</dt><dd>${e(ctx.answers?.from)}</dd><dt>To</dt><dd>${e(row.email)}</dd><dt>Subject</dt><dd>${e(mail.subject)}</dd></dl>
     <blockquote class="mail">${e(text)}\n\n${e(mail.closing)}</blockquote>
-    <p>One request gets one answer from here, so read it to the end. ${undecided ? 'Sending it also records that this request fits what you offer. You can correct that afterwards.' : ''}</p>
+    <p>One request gets one answer from here, so read it to the end. Trowel keeps no copy of it. ${undecided ? 'Sending it also records that this request fits what you offer. You can correct that afterwards.' : ''}</p>
     <form action="/app/answer" method="post" class="actions">${fields(open, text)}${hidden('version', result.version)}${hidden('precondition', result.precondition)}${hidden('key', crypto.randomUUID())}
       <button name="step" value="send">Send this answer</button><button name="step" value="write" class="secondary">Change it</button></form>`
 }
@@ -46,7 +47,7 @@ function withoutMail(ctx: Context, open: OpenRequest) {
 function screen(ctx: Context, open: OpenRequest, brand: string, text: string, step: 'write' | 'read', message?: string) {
   const { row, publication, blocked } = open
   const body = blocked ? `<p><b>${e(blocked)}</b></p>${text ? `<details><summary>Your text</summary><blockquote class="mail">${e(text)}</blockquote></details>` : ''}` :
-    !ctx.answers?.mail ? withoutMail(ctx, open) : step === 'read' ? review(ctx, open, text) : write(open, text)
+    !ctx.answers?.mail ? withoutMail(ctx, open) : step === 'read' ? review(ctx, open, text) : write(ctx, open, text)
   return `${head('Answer · ' + brand, 'main{max-width:900px}.mail{white-space:pre-line;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:16px;background:#f8fcfa}')}${nav(brand, true, 'Requests', publication.revision)}
     <main id="main"><header><div><a href="${e(requestLink(publication.id, row.id))}">Back to the request</a><h1>Answer</h1></div></header>
     <article class="stack">${message && message !== blocked ? `<p class="goal" role="alert"><b>${e(message)}</b></p>` : ''}
