@@ -162,9 +162,9 @@ const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 
 ## Move from another product
 
-This brings a company from Leadpages, Unbounce, Instapage or another page builder, Google Search Console and its own spreadsheet. It needs `trowel:page:write`, `trowel:page:manage`, `trowel:search:write`, `trowel:search:read` and `trowel:workspace:read`, `trowel:lead:stops` for people who must not be contacted, and the scopes above to publish.
+This brings a company from Leadpages, Unbounce, Instapage or another page builder, Google Search Console and its own spreadsheet. It needs `trowel:page:write`, `trowel:page:manage`, `trowel:search:write`, `trowel:search:read` and `trowel:workspace:read`, `stops:write` for people who must not be contacted, and the scopes above to publish.
 
-`imports_closed` means that the owner lets agents bring no records in. Nothing ran. Its `next` says who can change that: ask them once and wait. An undo and `trowel.lead.record_stop` still work.
+`imports_closed` means that the owner lets agents bring no records in. Nothing ran. Its `next` says who can change that: ask them once and wait. An undo, `trowel.stops.take` and `trowel.lead.record_stop` still work.
 
 **Say first what will differ.** Trowel's form asks for an email address and, when the owner wants it, [a question and a telephone number](#ask-visitors-what-they-want-to-know) that the visitor may leave out. It has no other fields and no field for a file. Trowel sends the company no mail about a new request. Somebody opens **Requests** every working day, or you read `trowel.lead.requests` for each live release and say how many wrote, for which page and since when. Only the owner sees who. An answer you write to a new request needs [one yes of the owner](reply.md#ask-the-owner-once). New contacts expire after 30 days or sooner, so the owner keeps the **Download all contacts** file or copies them out. The new pages carry no photos and only what the company's own site says. When the company must have a phone number before it can do anything, [send buyers to a form somewhere else](#send-buyers-to-a-form-somewhere-else).
 
@@ -207,7 +207,7 @@ const imported = await trowel.workspace.read({view: "imports"})
 
 - **Leads.** Send the file unchanged. One that holds the leads of several pages goes in once for each page, split by rows with the heading line in every part. One of more than 512,000 bytes or 5,000 rows goes in several by rows, each with the heading line and its own `idempotency_key`. Compare `total` with its rows. `rejected` names the first 50 lines and why, and `rejectedReasons` counts them all. An Unbounce file has no ID column, so email and submitted time identify a lead. Times may read `2026-03-02 14:03:11 UTC`, `+01:00` or carry no zone, which `datesWithoutZone` counts. Such a time stays as the file has it. Turn a date such as 03/04/2026 round only when the company tells you which part is the month. A name that is only a dash counts as no name, and the row comes in without one. A row rejected for another name comes in when you plan the file again without `name`. Phone numbers, messages and other columns are not stored: say so and leave the files with the company. The CSV goes with both calls. A call held for approval keeps the file only until it has run, was refused or timed out. A company's limit counts every row of the file, for the plan and again for the apply. To keep contacts away from an agent, the owner pastes the same file under **Import exports**.
 - **A spreadsheet of leads.** Whoever came through the old forms is in the lead files too, and the sheet often has no time of day. Import the files and compare the sheet with them, or the same people come in twice. Tell the owner who is in the files and not in the sheet: perhaps nobody answered them. People who only phoned can come in under a `campaign` and `namespace` of their own, with the sheet's dates written as YYYY-MM-DD. Status, quote and phone number of one person have no place here, so the company keeps the sheet.
-- **Do not contact.** An import carries no such mark and warns of none. Look for it before you import, in the lead files as well as in the sheet: in a column, in tags, and in what people wrote in the message. Tell the owner whom you took from their own words, and ask about the unclear ones. Record each person who asked to stop with `trowel.lead.record_stop`, `source` being the file, as in [Carry stops between tools](#carry-stops-between-tools). One no counts for every form that person sent. Capitals make no difference to a stop, but `sam@…` and `sam+offers@…` are two addresses: when they are one person, record both. A row without an address often has one in the lead file. A stop holds back replies from here only: somebody writing from their own mailbox still checks the sheet. Compare a later sheet for new marks as well as new rows.
+- **Do not contact.** An import carries no such mark and warns of none. Look for it before you import, in the lead files as well as in the sheet: in a column, in tags, and in what people wrote in the message. Tell the owner whom you took from their own words, and ask about the unclear ones. Record each person who asked to stop with `trowel.stops.take`, `said_to` naming the file and `at` its day when it has none for them, as in [Carry stops between tools](#carry-stops-between-tools). One no counts for every form that person sent. Capitals make no difference to a stop, but `sam@…` and `sam+offers@…` are two addresses: when they are one person, record both. A row without an address often has one in the lead file. A stop holds back replies from here only: somebody writing from their own mailbox still checks the sheet. Compare a later sheet for new marks as well as new rows.
 - **Asked to be deleted.** Take that person's rows out of the file before you plan it, record the stop, and tell the owner to delete them in the old product and in the files. The import would bring them here, where only the owner can erase them.
 - **A running test.** Record its counts in `history` and add a note that it was closed on the day of the move, with or without a winner as the old product shows it. Never enter its visitors in an experiment here.
 - **Totals.** Search Console leaves rare searches out of its rows. Read `reportTotals` beside `listed` in `view: "ranked"`, quote the total and never add rows up. You may add the days of its chart to a month, because each day counts its own clicks and impressions. Leave `position` out of such a sum. Use `by: "page"` and `by: "total"` for the rows without a query.
@@ -266,7 +266,7 @@ To watch an invented company go through such a week on a disposable store, build
 
 Refresh `tools/list` when credentials, membership or policy change. The result is private with zero cache lifetime. Trowel advertises `tools.listChanged: false` and declines `subscriptions/listen`. A client must ask again. The static agent surface describes the complete registry.
 
-With all scopes and an autonomous policy, an active installation owner sees 40 tools. A native admin acts as an editor and sees 21. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
+With all scopes and an autonomous policy, an active installation owner sees 42 tools. A native admin acts as an editor and sees 21. An active member without a workspace role sees none, even with a Business admin assignment. The same credential follows a change of native role.
 
 **Arguments.** One `invalid_arguments` answer names up to six places to correct, as paths such as `rows[1].position`, and what fits there. A new write with an argument the tool does not declare is refused with `undeclared_arguments`. Nothing ran and the same key still works. A read still answers and names what it left out in `_notice`, so check for `_notice` before you rely on a filter. The private assessment, reply and split qualification tools drop a call with an undeclared argument whole, and then name even the arguments you sent as missing.
 
@@ -281,7 +281,7 @@ With all scopes and an autonomous policy, an active installation owner sees 40 t
 | [Propose or send one answer to an inquiry and read disposition](reply.md) | `trowel:lead:reply` | Owner |
 | [Read a numbered reply attempt](reply.md#recover-a-refused-attempt) | `trowel:lead:recover` plus `trowel:lead:reply` for a fresh send | Owner |
 | [Permanently suppress inquiry replies](reply.md#handle-a-complaint-or-opt-out) | `trowel:lead:suppress` | Owner |
-| [Carry stops between the company's tools](#carry-stops-between-tools) | `trowel:lead:stops` | Owner |
+| [Carry stops between the company's tools](#carry-stops-between-tools) | `stops:read`, `stops:write` | Owner |
 | Assess or correct one retained inquiry | `trowel:lead:qualify` | Owner |
 | Compare one native lead experiment | `trowel:experiment:read` and `trowel:lead:quality` | Owner |
 | Read release qualification totals | `trowel:lead:quality` | Owner |
@@ -413,29 +413,34 @@ For a request nobody has assessed, [ask the owner once](reply.md#ask-the-owner-o
 
 ## Carry stops between tools
 
-A company that sends through the Run Edit Run mail relay needs none of this for tools on that relay. There Trowel gives and asks by itself. A list from a tool that is not on it goes in with `trowel.lead.record_stop`, and Trowel passes on whoever the relay does not have yet. With its own mail provider the company has a list in each tool, and an agent with `trowel:lead:stops` keeps them together.
+A person who told any tool of the company not to write gets no answer from Trowel, and Trowel hands on whoever told it. The two calls are the same in every tool of the company, under its own name.
+
+**With the Run Edit Run mail relay** Trowel gives and asks by itself. Only a stop said to you or to the owner needs you: one `trowel.stops.take` here, or in any one tool.
+
+**With its own mail provider** make a round before letters go out, and at least once each day: one `take` on every tool that writes to people.
 
 ```js
-// Out: everyone recorded since your last run. Use an early date the first time.
-let page = await trowel.lead.stops({since: lastRun})
-const nextRun = page.nextSince
-for (;;) {
-  for (const stop of page.items) {
-    if (stop.email && stop.source !== 'mailing-list') await mailingList.unsubscribe(stop.email)
-  }
-  if (!page.next) break
-  page = await trowel.lead.stops({after: page.next})
+// marks and stops are yours to keep between rounds. Leave marks[tool] as '' the first time.
+for (const tool of tools) {
+  let answer
+  do {
+    answer = await tool.stops.take({stops, since: marks[tool.name] ?? '', idempotency_key: crypto.randomUUID()})
+    stops.push(...answer.stops) // pass email, at and said_to on as you read them
+    marks[tool.name] = answer.mark
+  } while (answer.more)
 }
-// In: everyone who left the other tool. Send the same people again without harm.
-const result = await trowel.lead.record_stop({
-  source: 'mailing-list', stops: [{email: 'left@example.org', stoppedAt: '2026-03-01T10:00:00Z'}],
-  idempotency_key: crypto.randomUUID()
-})
 ```
 
-Save `nextRun` only after both halves worked. `source` is where the person said it, so a stop never travels in a circle. When the other tool hands back people you carried there, they count under `alreadyStopped` and keep their own source and time. Only a later `stoppedAt` from the same tool counts as a new stop. `email` is null unless a current contact from here has the address. That includes somebody Trowel knows only as an imported lead, whom the owner finds marked in **Download all contacts**. Report those people as not carried over. Trowel gives out no address from `record_stop`. It keeps one only until the company's relay has the stop, for 30 days at most. So carry a stop between two other tools directly. `result.invalid` lists positions without a usable address or with a time in the future, and those were not recorded. Leave out `stoppedAt` when the other tool does not know it. Never record someone who only bounced or did not answer. There is no undo.
+When a tool brings a stop that an earlier one does not have, call that one again. For a stop said to you or the owner add `{email: 'left@example.org', at: '2026-03-01', said_to: 'A call with the owner'}` and take it to every tool. At most 1,000 stops go in one call, so send a longer list in parts. `trowel.stops.take` needs `stops:write` and `trowel.stops.read` needs `stops:read`.
 
-**When the owner mails from a program of their own,** that program knows none of this. You cannot read contacts, so do not build its list from an old lead file. Before every mailing the owner chooses **Download all contacts** under **Requests**. Its columns are `Email`, `Name`, `Submitted`, `Page`, `Source`, `Marketing`, `Do not contact`, `Telephone` and `Question`, with one line for each inquiry, so an address can stand there twice. Two groups stay out of the mailing: each address with `yes` under `Do not contact`, and each with `no` under `Marketing`, who wrote through a page here and asked for an answer, not for news. A program that knows only the first column needs the second group taken out by hand. That file is right on the day it is made: everybody who stops later is missing from it, so the next mailing starts with a new one. Whoever said no in that program goes in with `trowel.lead.record_stop` first. Somebody who used the unsubscribe link under a mail from the company's relay is known there and can be missing here: Trowel learns of it only when it next writes to them or finds an answer refused. So the owner also leaves out whom Run Edit Run lists as opted out. An empty `Marketing` means that nobody asked the person, which is no permission. A `Telephone` is for that one request, as the form told the visitor, and never for a campaign by phone.
+- `taken` are new here and `already` were known. A repeat changes nothing. `unreadable` names rows without a usable address, day or place. Correct those.
+- `newer_yes` is always empty. Trowel has no list to join. An inquiry after a stop is a question to the company, and a person decides whether to answer it.
+- `address_unknown` counts stops without an address: the person was erased, or 30 days have passed. They still hold here. Say how many there are and never guess who.
+- Never record someone who only bounced or did not answer. There is no undo.
+
+`trowel.lead.stops` and `trowel.lead.record_stop` under `trowel:lead:stops` came before these two and still work on the same list. They name one tool as `source` for a whole list, take a stop without a day, and show `relay` for each stop. `trowel.lead.stops` gives the address only of a current contact.
+
+**When the owner mails from a program of their own,** that program knows none of this. You cannot read contacts, so do not build its list from an old lead file. Before every mailing the owner chooses **Download all contacts** under **Requests**. Its columns are `Email`, `Name`, `Submitted`, `Page`, `Source`, `Marketing`, `Do not contact`, `Telephone` and `Question`, with one line for each inquiry, so an address can stand there twice. Two groups stay out of the mailing: each address with `yes` under `Do not contact`, and each with `no` under `Marketing`, who wrote through a page here and asked for an answer, not for news. A program that knows only the first column needs the second group taken out by hand. That file is right on the day it is made: everybody who stops later is missing from it, so the next mailing starts with a new one. Whoever said no in that program goes in with `trowel.stops.take` first. Somebody who used the unsubscribe link under a mail from the company's relay is known there and can be missing here: Trowel learns of it only when it next writes to them or finds an answer refused. So the owner also leaves out whom Run Edit Run lists as opted out. An empty `Marketing` means that nobody asked the person, which is no permission. A `Telephone` is for that one request, as the form told the visitor, and never for a campaign by phone.
 
 `trowel.lead.reply_status` shows `stop` for one inquiry, with `wroteAgain` when the person came back after stopping. Trowel still does not answer. Tell the owner.
 
