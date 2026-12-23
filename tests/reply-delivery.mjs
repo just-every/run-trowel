@@ -11,10 +11,18 @@ test('off by default, fails closed on unverified sender, mismatched domain, redi
   const site = await fixture(t)
   const {edge,send,status,qualified,plan,rebind,calls,messages} = site
   const {selection,item,args} = await qualified()
+  const waiting = await plan(await site.capture('undecided@example.invalid',false))
   const unavailable = {disposition:'sender_unavailable',delivery:'unconfirmed'}
+  const words = {subject:'Re: Your request',closing:'Sent by the company’s automated assistant in response to your inquiry.'}
+  assert.deepEqual(await status(selection).then(({sender,mail})=>[sender,mail]),[{via:'Resend',missing:[]},words])
   for (const binding of ['TROWEL_REPLY_DOMAIN_ID','MAIL_PROVIDER','MAIL_FROM','MAIL_API_KEY']) {
     const restore = await rebind([binding])
-    assert.equal((await status(selection)).eligibility,'sender_unavailable')
+    const {eligibility,sender} = await status(selection)
+    assert.equal(eligibility,'sender_unavailable')
+    // Names the setting, never its value, and says so for an inquiry nobody has qualified yet.
+    assert.deepEqual([sender.via,sender.missing.map(gap=>gap.split(':')[0])],[null,[binding]])
+    const early = await status(waiting.selection)
+    assert.deepEqual([early.eligibility,early.sender],['not_qualified',sender])
     await send(fresh(args),'revision_conflict')
     assert.deepEqual(await send((await plan(item)).args),unavailable)
     await restore()

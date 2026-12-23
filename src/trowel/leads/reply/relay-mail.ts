@@ -3,7 +3,8 @@ import { createMailSender } from '../../../modules/mail/index.mjs'
 import { digest } from '../../revisions.ts'
 import { optedOutCode, optOutRelay, relayBody, relayLimit } from '../stops/relay.ts'
 import { reconsider } from './refusal.ts'
-import { footer, mailbox, subject, type ReplyMail, type Sent, type Unsent } from './mail.ts'
+import { requestKey } from '../form.ts'
+import { footer, mailbox, replyMail, subject, type ReplyMail, type Sent, type Unsent } from './mail.ts'
 
 // Refusals the relay's contract says sent nothing and that are about the
 // company, not the answer. The answer stays a draft that can go later.
@@ -13,6 +14,23 @@ function unsent(status:number, code:unknown, reason:unknown): Unsent|null {
   if (status===403 && code==='business_mail_reply_address_forbidden') return 'reply_address_forbidden'
   if (status===409 && code==='business_mail_domain_unsigned') return 'domain_unsigned'
   return null
+}
+
+/** What still keeps replies off, by the name of the setting and never its value. Empty when a sender is configured. */
+export function replyGaps(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}): string[] {
+  if (relayMail(env) ?? replyMail(env)) return []
+  const {MAIL_PROVIDER:provider,MAIL_RELAY_URL:relayUrl} = env, relay = provider==='rer'
+  const gaps = [
+    env.RER_DEMO==='1' && 'This is a demo copy',
+    env.AUTH_LOCAL!=='false' && 'AUTH_LOCAL: a private copy with local sign-in sends no replies',
+    !relay && provider!=='resend' && 'MAIL_PROVIDER: resend or rer',
+    !env.MAIL_API_KEY && 'MAIL_API_KEY',
+    !mailbox(env.MAIL_FROM) && 'MAIL_FROM: one bare address with its domain in lower case',
+    relay && (!relayUrl || relayUrl.includes('/managed-mail/domain/')) && 'MAIL_RELAY_URL: the one ending /api/managed-mail/send',
+    relay && !env.AUTH_ORIGIN.startsWith('https://') && 'AUTH_ORIGIN: a public HTTPS address',
+    provider==='resend' && !requestKey.test(env.TROWEL_REPLY_DOMAIN_ID ?? '') && 'TROWEL_REPLY_DOMAIN_ID: the ID of the verified Resend domain',
+  ].filter(gap => gap !== false)
+  return gaps.length ? gaps : ['MAIL_API_KEY or MAIL_RELAY_URL: the mail sender does not accept the saved value']
 }
 
 /**

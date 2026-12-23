@@ -3275,6 +3275,46 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "sender": {
+            "type": "object",
+            "properties": {
+              "via": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "via",
+              "missing"
+            ],
+            "additionalProperties": false,
+            "description": "The mail sender for replies. missing names each setting that keeps this installation from answering anybody, whatever the eligibility. The owner or their operator sets them."
+          },
+          "mail": {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string"
+              },
+              "closing": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "subject",
+              "closing"
+            ],
+            "additionalProperties": false,
+            "description": "The words Trowel puts around your text: the subject, and the line under your answer. The company relay adds its own unsubscribe link. Show the owner the whole mail when they want to read it first."
           }
         },
         "required": [
@@ -3289,7 +3329,9 @@
           "startedAt",
           "callHash",
           "delivery",
-          "stop"
+          "stop",
+          "sender",
+          "mail"
         ],
         "additionalProperties": false
       }

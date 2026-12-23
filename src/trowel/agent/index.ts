@@ -4,7 +4,7 @@ import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust }
 import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
 import type { Command } from '../model.ts'
 import { replyMail } from '../leads/reply/mail.ts'
-import { relayMail } from '../leads/reply/relay-mail.ts'
+import { relayMail, replyGaps } from '../leads/reply/relay-mail.ts'
 import { optOutRelay } from '../leads/stops/relay.ts'
 import { requestReceiver } from '../leads/delivery.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
@@ -66,7 +66,7 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
   const business = trust(bindings)
   return createAgentDoor({
     limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB,
-    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), !!optOutRelay(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
+    people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), !!optOutRelay(bindings), replyGaps(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
     instructions,
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),
