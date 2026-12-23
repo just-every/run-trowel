@@ -2,6 +2,8 @@ import { boundedText } from '../body.ts'
 import { e, hidden } from '../fields.ts'
 import { Invalid, type Context, type Release } from '../model.ts'
 import { attachReference, type Handoff } from '../outcomes/handoff.ts'
+import { carryLabels, labelled, readLabels } from '../outcomes/labels.ts'
+import { actionLink } from '../pages/render.ts'
 import { leadPage } from '../leads/form.ts'
 import { release } from '../publishing.ts'
 import { revision } from '../revisions.ts'
@@ -40,6 +42,7 @@ export async function experimentClick(ctx: Context, request: Request, revisionId
     const clicked = await click(ctx, releaseId, clickId).catch(error => uncounted('click', error))
     if (clicked === false) throw new Invalid('Experiment changed. Reload the page.', 409)
     if (clicked && signed && handoff) await attachReference(target, ctx.origin, releaseId, handoff, clickId)
+    else carryLabels(target, readLabels(request.url), handoff)
   }
   return new Response(null, { status: 303, headers: {
     Location: target.href, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
@@ -108,7 +111,8 @@ async function splitPage(ctx: Context, live: Release, { id, config }: Experiment
   const saved = await release(ctx, releaseId)
   const { body, html } = await revision(ctx, saved.body.revision)
   const target = body.brief.href === 'lead' ? null : new URL(body.brief.href)
-  const link = `<a class="cta" href="/go/${body.id}">`
+  const link = actionLink(body.id)
+  const labels = measure && target?.href !== handoff?.destination ? readLabels(request.url) : {}
   if (leads !== (target === null) || (target && !html.includes(link)) || saved.body.url !== live.url ||
       saved.action === 'unpublish' || (visit && signed && target?.href !== handoff?.destination)) {
     throw new Invalid('Experiment page unavailable', 409)
@@ -147,7 +151,8 @@ async function splitPage(ctx: Context, live: Release, { id, config }: Experiment
     page = rendered.replace('</form>', () => hidden('start', started.id) + quality + '</form>' + participation)
   } else {
     const label = `${e(body.brief.cta)} <span aria-hidden="true">→</span>`
-    const action = reference ? `<form action="/go/${body.id}" method="post">
+    carryLabels(target, labels, handoff)
+    const action = reference ? `<form action="${e(labelled('/go/' + body.id, labels))}" method="post">
       ${hidden('releaseId', releaseId)}${hidden('clickId', reference)}
       <button class="cta">${label}</button></form>${participation}` :
       `${participation}<a class="cta" rel="noreferrer" href="${e(target.href)}">${label}</a>`
