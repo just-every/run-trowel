@@ -57,8 +57,13 @@ test('requests, answers, stops, keys and pages go from v0.1.41 to this version, 
   const early = await capture(at('early'), false), stopped = await capture(at('stopped'), false), later = await capture(at('later'), false)
   const waiting = await qualified(at('waiting'))
   await take('stopped')
+  const [{ id: observationId }] = await rows('SELECT id FROM tw_observations')
+  const plain = { ...step('change.propose'), observationId, previous: null }
+  const { revision: ready } = await call('change.propose', { ...plain, slug: 'ready' })
   await adopt({ ...autonomousPolicy(), ...every })
   const reply = await send(waiting.args, 'approval_required')
+  const change = await call('change.propose', { ...plain, slug: 'change' }, 'approval_required')
+  const publishing = await call('release.publish', { revisionId: ready.id, expected: null, operation: ready.id }, 'approval_required')
   await adopt(autonomousPolicy())
   const work = await own.make('Old work', 'work'), worker = own.connect(work.key.token), oldKeys = await keys()
   const before = await visit()
@@ -72,7 +77,8 @@ test('requests, answers, stops, keys and pages go from v0.1.41 to this version, 
   // The owner answers an old request. The stop from before holds the other.
   assert.equal((await answer(early)).status, 303)
   assert.match((await answer(stopped)).html, /told the company \(A call\) to stop/)
-  assert.equal((await decide(reply)).state, 'executed')
+  for (const waits of [reply, change, publishing]) assert.equal((await decide(waits)).state, 'executed')
+  assert.equal((await request(origin + '/p/ready')).status, 200)
   assert.deepEqual(sent(), ['early', 'waiting'])
   // An old key keeps what it had. The new tools need a new one.
   assert.deepEqual(await keys(), oldKeys)
@@ -90,7 +96,6 @@ test('requests, answers, stops, keys and pages go from v0.1.41 to this version, 
   // A page with the company's look, and calls that wait for the owner.
   await call('page.set_look', { version: 0, colour: '#14284F', photos: [{ data: web, alt: 'Rolls in a basket', standard: true }, { data: screenshot, alt: 'The price list', standard: false }] })
   const { photos: [photo, list] } = await call('page.look', {})
-  const { items: [{ id: observationId }] } = { items: await rows('SELECT id FROM tw_observations') }
   const { revision } = await call('change.propose', { ...step('change.propose'), observationId, previous: null, slug: 'with-a-look', ownHeading: 'Welcome', photos: [photo.id] })
   const dressed = await call('release.publish', { revisionId: revision.id, expected: null, operation: revision.id })
   assert.equal((await call('release.verify', { releaseId: dressed.id })).outcome, 'verified')
