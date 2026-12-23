@@ -6,6 +6,8 @@ import { question } from './search-view.ts'
 import { askLimits, suggested, type RequestForm } from './leads/asks.ts'
 import type { Workspace } from './workspace.ts'
 import type { Revision } from './model.ts'
+import { headingLimit } from './look/heading.ts'
+import type { Look } from './look/store.ts'
 
 // The words are the owner's. An unticked box or an empty sentence leaves the field out.
 function formFields(form:RequestForm={}) {
@@ -26,9 +28,15 @@ export function readFormFields(data:Record<string,string>):RequestForm {
     ...(data.telephoneAsked==='on' && {telephone:data.telephoneWords}), ...(next && {next})}
 }
 
+// The page answers the question either way. This is only what visitors read first.
+const headingField=(value:string|undefined,question='')=>
+  `<div class="stack"><label>Heading in your own words · or empty for the question<input name="ownHeading" maxlength="${headingLimit}" value="${e(value)}" placeholder="${e(question)}" aria-describedby="heading-rule"></label>
+    <small id="heading-rule">Greet, name or invite. A number, price, time, offer or promise stays in the answer, beside its source.</small></div>`
+const lookLink=(owner:boolean)=>owner?'<a href="/app/look">Colour, logo and photos</a>':''
+
 // Editing a cited revision must not silently project it back into the
 // quotation composer. Reuse its evidence, destination and measurement setup.
-export function editAuthored(page:Revision) {
+export function editAuthored(page:Revision,owner=true) {
   const {brief,copy}=page
   const inputs=citedFields(page).map(({name,label,value,limit,quote})=>
     `<div><label>${label}<textarea required name="${name}" maxlength="${limit}">${e(value)}</textarea></label>
@@ -36,7 +44,7 @@ export function editAuthored(page:Revision) {
   return `<header><h1>Edit a copy</h1><a href="/app?revision=${e(page.id)}">Back to revision</a></header>
     <form class="editor" action="/app/draft" method="post">
       ${hidden('previous',page.id)}
-      <div class="card stack">${inputs}
+      <div class="card stack">${headingField(page.ownHeading,copy.heading)}${inputs}
         ${brief.href==='lead'?formFields(page.form):''}
         ${area('rationale','Why change this page?',page.rationale)}
         <button>Save and preview</button>
@@ -47,7 +55,7 @@ export function editAuthored(page:Revision) {
         <p>${e(brief.fact.source)} · ${e(brief.fact.capturedAt)}</p>
         <p>Use phrases from each field’s citation. Keep terms together at the end of the answer.
         Ask your agent for a new proposal to change citations or campaign settings.</p>
-        <p>Saving keeps the public page unchanged.</p>
+        <p>Saving keeps the public page unchanged.</p>${lookLink(owner)}
       </aside>
     </form>`
 }
@@ -61,7 +69,7 @@ function step(n:number, title:string, panel:string, summary='') {
   </section>`
 }
 
-export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspace['observations'][number]) {
+export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspace['observations'][number],look?:Look,owner=true) {
   const p=fresh?null:w.page, o=p?.observation??source, b=p?.brief, c=p?.copy
   const link=b && b.href!=='lead'
   const direct=o?.query.replace(/\?+$/,'').trimEnd()+'?'
@@ -80,6 +88,7 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
       <option value="looking" ${framing==='looking'?'selected':''}>Looking for …?</option>
       <option value="about" ${framing==='about'?'selected':''}>What should I know about …?</option>
     </select></label>
+    ${headingField(p?.ownHeading)}
     ${area('assertion','Answer · exact offer from your source',b?.fact.assertion,!!o?.siteRead)}
     ${input('factSource','First-party source URL',b?.fact.source,'url',true,!!o?.siteRead)}
     ${area('rationale','Why change this page?',p?.rationale)}
@@ -90,7 +99,7 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
     </select></label>`
   const preview=`<div id="composition" class="stack" hidden>
     <div class="spread"><b>Page preview</b><div class="sizes"><button type="button" class="secondary" aria-pressed="true">Desktop</button><button type="button" class="secondary" aria-pressed="false">Mobile</button></div></div>
-    <div class="sample-page"><iframe inert sandbox="allow-same-origin" tabindex="-1" title="Visitor preview" srcdoc="${e(visitorPreview())}"></iframe></div>
+    <div class="sample-page"><iframe inert sandbox="allow-same-origin" tabindex="-1" title="Visitor preview" srcdoc="${e(visitorPreview(look))}"></iframe></div>${lookLink(owner)}
     <div id="proposed" data-base="${e(origin)}/p/">
       <b>Proposed URL</b> <span></span><br><small>Saving will use this address as the canonical.</small>
     </div><p id="no-address">No page URL or canonical yet</p>

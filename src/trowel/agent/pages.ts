@@ -1,5 +1,6 @@
 import { Invalid, type Context, type Input, type Observation, type Release, type Revision } from '../model.ts'
 import { importedPages } from '../move/records.ts'
+import { shownHeading } from '../pages/index.ts'
 import { counting, countingNote } from '../outcomes/receipts.ts'
 import { goalNote, receiverState, reportedGoals } from '../outcomes/reported-goals.ts'
 import { number, recentWindow, text } from '../observations/validate.ts'
@@ -75,7 +76,7 @@ export async function livePages(ctx: Context, input: Input) {
     const old = imported.filter(page => page.slug === slug)
     return {
       slug, url: current.url, releaseId: id, revisionId: page.id, publishedAt: current.publishedAt, verifiedAt: current.verifiedAt,
-      firstPublishedAt: entries[0]!.release.publishedAt, query: page.observation.query, heading: page.copy.heading,
+      firstPublishedAt: entries[0]!.release.publishedAt, query: page.observation.query, heading: shownHeading(page),
       claim: {
         assertion, source, readAt: capturedAt,
         staleEvidence: !!page.support && later.some(read => read.query === page.support!.question),

@@ -20,6 +20,8 @@ import { checks,moveIn,releases } from './utilities.ts'
 import { changeSites,siteChecks } from './sites/screen.ts'
 import { finish } from './experiments/native.ts'
 import { view } from './view.ts'
+import { lookForm, lookScreen } from './look/screen.ts'
+import { pictureResponse, withPictures } from './look/store.ts'
 
 const privateHeaders = { ...htmlHeaders, 'X-Robots-Tag': 'noindex,nofollow' }
 function openRevision(id:string) {
@@ -32,10 +34,12 @@ const answered=(screen:Awaited<ReturnType<typeof answerPage>>)=>'location' in sc
 
 async function draft(ctx:Context, data:Record<string,string>) {
   const originalPage=data.previous ? (await revision(ctx,data.previous)).body : null
+  // An emptied field brings the question back as the heading. A form without the field changes nothing.
+  const ownHeading=data.ownHeading===undefined ? undefined : data.ownHeading.trim() || null
   if (originalPage?.support) {
     const {id,observation,slug,copy,brief,support}=originalPage
     const {heading,answer,title,description,offer,cta,rationale}=data
-    const result=await propose(ctx,{observationId:observation.id,previous:id,slug,rationale,
+    const result=await propose(ctx,{observationId:observation.id,previous:id,slug,rationale,ownHeading,
       requestReceiver:originalPage.requestReceiver,omitGoalReference:originalPage.omitGoalReference,
       form:brief.href==='lead'?readFormFields(data):undefined,
       copy:{...copy,heading,answer,title,description},brief:{...brief,offer,cta},
@@ -64,7 +68,7 @@ async function draft(ctx:Context, data:Record<string,string>) {
   const original=originalPage?.brief.fact
   const fact = original && original.source===data.factSource && original.assertion===data.assertion ? original :
     { source:data.factSource, assertion:data.assertion, capturedAt:ctx.now }
-  const result=await propose(ctx,{observationId,slug,previous:previous||null,rationale,
+  const result=await propose(ctx,{observationId,slug,previous:previous||null,rationale,ownHeading,
     requestReceiver:href==='lead'?originalPage?.requestReceiver:undefined,
     form:href==='lead'?readFormFields(data):undefined,
     omitGoalReference:href!=='lead'?originalPage?.omitGoalReference:undefined,
@@ -76,10 +80,22 @@ async function draft(ctx:Context, data:Record<string,string>) {
 export async function app(ctx:Context, request:Request, brand:string, role:'owner'|'editor' = 'owner') {
   const {pathname, searchParams}=new URL(request.url)
   const owner = role === 'owner'
-  if (!owner && !(['/app','/app/draft','/app/drafts'].includes(pathname) || pathname.startsWith('/app/preview/'))) {
+  if (!owner && !(['/app','/app/draft','/app/drafts'].includes(pathname) || pathname.startsWith('/app/preview/') || pathname.startsWith('/app/look/picture/'))) {
     throw new Invalid('Owner access required', 403)
   }
   const screen=(html:string)=>new Response(html,{headers:privateHeaders})
+  const picture=/^\/app\/look\/picture\/([a-f0-9]{64})$/.exec(pathname)?.[1]
+  if (picture) return pictureResponse(ctx.db,request,picture,true)
+  if (pathname==='/app/look') {
+    const nonce=crypto.randomUUID().replaceAll('-','')
+    const scripted=(html:string,status=200)=>new Response(html,{status,headers:{...privateHeaders,
+      'Content-Security-Policy':privateHeaders['Content-Security-Policy']+`; script-src 'nonce-${nonce}'`}})
+    if (request.method==='GET') return scripted(await lookScreen(ctx,brand,nonce,{saved:searchParams.has('saved'),erased:searchParams.has('erased')}))
+    if (request.method!=='POST') return new Response(null,{status:405})
+    if (request.headers.get('Origin')!==ctx.origin) throw new Invalid('Invalid origin',403)
+    const done=await lookForm(ctx,request,brand,nonce)
+    return 'location' in done ? new Response(null,{status:303,headers:{...privateHeaders,Location:done.location}}) : scripted(done.screen,done.status)
+  }
   if (request.method==='GET') {
     if(pathname==='/app/checks')return screen(await checks(ctx,brand,await siteChecks(ctx)))
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads')))
@@ -100,8 +116,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
     if (pathname==='/app/answer') return answered(await answerPage(ctx,brand,searchParams.get('release') ?? '',searchParams.get('receipt') ?? ''))
     if (pathname.startsWith('/app/preview/')) {
       const page=await revision(ctx,pathname.slice('/app/preview/'.length))
-      return new Response(page.html,{ headers:{ ...privateHeaders,
-        'Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'; base-uri 'none'" } })
+      return new Response(await withPictures(ctx,page.html,page.body),{ headers:{ ...privateHeaders,
+        'Content-Security-Policy':"sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'" } })
     }
     if (pathname==='/app') {
       const nonce=crypto.randomUUID().replaceAll('-','')

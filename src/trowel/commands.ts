@@ -12,9 +12,10 @@ import { prepare, propose } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { history, workspaceRead } from './agent/history.ts'
 import { workspaceVersion } from './workspace.ts'
+import { commands as look } from './look/index.ts'
 
 export const commands: Record<string,Command> = {
-  ...sites, ...search, ...changes, ...outcomes, ...experiments, ...leads, ...move,
+  ...sites, ...search, ...changes, ...outcomes, ...experiments, ...leads, ...move, ...look,
   'workspace.version': workspaceVersion,
   'workspace.read': workspaceRead,
   'page.list_drafts': (ctx,args) => history(ctx,args,'drafts'),

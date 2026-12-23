@@ -8,6 +8,8 @@ import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
 import { outsideList } from '../leads/outside.ts'
 import { loopbackOrigin } from '../publishing.ts'
+import { lookSummary } from '../look/index.ts'
+import { planLook } from '../look/store.ts'
 import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, titles, type Role } from './catalogue.ts'
@@ -89,7 +91,7 @@ function written(name: string, input: Input): { text?: string } {
   }
   if (name === 'change.propose') {
     const { heading, answer, title, description, indexed } = input.copy as Input, { offer, cta, href } = input.brief as Input
-    return lines(heading, answer, `Offer ${offer}`, `Button “${cta}” leads to ${href === 'lead' ? 'the inquiry form on the page' : URL.parse(String(href))?.href ?? href}`,
+    return lines(input.ownHeading ? `Heading in the company’s own words, without a source: ${input.ownHeading}` : undefined, heading, answer, `Offer ${offer}`, `Button “${cta}” leads to ${href === 'lead' ? 'the inquiry form on the page' : URL.parse(String(href))?.href ?? href}`,
       `Title for search ${title}`, `Description for search ${description}`, indexed ? 'Search engines may list the page' : 'Search engines are asked not to list the page',
       input.requestReceiver && `Optional request sharing with ${input.requestReceiver}`)
   }
@@ -305,6 +307,8 @@ export function agentRegistry(
             target: { id: String(input.id), name: String(input.receiver) },
             items: ['Release ' + input.releaseId, 'Share email and marketing choice for this request only'],
           }
+          // A faulty picture or an unread version never reaches a person.
+          if (name === 'page.set_look') return { items: lookSummary(await planLook(ctx.db, input)) }
           if (name === 'search.report_import') {
             // Show the dates the rows really cover. A faulty report never reaches a person.
             const { rows, start, end } = await readReport(input, new Date(ctx.now()).toISOString())

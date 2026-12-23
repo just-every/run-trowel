@@ -4,6 +4,11 @@ import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
 import { labelled, type Labels } from '../outcomes/labels.ts'
 import { linkQuestions } from './questions.ts'
+import type { Look } from '../look/store.ts'
+import { hasLook, logoMark, lookStyles, photoRow } from '../look/render.ts'
+
+// Where the signed-in owner's own screens load a picture from before anybody else can.
+const privatePictures = '/app/look/picture/'
 
 function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -175,11 +180,44 @@ function visitorAction(id:string,cta:string,form:boolean,receiver?:string,asks:R
 
 // No user HTML or operative destination enters this scriptless frame.
 // The editor only updates text nodes and which of the two actions is visible.
-export function visitorPreview() {
+export function visitorPreview(look?: Look) {
+  const seen = hasLook(look) ? look : null
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-  <style>${styles}${askStyles}body{min-height:0}[hidden]{display:none!important}</style></head>
-  <body><main inert><div class="message"><h1></h1><p class="answer"></p></div>
-  ${visitorAction('','Send request',true,undefined,suggested)}${visitorAction('','Learn more',false)}</main></body></html>`
+  <style>${styles}${askStyles}${seen ? lookStyles(seen) : ''}body{min-height:0}[hidden]{display:none!important}</style></head>
+  <body><main inert><div class="message">${seen ? logoMark(seen, privatePictures) : ''}<h1></h1><p class="answer"></p></div>
+  ${visitorAction('','Send request',true,undefined,suggested)}${visitorAction('','Learn more',false)}${seen ? photoRow(seen, privatePictures) : ''}</main></body></html>`
+}
+
+/** How the company's look appears, on the screen where it is chosen. The words are examples. */
+export function lookPreview(look?: Look) {
+  const seen = hasLook(look) ? look : null
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  <style>${styles}${seen ? lookStyles(seen) : ''}body{min-height:0}</style></head>
+  <body><main inert><div class="message">${seen ? logoMark(seen, privatePictures) : ''}<h1>Your heading</h1><p class="answer">The answer from your own website stands here.</p></div>${
+    visitorAction('','Send request',true)}${seen ? photoRow(seen, privatePictures) : ''}
+  </main></body></html>`
+}
+
+/** What a visitor reads after sending a request, in the look of the page they came from. */
+export function receivedPage(look: Look, next?: string) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Request received</title>
+  <style>${styles}${lookStyles({ ...look, photos: [] })}main { grid-template-columns: minmax(0, 1fr); max-width: 44rem; }</style>
+</head>
+<body>
+  <main>
+    <div class="message">
+      ${logoMark(look)}<h1>Request received</h1>
+      <p class="answer">Thank you. The company received your request.</p>${next ? `
+      <p class="answer">${escape(next)}</p>` : ''}
+    </div>
+  </main>
+</body>
+</html>`
 }
 
 export function renderPage(revision: Revision, origin: string): string {
@@ -188,6 +226,7 @@ export function renderPage(revision: Revision, origin: string): string {
   const id = escape(encodeURIComponent(revision.id))
   const action = visitorAction(id,brief.cta,brief.href==='lead',revision.requestReceiver,revision.form)
   const offer = revision.support ? `<p class="offer"><strong>${escape(brief.offer)}</strong></p>\n      ` : ''
+  const look = hasLook(revision.look) ? revision.look : null
 
   return `<!doctype html>
 <html lang="en">
@@ -198,14 +237,14 @@ export function renderPage(revision: Revision, origin: string): string {
   <meta name="description" content="${escape(copy.description)}">
   <meta name="robots" content="${copy.indexed ? 'index, follow' : 'noindex, follow'}">
   <link rel="canonical" href="${escape(canonical.href)}">
-  <style>${styles}${revision.form?.question || revision.form?.telephone ? askStyles : ''}</style>
+  <style>${styles}${revision.form?.question || revision.form?.telephone ? askStyles : ''}${look ? lookStyles(look) : ''}</style>
 </head>
 <body>
   <main${revision.omitGoalReference ? ' data-goal-reference="off"' : ''}>
     <div class="message">
-      <h1>${escape(copy.heading)}</h1>
+      ${look ? logoMark(look) : ''}<h1>${escape(revision.ownHeading ?? copy.heading)}</h1>
       ${offer}<p class="answer">${linkQuestions(escape(copy.answer), canonical.href)}</p>
-    </div>${action}
+    </div>${action}${look ? photoRow(look) : ''}
   </main>
 </body>
 </html>`
