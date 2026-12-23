@@ -222,9 +222,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.40
+   git branch before-0.1.41
    git fetch origin --tags
-   git merge v0.1.40
+   git merge v0.1.41
    rer install
    ```
 
@@ -233,9 +233,43 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.40`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.40`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.41`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.41`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.41
+
+Start from signed 0.1.40 `0ce4092620a3688166b272377a264ca69d10396f`. There is no migration: `0050_request_answers.sql` stays the last one, so the store is ready before the new Worker serves. rer 0.2.282 and the frozen lock are unchanged. No tool, scope or saved policy is taken away. `trowel.stops.read` with the scope `stops:read` and `trowel.stops.take` with `stops:write` are new. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch,** make a new backup and [prove it](#back-up-and-prove-the-copy). Nothing has to be decided first, and nothing has to be asked again. An answer or a list of stops that waits for the owner runs once with a yes given after the update. A yes to an answer for somebody who has asked to stop since sends nothing. It ends as `revision_conflict`, or as `recipient_opted_out` when only the mail relay knew of the stop.
+
+**After the update:**
+
+1. Make a new key at `/agents/keys` for each of your own agents that should read or take stops, and stop the old one. A key keeps the scopes it was made with, and one made on 0.1.40 is refused both calls as `insufficient_scope`. **Look only** reads who asked to stop, with their addresses. **Look and work** can also take stops from elsewhere. For an agent of a Business, grant the two scopes by name.
+2. If the company sends through its own mail provider, let that agent make the first round between your tools, and then one each day. [Stops across the company's tools](#stops-across-the-companys-tools) has the steps. Through the Run Edit Run mail relay Trowel does this by itself.
+3. Make another backup after the first round. An older one lacks these stops.
+
+A stop from before 0.1.41 holds as it did. The round names the person as long as they are a current contact here. `address_unknown` counts the others: tell your other tools about them from your own list.
+
+**Different on purpose:**
+
+* A stop said again on a later day is taken and handed on with that day.
+* A yes to marketing counts only when it is newer than the person's last stop. Otherwise `contacts.csv` says `no`, Requests says off, and the request is passed on without it. Before a request with such a yes is passed on, Trowel asks the mail relay as well. It leaves the yes out when the relay heard a later stop or gives no clear answer. `contacts.csv` and Requests show only stops that Trowel has heard of.
+* Trowel keeps the saved answer of `trowel.stops.take` for an hour, because it names people. The same call later runs again and finds its stops already known.
+* When the mail relay's answer does not make clear who asked to stop, the answer to the person waits, and the refusal says why.
+* With Resend the hourly schedule looks for reports as spam on the answers of the last seven days and records each as a stop. The API key must be allowed to read emails for this.
+* `trowel.outside.list` names a request `answer_proposed` while an answer to it waits for the owner. `trowel.lead.reply_status` returns the text of that answer.
+* `rer import --journal` also refuses an older backup that lacks a stop of the later one, or a later day of it. [Restore the later one alone](#delete-a-person-and-restore-a-backup-afterwards).
+
+This release was tried with a simulated mail relay and mail provider and with invented data. No real mail was sent.
+
+**To undo,** put back the complete signed 0.1.40 Worker and assets on the same store. On a hosted installation that is `rer deploy --put-back VERSION_ID`, because there was no migration. Before you do:
+
+1. Have the owner decide every `trowel.stops.take` that waits. 0.1.40 does not know this call. A yes there ends as `sponsor_unavailable` and records nothing. If you missed one, record its people with `trowel.lead.record_stop`.
+2. Erase whoever has to be erased. Without a mail relay, 0.1.40 leaves the address beside that person's stop until the stop is 30 days old. If you go forward again before that, `trowel.stops.read` can still name them.
+3. With the mail relay, let the hourly schedule run until `trowel.lead.stops` shows nobody as `waiting`. 0.1.40 passes a stop on without the time it was said, and the relay then takes the moment it hears of it.
+
+Every stop holds in 0.1.40, and other requests that wait can be decided there. Newer keys work there for everything but the two new calls, which answer `tool_not_found`. Without a mail relay it says of the newer stops that they wait for one: that is only the wording. A stop recorded there keeps no address for your other tools, so tell them yourself. A page that says “No experience is needed.” stays live, but 0.1.40 refuses to save that sentence by itself as the answer and wants the sentences after it as well.
 
 ## Updating to v0.1.40
 
