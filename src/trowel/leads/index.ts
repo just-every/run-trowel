@@ -151,8 +151,10 @@ async function requests(ctx: Context, input: Input) {
     LEFT JOIN lead_checks c ON c.attempt=a.id
     LEFT JOIN lead_destinations d ON d.release_id=r.release_id AND d.id=r.destination_id
     WHERE r.release_id=? AND r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention}
-      AND (? IS NULL OR r.rowid < (SELECT rowid FROM lead_receipts WHERE release_id=? AND id=?))
-    ORDER BY r.rowid DESC LIMIT ?`)
+      -- An erased receipt has no time any more. As a cursor it falls back to its row.
+      AND (? IS NULL OR EXISTS (SELECT 1 FROM lead_receipts c WHERE c.release_id=? AND c.id=?
+        AND coalesce((r.captured_at,r.rowid)<(c.captured_at,c.rowid),r.rowid<c.rowid)))
+    ORDER BY r.captured_at DESC,r.rowid DESC LIMIT ?`)
     .bind(now, ctx.replyAgent?.sponsor ?? null, ctx.qualificationAgent?.sponsor ?? null, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
     .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,deadline:number|null}>()
   const items = results.slice(0,limit).map(({id,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline}) => ({

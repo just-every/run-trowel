@@ -11,9 +11,9 @@ function screen(brand:string,title:string,content:string){
 }
 type Audit={capturedAt:string,startUrl:string,issues:{id:string,url:string,code:string}[],recheck?:{auditId:string,issues:{issueId:string,outcome:string}[]}}
 export async function checks(ctx:Context,brand:string){
- const audits=await ctx.db.prepare(`SELECT a.receipt_json,p.receipt_json prior FROM trowel_site_audits a LEFT JOIN trowel_site_audits p ON p.id=json_extract(a.receipt_json,'$.recheck.auditId') AND p.site_id=a.site_id ORDER BY a.rowid DESC LIMIT 30`).all<{receipt_json:string,prior:string|null}>()
+ const audits=await ctx.db.prepare(`SELECT a.receipt_json,p.receipt_json prior FROM trowel_site_audits a LEFT JOIN trowel_site_audits p ON p.id=json_extract(a.receipt_json,'$.recheck.auditId') AND p.site_id=a.site_id ORDER BY json_extract(a.receipt_json,'$.capturedAt') DESC,a.rowid DESC LIMIT 30`).all<{receipt_json:string,prior:string|null}>()
  const changes=await ctx.db.prepare(`SELECT c.public_url url,c.staged_at at,json_extract(c.plan,'$.after.revision') revision,
- json_extract(x.state,'$.phase') phase FROM tw_changes c LEFT JOIN tw_change_events x ON c.id=x.change_id AND c.seq=x.seq ORDER BY c.rowid DESC LIMIT 30`)
+ json_extract(x.state,'$.phase') phase FROM tw_changes c LEFT JOIN tw_change_events x ON c.id=x.change_id AND c.seq=x.seq ORDER BY c.staged_at DESC,c.rowid DESC LIMIT 30`)
  .all<{url:string,at:string,revision:string,phase:string|null}>()
  return screen(brand,'Site checks',`<h2>Recorded crawls</h2>${audits.results.map(row=>{
  const a=JSON.parse(row.receipt_json) as Audit
@@ -28,10 +28,10 @@ export async function checks(ctx:Context,brand:string){
  <h2>Site changes</h2>${changes.results.map(c=>`<div class="item"><a href="/app?revision=${e(encodeURIComponent(c.revision))}&amp;tab=changes">${e(c.url)}</a> · ${e(c.phase??'staged')} · ${date(c.at)}</div>`).join('')||'<p>No changes staged.</p>'}`)
 }
 export async function releases(ctx:Context,brand:string,requests:boolean,restore:boolean,params:URLSearchParams){
- const before=Number(params.get('before'))||Number.MAX_SAFE_INTEGER
+ const at="json_extract(r.body,'$.publishedAt')"
  const list=await ctx.db.prepare(`SELECT r.rowid seq,r.body,r.action,t.current_id=r.id active FROM tw_releases r LEFT JOIN tw_routes t ON r.slug=t.slug
- WHERE r.rowid<? AND r.action!='unpublish' AND (${requests?'1':restore?"json_extract(r.body,'$.verifiedAt') IS NOT NULL AND t.current_id!=r.id":'t.current_id=r.id'})
- ORDER BY r.rowid DESC LIMIT 26`).bind(before).all<{seq:number,body:string,action:string,active:number}>()
+ WHERE coalesce((${at},r.rowid)<(SELECT ${at},r.rowid FROM tw_releases r WHERE r.rowid=?),1) AND r.action!='unpublish' AND (${requests?'1':restore?"json_extract(r.body,'$.verifiedAt') IS NOT NULL AND t.current_id!=r.id":'t.current_id=r.id'})
+ ORDER BY ${at} DESC,r.rowid DESC LIMIT 26`).bind(Number(params.get('before'))||null).all<{seq:number,body:string,action:string,active:number}>()
  const title=requests?'Requests':restore?'Restore a release':'Retire a page'
  return screen(brand,title,list.results.slice(0,25).map(row=>{
  const r=JSON.parse(row.body) as Release

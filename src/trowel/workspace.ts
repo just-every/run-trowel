@@ -4,7 +4,9 @@ import { counting, countingNote, summary } from './outcomes/index.ts'
 import { digest, revision } from './revisions.ts'
 
 export async function appWorkspace(ctx: Context, selected?: string) {
-  const rows = await ctx.db.prepare('SELECT id,slug,json_type(body,\'$.observation.siteRead\') AS company,json_extract(body,\'$.copy.heading\') AS title FROM tw_revisions ORDER BY rowid DESC LIMIT 50')
+  // A restored archive does not keep row order. The time each record carries says which is newest. Row order only breaks a tie.
+  const rows = await ctx.db.prepare(`SELECT id,slug,json_type(body,'$.observation.siteRead') AS company,json_extract(body,'$.copy.heading') AS title
+    FROM tw_revisions ORDER BY json_extract(body,'$.createdAt') DESC,rowid DESC LIMIT 50`)
     .all<{id:string,slug:string,title:string,company:string|null}>()
   const selectedId = selected ?? rows.results[0]?.id
   const saved = selectedId ? await revision(ctx,selectedId) : null

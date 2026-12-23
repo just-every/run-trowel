@@ -171,7 +171,7 @@ const ranked = await trowel.search.observations({view: "ranked", start: "2026-02
 const pages = await trowel.workspace.read({view: "pages", start: "2026-03-02", end: "2026-03-08"})
 ```
 
-Without dates `view: "pages"` covers the last 28 days up to today and says which. `view: "ranked"` always needs both, because it lists only reports that lie wholly inside them. Its refusal names the dates of the report recorded last.
+Without dates `view: "pages"` covers the last 28 days up to today and says which. `view: "ranked"` always needs both, because it lists only reports that lie wholly inside them. Its refusal names the latest period recorded.
 
 - **Choose.** Impressions show demand and nothing about fit. Pick a query only when the company's own page answers it. Pass `items[].id` as `observationId`.
 - **A correction.** Send the whole report again with the same `source`, `coverage` and dates and a later `capturedAt`. The latest capture of each row counts. A row you leave out stays, so send a wrong one again with null counts.
