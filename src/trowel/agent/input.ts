@@ -198,6 +198,10 @@ export const replyStatusOutput = closed({
     description:'handed_on: the relay passed it to the mail network, which is not proof of arrival.'},
   stop:{anyOf:[{type:'null'},closed({...stop,wroteAgain:{type:['boolean','null'],
     description:'True when this inquiry came in after the stop. A person at the company decides whether to answer. Null when the order is unknown.'}})]},
+  sender:{...closed({via:{type:['string','null']},missing:{type:'array',items:{type:'string'}}}),
+    description:'The mail sender for replies. missing names each setting that keeps this installation from answering anybody, whatever the eligibility. The owner or their operator sets them.'},
+  mail:{...closed({subject:{type:'string'},closing:{type:'string'}}),
+    description:'The words Trowel puts around your text: the subject, and the line under your answer. The company relay adds its own unsubscribe link. Show the owner the whole mail when they want to read it first.'},
 })
 
 export const schemas = {

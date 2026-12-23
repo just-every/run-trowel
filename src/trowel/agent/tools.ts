@@ -90,7 +90,7 @@ function allows(role: Role | null, required: Role): role is Role {
 export function agentRegistry(
   commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>,
   goalDestination?: string, requestReceiver?: string, mail?: ReplyMail, inquiryRelay = false,
-  sharedOptOuts = false,
+  sharedOptOuts = false, senderMissing: string[] = [],
 ): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const access = agentAccess(commands)
   const requiredRoles = new Map<string, Role>()
@@ -164,7 +164,7 @@ export function agentRegistry(
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
           ...(!definition.readOnly && { agentWrite: agentWriter(ctx) }),
-          ...(current.role === 'owner' && replyContext(name,current,mail)),
+          ...(current.role === 'owner' && replyContext(name,current,mail,senderMissing)),
           ...(current.role === 'owner' && current.scopes.includes(qualificationScope)
             ? { qualificationAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(confirmationScope)

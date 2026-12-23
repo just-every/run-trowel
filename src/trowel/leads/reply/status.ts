@@ -4,7 +4,7 @@ import { latestQualification } from '../qualification.ts'
 import { withinRetention } from '../retention.ts'
 import { activeOwner } from '../window.ts'
 import { notice } from '../form.ts'
-import { mailbox, lease, type ReplyMail } from './mail.ts'
+import { footer, mailbox, lease, subject, type ReplyMail } from './mail.ts'
 import { refused, type Evidence } from './refusal.ts'
 import { blockId, findStop, toldWhom, wroteAgain } from '../stops/store.ts'
 
@@ -17,6 +17,8 @@ export interface ReplyAgent {
   suppress?:boolean
   recover?:boolean
   mail?:ReplyMail
+  /** Settings that keep this installation from answering anybody, by name. */
+  missing?:string[]
 }
 
 export const source = `FROM lead_reply_routes t
@@ -88,7 +90,9 @@ export async function replyStatus(ctx:Context, input:Input) {
       sender===row.senderRef && row.providerId) {
     result.delivery = await mail.delivery(row.providerId,email)
   }
-  return result
+  // Said whatever the eligibility is, so that nobody qualifies an inquiry first and then learns that nothing can leave.
+  // The owner can read the whole mail before anybody sends it: these words stand around the answer.
+  return {...result,sender:{via:mail?.via ?? null,missing:ctx.replyAgent.missing ?? []},mail:{subject,closing:footer}}
 }
 
 export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {

@@ -33,6 +33,8 @@ const action = {
 
 Keep this exact call, acting identity and time privately before proceeding. The opaque precondition binds the selection, current route, qualification version and installation sender. Recheck any intervening changes. The example assumes the trial assertion is accurate and complete for this case.
 
+When the owner wants to read the answer first, show them `before.mail.subject`, your text and `before.mail.closing`. That is the whole mail. The company relay adds its own unsubscribe link below. Nothing has to be sent for this, and `trowel.lead.reply` has no draft mode.
+
 ```js
 const result = await trowel.lead.reply(action)
 ```
@@ -70,7 +72,7 @@ if (matched && state.disposition === 'accepted') {
 
 The optional lookup is a sensitive read and an external request to a known provider. It reports only a matching current event. It stores no event history. A local read always reports delivery as unconfirmed. The provider may retain records longer than Trowel.
 
-`eligible` covers local prerequisites. The provider checks the sender at dispatch. `sender_unavailable` requires installation review. An erased, expired, suppressed, changed or missing address cannot be supplied or replaced. Respect page retirement and fresh qualification edits. A qualification edit never clears an earlier attempt. Do not change keys, widen grants, create another receipt or use handoff to work around any hold.
+`eligible` covers local prerequisites. The provider checks the sender at dispatch. `sender_unavailable` means no sender is set up. `sender.missing` names each setting that is still open, for example `TROWEL_REPLY_DOMAIN_ID`, and it does so before the inquiry is qualified too. Read it early, so that the owner hears about it before they expect an answer to go out. Their operator follows [Enable one reply per inquiry](../../../OPERATIONS.md#enable-one-reply-per-inquiry) for Resend or [the company's mail relay](../../../OPERATIONS.md#through-the-run-edit-run-mail-relay). An erased, expired, suppressed, changed or missing address cannot be supplied or replaced. Respect page retirement and fresh qualification edits. A qualification edit never clears an earlier attempt. Do not change keys, widen grants, create another receipt or use handoff to work around any hold.
 
 ## Handle a complaint or opt-out
 

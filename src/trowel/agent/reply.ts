@@ -12,7 +12,7 @@ export function replyPermission(name:string) {
   if (name==='lead.reply_history') return recoveryScope
 }
 
-export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail) {
+export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail,missing:string[]=[]) {
   const suppress = ctx.scopes.includes(suppressionScope)
   const permission = replyPermission(name)
   if (name==='lead.requests' ? !suppress && !ctx.scopes.includes(replyScope) :
@@ -20,7 +20,7 @@ export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail) {
   return {replyAgent:{
     sponsor:ctx.person.id,agentId:ctx.agent.id,operationId:ctx.operationId,
     key:ctx.idempotencyKey,consent:ctx.consent,suppress,recover:ctx.scopes.includes(recoveryScope),
-    ...(permission===replyScope && {mail}),
+    ...(permission===replyScope && {mail,missing}),
   }}
 }
 
