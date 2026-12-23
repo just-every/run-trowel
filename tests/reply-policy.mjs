@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { assessment, checks } from './hosted-worker.mjs'
-import { access, fixture } from './reply-fixture.mjs'
+import { access, contactPolicy, fixture } from './reply-fixture.mjs'
 
 function policy(action) {
   const doc = autonomousPolicy()
@@ -64,7 +64,7 @@ test('standing review and daily limits count one external contact, replay cannot
   await send(second.args,'policy_blocked',auth)
   assert.equal((await status(first.selection)).disposition,'accepted')
   assert.equal((await status(second.selection)).disposition,'none')
-  await adopt(autonomousPolicy())
+  await adopt(contactPolicy())
   assert.equal((await send(first.args,undefined,auth)).disposition,'accepted')
   assert.equal(messages.length,1)
 })
@@ -136,7 +136,7 @@ test('Pause, consent withdrawal or suppression during domain verification stop d
   const withdrawn = {...access,consent:'withdraw-at-dispatch'}
   edge.verify = async () => {
     // Leave the policy revision unchanged so only the withdrawn consent can block this claim.
-    await site.adopt(autonomousPolicy(),{revision:1,revoked:{agents:[],consents:[withdrawn.consent]}})
+    await site.adopt(contactPolicy(),{revision:2,revoked:{agents:[],consents:[withdrawn.consent]}})
     return Response.json(edge.domain)
   }
   await send(fresh(args),'revision_conflict',withdrawn)

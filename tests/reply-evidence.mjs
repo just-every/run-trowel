@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { access, fixture } from './reply-fixture.mjs'
+import { access, contactPolicy, fixture } from './reply-fixture.mjs'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { checks } from './hosted-worker.mjs'
 
@@ -55,9 +55,9 @@ test('withdrawal, retirement, Pause, policy change, erasure and Stop during reco
   await race(()=>pause(true))
   await pause(false)
   const withdraw={...recover,consent:'removed'}
-  await race(()=>adopt(autonomousPolicy(),{revision:1,revoked:{agents:[],consents:[withdraw.consent]}}),withdraw)
+  await race(()=>adopt(contactPolicy(),{revision:2,revoked:{agents:[],consents:[withdraw.consent]}}),withdraw)
   await send(fresh(args),401,withdraw)
-  await race(()=>adopt(autonomousPolicy(),{revoked:{agents:[],consents:[withdraw.consent]}}))
+  await race(()=>adopt(contactPolicy(),{revoked:{agents:[],consents:[withdraw.consent]}}))
   assert.equal((await status(selection)).disposition,'rejected')
   const erased=await refusal(site)
   edge.verify=async()=>{

@@ -1,3 +1,4 @@
+import type { StandingGuard } from '../../../modules/agent-door/index.ts'
 import { concealed, Invalid, type Context, type Input } from '../../model.ts'
 import { digest } from '../../revisions.ts'
 import { latestQualification } from '../qualification.ts'
@@ -19,6 +20,8 @@ export interface ReplyAgent {
   mail?:ReplyMail
   /** Settings that keep this installation from answering anybody, by name. */
   missing?:string[]
+  /** Set while the call runs on the owner's lasting yes. False once they took it back. */
+  standing?:Readonly<StandingGuard>
 }
 
 export const source = `FROM lead_reply_routes t

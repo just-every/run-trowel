@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto'
 import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { autonomousPolicy, heldPolicy } from './agent-signing.mjs'
+import { heldPolicy } from './agent-signing.mjs'
 import { assessment, checks } from './hosted-worker.mjs'
 import { manager, yes } from './delegated-qualification.mjs'
-import { access, fixture } from './reply-fixture.mjs'
+import { access, contactPolicy, fixture } from './reply-fixture.mjs'
 import spec from '../management/integration/deployment-spec.json' with {type:'json'}
 
 test('0039 on populated 0038 preserves decisions and grants, issues no contact or synthetic route',async t=>{
@@ -53,7 +53,7 @@ test('retained .22 → candidate → .22 → candidate keeps claims, withdrawals
   await call('workspace.version',{},undefined,{scope:'trowel:workspace:read'})
   const hold = await call('change.save_draft',{previous:null,draft:{title:'Later',body:'Deferred'}},
     'approval_required',{scope:'trowel:change:write'})
-  await adopt(autonomousPolicy())
+  await adopt(contactPolicy())
   const queue = async key => (await (await site.request(site.origin+'/agents/api/'+key,
     {headers:{cookie:site.cookie}})).json())[key]
   const [review] = await queue('reviews')

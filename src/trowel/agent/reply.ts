@@ -12,6 +12,15 @@ export function replyPermission(name:string) {
   if (name==='lead.reply_history') return recoveryScope
 }
 
+// Every answer goes to somebody who wrote to the company first, so there is one
+// kind. Give it a new name when what a lasting yes allows grows. Without a
+// sender nothing can leave and there is nothing to ask the owner.
+const inquiryReply = 'trowel.inquiry-reply'
+export const replyStanding = (mail?:ReplyMail) => ({
+  words:{[inquiryReply]:'Agents may answer people who sent a request through one of our pages, once the request is marked as qualified. One answer for each request, and never to somebody who told us to stop.'},
+  kind:() => mail ? inquiryReply : null,
+})
+
 export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail,missing:string[]=[]) {
   const suppress = ctx.scopes.includes(suppressionScope)
   const permission = replyPermission(name)
@@ -20,7 +29,7 @@ export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail,missing
   return {replyAgent:{
     sponsor:ctx.person.id,agentId:ctx.agent.id,operationId:ctx.operationId,
     key:ctx.idempotencyKey,consent:ctx.consent,suppress,recover:ctx.scopes.includes(recoveryScope),
-    ...(permission===replyScope && {mail,missing}),
+    ...(permission===replyScope && {mail,missing,standing:ctx.standing}),
   }}
 }
 

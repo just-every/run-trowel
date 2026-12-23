@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { checks } from './hosted-worker.mjs'
-import { access, fixture } from './reply-fixture.mjs'
+import { access, contactPolicy, fixture } from './reply-fixture.mjs'
 import { autonomousPolicy } from './agent-signing.mjs'
 
 const block = {scope:'trowel:lead:suppress'}
@@ -56,7 +56,7 @@ test('standing suppression review stops a recovery during verification without e
   edge.post=()=>new Response('private-refusal',{status:422})
   await send(args)
   const {precondition}=await call('lead.reply_status',selection,undefined,recover)
-  const doc=autonomousPolicy()
+  const doc=contactPolicy()
   doc.reviewers=['sponsor']
   doc.rules.push({id:'complaint',class:'destructive',do:'review'})
   await adopt(doc)

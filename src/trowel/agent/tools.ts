@@ -3,7 +3,7 @@ import {
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import type { ReplyMail } from '../leads/reply/mail.ts'
-import { replyContext, replyPermission, replySummary, replyTarget } from './reply.ts'
+import { replyContext, replyPermission, replyStanding, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
 import { loopbackOrigin } from '../publishing.ts'
@@ -222,6 +222,8 @@ export function agentRegistry(
         return classes
       },
       ...(replyPermission(name) ? {target:replyTarget} : {}),
+      // The only tool that writes to a customer. A handoff goes to the company's own processor.
+      ...(name === 'lead.reply' ? {standing:replyStanding(mail)} : {}),
       ...(exactRelease ? {
         async target(input, ctx) { return { kind: 'release', id: (await release(input, ctx)).id } },
         async summary(input, ctx) {
