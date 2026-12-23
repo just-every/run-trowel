@@ -68,7 +68,7 @@ test('a company moves in and works its first week', async t => {
     mail: { fetch: ({ url }) => new Response(url === clockUrl ? String(offset) : null, { status: url === clockUrl ? 200 : 403 }) } })
   const { rpc, request, origin, cookie, adopt, database } = site
   const scopes = ['workspace:read', 'search:read', 'search:write', 'change:write', 'page:read', 'page:write', 'page:manage', 'release:write',
-    'release:manage', 'campaign:read', 'lead:read'].map(scope => 'trowel:' + scope).join(' ')
+    'release:manage', 'campaign:read', 'lead:read'].map(scope => 'trowel:' + scope).join(' ') + ' stops:write'
   const cost = { calls: 0, bytes: 0, refused: 0, questions: 0, ownerSteps: 0 }
   async function ask(name, args = {}, { key = randomUUID(), tentative = false } = {}) {
     const read = /^workspace\.|^page\.preview$|^campaign\.|\.(?:observations|compare|requests)$/.test(name)
@@ -378,6 +378,11 @@ test('a company moves in and works its first week', async t => {
   await importLeads({ ...boiler, slug: 'cover-plan' }, story.csv([head, ...odd]))
   const cells = await (await contacts({ cookie })).text()
   assert.ok(cells.includes("Ada;'=1+1") && cells.includes(`Ada;""'=1+1;""`))
+  // A stop another tool passes on holds for the person's imported rows in every spelling.
+  const jorg = async () => table(await (await contacts({ cookie })).text()).filter(row => /^j.rg@/i.test(row.Email.normalize('NFC'))).map(row => row['Do not contact'])
+  assert.deepEqual(await jorg(), ['', ''])
+  const passed = await ask('stops.take', { stops: [{ email: 'jörg@mail.example.net', at: moveDay, said_to: 'Mango' }], since: '' })
+  assert.deepEqual([passed.taken, await jorg()], [1, ['yes', 'yes']])
   // Erasing a person takes every spelling of the address, also one with a capital outside A to Z.
   assert.match(await owner('/app/move?leads', { erase: 'jörg@mail.example.net' }), /2 imported records erased/)
 

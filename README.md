@@ -28,10 +28,10 @@ For a second key on the same computer, change the name `trowel` in the command o
 
 | Key | What the agent can do |
 |---|---|
-| **Look only** | Read pages, searches, results, and how many people wrote and when. It changes nothing. |
+| **Look only** | Read pages, searches, results, how many people wrote and when, and who asked to stop. It changes nothing. |
 | **Look and work** | Also record searches, write, publish and take down pages, run comparisons, assess requests and record who asked to stop. |
 
-Neither key shows who wrote, answers anybody or says yes for you. **Look and work** can also read the addresses of people who asked to stop, so that your other tools leave them alone. Without a Business it publishes without asking. To be asked before anything goes live or is taken down, open `/agents`, set **Running services** to **Ask first** and save. The choices then show as text. Where the keys page says **Ask first or Allow**, the stricter one counts and the agent waits for you. A waiting request shows on the start page and at `/agents`. To change a choice later, open **Edit policy document** there.
+Neither key shows who wrote, answers anybody or says yes for you. The one thing both can read about people is the address of each person who asked to stop, so that your other tools leave them alone. A key made before version 0.1.41 cannot use the two calls for that, so make a new one. Without a Business it publishes without asking. To be asked before anything goes live or is taken down, open `/agents`, set **Running services** to **Ask first** and save. The choices then show as text. Where the keys page says **Ask first or Allow**, the stricter one counts and the agent waits for you. A waiting request shows on the start page and at `/agents`. To change a choice later, open **Edit policy document** there.
 
 The same page lists every key with its last action. **Stop** ends a key at once. **Pause** on `/agents` holds all agents. Keep keys out of chats and shared files.
 
