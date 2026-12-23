@@ -9,6 +9,7 @@ import { configuredHandoff } from './outcomes/handoff.ts'
 import { requestReceiver } from './leads/delivery.ts'
 import { movedAddress } from './move/records.ts'
 import { publicPage } from './public.ts'
+import { sender } from './leads/intake-limit.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
 import { businessRelay, sendReports } from './outcomes/business-relay.ts'
@@ -54,7 +55,8 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
       return response
     }
     if (/^\/(p|go|lead)\//.test(pathname)) {
-      const response=await publicPage({...base,actor:'visitor'},request,configuredHandoff(env))
+      const from=pathname.startsWith('/lead/') ? await sender(request,env.SESSION_SECRET,base.now) : undefined
+      const response=await publicPage({...base,actor:'visitor',sender:from},request,configuredHandoff(env))
       // The inquiry is stored and answered whatever the relay does.
       if (relay && pathname.startsWith('/lead/')) waitUntil?.(sendReports(env.DB,relay))
       return response

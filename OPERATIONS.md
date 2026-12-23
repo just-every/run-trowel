@@ -36,6 +36,10 @@ v0.1.16 builds on v0.1.15 (`08a84ea1`). Keep the complete recorded agent door fr
 
 Refresh `tools/list` on connection and after role, credential or policy changes. Trowel offers no list-change subscription. A stale client may show a forbidden action, miss newly available work or mistake an empty window for the end. Update the client or use the signed-in dashboard. Keep native scope restrictions in place. Discovery uses the current workspace role, effective scopes and answered policy classes. It cannot decide receipt eligibility or guarantee execution. Calls, approvals and effects still need current authority. See [Discover available tools](src/trowel/agent/README.md#discover-available-tools).
 
+## Limit on new inquiries
+
+One network can leave 60 new inquiries in each quarter of an hour. Later ones get 429, are not stored and are not counted, so one machine cannot bury the real inquiries. A repeat of an inquiry already stored is still confirmed. An IPv6 network is its first 64 bits. The counter is a row in `oa_limits` whose key starts with `inquiry:`. It holds a digest made with `SESSION_SECRET`, never the address, and the hourly schedule removes it once its quarter of an hour has passed. The limit relies on the `CF-Connecting-IP` header that Cloudflare sets. A sender with many networks can still send more: add a Cloudflare rate limiting rule or challenge on `/lead/*` when that happens. The number is `perNetwork` in `src/trowel/leads/intake-limit.ts`.
+
 ## Business inquiry reports
 
 Trowel tells the company's Run Edit Run Business about each measured, non-synthetic inquiry once. This needs `MAIL_PROVIDER=rer`, the assigned `MAIL_RELAY_URL` and its private `MAIL_API_KEY`, the same settings that send sign-in mail through the Business. Nothing else has to be switched on. With any other mail provider, a missing or invalid setting, local sign-in or demo mode, Trowel queues and sends nothing, and campaign results say `relay-not-configured`.

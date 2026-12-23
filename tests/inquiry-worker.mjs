@@ -64,6 +64,35 @@ test('only the winning measured form counts and reaches the Business once',async
   assert.deepEqual(site.relay.calls.map(call=>call.body.idempotency_key),[id])
 })
 
+test('one network cannot bury the inquiries of everybody else',async t=>{
+  const {form,submit,report,database,scheduled} = await inquiries(t)
+  const db = await database()
+  const stored = () => db.prepare('SELECT count(*) AS n FROM lead_receipts').first('n')
+  const from = address => ({'cf-connecting-ip':address})
+  const first = await form(), another = () => ({...first,request:randomUUID()})
+  await submit(first,from('2001:db8:7:9::1'))
+  await Promise.all(Array.from({length:70},async (_,i)=>{
+    await submit(another(),from('2001:db8:7:9:'+i.toString(16)+'::2')).catch(error=>assert.equal(error.actual,429))
+  }))
+  assert.equal(await stored(),60)
+  await submit(another(),from('2001:0db8:0007:0009::3'),429)
+  // A repeat of a stored inquiry is still confirmed. Other networks notice nothing.
+  await submit(first,from('2001:db8:7:9::1'))
+  assert.equal(await stored(),60)
+  for (const address of ['2001:db8:7:a::1','198.51.100.7','198.51.100.8']) await submit(await form(),from(address))
+  assert.equal(await stored(),63)
+  assert.equal(await report(),4)
+  const kept = async () => (await db.prepare("SELECT key FROM oa_limits WHERE key LIKE 'inquiry:%'").all()).results
+  assert.equal((await kept()).length,4)
+  assert.doesNotMatch(JSON.stringify(await kept()),/2001|198\.51/)
+  // Fifteen minutes on, the network is welcome again. The schedule forgets who came before.
+  await db.prepare('UPDATE oa_limits SET window=window-1').run()
+  await submit(await form(),from('2001:db8:7:9::1'))
+  assert.equal(await stored(),64)
+  await scheduled()
+  assert.equal((await kept()).length,1)
+})
+
 test('refusal, prefetch and checks cannot be upgraded by a later submission',async t=>{
   const {form,submit,report,receipts,list,relay,scheduled} = await inquiries(t)
   const refusals = [{DNT:'1'},{'Sec-GPC':'1'},{DNT:'0, 1'},{'Sec-GPC':'1, 0'},

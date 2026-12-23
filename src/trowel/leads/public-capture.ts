@@ -3,6 +3,7 @@ import { receiptHash } from '../outcomes/receipts.ts'
 import { queueReport } from '../outcomes/business-relay.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
+import { countInquiry, full } from './intake-limit.ts'
 
 export async function submittedForm(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
@@ -69,6 +70,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
       AND e.started IS NOT NULL AND e.finished IS NULL AND json_extract(e.started,'$.expected')=route.current_id
     WHERE f.release_id=? AND r.action!='unpublish'`
   const args = [release.id]
+  const from = ctx.sender ? [ctx.sender.key, ctx.sender.window] : []
   if (!start) {
     active += ' AND route.current_id=r.id AND e.id IS NULL'
   } else {
@@ -95,9 +97,9 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
           WHERE ?=1 AND d.release_id=f.release_id AND d.id='request-v1' AND d.enabled=1
             AND d.endpoint=? AND d.endpoint=json_extract(p.body,'$.requestReceiver'))
         ELSE f.destination_id END,
-      ?,?,?,0,? ${active}
+      ?,?,?,0,? ${active} ${ctx.sender ? 'AND NOT ' + full : ''}
     ON CONFLICT (id) DO NOTHING`)
-    .bind(id, handoff.length, ctx.requestReceiver ?? null, delivery, email, Number(marketing.length > 0), ctx.now, ...args)
+    .bind(id, handoff.length, ctx.requestReceiver ?? null, delivery, email, Number(marketing.length > 0), ctx.now, ...args, ...from)
 
   // Only the insert that won the request key has this delivery ID. A retry
   // cannot add measurement to a previously unmeasured or erased request.
@@ -135,9 +137,15 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
       .bind(release.id, reportId, now, id, delivery, ...(assigned ? [formHash] : [])))
     if (ctx.inquiryRelay) steps.push(queueReport(ctx, release.id, reportId))
   }
+  if (ctx.sender) steps.push(ctx.db.prepare(countInquiry(fresh)).bind(...from, id, delivery))
   const accepted = ctx.db.prepare(`SELECT 1 ${active} AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`)
     .bind(...args, id)
   const result = await ctx.db.batch([...steps, accepted])
-  if (!result.at(-1)?.results.length) throw new Invalid('This form has changed. Open the current page.', 409)
+  if (!result.at(-1)?.results.length) {
+    if (ctx.sender && await ctx.db.prepare('SELECT 1 WHERE ' + full).bind(...from).first()) {
+      throw new Invalid('Your request was not sent. Too many came from your network. Try again in 15 minutes.', 429)
+    }
+    throw new Invalid('This form has changed. Open the current page.', 409)
+  }
   return { id }
 }

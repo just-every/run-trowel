@@ -78,6 +78,8 @@ export interface Context {
   inquiryRelay?: boolean
   /** The company sends through a relay that keeps one opt-out list for all its tools. */
   sharedOptOuts?: boolean
+  /** Who sends this inquiry, for the limit on new ones from one network. */
+  sender?: import('./leads/intake-limit.ts').Sender
   origin: string
   actor: string
   now: string
