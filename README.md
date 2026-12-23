@@ -15,6 +15,10 @@ Open the private `RER_OPEN` address on that computer. Development suppresses ema
 
 An agent can connect at `/mcp` once the installation is connected to a Business. It then follows [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). Until then the signed-in owner can make and publish pages in the app.
 
+## Move in from Leadpages, Unbounce or Instapage
+
+Give your agent the files of your old account and your spreadsheet. The [guide for owners](docs/move-in.md) says which files, what comes across, what stays behind and when you can cancel. Agents follow [Move from another product](src/trowel/agent/README.md#move-from-another-product).
+
 ## Save copy before you have a source
 
 Ask your paired agent to save the proposed title, text and any open questions as an editorial draft. Sign in and open **Editorial drafts** in the workspace. Select a saved version to see its copy, notes, author and time. The agent can use the latest ID to save an edit and send back a private link. Earlier versions remain available.
@@ -76,7 +80,7 @@ Delegate permanent complaint handling separately with `trowel:lead:suppress`. Fo
 
 Trowel does not write to them. If the company sends through the Run Edit Run mail relay, Trowel asks the relay before each reply and gives it each new stop once, so your other tools on that relay stop too. With your own mail provider, let an agent carry stops both ways under `trowel:lead:stops`. **Requests → Inquiry reply** shows whom they told, and whether they have written in again since. Then you decide. See [stops across the company's tools](OPERATIONS.md#stops-across-the-companys-tools).
 
-An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. General campaign or leads CSV move-in remains a contract target.
+An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. Old pages, their results and lead files come in through the agent or the owner's **Move in from another tool**.
 
 The agent works under the company’s existing role, policy and Pause settings. With delegated authority it can publish and verify, run a consented split and use [request counts and approved handoffs](src/trowel/agent/README.md#learn-from-intake-and-hand-off-a-request) to inform the next edit. Only an act expressly reserved by a provider or an actual restriction goes to the entitled person. Skip prohibited promotion. Never supply passwords, solve a CAPTCHA or substitute a different actor.
 

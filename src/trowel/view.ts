@@ -36,7 +36,7 @@ function ledger(a:Answers,owner:boolean,selected?:string,observation?:string){
  <div class="card table"><table><thead><tr><th>Search query</th><th>Impressions</th><th>Search clicks</th><th>Avg position</th><th>Answer</th><th>State</th></tr></thead><tbody>${lines}</tbody></table>
  ${lines?'':empty?`<div class="empty stack"><img width="92" height="138" src="/brand/mark.svg" alt=""><h2 class="hero-title">Give the search a better answer.</h2>
  <p>Record a search, add a quote from your site and preview the page.</p><a class="button" href="/app?new">Record a search</a>
- ${owner?'<a href="/app/move">Move in from Unbounce</a>':''}</div>`:'<p class="item">No matching answers. <a href="/app">Clear filters</a></p>'}</div>
+ ${owner?'<a href="/app/move">Move in from another tool</a>':''}</div>`:'<p class="item">No matching answers. <a href="/app">Clear filters</a></p>'}</div>
  <div class="spread item">${a.offset?`<a href="${base}&amp;offset=${Math.max(0,a.offset-50)}">Previous</a>`:''}${a.more?`<a href="${base}&amp;offset=${a.offset+50}">Next</a>`:''}</div></div>`
 }
 
