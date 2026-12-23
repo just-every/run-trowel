@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { requestFixture } from './hosted-worker.mjs'
+import { apartFromReference, requestFixture } from './hosted-worker.mjs'
 
 export const access = {scope:'trowel:campaign:read'}
 const relayKey = 'test-only-relay-key'
@@ -89,7 +89,10 @@ export function withheld(answer,code) {
   assert.equal(result?._meta?.['com.runeditrun/error']?.code ?? error?.data?.code,code)
   assert.equal(result?.structuredContent,undefined)
   for (const item of result?._meta?.['com.runeditrun/decision']?.classes ?? []) assert.deepEqual(item.facts,{})
-  assert.doesNotMatch(JSON.stringify(answer),/buyer@|assessmentRef|replyRef|deliveryId|inquiryCoverage|inquiryRelay|counts|com.runeditrun\/receipt|aggregate outcome report/)
+  assert.doesNotMatch(JSON.stringify(answer),/buyer@|assessmentRef|replyRef|deliveryId|inquiryCoverage|inquiryRelay|counts|com.runeditrun\/receipt/)
+  const {rest,classes} = apartFromReference(answer)
+  assert.doesNotMatch(JSON.stringify(rest),/aggregate outcome report/)
+  for (const item of classes) assert.deepEqual(item,{class:'sensitive',facts:{measure:1,kind:'aggregate outcome report'}})
 }
 
 export async function holdReport(site,auth=access) {

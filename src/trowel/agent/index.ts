@@ -1,7 +1,6 @@
 import branding from '../../branding.json' with { type: 'json' }
 import { authConfig, operatorAuth, runtimeBindings, type Bindings } from '../../auth.server.ts'
-import { createAgentDoor, INSTALLER_GRANT_PATH, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
-import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
+import { createAgentDoor, isAgentDoorPath, operatorAuthPeople, type Trust } from '../../modules/agent-door/index.ts'
 import type { Command } from '../model.ts'
 import { replyMail } from '../leads/reply/mail.ts'
 import { relayMail, replyGaps } from '../leads/reply/relay-mail.ts'
@@ -39,10 +38,6 @@ function trust(env: Bindings & OwnerClaimBindings): Trust | null {
   return { issuer, installationId, appOrigin: env.AUTH_ORIGIN, publicKeys: publicKeys as Trust['publicKeys'] }
 }
 
-const paths = new Set([
-  '/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
-  '/api/rer/agent-policy', '/api/rer/agent-decisions', ACCESS_REVOCATION_PATH, INSTALLER_GRANT_PATH, '/agents',
-])
 const prompts = [
   ['launch_campaign', 'Launch a campaign', firstPage],
   ['fix_crawl_issue', 'Fix a crawl issue', 'Start with a retained observation on the owned site. Link the smallest proposed fix to that observation, preview the revision, and verify the published evidence. Record the exact prerequisite if publication is held.'],
@@ -54,7 +49,7 @@ const prompts = [
 
 export async function agentResponse(request: Request, env: Bindings, commands: Record<string, Command>): Promise<Response | null> {
   const url = new URL(request.url)
-  if (!paths.has(url.pathname) && !url.pathname.startsWith('/agents/api/') && !/^\/agents\/approvals\/[^/]+$/.test(url.pathname)) return null
+  if (!isAgentDoorPath(url.pathname)) return null
   const bindings = runtimeBindings(env)
   if (url.origin !== bindings.AUTH_ORIGIN) return Response.json({ code: 'origin_refused' }, { status: 403 })
   const access = agentAccess(commands)

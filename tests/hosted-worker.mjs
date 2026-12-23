@@ -116,13 +116,40 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     assert.equal(feed.more,false)
     return feed.decisions
   }
+  // One minute-long read that the owner's Business signs for this installation.
+  async function businessRead(path, type, claims, headers) {
+    const iat = seconds()
+    const pull = await signJws(pair.privateKey,kid,type,{
+      v:1,iss:issuer,aud:origin,sub:installationId,business,owner:person.sub,iat,exp:iat+60,jti:randomUUID(),...claims,
+    })
+    const response = await post('/api/rer/'+path,{pull},headers)
+    return {status:response.status,body:await response.json()}
+  }
   // Sign the original text against a revision for its parsed value. A rejection
   // must come from the wire check, even when the rounded digest matches.
   async function signedSource(source, revision, options) {
     const {policy} = await policyEnvelope(context,JSON.parse(source),{seq:revision,revision,...options},source)
     return policy
   }
-  return {signedSource, stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, request, origin, cookie, adopt, post, rebind:hosted.rebind, database, scheduled}
+  return {signedSource, stop, settingsRevision, retire, call, rpc, connect, discovery, decisions, businessRead, request, origin, cookie, adopt, post, rebind:hosted.rebind, database, scheduled}
+}
+
+/** A held answer without the classes of its reference for the owner's Business, and those classes. They say how much
+ * the call asked for and of which kind, so a test for withheld values reads both. */
+export function apartFromReference(answer) {
+  const rest = structuredClone(answer), classes = [], {result} = rest
+  const take = held => {
+    if (!held?.business_request) return
+    classes.push(...held.business_request.arguments.classes)
+    delete held.business_request.arguments.classes
+  }
+  take(result?._meta?.['com.runeditrun/error'])
+  for (const item of result?.content ?? []) {
+    const text = JSON.parse(item.text)
+    take(text)
+    item.text = JSON.stringify(text)
+  }
+  return {rest,classes}
 }
 
 export const step = id => surface.journey.find(s => s.id === id).args
