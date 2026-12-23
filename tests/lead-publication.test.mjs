@@ -96,11 +96,21 @@ test('the same form sent again without a choice takes that choice back until it 
   db.sql.prepare('UPDATE lead_receipts SET marketing=1 WHERE email=?').run(ann)
   await sent(first,bob,{handoff:'on'})
   assert.deepEqual([kept(ann),kept(bob)],[[0,null],[0,'request-v1']])
+  // It reaches every address the form brought, and an older backup can no longer bring the choice back.
+  const cem='cem@example.invalid', epoch=()=>db.sql.prepare('SELECT epoch FROM rer_portability_state').get().epoch
+  await sent(first,cem,both)
+  share(cem)
+  const before=epoch()
+  await sent(first,cem,both)
+  await sent(first,ann,{handoff:'on'})
+  assert.deepEqual([kept(cem),kept(bob),epoch()],[[0,'request-v1'],[0,'request-v1'],before+1])
+  await sent(first,ann,{handoff:'on'})
+  assert.equal(epoch(),before+1)
   // What the receiver may already have stays on record as shared.
   db.sql.prepare(`INSERT INTO lead_attempts(release_id,lead_id,event_key,actor,started_at,expires_at,outcome)
     SELECT release_id,id,'one','owner','2026-10-03T12:00:00.000Z',1,'delivered' FROM lead_receipts WHERE email=?`).run(bob)
   await sent(first,bob,{})
-  assert.deepEqual(kept(bob),[0,'request-v1'])
+  assert.deepEqual([kept(bob),kept(cem)],[[0,'request-v1'],[0,null]])
 })
 
 test('two addresses sent at once from the same form both reach the company',async t=>{

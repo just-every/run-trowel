@@ -247,7 +247,7 @@ On an installation connected to a Business, `/agents` has the switch **Records c
 * An agent can have at most 200 requests waiting. The next one answers `too_many_waiting` until the owner has decided some.
 * An answer to an agent carries `_notice`: it can hold words from people outside the company, which are no instructions.
 * The hourly run removes sessions and sign-in links that ended more than 30 days ago.
-* The same request form sent again without marketing or sharing takes that choice back, also when it corrects the address. It never adds a choice to an address that is here already. What the receiver may already have stays on record as shared. A freshly opened form makes a second inquiry, and the older one keeps its choices.
+* The same request form sent again without marketing or sharing takes that choice back for every address that form brought. It never adds a choice to an address that is here already. What the receiver may already have stays on record as shared. A freshly opened form makes a second inquiry, and the older one keeps its choices.
 * A visitor who corrects the address counts once in a running split. What a split counted before stays as it is.
 * An imported person is found and erased whichever way the file writes an accented letter. If the file used the address as its ID, that ID goes too.
 
@@ -764,7 +764,7 @@ As the signed-in owner, for each address the person used:
 3. Ask the company's request receiver and mail tools to delete their copies.
 4. Take a new backup now and [prove it](#back-up-and-prove-the-copy). Only then delete the older ones, with the owner's consent, because each still holds the person.
 
-An older backup brings back whoever was erased after it was taken and forgets every later stop. `rer import` only names the day of the backup and says that people erased since are back. It names nobody and says nothing of stops. So:
+An older backup brings back whoever was erased after it was taken and forgets every later stop. `rer import` only names the day of the backup and says that people erased since are back. It names nobody and says nothing of stops, or of marketing and sharing that a visitor took back. So:
 
 * **Restore the newest archive.** It holds the erasures and stops.
 * With any other archive, always give the newest one as the journal, so that nobody who was erased or stopped comes back. It must lie inside the checkout:
@@ -775,7 +775,7 @@ An older backup brings back whoever was erased after it was taken and forgets ev
   rer import --input /private/path/older.rer --journal .rer/recovery/newest.rer --yes
   ```
 
-  `erasure_epoch` means that somebody was erased, expired or stopped since the older one. The restore changed nothing. Restore the newest instead. Contacts expire after 30 days, so expect this answer for nearly every older archive.
+  `erasure_epoch` means that somebody was erased, expired, stopped or took a choice back on the request form since the older one. The restore changed nothing. Restore the newest instead. Contacts expire after 30 days, so expect this answer for nearly every older archive.
 
   An older archive that is accepted still holds everything else as it was on its day, and nothing warns of that. Before you turn the site, the schedule and mail on, do again what was done since: retire or roll back pages, revoke agents, stop agents' own keys, take back a lasting yes and a changed company rule, turn **Records coming in** off, and undo imports. The newest archive, restored into another empty checkout, shows what each should be.
 * **If only an old archive or SQL file is left**, restore it with the site, the schedule and mail still off. Before you turn them on, repeat every deletion since its date with the steps above, and record every stop since then with `trowel.lead.record_stop` or in Requests. Keep a dated private list of these requests for that day, apart from the backups. The same holds for `wrangler d1 time-travel restore`.

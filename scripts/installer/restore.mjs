@@ -10,15 +10,16 @@ async function manifest(path) {
 }
 
 /**
- * Trowel erases and expires a contact in its row, and records a stop in a row of its own. The journal says that this
- * happened after the older backup, not to whom, so an older backup would bring the person back and lose the stop.
+ * Trowel erases and expires a contact in its row, takes a choice back there too, and records a stop in a row of its own.
+ * The journal says that this happened after the older backup, not to whom, so an older backup would bring the person
+ * or the choice back and lose the stop.
  */
 export async function refuseOlderThanErasure({ path, journal }) {
  if (!journal) return;
  const [older, newer] = await Promise.all([manifest(path), manifest(journal)]);
  if (!older || !newer || older.sourceIdentity !== newer.sourceIdentity || older.epoch >= newer.epoch) return;
  if (!newer.journal.includes(await tombstone(newer.sourceIdentity, 'rer_portability_state', { id: 1 }))) return;
- throw new RerError('restore_refused', 'Restore refused (erasure_epoch): since the --input backup somebody was erased, expired or asked for no more replies. Nothing was changed. Restore the backup given with --journal instead: rer import --input FILE.', 4);
+ throw new RerError('restore_refused', 'Restore refused (erasure_epoch): since the --input backup somebody was erased, expired, asked for no more replies or took a choice back. Nothing was changed. Restore the backup given with --journal instead: rer import --input FILE.', 4);
 }
 
 export const guarded = portability => ({ ...portability, async import(context) {

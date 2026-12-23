@@ -3,11 +3,10 @@ import { boundedText } from '../body.ts'
 import type { Labels } from '../outcomes/labels.ts'
 import { kept, receiptHash } from '../outcomes/receipts.ts'
 import { queueReport } from '../outcomes/business-relay.ts'
-import { digest } from '../revisions.ts'
+import { correctedId, takeBack } from './choices.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
 import { countInquiry, full } from './intake-limit.ts'
-import { blockingAttempt } from './state.ts'
 
 export async function submittedForm(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
@@ -54,8 +53,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   const known = await ctx.db.prepare('SELECT email FROM lead_receipts WHERE id=?').bind(first).first<string|null>('email')
   const corrected = !!known && known.toLowerCase() !== email.toLowerCase()
   if (corrected) measure = false
-  // The form's own key is never stored, so this ID confirms nobody's address after an erasure.
-  const id = corrected ? await digest(JSON.stringify([release.id, 'corrected', request, email.toLowerCase()])) : first
+  const id = corrected ? await correctedId(release.id, request, email) : first
   const formHash = assigned ? await receiptHash(release.id, 'lead', request) : null
   const delivery = crypto.randomUUID()
   const now = Date.parse(ctx.now)
@@ -133,14 +131,10 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     if (ctx.inquiryRelay) steps.push(queueReport(ctx, release.id, reportId))
   }
   if (ctx.sender) steps.push(ctx.db.prepare(countInquiry(fresh)).bind(...from, id, delivery))
-  // The same form again without a choice takes that choice back, for the address it corrects too. What was shared already stays on record.
-  steps.push(ctx.db.prepare(`UPDATE lead_receipts AS r SET marketing=MIN(marketing,?),
-      destination_id=CASE WHEN ?=0 AND destination_id='request-v1' AND (${blockingAttempt}) IS NULL THEN NULL ELSE destination_id END
-    WHERE id IN (?,?) AND delivery_id<>?`)
-    .bind(Number(marketing.length > 0), handoff.length, first, id, delivery))
   const accepted = ctx.db.prepare(`SELECT (SELECT email FROM lead_receipts WHERE id=?) AS email ${active}
     AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`).bind(id, ...args, id)
   const result = await ctx.db.batch<{ email: string | null }>([...steps, accepted])
+  await takeBack(ctx.db, { releaseId: release.id, form: request, first, delivery, marketing: marketing.length > 0, sharing: handoff.length > 0 })
   const held = result.at(-1)?.results[0]
   // Both came at once and the other address was first. It is there to be read now, so this one is kept as the correction.
   if (held?.email && held.email.toLowerCase() !== email.toLowerCase()) return accept(ctx, release, form, measure, labels)
