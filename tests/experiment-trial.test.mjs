@@ -347,6 +347,7 @@ test('native forms count accepted inquiries once and attribute only consented ex
   assert.equal(pending.fields.release,a.id)
   assert.equal((await submit(pending)).status,200)
   assert.equal((await submit(pending)).status,200)
+  assert.equal((await submit(pending,{email:'corrected@example.invalid'})).status,200)
   const join = () => ({ start,consent:'granted',assignmentId:randomUUID(),visitId:randomUUID() })
   const blocked = await read(await post(page,join(),{'Sec-GPC':'1'}))
   assert.doesNotMatch(blocked.html,/participate|assignmentId/)

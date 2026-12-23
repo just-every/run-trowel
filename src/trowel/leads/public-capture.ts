@@ -100,7 +100,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   // cannot add measurement to a previously unmeasured or erased request.
   const fresh = 'EXISTS (SELECT 1 FROM lead_receipts WHERE id=? AND delivery_id=? AND synthetic=0 AND erased_at IS NULL)'
   const steps = [capture]
-  if (start) {
+  if (start && !corrected) {
     steps.push(ctx.db.prepare(`UPDATE tw_experiments SET accepted_inquiries=accepted_inquiries+1
       WHERE url=? AND started IS NOT NULL AND finished IS NULL
         AND json_extract(started,'$.id')=? AND ${fresh}`).bind(release.url, start, id, delivery))
