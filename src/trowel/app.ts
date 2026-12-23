@@ -1,6 +1,7 @@
 import { suppress } from './leads/reply/suppression.ts'
 import { changeWindow } from './leads/window.ts'
 import { qualify } from './leads/qualification.ts'
+import { contactsCsv } from './leads/download.ts'
 import { inbox, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
 import { editorialView } from './editorial-view.ts'
@@ -73,6 +74,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
     if(pathname==='/app/checks')return screen(await checks(ctx,brand))
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads')))
     if(pathname==='/app/requests'||pathname==='/app/releases')return screen(await releases(ctx,brand,pathname==='/app/requests',searchParams.has('restore'),searchParams))
+    if (pathname==='/app/contacts.csv') return new Response(await contactsCsv(ctx),{headers:{...privateHeaders,
+      'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="contacts-${ctx.now.slice(0,10)}.csv"`}})
     if (pathname==='/app/drafts') {
       return new Response(editorialView(await draftPage(ctx,searchParams),brand,searchParams.get('revision'),owner),{headers:privateHeaders})
     }

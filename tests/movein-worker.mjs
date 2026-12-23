@@ -363,6 +363,13 @@ test('a company moves in and works its first week', async t => {
   const revision = (await pagesNow(plus(6))).items[0].revisionId
   for (const path of ['/app', '/app?revision=' + revision, '/app?revision=' + revision + '&tab=checks', '/app/move', '/app/requests', '/app?window=' + encodeURIComponent(long.start + '/' + long.end)]) await owner(path)
 
+  // She can take every contact with her. The forgotten caller is not among them, and what nobody told us stays empty.
+  const contacts = headers => request(origin + '/app/contacts.csv', { headers, redirect: 'manual' })
+  assert.notEqual((await contacts({})).status, 200)
+  const taken = table(await (await contacts({ cookie })).text())
+  assert.deepEqual([taken.length, taken.filter(row => row.Source === 'trowel').length], [1398, 4])
+  assert.ok(taken.every(row => row.Email && row.Email.toLowerCase() !== caller[2].toLowerCase() && row.Marketing === (row.Source === 'trowel' ? 'no' : '')))
+
   await on(plus(7) + 'T15:00:00Z')
   const week = await step('Fri: the week', () => pagesNow(plus(7)))
   assert.deepEqual([week.items.length, total(week.items, page => page.counts.leads), total(week.items, page => page.counts.visits)], [9, 4, 15])
