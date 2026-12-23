@@ -53,8 +53,8 @@ if (main && style) {
     ruler.remove()
   }
   for (const node of [main,...main.querySelectorAll('*')]) {
-    if (!['MAIN','DIV','H1','P','A','SPAN','FORM','LABEL','INPUT','BUTTON'].includes(node.tagName)) node.remove()
-    for (const attr of [...node.attributes]) if (!['class','type'].includes(attr.name)) node.removeAttribute(attr.name)
+    if (!['MAIN','DIV','H1','P','A','SPAN','FORM','LABEL','INPUT','TEXTAREA','SMALL','STRONG','BUTTON'].includes(node.tagName)) node.remove()
+    for (const attr of [...node.attributes]) if (!['class','type','rows'].includes(attr.name)) node.removeAttribute(attr.name)
   }
   new ResizeObserver(size).observe(frame)
   size()
