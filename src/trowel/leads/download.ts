@@ -3,8 +3,8 @@ import { withinRetention } from './retention.ts'
 import { stopsFor } from './stops/store.ts'
 
 type Row = { email: string, name: string | null, submitted: string | null, page: string, source: string, marketing: number | null }
-// A spreadsheet runs a cell that begins like a formula. An address cannot hold one that does anything.
-const inert = (value: string | null) => value && /^[=+\-@\t\r]/.test(value) ? "'" + value : value
+// A spreadsheet runs a cell that begins like a formula. In many countries it starts a new cell at each semicolon, whatever stands in quotes.
+const inert = (value: string | null) => value && value.replace(/(^|[;\t\r\n])(\s*)(?=[=+\-@])/g, "$1$2'")
 const line = (cells: (string | null)[]) => cells.map(cell => /[",\r\n]/.test(cell ?? '') ? '"' + cell!.replaceAll('"', '""') + '"' : cell ?? '').join(',') + '\r\n'
 
 /** Every contact this installation holds, one line for each inquiry, for a spreadsheet or another tool.
@@ -19,6 +19,6 @@ export async function contactsCsv(ctx: Context) {
     ) ORDER BY submitted DESC, email`).bind(ctx.now).all<Row>()
   const stops = await stopsFor(ctx.db, results.map(row => row.email))
   return '\ufeff' + line(['Email', 'Name', 'Submitted', 'Page', 'Source', 'Marketing', 'Do not contact']) +
-    results.map((row, i) => line([row.email, inert(row.name), row.submitted, inert(row.page), inert(row.source),
+    results.map((row, i) => line([inert(row.email), inert(row.name), row.submitted, inert(row.page), inert(row.source),
       row.marketing === null ? '' : row.marketing ? 'yes' : 'no', stops[i] ? 'yes' : ''])).join('')
 }

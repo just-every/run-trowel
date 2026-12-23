@@ -378,6 +378,11 @@ test('a company moves in and works its first week', async t => {
   const taken = table(await (await contacts({ cookie })).text())
   assert.deepEqual([taken.length, taken.filter(row => row.Source === 'trowel').length], [1398, 4])
   assert.ok(taken.every(row => row.Email && row.Email.toLowerCase() !== caller[2].toLowerCase() && row.Marketing === (row.Source === 'trowel' ? 'no' : '')))
+  // A name from the old tool stays text where a spreadsheet starts a new cell at each semicolon.
+  const odd = ['JÖRG', 'jörg'].map((who, i) => ['a', `${moveDay} 09:0${i}:00 UTC`, who + '@mail.example.net', 'Ada;=1+1', '', '', '3'])
+  const more = await importLeads({ ...boiler, slug: 'cover-plan' }, story.csv([head, ...odd]))
+  assert.equal((await (await contacts({ cookie })).text()).split("Ada;'=1+1").length, 3)
+  await ask('page.import_apply', { campaign: 'cover-plan', planId: more.planId, undo: true })
 
   await on(plus(7) + 'T15:00:00Z')
   const week = await step('Fri: the week', () => pagesNow(plus(7)))
