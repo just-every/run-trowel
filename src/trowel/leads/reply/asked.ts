@@ -6,7 +6,8 @@ const states: Record<string, typeof askedStates[number]> = {
   pending:'waiting', rejected:'declined', executing:'running', executed:'approved',
   refused:'refused', expired:'expired', uncertain:'uncertain',
 }
-const replyTool = 'trowel.lead.reply'
+/** The tools whose approval page holds an answer to one inquiry. */
+export const replyTools = "('trowel.lead.reply','trowel.lead.propose_reply')"
 const iso = (value:string|null) => value===null || Number.isNaN(Date.parse(value)) ? null : new Date(value).toISOString()
 
 interface Row {
@@ -23,8 +24,8 @@ export async function asked(db:D1Database, replyRef:string, precondition:string,
       json_extract(p.saved,'$.declined.at') AS declinedAt,json_extract(p.saved,'$.declined.reason') AS reason,
       json_extract(p.result,'$.code') AS code
     FROM agent_door_approvals p LEFT JOIN agent_door_audit log ON log.id=json_extract(p.saved,'$.decision_id')
-    WHERE json_extract(p.saved,'$.tool')=? AND json_extract(p.saved,'$.summary.target.id')=?
-    ORDER BY p.rowid DESC LIMIT 50`).bind(replyTool,replyRef).all<Row>()
+    WHERE json_extract(p.saved,'$.tool') IN ${replyTools} AND json_extract(p.saved,'$.summary.target.id')=?
+    ORDER BY p.rowid DESC LIMIT 50`).bind(replyRef).all<Row>()
   const all = results.map(row=>({...row,
     state:row.state==='pending' && row.withdrawn ? 'refused' as const : states[approvalState(row.state,row.expires,now)] ?? 'uncertain' as const}))
   const row = all.find(row=>row.state==='waiting') ?? all[0]

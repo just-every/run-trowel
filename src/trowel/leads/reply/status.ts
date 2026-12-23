@@ -25,6 +25,8 @@ export interface ReplyAgent {
   missing?:string[]
   /** Set while the call runs on the owner's lasting yes. False once they took it back. */
   standing?:Readonly<StandingGuard>
+  /** Who said yes to this exact call here. Empty when nobody was asked. */
+  approvers?:string[]
 }
 
 export const source = `FROM lead_reply_routes t
@@ -46,6 +48,11 @@ interface Row extends Evidence {
 export function disposition(state:string|null, started:number|null, now:number) {
   return state==='sending' && started!==null && started+lease<=now ? 'uncertain' : state ?? 'none'
 }
+
+// Only the assessment is missing. Every other ground against an answer comes first in eligibility,
+// and nobody is asked again about a request that was ruled out.
+const undecided = (eligibility:string, state:string, decision:string) =>
+  eligibility==='not_qualified' && state==='none' && decision==='unknown'
 
 // Never put an address, provider identifier, private message or submission ID
 // into a tool result, target or policy fact. Only the projection crosses MCP.
@@ -78,7 +85,8 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
   const result = {
     attempt:row.retained ? row.attempt : null,
     retryAfter:retry ? new Date(row.retryAt!).toISOString() : null,
-    eligibility, precondition, version:row.retained ? row.version : 0,
+    eligibility, mayPropose:!!mail && undecided(eligibility,state,row.decision),
+    precondition, version:row.retained ? row.version : 0,
     decision:row.retained ? row.decision : 'unknown', disposition:state,
     attemptedVersion:row.retained ? row.attemptedVersion : null,
     startedAt:row.retained && row.started!==null ? new Date(row.started).toISOString() : null,
@@ -102,7 +110,8 @@ export async function replyStatus(ctx:Context, input:Input) {
   return {...result,approval,sender:{via:mail?.via ?? null,missing:ctx.replyAgent.missing ?? []},mail:{subject,closing:footer}}
 }
 
-export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {
+/** With `proposed`, the owner decides with the answer itself whether the request fits. */
+export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false, proposed=false) {
   const selected = await selection(db,input,sponsor,mail,recover)
   const {result,row,sender} = selected
   if (result.stop) {
@@ -111,8 +120,18 @@ export async function prepared(db:D1Database, input:Input, sponsor:string, mail?
   }
   if (concealed(String(input.text))) throw new Invalid('Remove the invisible characters from the answer')
   const answer = await digest(JSON.stringify([row.salt,input.replyRef,String(input.text).trim().replace(/\s+/g,' ')]))
-  if (input.version!==result.version || input.precondition!==result.precondition ||
-      !['eligible','correction_required','sender_unavailable'].includes(result.eligibility) ||
+  const current = input.version===result.version && input.precondition===result.precondition
+  const open = undecided(result.eligibility,result.disposition,result.decision)
+  if (current && proposed && result.eligibility==='not_qualified' && !open) {
+    throw new Invalid('This request was ruled out, so nobody is asked about an answer. Only the owner changes that, in Requests.',409)
+  }
+  if (current && proposed && ['eligible','sender_unavailable'].includes(result.eligibility)) {
+    throw new Invalid('This request is already qualified. Use trowel.lead.reply.',409)
+  }
+  if (current && !proposed && open) {
+    throw new Invalid('Nobody has decided yet whether this request fits. trowel.lead.propose_reply asks the owner that and shows them your answer in one step.',409)
+  }
+  if (!current || !(proposed ? open : ['eligible','correction_required','sender_unavailable'].includes(result.eligibility)) ||
       result.disposition==='rejected' && row.answerHash===answer && row.senderRef===sender) {
     throw new Invalid('Reply unavailable, already attempted or superseded. Check lead.reply_status.',409)
   }

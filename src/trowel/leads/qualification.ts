@@ -2,7 +2,7 @@ import { returning } from '../write.ts'
 import { Invalid, type Context, type Input } from '../model.ts'
 import { requestKey } from './form.ts'
 import { activeOwner, validVersion } from './window.ts'
-import { withinRetention } from './retention.ts'
+import { retainedNow, withinRetention } from './retention.ts'
 
 export const criterion = 'fit-v1'
 export const definition = 'The business verified that the stated need fits the offer and the requester wants follow-up. Rule out only if either condition is known to be false. Otherwise leave unknown.'
@@ -68,6 +68,18 @@ async function record(ctx: Context, releaseId: string, reference: string, versio
       releaseId,reference,ctx.now,version,decision,agent?.sponsor ?? ctx.actor))
   if (!saved) throw new Invalid('Request unavailable or decision unchanged. Reopen Requests before correcting.',409)
   return saved.version
+}
+
+/** The owner's own decision, made by saying yes to an answer that asked for it. No agent and no evidence stand beside
+ * it, as with one made in Requests. It writes nothing once anybody has decided or answered. */
+export function approvedFit(db: D1Database, releaseId: string, replyRef: string, version: number, owner: string, now: number) {
+  return db.prepare(`INSERT INTO lead_qualifications(lead_id,version,criterion,decision,recorded_at,sponsor)
+    SELECT r.id,?,?,'qualified',?,? FROM lead_reply_routes t
+    JOIN lead_receipts r ON r.id=t.lead_id AND r.release_id=t.release_id ${latestQualification}
+    WHERE t.release_id=? AND t.reference=? AND r.synthetic=0 AND r.erased_at IS NULL AND ${retainedNow}
+      AND COALESCE(q.version,0)=? AND COALESCE(q.decision,'unknown')='unknown' AND ${activeOwner}
+      AND NOT EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=r.id)`)
+    .bind(version+1,criterion,now,owner,releaseId,replyRef,version,owner)
 }
 
 export async function qualifyByAgent(ctx: Context, input: Input) {

@@ -10,8 +10,8 @@ import type { inbox } from './leads/inbox.ts'
 type RequestRow = Awaited<ReturnType<typeof inbox>>['results'][number]
 
 /** What the visitor chose to add. Their own words, so it is set apart from ours. */
-export const wrote = ({question,telephone}:{question:string|null,telephone:string|null}) =>
-  (question ? `<blockquote style="white-space:pre-line;overflow-wrap:anywhere">${e(question)}</blockquote>` : '')+
+export const wrote = ({question,telephone}:{question:string|null,telephone:string|null}, look='style="white-space:pre-line;overflow-wrap:anywhere"') =>
+  (question ? `<blockquote ${look}>${e(question)}</blockquote>` : '')+
   (telephone ? `<p>Telephone <b>${e(telephone)}</b> · for this request only, as the form said</p>` : '')
 
 export function qualificationSummary(counts: QualificationCounts) {

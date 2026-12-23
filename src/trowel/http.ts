@@ -16,6 +16,7 @@ import { recordSignedGoal } from './outcomes/index.ts'
 import { businessRelay, sendReports } from './outcomes/business-relay.ts'
 import { optOutRelay } from './leads/stops/relay.ts'
 import { shareStops } from './leads/stops/share.ts'
+import { showPeople } from './leads/reply/person.ts'
 import { Invalid } from './model.ts'
 
 /** A visitor sent to this installation from an address the company used before. */
@@ -63,6 +64,12 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
     }
     const response = await agentResponse(request,env,nativeCommands)
     if (response) share()
+    const approval = /^\/agents\/approvals\/([^/]+)$/.exec(pathname)?.[1]
+    if (approval && request.method==='GET' && response?.ok && response.headers.get('Content-Type')?.startsWith('text/html')) {
+      const session = await operatorAuth(env).getSession(request)
+      const owner = session && workspaceRole({role:session.operator.role,active:session.operator.status==='active'})==='owner'
+      return owner ? await showPeople(env.DB,response,approval,base.now) : response
+    }
     const id = new URL(request.url).searchParams.get('revision')
     if (pathname==='/agents' && id && response?.headers.get('Content-Type')?.startsWith('text/html')) {
       return new HTMLRewriter().on('header a[href="/app"],header a[href="/agents"],nav a[href^="/agents?"],nav a[href^="/agents#"]', {

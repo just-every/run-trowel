@@ -199,6 +199,7 @@ export const replyStatusOutput = closed({
   attempt:{anyOf:[attempt,{type:'null'}]},retryAfter:{anyOf:[datetime,{type:'null'}]},
   eligibility:{enum:['correction_required','backoff','eligible','not_qualified','sender_unavailable','already_attempted',
     'suppressed','address_unavailable','retired','expired','erased']},
+  mayPropose:{type:'boolean',description:'True when nobody has decided whether the request fits and nothing else stands against an answer. trowel.lead.propose_reply then asks the owner for both decisions in one step.'},
   precondition, version, decision, disposition:{enum:[...outcomes,'none','sending','unavailable']},
   attemptedVersion:{anyOf:[version,{type:'null'}]}, startedAt:{anyOf:[datetime,{type:'null'}]},
   callHash:{anyOf:[precondition,{type:'null'}],description:'SHA-256 of the original lowercase random call key, or null.'},
@@ -224,6 +225,9 @@ export const replyStatusOutput = closed({
     description:'The words Trowel puts around your text: the subject, and the line under your answer. The company relay adds its own unsubscribe link. Show the owner the whole mail when they want to read it first.'},
 })
 
+const answerText = {type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$',
+  description:'Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments. The @ sign is refused, also in the company’s own address.'}
+
 export const schemas = {
   'lead.stops': closed({
     since:{...datetime,description:'Stops recorded here at this time or later. Use nextSince from your last run.'},
@@ -240,10 +244,8 @@ export const schemas = {
   'lead.suppress': closed(replyTarget),
   'lead.reply_history': closed({...replyTarget,attempt}),
   'lead.reply_status': closed({...replyTarget,checkDelivery:{type:'boolean'}},['checkDelivery']),
-  'lead.reply': closed({...replyTarget,version,precondition,
-    text:{type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$',
-      description:'Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments. The @ sign is refused, also in the company’s own address.'},
-  }),
+  'lead.reply': closed({...replyTarget,version,precondition,text:answerText}),
+  'lead.propose_reply': closed({...replyTarget,version,precondition,text:answerText}),
   'lead.assessment': closed(selection),
   'lead.qualify': closed({
     ...selection, version, criterion:{const:criterion}, decision,

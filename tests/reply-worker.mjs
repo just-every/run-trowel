@@ -95,11 +95,12 @@ test('only the reply scope reveals selection, exact resource and current evidenc
   const {item,args,selection} = await qualified()
   const other = await qualified()
   const releaseId=page.id
-  assert.deepEqual((await discovery(access)).map(tool=>tool.name),['trowel.lead.reply','trowel.lead.reply_status'])
+  assert.deepEqual((await discovery(access)).map(tool=>tool.name),['trowel.lead.propose_reply','trowel.lead.reply','trowel.lead.reply_status'])
   const old = 'trowel:lead:read trowel:lead:manage trowel:lead:confirm trowel:lead:qualify trowel:lead:quality trowel:experiment:read'
   for (const scope of [old,'trowel:lead:*','*','trowel:lead:quality','trowel:lead:qualify']) {
-    assert.ok(!(await discovery({scope})).some(tool=>tool.name.startsWith('trowel.lead.reply')))
+    assert.ok(!(await discovery({scope})).some(tool=>/^trowel\.lead\.(propose_)?reply/.test(tool.name)))
     await send(args,403,{scope})
+    await call('lead.propose_reply',args,403,{scope})
     await call('lead.reply_status',selection,403,{scope})
   }
   for (const name of ['lead.requests','lead.handoff','lead.qualification','lead.qualify','lead.confirm']) {

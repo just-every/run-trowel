@@ -7,7 +7,7 @@ export const replyScope = 'trowel:lead:reply'
 export const recoveryScope = 'trowel:lead:recover'
 export const suppressionScope = 'trowel:lead:suppress'
 export function replyPermission(name:string) {
-  if (name==='lead.reply' || name==='lead.reply_status') return replyScope
+  if (name==='lead.reply' || name==='lead.propose_reply' || name==='lead.reply_status') return replyScope
   if (name==='lead.suppress') return suppressionScope
   if (name==='lead.reply_history') return recoveryScope
 }
@@ -20,6 +20,13 @@ export const replyStanding = (mail?:ReplyMail) => ({
   words:{[inquiryReply]:'Agents may answer people who sent a request through one of our pages, once the request is marked as qualified. One answer for each request, and never to somebody who told us to stop.'},
   kind:() => mail ? inquiryReply : null,
 })
+/** Whether a request fits is decided for each one, so no lasting yes covers it. */
+const proposedReply = 'trowel.proposed-reply'
+export const proposalStanding = (mail?:ReplyMail) => ({
+  once:true as const,
+  words:{[proposedReply]:'An agent may ask about one new request: whether it fits, and whether the answer it wrote may go out. A yes decides both for this request only.'},
+  kind:() => mail ? proposedReply : null,
+})
 
 export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail,missing:string[]=[]) {
   const suppress = ctx.scopes.includes(suppressionScope)
@@ -29,7 +36,7 @@ export function replyContext(name:string,ctx:ToolContext,mail?:ReplyMail,missing
   return {replyAgent:{
     sponsor:ctx.person.id,agentId:ctx.agent.id,operationId:ctx.operationId,
     key:ctx.idempotencyKey,consent:ctx.consent,suppress,reads:ctx.scopes.includes(replyScope),recover:ctx.scopes.includes(recoveryScope),
-    ...(permission===replyScope && {mail,missing,standing:ctx.standing}),
+    ...(permission===replyScope && {mail,missing,standing:ctx.standing,approvers:ctx.approvers.map(({id})=>id)}),
   }}
 }
 
@@ -38,6 +45,18 @@ export async function replyTarget(input:Input,ctx:ToolContext) {
     .bind(input.releaseId,input.replyRef).first<{reference:string}>()
   if (!row) throw new ToolRefusal('record_unavailable','Check the original release and reply reference.')
   return {kind:'inquiry',id:row.reference}
+}
+
+/** One question for two decisions. The words stand as the whole mail. Who asked and what they wrote is not kept here:
+ * the owner's page reads it from Requests (leads/reply/person.ts). */
+export async function proposalSummary(input:Input,ctx:ToolContext,mail?:ReplyMail) {
+  const {row} = await prepared(ctx.db,input,ctx.person.id,mail,false,true)
+  return {target:{id:String(input.replyRef)}, text:[subject,String(input.text),footer].join('\n\n'), items:[
+    'A yes says two things: this request fits what we offer and the person wants an answer, and this mail may go to them',
+    'If it does not fit, or no answer is wanted, decline. Then nothing is sent and nothing is recorded about the request',
+    'Answers the request of '+requestTime(row.capturedAt!)+' · Requests shows who sent it',
+    'One email to the original submitter · '+(mail?.via ?? 'Resend')+' · Cannot be recalled',
+  ]}
 }
 
 export async function replySummary(input:Input,ctx:ToolContext,mail?:ReplyMail) {

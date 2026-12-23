@@ -1,12 +1,37 @@
-# Answer one qualified inquiry
+# Answer one inquiry
+
+A new request needs two decisions of the owner: does it fit, and may these words go. [One yes covers both](#ask-the-owner-once). When the request is already marked as qualified, start at [Check standing authority](#check-standing-authority).
+
+## Ask the owner once
+
+```js
+const {items} = await trowel.lead.requests({releaseId})       // every page of it, see next
+const {replyRef, visitorWrote, sameSenderAs} = items.find(row => row.id === receiptId)
+const target = {releaseId, replyRef}
+const now = await trowel.lead.reply_status(target)
+if (!now.mayPropose) throw Error('Read eligibility, approval and sender.missing')
+await trowel.lead.propose_reply({
+  ...target, version: now.version, precondition: now.precondition,
+  text: 'Yes, trials are available. Which week would suit you?',
+  idempotency_key: crypto.randomUUID()
+})
+```
+
+This needs `trowel:lead:reply`, and `trowel:lead:read` to find the request. Write an answer the company's own page or the owner supports. The call waits and names an approval link. Give the owner that link the same day. The owner sees there who asked, what they wrote and the whole mail. **Yes** records in the owner's name that the request fits and that the person wants an answer, and sends the mail. **Decline** sends nothing and records nothing about the request. If it does not fit, the owner marks it as ruled out in **Requests**, and nobody is asked about it again. Give no opinion on fit as a fact: say what the request lacks, and let the owner decide.
+
+Send one call for each request that should get an answer. They wait side by side. A request with `sameSenderAs` comes from somebody who already has another one here: answer only one of them. The owner's page says when an answer to the same address went out before.
+
+`reply_status` says what became of it: `approval.state` `waiting`, `declined` with the owner's reason, or `approved`, and then `disposition: accepted` once the mail left. Until then nothing went out. When the approved call ends in `not_sent` or a refusal of the relay, read `decision`: if it says `qualified`, the first decision stands, and a new `trowel.lead.reply` asks only about the words.
+
+There is no lasting yes for this question. A company rule that names `external` and lets it run unasked would skip the owner, so the call is refused there. Record the owner's decision with `trowel.lead.qualify` and use `trowel.lead.reply`, which then goes out under that rule. Everything below about words, senders, waiting, stops and results holds for both tools.
 
 A team asked whether a trial is available. The case already identifies the original release and receipt, and the team wants a reply. Use only evidence the company authorises you to read. Check the actual offer and any conditions before writing. A submitted address is unverified. Never disclose account details, confidential terms or case notes.
 
 ## Check standing authority
 
-Refresh `tools/list` at this installation's `/mcp`. Business must grant literal `trowel:lead:reply` under an active native owner sponsor. This lists `trowel.lead.reply_status` and `trowel.lead.reply`. Separate `trowel:lead:read` lets you find the reference in `trowel.lead.requests`. Neither aggregate quality, qualification, confirmation nor handoff authority grants replies. A reply grants none of them.
+Refresh `tools/list` at this installation's `/mcp`. Business must grant literal `trowel:lead:reply` under an active native owner sponsor. This lists `trowel.lead.reply_status`, `trowel.lead.propose_reply` and `trowel.lead.reply`. Separate `trowel:lead:read` lets you find the reference in `trowel.lead.requests`. Neither aggregate quality, qualification, confirmation nor handoff authority grants replies. A reply grants none of them.
 
-Use the [existing qualification workflow](README.md#qualify-a-request-or-correct-a-decision) only when independently delegated. A current **qualified** fit-v1 decision means someone verified both offer fit and wanted follow-up. Unknowns and negative decisions stop contact. Never infer consent from form entry, experiment participation, receiver sharing, a marketing choice or a count. Answer only this inquiry. No promotion, subscription, sensitive disclosures or promises.
+Use the [existing qualification workflow](README.md#qualify-a-request-or-correct-a-decision) only when independently delegated. A current **qualified** fit-v1 decision means someone verified both offer fit and wanted follow-up. A negative decision stops contact. An unknown one stops `trowel.lead.reply` until the owner decides, also with one yes as above. Never infer consent from form entry, experiment participation, receiver sharing, a marketing choice or a count. Answer only this inquiry. No promotion, subscription, sensitive disclosures or promises.
 
 ## Find and answer the exact request
 
@@ -49,7 +74,7 @@ Where no policy rule names external work, for example under a single rule for ev
 
 A held answer carries `business_request`. Pass its `arguments` unchanged to the Business tool it names, once, so that the request shows on the owner's Today. It holds no words and no address. The Business reads the exact answer from this installation. The owner still decides at the approval link here. Give the owner that link yourself when you have no access to the Business.
 
-`approval` in `reply_status` says what became of the question. It is null when nobody was asked. `waiting` means the owner has not decided: do not ask again under another key. With `outdated: true` a yes would send nothing any more, so ask the owner to decline it and then ask again. `declined` means the owner said no. The `reason` they wrote is there for the agent that asked, and nothing goes out unless they ask for other words. `yours: false` means another agent asked, so leave the inquiry to it. `eligibility` and `disposition` describe the inquiry and the mail, and still say `eligible` and `none` while an answer waits. Keep the key of the held call to collect its result. The approval keeps no address. It says when the request arrived, and the owner finds that time beside the address in **Requests**. An answer to another person is a call of its own and can wait beside it: send all you have, and the owner decides each. “Do not start another action” in the held answer means the same inquiry under another key. One inquiry gets one answer, but one person can have sent several. When `lead.requests` shows `sameSenderAs`, answer only the first of them, also under a lasting yes: nothing else holds back a second mail to the same person. `lead.requests` never shows that an answer went out. `captured` and `delivered` there are about handing the request to an outside processor.
+`approval` in `reply_status` says what became of the question. It is null when nobody was asked. `waiting` means the owner has not decided: do not ask again under another key. With `outdated: true` a yes would send nothing any more, so ask the owner to decline it and then ask again. `declined` means the owner said no. The `reason` they wrote is there for the agent that asked, and nothing goes out unless they ask for other words. `yours: false` means another agent asked, so leave the inquiry to it. `eligibility` and `disposition` describe the inquiry and the mail, and still say `eligible` and `none` while an answer waits. Keep the key of the held call to collect its result. The approval keeps no address, because it can be read outside this installation. The signed-in owner sees the address, the question and the number on the approval page here, read from **Requests** at that moment. An answer to another person is a call of its own and can wait beside it: send all you have, and the owner decides each. “Do not start another action” in the held answer means the same inquiry under another key. One inquiry gets one answer, but one person can have sent several. When `lead.requests` shows `sameSenderAs`, answer only the first of them, also under a lasting yes: nothing else holds back a second mail to the same person. `lead.requests` never shows that an answer went out. `captured` and `delivered` there are about handing the request to an outside processor.
 
 Publish a changed page before you prepare answers, and leave the page alone while they wait. A new version of it makes each waiting answer out of date: the owner's yes is then refused with “the record changed first”, nothing is sent, and you ask again with a fresh status and a new key.
 
