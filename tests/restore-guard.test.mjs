@@ -11,6 +11,7 @@ import { portabilityPolicy } from '../scripts/installer/portability.mjs'
 import { guarded } from '../scripts/installer/restore.mjs'
 import { commands as leads } from '../src/trowel/leads/index.ts'
 import { newestAnswers } from '../src/trowel/leads/choices.ts'
+import { learnStop, own } from '../src/trowel/leads/stops/store.ts'
 import { store } from './store.mjs'
 
 async function installation(t) {
@@ -38,6 +39,62 @@ test('an older backup is refused once somebody was erased or asked to stop, and 
     error.code==='restore_refused' && error.exitCode===4 && /Nothing was changed\. Restore the backup given with --journal/.test(error.message))
   assert.deepEqual(restored,[])
   for (const context of [{path:newest,journal:newest},{path:newest}]) assert.equal(await restore(context),'restored')
+})
+
+test('an older backup is refused for every kind of stop it lacks, also when nobody was erased',async t=>{
+  const {db,folder,backup,restore,restored} = await installation(t)
+  const agentWrite = (effect,rest) => db.batch([effect,...rest])
+  const take = (email,at,sharedOptOuts) => leads['stops.take']({db,agentWrite,actor:'owner',now:'2026-10-20T12:00:00.000Z',sharedOptOuts,
+    origin:'https://cafe.example.com'},{stops:[{email,at,said_to:'Buoy'}]})
+  // Only the rows are compared here: without its journal entry a backup says nothing else about a stop.
+  const quiet = async (name,write) => {
+    const state = db.sql.prepare('SELECT epoch FROM rer_portability_state').get()
+    await write()
+    db.sql.prepare('UPDATE rer_portability_state SET epoch=?').run(state.epoch)
+    return backup(name)
+  }
+  let older = await backup('none')
+  for (const [name,write] of [
+    ['taken',()=>take('left@example.invalid','2026-10-01')],
+    ['relay',()=>learnStop({db},'relay@example.invalid',null)],
+    ['told',()=>learnStop({db},'told@example.invalid',Date.parse('2026-10-05'),own)],
+    ['again',()=>take('left@example.invalid','2026-10-10',{})],
+  ]) {
+    const later = await quiet(name,write)
+    await assert.rejects(restore({path:older,journal:later}),error=>error.exitCode===4 &&
+      /told this tool or another of the company’s tools to stop/.test(error.message) && !/also holds stops/.test(error.message),name)
+    assert.equal(await restore({path:later,journal:later}),'restored')
+    older = later
+  }
+  // Something else happened since, and no stop.
+  db.sql.exec("INSERT INTO tw_releases(id,slug,operation,action,previous,body) VALUES('one','repair','one','publish',NULL,'{}')")
+  assert.equal(await restore({path:older,journal:await backup('page')}),'restored')
+  assert.equal(restored.length,5)
+  // A backup damaged behind its first line is left to the restore.
+  const damaged = join(folder,'damaged.rer')
+  await writeFile(damaged,(await readFile(older,'utf8')).trimEnd().split('\n').slice(0,-1).join('\n')+'\n')
+  assert.equal(await restore({path:join(folder,'none.rer'),journal:damaged}),'restored')
+})
+
+test('of two copies that went on from one backup, neither loses the stops of the other unsaid',async t=>{
+  const {db,backup,restore,restored} = await installation(t)
+  await learnStop({db},'both@example.invalid',null)
+  const saved = ['lead_stops','lead_reply_suppressions'].map(table=>[table,db.sql.prepare(`SELECT * FROM ${table}`).all()])
+  const {epoch} = db.sql.prepare('SELECT epoch FROM rer_portability_state').get()
+  await learnStop({db},'first@example.invalid',null)
+  const first = await backup('first')
+  // The copy starts again from the backup and learns of somebody else.
+  for (const [table,rows] of saved) {
+    db.sql.exec(`DELETE FROM ${table}`)
+    for (const row of rows) db.sql.prepare(`INSERT INTO ${table}(${Object.keys(row)}) VALUES(${Object.keys(row).map(()=>'?')})`).run(...Object.values(row))
+  }
+  db.sql.prepare('UPDATE rer_portability_state SET epoch=?').run(epoch)
+  await learnStop({db},'second@example.invalid',null)
+  const second = await backup('second')
+  for (const context of [{path:first,journal:second},{path:second,journal:first}]) {
+    await assert.rejects(restore(context),/The --input backup also holds stops that the --journal one lacks/)
+  }
+  assert.deepEqual(restored,[])
 })
 
 test('an older backup is refused once a visitor changed what they asked or took their number back',async t=>{
