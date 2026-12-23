@@ -1,6 +1,6 @@
 import { Invalid, field } from '../model.ts'
 import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../model.ts'
-import { normalized, questions, readSupport } from './support.ts'
+import { normalized, ownAction, questions, readSupport } from './support.ts'
 
 export { renderPage } from './render.ts'
 
@@ -68,7 +68,9 @@ function checkAction({ href, cta, fact }: Brief, support?: CopySupport) {
   const action = cta.toLowerCase()
   if (support?.citations.cta) {
     const intent = href === 'lead' ? /^(?:ask|inquire) about / : /^(?:view|see|explore|discover|browse|read|learn about) /
-    if (!intent.test(action)) throw new Invalid('Start a cited button with “Ask about” or “Inquire about” for a request form, or a reading action such as “Explore” for a link. For a standard label set citations.cta to null.')
+    if (!intent.test(action) && !(href !== 'lead' && ownAction(cta, support.citations.cta))) {
+      throw new Invalid('Start a cited button with “Ask about” or “Inquire about” for a request form, or a reading action such as “Explore” for a link. A link can also carry the whole action the source offers, such as “Buy the course”. For a standard label set citations.cta to null.')
+    }
     return
   }
   if (href === 'lead') {
@@ -78,7 +80,7 @@ function checkAction({ href, cta, fact }: Brief, support?: CopySupport) {
   } else {
     const quotedAction = quoted && /^(?:start|try|book|schedule|request|sign up|register|download|join)\b/i.test(cta)
     if (!externalActions.includes(action) && !quotedAction) {
-      throw new Invalid('Choose a link label: ' + labels(externalActions) + ', or quote the action the source offers.')
+      throw new Invalid('Choose a link label: ' + labels(externalActions) + ', or quote the action the source offers' + (support ? ' and cite it whole in citations.cta.' : '.'))
     }
   }
 }

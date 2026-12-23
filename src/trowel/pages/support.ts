@@ -57,6 +57,10 @@ function standsAlone(value: string, after: string) {
   return !bound.some(pattern => pattern.test(value)) && !negative.test(next) && !restricts.test(next)
 }
 
+/** The company's own button, quoted whole. Its terms stay in the answer, and an action that names one is refused. */
+export const ownAction = (cta: string, quote: string) => cta === quote.replace(/[.!]$/, '') && !qualified(cta) &&
+  /^(?:buy|order|get|start|try|request|sign up|register|download|join|subscribe|enrol|enroll)\b[^.!?]*$/i.test(cta)
+
 function sentences(assertion: string) {
   const starts = [0, ...Array.from(assertion.matchAll(boundary), match => match.index + match[0].length)]
   const start = starts.find((at, i) => qualified(assertion.slice(at, starts[i+1]))) ?? assertion.length
@@ -165,6 +169,7 @@ export function readSupport(input: Input, read: Observation | null, query: strin
     const quote = field(supplied, name, 2000)
     const index = locate(quote)
     if (index === undefined) throw new Invalid('For ' + name + ', cite complete consecutive sentences from the exact site read.')
+    if (name === 'cta' && ownAction(value, quote)) return quote
     const end = index + quote.length
     if (terms && value.endsWith(terms) && end === assertion.length && index <= start) {
       const rest = value.slice(0, -terms.length)
