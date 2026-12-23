@@ -1,10 +1,10 @@
 ## Read the counts
 
-Page views, CTA clicks, form receipts and confirmed goals measure different things. A click cannot prove that a trial started. Crawlers, link previews and other machines that show themselves are left out since 0.1.36. Do not compare older counts with newer ones. Privacy preferences can limit coverage. **Confirmed goals** needs a server of your own that reports each one, such as your signup server. Without it the screen shows 0, which only means that nobody told Trowel. In **Requests** the owner can inspect a release’s contacts. **Erase contact** clears the contact details and keeps the anonymous count.
+Page views, CTA clicks, form receipts and confirmed goals measure different things. A click cannot prove that a trial started. Crawlers, link previews and other machines that show themselves are left out since 0.1.36. Do not compare older counts with newer ones. Privacy preferences can limit coverage. Each release has its own counts, so a page you publish again or restore starts at zero. **Confirmed goals** needs a server of your own that reports each one, such as your signup server. Without it the screen shows 0, which only means that nobody told Trowel. In **Requests** the owner can inspect a release’s contacts. **Erase contact** clears the contact details and keeps the anonymous count.
 
 ## Read a test
 
-Open **Results** on a revision in a recorded test. Compare the two releases, exposure counts and completions for the chosen goal. The minimum sample uses mature exposed assignments per arm. A small sample, an imbalance or an interval spanning parity makes the result inconclusive.
+Open **Results** on a revision in a recorded test. Compare the two releases, exposure counts and completions for the chosen goal. The minimum sample counts, for each version, the visitors who saw it and whose time to act has passed. Too few of them, an uneven split, or a difference that chance could explain makes the result inconclusive.
 
 ## Run a trial test
 
@@ -16,4 +16,4 @@ Compare exposures, CTA clicks and confirmed goals separately. Each visit can con
 
 ## Finish a test
 
-An owner can use **Finish test and publish revision** on the revision to keep. This creates a new release and checks it. A replacement on the same URL supersedes the experiment and blocks stale decisions. To undo the choice, restore the previous verified release from [release history](/docs/publish). Earlier test counts stay with their original releases. A confirmed trial from an earlier click can still arrive after finish within the assignment window.
+An owner can use **Finish test and publish revision** on the revision to keep. This creates a new release and checks it. A replacement on the same URL supersedes the experiment and blocks stale decisions. To undo the choice, restore the previous verified release from [release history](/docs/revisions). Earlier test counts stay with their original releases. A confirmed trial from an earlier click can still arrive after finish within the assignment window.

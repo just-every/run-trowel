@@ -6,6 +6,9 @@ import { documentPage, header } from './shell'
 const pages=index.sections.flatMap(s=>s.pages)
 const markdown=import.meta.glob('../../docs/*.md',{query:'?raw',import:'default',eager:true}) as Record<string,string>
 const href=(slug:string)=>'/docs/'+slug
+const inline=(text:string)=>escape(text).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')
+ .replace(/\[([^\]]+)\]\((\/[a-z0-9/-]+)\)/g,'<a href="$2">$1</a>')
+const item=/^(?:-|\d+\.) /
 function article(file:string){
  const text=markdown['../../docs/'+file]
  if(!text)throw Error('Missing guide '+file)
@@ -14,8 +17,12 @@ function article(file:string){
      const title=block.slice(3),id=title.toLowerCase().replace(/[^a-z0-9]+/g,'-')
      return `<h2 id="${id}"><a href="#${id}">${escape(title)}</a></h2>`
    }
-   return '<p>'+escape(block).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')
-     .replace(/\[([^\]]+)\]\((\/[a-z0-9/-]+)\)/g,'<a href="$2">$1</a>')+'</p>'
+   const lines=block.split('\n')
+   if(lines.every(line=>item.test(line))){
+     const list=block.startsWith('- ')?'ul':'ol'
+     return `<${list}>${lines.map(line=>`<li>${inline(line.replace(item,''))}</li>`).join('')}</${list}>`
+   }
+   return '<p>'+inline(block)+'</p>'
  }).join('')
 }
 const css=`
@@ -28,13 +35,14 @@ article{padding:clamp(22px,4vw,64px);background:white;border:1px solid var(--lin
 article h1{font-size:clamp(40px,5vw,66px);line-height:1.03;letter-spacing:-.012em;color:#0a241c;font-weight:790}
 h2{margin:35px 0 10px;letter-spacing:-.025em;line-height:1.15;scroll-margin:22px}
 h2 a{text-decoration:none}h2 a:hover{text-decoration:underline}
-p{color:#354843;margin-top:14px;font-size:18px;line-height:1.65}
+p,li{color:#354843;margin-top:14px;font-size:18px;line-height:1.65}
+article ul,article ol{margin:0;padding-left:1.35em}article ul{list-style:disc}article ol{list-style:decimal}li{margin-top:9px}
 article nav{display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:44px;gap:14px}
 .guide{display:block;text-decoration:none;margin-top:14px;padding:16px 20px;border:1px solid var(--line);border-radius:14px}
 .guide:hover{background:#f1faf5}.guide b{display:block;color:var(--ink);font-size:20px}
 label{display:grid;gap:6px;margin-top:24px}input{padding:12px;font:inherit;border-radius:10px;border:1px solid #698679}
 [hidden]{display:none}
-@media(max-width:790px){main{display:flex;flex-direction:column-reverse;gap:18px;margin:16px auto 44px}aside{padding:0}article{padding:23px 19px}p{font-size:17px}}
+@media(max-width:790px){main{display:flex;flex-direction:column-reverse;gap:18px;margin:16px auto 44px}aside{padding:0}article{padding:23px 19px}p,li{font-size:17px}}
 `
 const filter=`const guides=[...document.querySelectorAll('.guide')]
 document.querySelector('input').oninput=e=>{
