@@ -15,6 +15,13 @@ export const htmlHeaders = {
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'"
 }
 
+// A visitor gets the page and the link even while the database takes no writes,
+// as when its daily allowance is spent. The log says that a count is missing.
+async function count(ctx: Context, release: Release, kind: 'visit' | 'click') {
+  try { await record(ctx, release, kind, crypto.randomUUID()) }
+  catch (error) { console.error(`A ${kind} was served and not counted:`, error instanceof Error ? error.message : 'unknown error') }
+}
+
 export async function publicPage(ctx: Context, request: Request, handoff?: Handoff): Promise<Response | null> {
   const path = new URL(request.url).pathname
   const match = /^\/(p|go|lead)\/([a-z0-9-]+)$/.exec(path)
@@ -62,7 +69,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     let html: string | null = row.html
     if (page.brief.href === 'lead') html = row.leadForm ? leadPage(row.html, release.id, publicRequest(measure)) : null
     if (html === null) throw new Invalid('Lead form unavailable', 503)
-    if (measure) await record(ctx, release, 'visit', crypto.randomUUID())
+    if (measure) await count(ctx, release, 'visit')
     return new Response(html, { headers: { ...headers, 'Cache-Control': 'no-store, no-transform' } })
   }
   if (kind === 'go' && page.brief.href !== 'lead') {
@@ -70,7 +77,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     if (target.protocol !== 'https:' || target.username || target.password) throw new Invalid('Invalid destination')
     if (measure) {
       if (handoff && !page.omitGoalReference) await attachReference(target, ctx.origin, release.id, handoff)
-      await record(ctx, release, 'click', crypto.randomUUID())
+      await count(ctx, release, 'click')
     }
     return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin' } })
   }

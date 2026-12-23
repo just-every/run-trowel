@@ -35,6 +35,15 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   assert.equal((await fetch(release.url)).status,200)
   assert.equal((await fetch(ctx.origin+'/go/first')).headers.get('Location'),'https://orders.example.org/sample')
   assert.deepEqual(await summary(ctx,release),{visits:1,clicks:1,leads:0,goals:0})
+  // With the database refusing writes, the page and the link still work and the log names the missing counts.
+  const logged=t.mock.method(console,'error',()=>{})
+  db.sql.exec("CREATE TRIGGER full BEFORE INSERT ON tw_outcome_receipts BEGIN SELECT RAISE(ABORT,'no more writes today'); END")
+  assert.equal((await fetch(release.url)).status,200)
+  assert.equal((await fetch(ctx.origin+'/go/first')).headers.get('Location'),'https://orders.example.org/sample')
+  assert.deepEqual(logged.mock.calls.map(call=>/A (\w+) was served and not counted/.exec(call.arguments[0])[1]),['visit','click'])
+  db.sql.exec('DROP TRIGGER full')
+  logged.mock.restore()
+  assert.deepEqual(await summary(ctx,release),{visits:1,clicks:1,leads:0,goals:0})
   // A machine that says or shows it gets the same page and link, and counts as nobody.
   const agent=name=>({headers:{'User-Agent':name}}), without=header=>({headers:{[header]:''}})
   const judged=botManagement=>Object.assign(new Request(release.url,visitor()),{cf:{botManagement}})
