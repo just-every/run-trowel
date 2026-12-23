@@ -50,7 +50,7 @@ test('lost acknowledgement stays on hold until the owner checks the delivery ID'
   assert.equal((await list()).counts.delivered,1)
   assert.equal((await send(item)).status,'delivered')
   assert.equal(posts.length,1)
-  assert.equal((await call('campaign.results',{releaseId:page.id})).current.counts.goals,0)
+  assert.equal((await call('campaign.results',{releaseId:page.id})).current.counts.goals,null)
   const db = await database()
   const audit = await db.prepare('SELECT row,evidence FROM agent_door_audit').all()
   assert.ok(audit.results.some(r=>JSON.parse(r.row).ignored_arguments.includes('outcome')))

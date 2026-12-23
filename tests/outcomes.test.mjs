@@ -73,7 +73,7 @@ test('campaign results count distinct actions and stable receipts by release', a
   assert.deepEqual(result.current, {
     releaseId: release.id, revisionId: release.revision, url: release.url,
     publishedAt: release.publishedAt, verifiedAt: release.verifiedAt,
-    counts: { visits: 1, clicks: 1, leads: 1, goals: 0 },
+    counts: { visits: 1, clicks: 1, leads: 1, goals: null },
   })
   assert.deepEqual(await summary(ctx, previous), { visits: 1, clicks: 0, leads: 0, goals: 0 })
 })
@@ -109,6 +109,7 @@ test('signed downstream goals are scoped and counted once across re-signing', as
 
 test('search comparison attributes totals to releases and checks URL scope', async t => {
   const { ctx, release, previous, different, sql } = fixture(t)
+  ctx.goalReceiver = true
   await record(ctx, release, 'goal', 'after-goal')
   await record(ctx, previous, 'click', 'before-click')
   const compare = commands['search.compare']

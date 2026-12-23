@@ -1,6 +1,6 @@
 import { inspectProof } from './proof.ts'
 import { type Context, type Release, type Revision, type Observation } from './model.ts'
-import { counting, countingNote, summary } from './outcomes/index.ts'
+import { counting, countingNote, goalNote, receiverState, reportedGoals, summary } from './outcomes/index.ts'
 import { digest, revision } from './revisions.ts'
 
 export async function appWorkspace(ctx: Context, selected?: string) {
@@ -30,14 +30,14 @@ export async function appWorkspace(ctx: Context, selected?: string) {
   }))
   const current = entries.find(row => row.isCurrent)?.entry ?? null
   const history = entries.map(row => row.entry)
-  const totals = current && current.action !== 'unpublish' ? await summary(ctx, current.release) : null
+  const totals = current && current.action !== 'unpublish' ? reportedGoals(ctx, await summary(ctx, current.release)) : null
   const rule = totals && (await counting(ctx, 'id', [current!.release.id], [[0, 8.64e15]]))(current!.release.id)
   const revisions = rows.results
   if (page && !revisions.some(r=>r.id===page.id)) {
     revisions.push({id:page.id,slug:page.slug,title:page.copy.heading,company:page.observation.siteRead?'object':null})
   }
   return { page, html:saved?.html, canonical:saved?await inspectProof(saved):undefined, revisions, observations: observations.results.map(r => JSON.parse(r.body) as Observation),
-    current, history, totals, ...(rule && { counting: { since: rule.since, earlier: rule.earlier[0]!, note: countingNote } }) }
+    current, history, totals, ...(totals && { goalReceiver: receiverState(ctx), goalNote }), ...(rule && { counting: { since: rule.since, earlier: rule.earlier[0]!, note: countingNote } }) }
 }
 export type Workspace = Awaited<ReturnType<typeof appWorkspace>>
 

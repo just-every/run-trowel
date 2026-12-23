@@ -5,6 +5,7 @@ import { bases, criterion, decisions, definition, coverage, findings, supportsDe
 import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qualification.ts'
 import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
+import { goalNote, goalReceivers } from '../outcomes/reported-goals.ts'
 import { requestKey } from '../leads/form.ts'
 import { relayLimits } from '../leads/stops/relay.ts'
 import { askLimits } from '../leads/asks.ts'
@@ -108,14 +109,16 @@ export const campaignOutput: JsonSchemaObject = {
     current: closed({
       releaseId: token, revisionId: token, url: { type:'string' },
       publishedAt: { type:'string' }, verifiedAt: { type:['string','null'] },
-      counts: closed({ visits: inquiries, clicks: inquiries, leads: inquiries, goals: inquiries }),
+      counts: closed({ visits: inquiries, clicks: inquiries, leads: inquiries,
+        goals: { type: ['integer', 'null'], minimum: 0, description: 'Null means not reported, never zero.' } }),
     }),
+    goalReceiver: { enum: [...goalReceivers] }, goalNote: { const: goalNote },
     campaigns: closed({
       named: { type: 'array', items: closed({ utm_source: label, utm_medium: label, utm_campaign: label, utm_content: label, ...actions }) },
       others: closed(actions), unlabelled: closed(actions), unrecorded: closed(actions), note: { type: 'string' },
     }),
   },
-  required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'counting', 'current', 'campaigns'],
+  required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'counting', 'current', 'goalReceiver', 'goalNote', 'campaigns'],
 }
 export const qualificationOutput = closed({
   criterion:{const:criterion}, definition:{const:definition}, coverage:{const:coverage},

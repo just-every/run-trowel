@@ -40,7 +40,8 @@ export function totals(w:Workspace){
  const old=older?older.visits+older.clicks+older.leads:0
  return `<div class="stack"><b>Current release · revision ${e(target.slice(0,8))}${target!==w.page?.id?' (different from selection)':''}</b>
  <dl class="metrics">${Object.entries({'Page views':t.visits,'CTA clicks':t.clicks,'Form receipts':t.leads,'Confirmed goals':t.goals})
- .map(([key,val])=>`<div><dt>${key}</dt><dd>${val.toLocaleString('en-US')}</dd></div>`).join('')}</dl>
+ .map(([key,val])=>`<div><dt>${key}</dt><dd${val===null?' class="unreported"':''}>${val===null?'Not reported':val.toLocaleString('en-US')}</dd></div>`).join('')}</dl>
+ ${w.goalReceiver==='connected'?'':`<small>${t.goals===null?'No receiver is connected, so nobody confirms a goal here. That is not a count of zero.':'No receiver is connected now. These goals were confirmed before.'}</small>`}
  <small>Counts only. Crawlers, link previews and other machines are left out where they show it. Privacy preferences can limit coverage. Clicks alone do not confirm completion.</small>
  ${old?`<small>Counts from ${since?'before '+date(since):'earlier versions'} (${old.toLocaleString('en-US')} here) can include machines. Do not compare them with later ones.</small>`:''}
  ${active.due_at?`<small>Next comparison · ${date(active.due_at)}</small>`:''}</div>`
@@ -51,9 +52,9 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  const config=x.config,clicks=config.metric==='clicks',leads=config.metric==='leads'
  const arm=(id:string,label:string,counts:NonNullable<Detail['report']>['control'])=>{
   const rev='revisionId' in counts?counts.revisionId:w.history.find(h=>h.release.id===id)?.release.revision
-  return `<tr><th>${label} · ${rev?'revision '+e(rev.slice(0,8)):'release '+e(id.slice(0,8))}</th><td>${counts.exposures}</td><td>${leads?counts.assignments:counts.clicks}</td><td>${counts.completions??'Unmeasured'}</td></tr>`
+  return `<tr><th>${label} · ${rev?'revision '+e(rev.slice(0,8)):'release '+e(id.slice(0,8))}</th><td>${counts.exposures}</td><td>${leads?counts.assignments:counts.clicks}</td><td>${counts.completions??(clicks?'Unmeasured':'Not reported')}</td></tr>`
  }
- const finished=x.finished
+ const finished=x.finished,silent=!!r?.reasons.includes('goals_not_reported')
  const choice=d.arm
  return `<section id="test" class="test stack"><h3>${finished?'Finished':x.started?'Counting':'Prepared'} · ${e(config.goal)}</h3>
  ${r?`<table><thead><tr><th>Test</th><th>Exposures</th>${leads?'<th>Assignments</th><th>Accepted inquiries</th>':'<th>CTA clicks</th><th>Confirmed goals</th>'}</tr></thead>
@@ -79,9 +80,9 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  <small>All inquiries on each release, including outside this test and without measurement.
  Unknown includes erased and expired requests. These counts do not affect the test decision or establish sales.</small></section>` : ''}`:''}
  <p>Minimum sample ${r.reasons.includes('minimum_sample')?'not reached':'reached'} · ${r.minimumSamplePerArm} per arm.
- ${r.decision==='inconclusive'?'Inconclusive.':''} ${r.reasons.includes('interval_includes_parity')?'The interval includes parity.':''}
+ ${r.decision==='inconclusive'?'Inconclusive.':''} ${silent?'No receiver is connected, so a confirmed goal can happen without showing here.':''} ${r.reasons.includes('interval_includes_parity')?'The interval includes parity.':''}
  ${r.imbalance.flagged?'Imbalance detected.':''}</p><small>Counts only. No causal claim.</small>
- <p>Assignment window · ${r.assignmentWindowSeconds} seconds. ${r.interval?'95% interval for the difference in '+(clicks?'click':leads?'accepted inquiry':'confirmed goal')+' rates · '+r.interval.lower.toFixed(3)+' to '+r.interval.upper.toFixed(3):'No interval until both arms have mature assignments.'}</p>
+ <p>Assignment window · ${r.assignmentWindowSeconds} seconds. ${r.interval?'95% interval for the difference in '+(clicks?'click':leads?'accepted inquiry':'confirmed goal')+' rates · '+r.interval.lower.toFixed(3)+' to '+r.interval.upper.toFixed(3):silent?'No interval without reported goals.':'No interval until both arms have mature assignments.'}</p>
  <details><summary>Test design and coverage</summary><p>${e(config.hypothesis)}</p><p>${e(r.coverage)}</p></details>`:
  `<p>${x.started?'Report unavailable.':'Test has not started.'}</p>`}
  ${finished?.superseded?'Superseded by another release.':finished?`<b>Kept revision ${e(finished.revision.slice(0,8))} · ${date(finished.at)}</b>`:

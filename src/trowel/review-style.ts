@@ -53,7 +53,7 @@ blockquote{font:italic 21px/1.23 Georgia,serif;color:#16261f}
 .receipt a{display:block;margin-top:5px}
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.metrics dt{font-size:13px}.drawer .stack{gap:6px}
 .metrics div{display:flex;flex-direction:column;justify-content:space-between;background:#f4f8f6;padding:7px;border-radius:8px}
-.metrics dd{font-weight:700;font-size:23px;font-variant-numeric:tabular-nums}
+.metrics dd{font-weight:700;font-size:23px;font-variant-numeric:tabular-nums}.metrics .unreported{font-size:14px;line-height:1.25}
 #history{scroll-margin:20px}
 .test table{table-layout:fixed}.test th,.test td{padding:8px 3px;font-size:13px}
 .test th{overflow-wrap:anywhere}.test th:first-child{width:40%}

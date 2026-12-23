@@ -3,7 +3,6 @@ import {
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import type { ReplyMail } from '../leads/reply/mail.ts'
-import type { NoticeSetup } from '../leads/notices/mail.ts'
 import { proposalStanding, proposalSummary, replyContext, replyPermission, replyStanding, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
@@ -116,7 +115,7 @@ function allows(role: Role | null, required: Role): role is Role {
 export function agentRegistry(
   commands: Record<string, Command>, readPerson: (id: string) => Promise<Person | null>,
   goalDestination?: string, requestReceiver?: string, mail?: ReplyMail, inquiryRelay = false,
-  sharedOptOuts = false, senderMissing: string[] = [], notices?: NoticeSetup,
+  sharedOptOuts = false, senderMissing: string[] = [], connected: Pick<Context, 'goalReceiver' | 'notices'> = {},
 ): Pick<AgentDoorOptions, 'tools' | 'filterTools'> {
   const access = agentAccess(commands)
   const requiredRoles = new Map<string, Role>()
@@ -189,13 +188,14 @@ export function agentRegistry(
       async run(input, ctx) {
         const current = await guard(input, ctx)
         const context: Context = Object.freeze({
+          ...connected,
           ...(!definition.readOnly && { agentWrite: agentWriter(ctx) }),
           ...(current.role === 'owner' && replyContext(name,current,mail,senderMissing)),
           ...(current.role === 'owner' && current.scopes.includes(qualificationScope)
             ? { qualificationAgent: { sponsor:current.person.id, agentId:current.agent.id, operationId:current.operationId } } : {}),
           ...(current.role === 'owner' && current.scopes.includes(confirmationScope)
             ? { confirmationSponsor: current.person.id } : {}),
-          db: current.db, origin: current.origin, goalDestination, requestReceiver, inquiryRelay, sharedOptOuts, notices, actor: current.actor.label, now: new Date(current.now()).toISOString(),
+          db: current.db, origin: current.origin, goalDestination, requestReceiver, inquiryRelay, sharedOptOuts, actor: current.actor.label, now: new Date(current.now()).toISOString(),
         })
         invocations.set(context, current)
         try {

@@ -49,7 +49,7 @@ test('committed before lost acknowledgement: explicit recording only, replay, pr
   assert.deepEqual(await confirm(keys[winner]),results[winner])
   assert.equal((await confirm(args)).status,'held')
   assert.equal((await send(item)).status,'delivered')
-  assert.equal((await call('campaign.results',{releaseId:page.id})).current.counts.goals,0)
+  assert.equal((await call('campaign.results',{releaseId:page.id})).current.counts.goals,null)
   assert.match(await view(lost.ownerPath),/Processor confirmed receipt/)
   const db = await database()
   const rows = await db.prepare('SELECT actor,outcome FROM lead_attempts ORDER BY id').all()
