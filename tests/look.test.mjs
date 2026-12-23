@@ -198,6 +198,12 @@ test('a look is saved in versions, and a picture becomes public with the page th
   t.mock.method(globalThis, 'fetch', async (url, init) => publicPage(ctx, new Request(url, visitor(init))))
   assert.equal((await verify(ctx, { releaseId: release.id })).outcome, 'verified')
   assert.equal(release.digest, await digest(html))
+  // Results in the menu leads to the counts of each live page, for an editor too.
+  for (const role of ['owner', 'editor']) {
+    const results = await (await app(ctx, new Request(origin + '/app/results'), 'Harbour Bakes', role)).text()
+    assert.ok(results.includes('<a href="/app/results" aria-current="page">Results</a>') && results.includes(`href="/app?revision=${page.id}&amp;tab=results"`))
+    assert.equal(results.includes('href="/app/requests"'), role === 'owner')
+  }
   // A new look changes no page. The next version of the page takes it.
   const second = await saveLook({ ...ctx, now: '2026-02-02T10:00:00.000Z' }, { version: 1, colour: null, logo: null, photos: [] })
   assert.deepEqual(second, { version: 2, colour: null, logo: null, photos: [] })
