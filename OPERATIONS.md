@@ -214,9 +214,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.37
+   git branch before-0.1.38
    git fetch origin --tags
-   git merge v0.1.37
+   git merge v0.1.38
    rer install
    ```
 
@@ -225,9 +225,36 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.37`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.37`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.38`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.38`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.38
+
+Start from signed 0.1.37 `fc73f40485f9ea8e78f8b237997cedee96cfc0d5`. There are two migrations, `0045_agent_standing_approvals.sql` and then `0046_receipt_labels.sql`. They add one empty table and one empty column, and both must be applied before the new Worker serves. `rer dev` and `rer deploy` do that. Without them the new version answers 503 on `/health` with `migrations_missing`. rer moves to 0.2.278 with a new frozen lock, so run `rer install`. Tool names, scopes and saved policies are unchanged. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch:**
+
+1. Have the owner decide every waiting request. One that is left waits on, and a yes after the switch runs it once.
+2. Look at the company's rule for `external`. If only a rule for everything (`*`) allows replies, the next reply to an inquiry waits for the owner. [The owner's first yes](#the-owners-first-yes-to-an-inquiry-reply) says how replies keep going out unasked.
+3. Make a new backup and [prove it](#back-up-and-prove-the-copy).
+
+These answers are different on purpose:
+
+* The first `trowel.lead.reply` under a rule for everything waits for the owner instead of going out.
+* `trowel.campaign.results` adds `campaigns`. What 0.1.37 counted reads `unrecorded`, which is not zero. [Counts by campaign](#counts-by-campaign) explains the labels.
+* `trowel.lead.requests` says from how many addresses the requests came. `trowel.lead.reply_status` names a missing mail setting. `trowel.release.verify` says when a page is live on this computer only.
+* A refusal of page wording names a sentence that fits, where there is one. Wording accepted by 0.1.37 stays accepted.
+* A button to another address now tells that site the host of your page, and nothing more of its address.
+* An import takes the old product by any name, such as `leadpages`.
+
+**To undo,** put back the complete signed 0.1.37 Worker and assets on the same store and keep the table, the column and the ledger. On a hosted installation that is `npx wrangler rollback VERSION_ID --name trowel-production`, because there were migrations. Do this first:
+
+1. Have the owner decide every waiting request. 0.1.37 refuses a yes to a first reply that waited for lack of a rule, as `approval_evidence_changed`, and sends nothing.
+2. Add an approval rule for `external` if you want to be asked before replies. 0.1.37 asks nobody under a rule for everything, and it ignores lasting yeses.
+3. Export from 0.1.38. `rer export` of 0.1.37 refuses this store.
+
+What 0.1.37 counts meanwhile reads `unrecorded` once you go forward again, and lasting yeses count again. 0.1.37 serves pages made on 0.1.38, but refuses an edit that keeps wording only the newer version accepts.
 
 ## Updating to v0.1.37
 
