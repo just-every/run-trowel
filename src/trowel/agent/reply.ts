@@ -1,6 +1,6 @@
 import { ToolRefusal, type ToolContext } from '../../modules/agent-door/index.ts'
 import { prepared } from '../leads/reply/status.ts'
-import { footer, subject, type ReplyMail } from '../leads/reply/mail.ts'
+import { footer, requestTime, subject, type ReplyMail } from '../leads/reply/mail.ts'
 import type { Input } from '../model.ts'
 
 export const replyScope = 'trowel:lead:reply'
@@ -41,8 +41,10 @@ export async function replyTarget(input:Input,ctx:ToolContext) {
 }
 
 export async function replySummary(input:Input,ctx:ToolContext,mail?:ReplyMail) {
-  const {result} = await prepared(ctx.db,input,ctx.person.id,mail,ctx.scopes.includes(recoveryScope))
+  const {result,row} = await prepared(ctx.db,input,ctx.person.id,mail,ctx.scopes.includes(recoveryScope))
   return {target:{id:String(input.replyRef)}, items:[
+    // Several people can wait for the same words. Requests lists the address beside this time. The approval keeps no address.
+    'Answers the request of '+requestTime(row.capturedAt!)+' · Requests shows who sent it',
     ...(result.attempt ? ['New attempt after '+result.disposition+' on attempt '+result.attempt] : []),
     'One email to the original submitter · '+(mail?.via ?? 'Resend')+' · Cannot be recalled',
     'Original release '+input.releaseId, 'fit-v1 version '+input.version,

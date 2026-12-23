@@ -1,7 +1,7 @@
 import { action,head,nav } from './shell.ts'
 import { e,hidden } from './fields.ts'
 
-import { mailbox } from './leads/reply/mail.ts'
+import { mailbox, requestTime } from './leads/reply/mail.ts'
 import { canRenew, toldWhom, wroteAgain, type Stop } from './leads/stops/store.ts'
 import { criterion, definition, type QualificationCounts } from './leads/qualification.ts'
 import { windowHours, type CheckWindow } from './leads/window.ts'
@@ -135,7 +135,7 @@ export function leadView({ counts, window, now, publication, results, more }: Aw
     ${windowForm(window,publication.id)}
     <p>Contact details expire after 30 days or sooner if the destination requires it. Erasure clears the contact details and keeps the anonymous count.</p>
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
-      <b>${e(row.email)}</b><p>${e(row.capturedAt.replace('T',' ').slice(0,16))} UTC · Marketing ${row.marketing?'allowed':'off'}</p>
+      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing?'allowed':'off'}</p>
       ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || '<p>No current contact details for this release.</p>'}
     <p class="actions">${page>1?`<a href="${e(link)}&amp;page=${page-1}">Previous</a>`:''}

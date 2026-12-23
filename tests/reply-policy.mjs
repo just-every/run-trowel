@@ -24,6 +24,16 @@ test('approval binds content and exact inquiry across correction, erasure, suppr
   const approve = []
   for (const item of [one,two,three,four]) approve.push(await hold(item.args))
   assert.ok((await view(path(four.item))).includes(four.selection.replyRef))
+  // The same words can wait for several people. Each request says which one it answers, as Requests lists it.
+  const {approvals} = await (await site.request(site.origin+'/agents/api/approvals',{headers:{cookie:site.cookie}})).json()
+  const said = approvals.map(({summary})=>[summary.target.id,
+    summary.items.find(line=>line.startsWith('Answers the request of '))?.match(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/)?.[0]])
+  assert.equal(said.length,4)
+  for (const {item,selection} of [one,two,three,four]) {
+    const time = new Map(said).get(selection.replyRef)
+    assert.ok(time)
+    assert.ok((await view(path(item))).includes(time))
+  }
   assert.equal(await save(await fields(one.item),'unknown'),303)
   assert.equal(await save(await fields(one.item),'qualified'),303)
   assert.equal(await checks(site).change('erase',{id:two.item.id,releaseId:two.item.releaseId}),303)

@@ -9,6 +9,8 @@ import type { Answer, RelayLimit } from '../stops/relay.ts'
 export const subject = 'Re: Your request'
 export const footer = 'Sent by the company’s automated assistant in response to your inquiry.'
 export const lease = 60_000
+/** Names one request without its address. Requests and an approval write it alike, to the second, so that the owner can match them. */
+export const requestTime = (capturedAt:string) => capturedAt.slice(0,19).replace('T',' ')+' UTC'
 
 export function mailbox(value: unknown) {
   try { return emailAddress(value) === value ? value : null }
