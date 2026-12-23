@@ -6,7 +6,7 @@ Choose the **Visitor question** and give the reason under **Why change this page
 
 ## Choose the action
 
-Choose **Request form** for email and consent, or **Link** for an **HTTPS destination**. Enter **Audience**, **Channel** and **Goal**. Choose **Save and preview** and compare the answer with **Offer evidence**.
+Choose **Request form** for email and consent, with a question and a telephone number if you tick them, or **Link** for an **HTTPS destination**. Enter **Audience**, **Channel** and **Goal**. Choose **Save and preview** and compare the answer with **Offer evidence**.
 
 When you edit a company page, keep the original quotation and address. A different source needs a separate observation.
 

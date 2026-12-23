@@ -2,7 +2,7 @@
 
 Open [Run Trowel](/run) and choose **Copy**. Paste the command into a terminal on a computer with Git. Wait for the local address and open the private owner link in your own browser. Keep that link private.
 
-If you see **Finish setup**, check the name and email, confirm the owner account and choose **Finish setup**. Your local copy keeps its own records. Only people who can reach the installation can open a published page.
+If you see **Finish setup**, check the name and email, confirm the owner account and choose **Finish setup**. Your local copy keeps its own records. Its published pages open on this computer only. For customers to open them, [put Trowel online](/docs/hosting) first. The online copy starts empty, so make the pages again there.
 
 ## Let your own agent in
 
@@ -12,4 +12,4 @@ Claude Code, Codex or another agent on your computer can do the work for you. No
 
 Open **Answers** and choose **New page**. Bring a [search report](/docs/recorded-search) and a [quote from your site](/docs/sources). **Save and preview** creates a private revision. Only the owner can publish it in the app.
 
-For a shared installation, read the [hosting guide](/docs/hosting). Check agent permissions separately under **Agent access**.
+Check agent permissions separately under **Agent access**.

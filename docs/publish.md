@@ -10,4 +10,4 @@ If the check is unverified, compare the current release and the revision you int
 
 ## Existing sites
 
-**Site checks** keeps crawl findings separate from search demand. A redirect loop still needs a fix in the site’s own publishing system. Look for a resolved recheck after that change. Trowel does not open a pull request or grant access to a custom host here.
+Trowel does not check or repair the website you already have. **Site checks** is there for recorded crawls, but nothing in this version can record one, so the screen stays empty. Trowel opens no pull request either. Fix a broken address or a redirect loop where your website is made.
