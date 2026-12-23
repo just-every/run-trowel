@@ -25,7 +25,7 @@ test('list changes use the same native roles and narrowed grants as discovery', 
   }))
   const list = async () => (await (await rpc('tools/list')).json()).result.tools.map(tool=>tool.name)
   const call = () => rpc('tools/call',{name:'trowel.lead.requests',arguments:{}})
-  const visible = ['trowel.events.list','trowel.lead.requests']
+  const visible = ['trowel.events.list','trowel.lead.requests','trowel.outside.list']
   assert.deepEqual(await list(),visible)
   assert.equal((await (await call()).json()).result.isError,false)
   const response = await rpc('subscriptions/listen',{notifications:{toolsListChanged:true}})
@@ -51,7 +51,7 @@ test('list changes use the same native roles and narrowed grants as discovery', 
   sql.exec("UPDATE oa_operators SET role='admin' WHERE id='editor'")
   await changed(visible)
   current = ['events:read','trowel:experiment:read']
-  await changed(['trowel.events.list'])
+  await changed(['trowel.events.list','trowel.outside.list'])
   const denied = await call()
   assert.equal(denied.status,403)
   assert.equal((await denied.json()).error.data.code,'insufficient_scope')

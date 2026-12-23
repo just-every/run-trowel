@@ -171,7 +171,7 @@ test('current native access on populated D1 through role change, Stop and restar
   await restart()
   await list(delegated,[])
   const {approval} = await (await post(path+'/approve',{revision,summary_sha256},{cookie})).json()
-  assert.deepEqual([approval.state,approval.code],['refused','execution_failed'])
+  assert.deepEqual([approval.state,approval.code],['refused','forbidden'])
   assert.equal(await (await database()).prepare('SELECT count(*) AS n FROM tw_experiments').first('n'),1)
   await role('admin')
   await adopt(autonomousPolicy())
