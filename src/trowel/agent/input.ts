@@ -7,6 +7,7 @@ import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { requestKey } from '../leads/form.ts'
 import { relayLimits } from '../leads/stops/relay.ts'
+import { askedStates } from '../leads/reply/asked.ts'
 import { fromRelay, own } from '../leads/stops/store.ts'
 import { editorial } from '../pages/support.ts'
 import { subjects } from '../observations/ranked.ts'
@@ -204,6 +205,18 @@ export const replyStatusOutput = closed({
     description:'handed_on: the relay passed it to the mail network, which is not proof of arrival.'},
   stop:{anyOf:[{type:'null'},closed({...stop,wroteAgain:{type:['boolean','null'],
     description:'True when this inquiry came in after the stop. A person at the company decides whether to answer. Null when the order is unknown.'}})]},
+  approval:{anyOf:[{type:'null'},closed({
+    state:{enum:[...askedStates],
+      description:'waiting: a person has not decided, so do not ask again under another key. declined: they said no, and nothing goes out unless they ask for other words. running: they said yes and the answer is on its way. approved: they said yes and the call ran; disposition says what became of the mail. refused: it could not run, see code. expired: nobody decided in time. uncertain: check disposition, never send again.'},
+    yours:{type:'boolean',description:'Whether you asked. False means another agent did.'},
+    url:{type:'string',description:'Where the owner decides or decided.'},
+    askedAt:{anyOf:[datetime,{type:'null'}]}, expiresAt:{anyOf:[datetime,{type:'null'}]},
+    outdated:{type:'boolean',description:'True when the page, the assessment or the sender changed after the question. A yes then sends nothing: ask the owner to decline it, or let it expire, and ask again.'},
+    declinedAt:{anyOf:[datetime,{type:'null'}]},
+    reason:{type:'string',description:'What the person wrote with their no. Only for the agent that asked.'},
+    code:{type:'string'},
+  },['outdated','declinedAt','reason','code'])],
+    description:'The answer a person was asked about for this inquiry. Null when nobody was asked. One that waits is shown before older ones.'},
   sender:{...closed({via:{type:['string','null']},missing:{type:'array',items:{type:'string'}}}),
     description:'The mail sender for replies. missing names each setting that keeps this installation from answering anybody, whatever the eligibility. The owner or their operator sets them.'},
   mail:{...closed({subject:{type:'string'},closing:{type:'string'}}),

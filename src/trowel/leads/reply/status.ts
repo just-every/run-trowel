@@ -5,6 +5,7 @@ import { latestQualification } from '../qualification.ts'
 import { withinRetention } from '../retention.ts'
 import { activeOwner } from '../window.ts'
 import { notice } from '../form.ts'
+import { asked } from './asked.ts'
 import { footer, mailbox, lease, subject, type ReplyMail } from './mail.ts'
 import { refused, type Evidence } from './refusal.ts'
 import { blockId, findStop, toldWhom, wroteAgain } from '../stops/store.ts'
@@ -95,7 +96,8 @@ export async function replyStatus(ctx:Context, input:Input) {
   }
   // Said whatever the eligibility is, so that nobody qualifies an inquiry first and then learns that nothing can leave.
   // The owner can read the whole mail before anybody sends it: these words stand around the answer.
-  return {...result,sender:{via:mail?.via ?? null,missing:ctx.replyAgent.missing ?? []},mail:{subject,closing:footer}}
+  const approval = await asked(ctx.db,String(input.replyRef),result.precondition,ctx.replyAgent.agentId,ctx.origin,Date.now())
+  return {...result,approval,sender:{via:mail?.via ?? null,missing:ctx.replyAgent.missing ?? []},mail:{subject,closing:footer}}
 }
 
 export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {
