@@ -32,8 +32,17 @@ export function uncounted(kind: Kind, error: unknown): undefined {
 }
 
 export const countingNote = 'Visits, clicks and measured inquiries leave out requests that say or show they are a machine: crawlers, link previews, uptime checks, scripts and headless browsers. A machine that sends all a browser sends still counts, and somebody who opens the page twice counts twice, so say visits, not people. leads counts requests: senders in lead.requests says how many addresses sent them. ' +
-  'since is the first visit or click counted that way, or null when there is none yet. earlier is the part of these counts from before it, which can include machines: say so, and never compare it with a later count. ' +
+  'since is the first UTC day with only visits and clicks counted that way, or null when there is none yet. earlier is the part of these counts from before it, which can include machines: say so, and never compare it with a later count. ' +
   'A click means that somebody left for the other address. It does not show that they opened, started or finished anything there.'
+
+const oneDay = 86400000
+/** A count keeps the UTC day it belongs to and no time. */
+export const countedOn = (time: number) => time - time % oneDay
+/** The first `days` UTC dates of a release, beginning with the one it was published on. */
+export function firstDays(release: Pick<Release, 'publishedAt'>, days: number): [from: number, to: number] {
+  const from = countedOn(Date.parse(release.publishedAt))
+  return [from, from + days * oneDay]
+}
 
 export type Earlier = Omit<Counts, 'goals'>
 type Window = readonly [from: number, to: number]
@@ -80,13 +89,12 @@ export async function record(ctx: Context, release: Release, kind: Kind, eventId
   const result = await ctx.db.prepare(
     'INSERT INTO tw_outcome_receipts (release_id, kind, receipt_hash, recorded_at, labels) VALUES (?, ?, ?, ?, ?) ' +
     'ON CONFLICT (release_id, kind, receipt_hash) DO NOTHING',
-  ).bind(release.id, kind, kind === 'visit' || kind === 'click' ? personReceipt(hash) : hash, Date.parse(ctx.now), kept(labels)).run()
+  ).bind(release.id, kind, kind === 'visit' || kind === 'click' ? personReceipt(hash) : hash, countedOn(Date.parse(ctx.now)), kept(labels)).run()
   if (!result.success) throw new Error('Could not record outcome')
 }
 
 export async function summary(ctx: Context, release: Release, days?: number): Promise<Counts> {
-  const start = Date.parse(release.publishedAt)
-  const range = days ? [start, start + days * 86400000] : []
+  const range = days ? firstDays(release, days) : []
   const counts = await ctx.db.prepare(`
     SELECT COUNT(CASE WHEN kind = 'visit' THEN 1 END) AS visits,
            COUNT(CASE WHEN kind = 'click' THEN 1 END) AS clicks,

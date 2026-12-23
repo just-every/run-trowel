@@ -1,7 +1,7 @@
 import { Invalid, type Context, type Release } from '../model.ts'
 import { boundedText } from '../body.ts'
 import type { Labels } from '../outcomes/labels.ts'
-import { kept, receiptHash } from '../outcomes/receipts.ts'
+import { countedOn, kept, receiptHash } from '../outcomes/receipts.ts'
 import { queueReport } from '../outcomes/business-relay.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
@@ -121,7 +121,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     steps.push(ctx.db.prepare(`INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at,labels)
       SELECT ?,'lead',?,?,? WHERE ${fresh}
       ${assigned ? 'AND EXISTS (SELECT 1 FROM tw_experiment_visits WHERE form_hash=? AND goal_receipt=form_hash)' : ''}`)
-      .bind(release.id, reportId, now, kept(labels), id, delivery, ...(assigned ? [formHash] : [])))
+      .bind(release.id, reportId, countedOn(now), kept(labels), id, delivery, ...(assigned ? [formHash] : [])))
     if (ctx.inquiryRelay) steps.push(queueReport(ctx, release.id, reportId))
   }
   if (ctx.sender) steps.push(ctx.db.prepare(countInquiry(fresh)).bind(...from, id, delivery))

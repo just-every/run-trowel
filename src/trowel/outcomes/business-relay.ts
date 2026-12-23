@@ -1,5 +1,6 @@
 import { createMailSender } from '../../modules/mail/index.mjs'
 import type { Context, Release } from '../model.ts'
+import { firstDays } from './receipts.ts'
 
 // Each measured inquiry reaches the company's Run Edit Run Business once, as
 // product.lead_received, beside the installation's own mail relay URL. The body
@@ -99,7 +100,6 @@ function explain(answer: string | null): Reason | null {
 
 /** What this release's local inquiry count means for the Business: every counted receipt is in exactly one group. */
 export async function relayReport(ctx: Context, release: Release, days?: number) {
-  const start = Date.parse(release.publishedAt)
   const [counts, hold] = await Promise.all([
     ctx.db.prepare(`SELECT COUNT(CASE WHEN p.state='reported' THEN 1 END) AS reported,
         COUNT(CASE WHEN p.state='waiting' THEN 1 END) AS waiting,
@@ -107,7 +107,7 @@ export async function relayReport(ctx: Context, release: Release, days?: number)
         COUNT(CASE WHEN p.state IS NULL THEN 1 END) AS localOnly
       FROM tw_outcome_receipts r LEFT JOIN tw_inquiry_reports p ON p.idempotency_key=r.receipt_hash
       WHERE r.release_id=? AND r.kind='lead' ${days ? 'AND r.recorded_at>=? AND r.recorded_at<?' : ''}`)
-      .bind(release.id, ...(days ? [start, start + days * 86400000] : []))
+      .bind(release.id, ...(days ? firstDays(release, days) : []))
       .first<{ reported: number; waiting: number; refused: number; localOnly: number }>(),
     ctx.db.prepare(`SELECT ${stopped} AS stopped, ${paused} AS paused,
       (SELECT answer FROM tw_inquiry_reports WHERE state='waiting' AND answer IS NOT NULL

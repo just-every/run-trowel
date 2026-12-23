@@ -1,6 +1,6 @@
 import { Invalid, type Context } from '../model.ts'
 import type { Labels } from '../outcomes/labels.ts'
-import { kept, personReceipt, receiptHash } from '../outcomes/receipts.ts'
+import { countedOn, kept, personReceipt, receiptHash } from '../outcomes/receipts.ts'
 import { digest, visitKeys, type Visit } from './receipts.ts'
 import type { Arm } from './store.ts'
 
@@ -25,7 +25,7 @@ export async function present(ctx: Context, id: string, arm: Arm, visit: Visit, 
       )`).bind(now, hash, id, key, assignment, id, assignment, arm, now),
     ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at,labels)
       SELECT ?, 'visit', ?, ?, ? FROM tw_experiment_visits WHERE ${column}=? AND ${unmarked}`)
-      .bind(releaseId, personReceipt(visitHash), now, kept(labels), hash, releaseId, 'visit', visitHash),
+      .bind(releaseId, personReceipt(visitHash), countedOn(now), kept(labels), hash, releaseId, 'visit', visitHash),
   ])
   if (!shown.meta.changes) throw new Invalid('The experiment changed. Reload the page.', 409)
   return reference
@@ -42,7 +42,7 @@ export async function click(ctx: Context, releaseId: string, clickId: string, la
           AND a.expires_at>? AND a.withdrawn=0 AND e.finished IS NULL
       )`).bind(now, hash, now),
     ctx.db.prepare(`INSERT OR IGNORE INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at,labels)
-      SELECT ?, 'click', ?, clicked_at, ? FROM tw_experiment_visits WHERE click_hash=? AND clicked_at IS NOT NULL AND ${unmarked}`)
+      SELECT ?, 'click', ?, clicked_at-clicked_at%86400000, ? FROM tw_experiment_visits WHERE click_hash=? AND clicked_at IS NOT NULL AND ${unmarked}`)
       .bind(releaseId, personReceipt(hash), kept(labels), hash, releaseId, 'click', hash),
   ])
   return clicked.meta.changes === 1
@@ -85,6 +85,6 @@ export async function confirm(ctx: Context, releaseId: string, clickId: string, 
       WHERE v.click_hash=? AND a.withdrawn=0 AND ${uncounted} AND NOT EXISTS (
         SELECT 1 FROM tw_experiment_visits other WHERE other.experiment_id=v.experiment_id
           AND other.goal_receipt=? AND other.id<>v.id
-      )`).bind(releaseId, receipt, now, hash, ...receipts, experimentReceipt),
+      )`).bind(releaseId, receipt, countedOn(now), hash, ...receipts, experimentReceipt),
   ])
 }

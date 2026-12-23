@@ -1,5 +1,5 @@
 import { field, Invalid, type Command, type Context, type Release } from '../model.ts'
-import { counting, countingNote, inquiryCoverage, loadRelease, summary, type Earlier } from './receipts.ts'
+import { counting, countingNote, firstDays, inquiryCoverage, loadRelease, summary, type Earlier } from './receipts.ts'
 import { relayReport } from './business-relay.ts'
 import { byCampaign } from './campaigns.ts'
 import { searchSeries } from './search.ts'
@@ -19,7 +19,7 @@ async function describe(ctx: Context, release: Release, days?: number) {
 }
 
 async function rule(ctx: Context, release: Release, days?: number) {
-  const from = days ? Date.parse(release.publishedAt) : 0, to = days ? from + days * 86400000 : 8.64e15
+  const [from, to] = days ? firstDays(release, days) : [0, 8.64e15]
   const { since, earlier: [earlier] } = (await counting(ctx, 'id', [release.id], [[from, to]]))(release.id)
   // A finished window reads the same whatever is counted after it.
   return { since: since && Date.parse(since) < to ? since : null, earlier: earlier! }
@@ -88,7 +88,7 @@ const results: Command = async (ctx, input) => {
     elapsed,
     counting: { ...currentRule, previous: previousRule, note: countingNote +
       (comparable ? '' : ' Here one release was counted before that and the other after, at least in part, so delta gives no difference for visits, clicks and leads.') },
-    interpretation: days ? 'Receipt counts start at publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :
+    interpretation: days ? 'Receipt counts cover that many whole UTC dates, beginning with the date of publication. Search uses whole dates starting the next day. Downtime and reporting delays can affect counts. No causal inference.' :
       'Lifetime totals by release. Exposure periods may differ. No causal inference.',
     current,
     campaigns,

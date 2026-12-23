@@ -89,7 +89,7 @@ const releaseKey = { type:'string', pattern:requestKey.source }
 const inquiries = { type:'integer', minimum:0 }
 // Describe the local inquiry count without changing the search report contract.
 const countingRule = {
-  since: { type: ['string', 'null'], description: 'The first visit or click counted with machines left out.' },
+  since: { type: ['string', 'null'], description: 'The first UTC day with only visits and clicks counted with machines left out.' },
   earlier: { ...closed({ visits: inquiries, clicks: inquiries, leads: inquiries }), description: 'The part of the counts from before since. It can include machines.' },
 } satisfies Record<string, JsonSchema>
 const actions = { visits: inquiries, clicks: inquiries, leads: inquiries } satisfies Record<string, JsonSchema>
