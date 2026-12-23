@@ -47,14 +47,21 @@ async function setup(t) {
 }
 
 test('request capture and measurement commit once, including after a failed write',async t=>{
-  const {db,submit,count}=await setup(t)
+  const {ctx,db,submit,count}=await setup(t)
   db.sql.exec("CREATE TRIGGER refuse_capture BEFORE INSERT ON lead_receipts BEGIN SELECT RAISE(ABORT,'capture refused'); END")
   await assert.rejects(submit(),/capture refused/)
   assert.equal(count('lead_receipts'),0)
   assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,0)
   db.sql.exec('DROP TRIGGER refuse_capture')
   assert.equal((await submit()).status,200)
-  assert.equal((await submit()).status,200)
+  // The thank-you page names the company where its name is known, and never takes the product's for it.
+  for (const [companyName,said] of [[undefined,'The company'],[async()=>'Bean & Co','Bean &amp; Co'],[async()=>'Trowel','The company'],
+    [async()=>{throw Error('settings unavailable')},'The company']]) {
+    ctx.companyName=companyName
+    const response=await submit()
+    assert.equal(response.status,200)
+    assert.ok((await response.text()).includes(`Thank you. ${said} received your request.`))
+  }
   assert.equal(count('lead_receipts'),1)
   assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,1)
 })

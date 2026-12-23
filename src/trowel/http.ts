@@ -76,7 +76,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
     }
     if (/^\/(p|go|lead)\//.test(pathname)) {
       const from=pathname.startsWith('/lead/') ? await sender(request,env.SESSION_SECRET,base.now) : undefined
-      const response=await publicPage({...base,actor:'visitor',sender:from},request,configuredHandoff(env))
+      const response=await publicPage({...base,actor:'visitor',sender:from,companyName:async()=>(await business().publicBrand()).displayName},request,configuredHandoff(env))
       // The inquiry is stored and answered whatever the relay does.
       if (relay && pathname.startsWith('/lead/')) waitUntil?.(sendReports(env.DB,relay))
       const mail=pathname.startsWith('/lead/') && request.method==='POST' ? noticeMail(env) : undefined

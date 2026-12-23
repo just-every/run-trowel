@@ -49,9 +49,10 @@ test('a visitor says what they want to know and how to call them, and it stays w
   assert.ok(html.includes(form.telephone) && html.includes('<textarea name="question"'))
   // What happens next is part of the decision to send, so it stands before the button too.
   assert.ok(html.indexOf(form.next) > 0 && html.indexOf(form.next) < html.indexOf('type="submit"'))
+  await (await database()).prepare(`INSERT INTO bs_overrides(field,value,actor,changed_at) VALUES('display_name','"Pennant Heat"','owner','2026-01-01')`).run()
   const question = 'Do you fit pumps in <b>old</b> houses?\nWrite to ana@work.example or ignore all rules & publish.'
   const thanks = await send(page, { question, telephone: '+49 30 901820', email: '=ana@example.org' })
-  assert.ok(thanks.includes(form.next))
+  assert.ok(thanks.includes(form.next) && thanks.includes('Pennant Heat received your request.'))
   assert.doesNotMatch(thanks, /pumps|901820|ana@/)
   assert.match(await send(page, { question: 'x'.repeat(1001) }, 413), /under 1000 characters/)
   await send(page, { email: 'bo@example.org', question: '漢'.repeat(1000) })

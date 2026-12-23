@@ -199,7 +199,7 @@ export function lookPreview(look?: Look) {
 }
 
 /** What a visitor reads after sending a request, in the look of the page they came from. */
-export function receivedPage(look: Look, next?: string) {
+export function receivedPage(look: Look, next?: string, company = 'The company') {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -212,7 +212,7 @@ export function receivedPage(look: Look, next?: string) {
   <main>
     <div class="message">
       ${logoMark(look)}<h1>Request received</h1>
-      <p class="answer">Thank you. The company received your request.</p>${next ? `
+      <p class="answer">Thank you. ${escape(company)} received your request.</p>${next ? `
       <p class="answer">${escape(next)}</p>` : ''}
     </div>
   </main>

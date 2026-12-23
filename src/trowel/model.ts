@@ -94,6 +94,8 @@ export interface Context {
   answers?: import('./leads/reply/owner-mail.ts').OwnerMail
   /** The company sends through a relay that keeps one opt-out list for all its tools. */
   sharedOptOuts?: import('./leads/stops/relay.ts').OptOutRelay
+  /** The company's name from its Business settings, where it has one. */
+  companyName?: () => Promise<string | undefined>
   /** Who sends this inquiry, for the limit on new ones from one network. */
   sender?: import('./leads/intake-limit.ts').Sender
   origin: string

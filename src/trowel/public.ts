@@ -55,8 +55,11 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     const next = asks?.next ? `<p>${e(asks.next)}</p>` : ''
     const headers = { ...htmlHeaders, 'X-Trowel-Release': release.id }
     const look: Look | undefined = row.look === null ? undefined : JSON.parse(row.look)
-    if (hasLook(look)) return new Response(receivedPage(look, asks?.next), { headers })
-    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. The company received your request.</p>${next}</main></html>`, { headers })
+    // The request is stored by now, so a name that cannot be read never turns it into an error.
+    const known = (await ctx.companyName?.().catch(() => undefined))?.trim()
+    const company = known && known !== branding.name ? known : 'The company'
+    if (hasLook(look)) return new Response(receivedPage(look, asks?.next, company), { headers })
+    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. ${e(company)} received your request.</p>${next}</main></html>`, { headers })
   }
   const row = await ctx.db.prepare(`SELECT r.body, r.action, p.body AS revision, p.html, f.release_id AS leadForm
     FROM tw_routes t JOIN tw_releases r ON t.current_id=r.id
