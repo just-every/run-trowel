@@ -46,7 +46,8 @@
     "0041_agent_saved_authority.sql",
     "0042_reply_recovery.sql",
     "0043_inquiry_reports.sql",
-    "0044_lead_stops.sql"
+    "0044_lead_stops.sql",
+    "0045_agent_standing_approvals.sql"
   ],
   "breaking": false,
   "agentUpdateInstructions": "Read Send buyers to a form somewhere else and What a count means in src/trowel/agent/README.md, then refresh tools/list: descriptions and the campaign.results output changed. There is no new tool, argument, scope or policy setting, and 0044_lead_stops.sql is still the last migration. Keep rer 0.2.273 and the frozen lock, and switch the Worker and assets together. campaign.results, search.compare and workspace.read now carry counting: since is the first visit or click counted with machines left out, and earlier is the part of the figure from before that. Say so when you report older figures. Different on purpose: the visits, clicks and leads in delta are null when only one of the two releases was counted that way. A machine takes no assignment in a split. A script of your own that opened public pages to be counted no longer is. workspace.read view pages without dates answers for the last 28 days up to today and names them. One date alone is still refused and names the other. search.observations view ranked still needs both dates, and its refusal gives the dates of the report recorded last. The earlier holds still apply. For undo put back signed 0.1.35 on the same store. It counts machines again. After you go forward again everything up to then shows as earlier. Follow OPERATIONS.md."

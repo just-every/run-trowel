@@ -1,10 +1,10 @@
 # Trowel operations
 
-Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.273 dev just-every/run-trowel`.
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.278 dev just-every/run-trowel`.
 It clones Trowel, installs dependencies, sets up a local owner and starts the app.
 For later runs, enter `run-trowel` and run `rer dev`. Run first-party operations
 from the checkout root. `rer VERB` below means
-`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.273 VERB`, matching Trowel's pin
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.278 VERB`, matching Trowel's pin
 in `package.json`. See [local commands](RUN-LOCALLY.md) and the
 [command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
 
@@ -453,7 +453,7 @@ use the pinned CLI to generate Trowel's offline plan:
 rer deploy --dry-run --json
 ```
 
-Version 0.2.273 builds locally and uses Base's `local-plan` for Trowel's
+Version 0.2.278 builds locally and uses Base's `local-plan` for Trowel's
 `deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
 `"providerChecked": false`. The plan makes zero provider requests. Hosted
 readiness still requires an owner-authorized deployment and evidence of upload

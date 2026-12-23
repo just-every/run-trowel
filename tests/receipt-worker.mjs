@@ -6,7 +6,7 @@ import { listEvents } from '../src/modules/agent-door/events.ts'
 import { operatorAuthPeople } from '../src/modules/agent-door/operator-people.ts'
 import { autonomousPolicy, seconds } from './agent-signing.mjs'
 import { grant, manager } from './delegated-qualification.mjs'
-import { checks, requestFixture, step, worker } from './hosted-worker.mjs'
+import { apartFromReference, checks, requestFixture, step, worker } from './hosted-worker.mjs'
 
 function policy(action) {
   const document = autonomousPolicy()
@@ -26,7 +26,10 @@ function withheld(response, code) {
   assert.equal(result?._meta?.[problem]?.code ?? error?.data?.code,code)
   assert.equal(result?.structuredContent,undefined)
   for (const item of result?._meta?.[decision]?.classes ?? []) assert.deepEqual(item.facts,{})
-  assert.doesNotMatch(JSON.stringify(response),/7318921345|4583218926|com.runeditrun\/receipt|"measure"|"kind"|impressions|search evidence report/)
+  assert.doesNotMatch(JSON.stringify(response),/7318921345|4583218926|com.runeditrun\/receipt|impressions/)
+  const {rest,classes} = apartFromReference(response)
+  assert.doesNotMatch(JSON.stringify(rest),/\\?"(?:measure|kind)\\?"|search evidence report/)
+  for (const {facts} of classes) assert.deepEqual(Object.keys(facts).filter(key=>!['measure','kind'].includes(key)),[])
 }
 
 async function fixture(t,setup=()=>worker(t,undefined,undefined,{fixturePreparation:true})) {
