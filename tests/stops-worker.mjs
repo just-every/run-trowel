@@ -364,6 +364,11 @@ test('an unanswered question holds the reply and every other refusal stays apart
   assert.deepEqual((await stops()).map(stop=>[stop.source,stop.stoppedAt]),
     [['mail-relay',null],['mail-relay',relay.heardAt.get('buyer@example.invalid')]])
   assert.deepEqual(relay.asked('outside/opt-outs'),[])
+  // Asked about one person, the relay names a stop that nobody can read. It counts, and the answer stays here.
+  const odd = await qualified('odd@example.invalid'), before2 = relay.asked('send').length
+  relay.instead['outside/status'] = () => Response.json({outside:'on',opted_out:['odd at example.invalid'],invalid:[]})
+  await send(odd.args,'recipient_opted_out')
+  assert.equal(relay.asked('send').length,before2)
 })
 
 test('erasing a person clears held calls that name them, and no stop gets lost with it',async t=>{
