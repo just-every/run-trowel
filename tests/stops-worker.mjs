@@ -235,13 +235,21 @@ test('a list the relay takes only in parts loses nobody and repeats nobody',asyn
 
 test('a stop made elsewhere holds a reply already drafted and approved, and a person decides about a later request',async t=>{
   const site = await company(t)
-  const {relay,qualified,adopt,hold,send,status,view,stops,suppress,plan,capture,until,later} = site
+  const {relay,qualified,adopt,hold,send,status,view,stops,suppress,plan,capture,until,later,call,request,origin,cookie} = site
   const {path} = assessment(site)
   const buyer = await qualified('buyer@example.invalid'), other = await qualified('other@example.invalid')
   const policy = autonomousPolicy()
   policy.rules.push({id:'hold',class:'external',do:'approval',approver:['person:owner'],wait:'PT1H'})
   await adopt(policy)
   const decide = await hold(buyer.args), decideOther = await hold(other.args)
+  // Whoever approves a stop for good reads that the address goes to the relay too.
+  policy.rules.push({id:'for-good',class:'destructive',do:'approval',approver:['person:owner'],wait:'PT1H'})
+  await adopt(policy)
+  const held = await call('lead.suppress',key(other.selection),'approval_required',block)
+  const {approval} = await (await request(origin+'/agents/api/approvals/'+held,{headers:{cookie}})).json()
+  assert.match(approval.summary.items.join('\n'),/mail relay is told this address/)
+  policy.rules.pop()
+  await adopt(policy)
   relay.stop('buyer@example.invalid',null)
   // The owner approves both replies.
   const refused = await decide()

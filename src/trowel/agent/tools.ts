@@ -239,7 +239,8 @@ export function agentRegistry(
           if (name === 'lead.suppress') return {
             target:{id:String(input.replyRef)},
             items:['Permanently suppress replies to this address across all releases. No undo.',
-              'Original release '+input.releaseId],
+              'Original release '+input.releaseId,
+              ...(sharedOptOuts ? ['The company’s mail relay is told this address if it does not have it yet.'] : [])],
           }
           if (name === 'lead.record_stop') {
             // Approvers and the decision history see how many and from where, not who.
