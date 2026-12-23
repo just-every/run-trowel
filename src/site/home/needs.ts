@@ -1,9 +1,9 @@
 // What a company needs beside Trowel, and what its pages do not have, before it starts.
 const facts=[
- ['To try it','One line on your own computer with Git, no account. Only you can open the pages there.'],
- ['For customers to see it','Your own Cloudflare account, and a mail service with your own domain for the link you sign in with. Trowel is free, those two set their own prices. <a href="/docs/hosting">Put it online</a>'],
+ ['To try it','One line on your own computer, no account: macOS, Linux or Windows with WSL2, and Git. Only you can open the pages there.'],
+ ['For customers to see it','Your own Cloudflare account, and a mail service with your own domain for the link you sign in with. Trowel is free, those two set their own prices. The address is one from Cloudflare until you attach your own. <a href="/docs/hosting">Put it online</a>'],
  ['Where searches come from','The report you download from Google Search Console. You type a search in, or your agent brings the whole file. Trowel has no connection to your Google account.'],
- ['How the pages look','One clear design with your brand color: a question, your answer, and a form or a button. No photos, no logo.'],
+ ['How the pages look','One clear green design: a question, your answer, and a form or a button. No photos, no logo, and no setting for another color.'],
 ]
 export const needs=`<section class="needs"><h2>Before you <span>start.</span></h2>
  <dl>${facts.map(([name,text])=>`<div class="paper"><dt>${name}</dt><dd>${text}</dd></div>`).join('')}

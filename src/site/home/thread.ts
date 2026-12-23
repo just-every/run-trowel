@@ -18,7 +18,7 @@ h2{font-size:min(4.5vw,65px);line-height:1.02}
 .press{display:inline-block;position:relative;background:var(--ink);color:white;border-radius:9px;padding:.56em 1em;margin-top:1.32em;font-weight:650}
 .citation,.verified{width:fit-content;padding:.65em 1em;position:absolute;right:-4%;bottom:-1.6em;border-radius:12px;border-color:#c6d0cf;font-size:.92em}
 .citation .cursor,.verified .cursor{left:68%;top:120%}
-.scene:has(.phone){min-height:820px}
+.scene:has(.phone){min-height:890px}
 .phone{max-width:332px;margin:0 auto;padding:20px 18px 26px;color:#0b3a2b;background:linear-gradient(150deg,#f7fbf3,#e0f1db 60%);border-radius:40px;border:10px solid #20262c;transform:rotate(5deg);font-size:18px;box-shadow:0 18px 25px -10px #0b3a2b33}
 .phone>div:first-child{font-size:14px;text-align:center;padding-inline:3px;background:#fff}
 .phone strong{display:block;font:400 37px/1.04 Georgia,serif;letter-spacing:-.05em;margin:26px 0 14px}
@@ -26,6 +26,7 @@ h2{font-size:min(4.5vw,65px);line-height:1.02}
 .phone p{line-height:1.33;font-size:17px}
 .ask{display:grid;gap:6px;margin-top:18px;padding:16px 15px;border-radius:20px;background:#0b3a2b;color:#e0f1db;font-size:15px;line-height:1.3}
 .ask i{height:32px;border-radius:7px;background:#f7fbf3;margin-bottom:5px}.ask .tall{height:52px}.ask small{font-weight:400}
+.agree{display:flex;gap:8px;font-size:13.5px}.agree i{flex:none;width:16px;height:16px;margin:1px 0 0;border-radius:4px}
 .send{display:flex;justify-content:space-between;margin-top:3px;padding:9px 13px;border-radius:9px;background:#99c94b;color:#0b3a2b;font-weight:750}
 .verified{right:34%;bottom:-20px;white-space:nowrap;transform:rotate(-7deg);font-weight:650;font-size:17px}
 .verified svg{color:#217d36;stroke-width:3}

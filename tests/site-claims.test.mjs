@@ -16,11 +16,12 @@ test('each label in a picture stands on the screen it comes from', async () => {
   for (const [path, labels] of Object.entries({
     'src/trowel/view.ts': ['Answers', 'Search query', 'Impressions', 'Search clicks', 'State', 'Verified live'],
     'src/trowel/review.ts': ['Captured'],
-    'src/trowel/release-view.ts': ['Verified live', 'live page read back', 'digest matches', 'Current release', 'Page views', 'Form receipts', 'Unverified'],
+    'src/trowel/release-view.ts': ['Verified live', 'live page read back', 'Current release', 'Page views', 'Form receipts', 'Unverified'],
     'src/trowel/utilities.ts': ['Newest requests', 'Review import', 'Lead CSV', 'rows', 'eligible', 'duplicates', 'rejected'],
     'src/trowel/lead-view.ts': ['Telephone <b>'],
     'src/trowel/leads/reply/standing.ts': ['Open. No answer has gone out from here.'],
-    'src/modules/agent-door/page-words.ts': ['Ask first', 'Waiting for your decision'],
+    'src/modules/agent-door/page-words.ts': ['Ask first', 'Running services', 'Waiting for your decision'],
+    'src/trowel/shell.ts': ['Agent access'],
   })) {
     const screen = await text(path)
     for (const label of labels) {
@@ -33,7 +34,8 @@ test('each label in a picture stands on the screen it comes from', async () => {
 test('the page in the phone has the fields and the button of a published page', () => {
   const html = renderPage({ id: 'example', slug: 'bike-repair-time', form: { ...suggested }, brief: { cta: 'Send request', href: 'lead' },
     copy: { title: 'T', heading: 'H', answer: 'A', description: 'D', indexed: true } }, 'https://go.example.com')
-  for (const label of ['Email address', suggested.question, 'Telephone', '(optional)', 'Send request']) {
+  for (const label of ['Email address', suggested.question, 'Telephone', '(optional)', 'I agree to be contacted about this request.',
+    'Send me marketing emails.', 'Send request']) {
     claims(label)
     assert.ok(html.includes(label), label)
   }
