@@ -24,7 +24,7 @@ export function story(run:RunData){
  <b>Telephone <small>(optional)</small></b><i></i>
  <span class="agree"><i></i>I agree to be contacted about this request.</span><span class="agree"><i></i>Send me marketing emails.</span><span class="send">Send request <span aria-hidden="true">→</span></span></div>
  <div class="paper verified">${tick}Verified live · live page read back${cursor('Trowel')}</div></div>`)}
- ${scene('Fri Dec 4','See who asked,','and what.','People leave an email address and, if you want, a question and a telephone number. You answer from your own mailbox. Trowel sends you no mail about a new request, so open Requests every working day. It keeps each contact for 30 days at most.',`
+ ${scene('Fri Dec 4','See who asked,','and what.','People leave an email address and, if you want, a question and a telephone number. You answer from your own mailbox. Trowel sends you no mail about a new request, so open Requests every working day. It keeps each contact for 30 days at most. When somebody asks you not to write, mark it there. Your agent can tell your other tools, and bring here whoever told one of those.',`
  <div class="paper request"><div class="row">${bubble}<b>Newest requests</b></div>
  <strong>robin@example.net</strong><small>${path} · Fri Dec 4</small>
  <blockquote>${question}</blockquote><p>Telephone <b>01632 960 118</b></p>

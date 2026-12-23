@@ -2,12 +2,12 @@
 
 ## Product target
 
-Trowel is owner-hostable acquisition software for a founder or growth operator. It publishes tailored landing pages and measures experiments for teams switching from Unbounce or Instapage. It also takes an owned site's SEO and answer-discovery work from evidence through a live change, replacing the owned-site workflow a small buyer would use in Ahrefs, Semrush or Peec AI. A buyer can publish a campaign with only this product or improve an existing site without moving it. Both use the same versioned business facts, URLs, change receipts and outcome definitions.
+Trowel is owner-hostable acquisition software for a founder or growth operator. It publishes tailored landing pages and measures experiments for teams switching from Unbounce or Instapage. The target goes further: to take an owned site's SEO and answer-discovery work from evidence through a live change, which a small buyer does in Ahrefs, Semrush or Peec AI today. Trowel does not replace those yet, and the clauses below show how far each part is. A buyer can publish a campaign with only this product or improve an existing site without moving it. Both use the same versioned business facts, URLs, change receipts and outcome definitions.
 
 | | |
 |---|---|
 | Category | Campaign landing pages and owned-site search improvement |
-| Incumbents a buyer switches from | Unbounce, Instapage, Ahrefs, Semrush, Peec AI |
+| Incumbents a buyer switches from | Unbounce or Instapage, for simple landing pages |
 | Up-and-comers it must also beat | Framer's AI/MCP workflow, OtterlyAI, Profound's evidence-to-action workflow, and CrawlSEO for a self-hosted audit and MCP |
 | First buyer | A US B2B software founder or small growth team with an existing site and a trial, demo or signup funnel, paying providers in USD |
 
@@ -368,6 +368,7 @@ No field outcomes are claimed. Keep site contents, provider evidence and custome
 | Source | The answer is a passage from the company's own website, kept with its address and time. | PAGE-009 | `src/trowel/review.ts`, `src/trowel/revisions.ts` |
 | Publication | Trowel opens the published page and compares it with the chosen version. | PAGE-009 | `src/trowel/proof.ts`, `src/trowel/publishing.ts` |
 | Requests | See who asked, their question and their telephone number. Trowel sends no notice and keeps a contact for 30 days at most. | PAGE-009, PAGE-006 | `src/trowel/utilities.ts`, `src/trowel/lead-view.ts` |
+| Stops | Somebody who asks not to be written to gets no answer from Trowel, whichever of the company's tools they told, once that tool's list has reached Trowel. | PAGE-006 | `src/trowel/leads/stops/index.ts`, `src/trowel/leads/stops/share.ts` |
 | Counts | Page views and form receipts for each release of a page. | PAGE-009, PAGE-007 | `src/trowel/release-view.ts`, `src/trowel/outcomes/index.ts` |
 | Agent | An agent with the owner's key brings a report, writes, publishes and tests pages. Publishing can wait for the owner's yes. | PAGE-AGENT-001, PAGE-008 | `src/trowel/agent/own-keys.ts`, `src/modules/agent-door/approvals.ts` |
 | Move in | Bring old leads, page texts and results. Take the contacts along in one file. | PAGE-003 | `src/trowel/move/index.ts`, `src/trowel/leads/download.ts` |

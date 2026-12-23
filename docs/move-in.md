@@ -54,7 +54,7 @@ You can go back, or on to another product, at any time. Your agent can prepare t
 
 1. Choose **Download all contacts** under **Requests**. The CSV holds every current contact from here and every imported lead, with email, name, time, page, marketing choice and a "do not contact" mark. Requests made here also carry their question and telephone number. A request from here that is over 30 days old is no longer in it. Your agent cannot download it for you.
 2. Keep it with the old lead files and your spreadsheet. Only those hold the phone numbers, form answers, status and quotes of your old leads.
-3. Load the people marked "do not contact" into the new tool first, as blocked. Add those your spreadsheet marks. Somebody who asked to stop and is no contact here is missing from the download, because Trowel does not keep the address.
+3. Load the people marked "do not contact" into the new tool first, as blocked. Add those your spreadsheet marks. Somebody who asked to stop and is no contact here is missing from the download. Your agent can still read some of these addresses, for 30 days at most and only when no mail relay carries your stops. It also says how many people it cannot name.
 4. Rebuild the pages in the new tool under the same endings, such as /storm-damage/. Your agent can hand you the text and the HTML of each page. Their forms and buttons lead to Trowel, so they do not work elsewhere as they are.
 5. Ask the new product which files it takes, and try ten leads before you load all of them.
 

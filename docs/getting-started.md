@@ -6,7 +6,7 @@ If you see **Finish setup**, check the name and email, confirm the owner account
 
 ## Let your own agent in
 
-Claude Code, Codex or another agent on your computer can do the work for you. No Business account and no mail set-up is needed. Signed in as the owner, open **+**, choose **Let your own agent in**, name the agent and choose **Look only** or **Look and work**, and how long the key works: 7, 30 or 90 days. **Make key** shows the key once, with a command to copy. The same page shows what each key did last and stops it.
+Claude Code, Codex or another agent on your computer can do the work for you. No Business account and no mail set-up is needed. Signed in as the owner, open **+**, choose **Let your own agent in**, name the agent and choose **Look only** or **Look and work**, and how long the key works: 7, 30 or 90 days. **Make key** shows the key once, with a command to copy. The same page shows what each key did last and stops it. Neither key shows who wrote to you. Both can read who asked you not to write, with the address, so that your other tools leave them alone too.
 
 A **Look and work** key publishes without asking. To be asked first, open **Agent access**, set **Running services** to **Ask first** and choose **Save policy**. These choices are offered until you first save. Later changes go into the policy document on the same page.
 
