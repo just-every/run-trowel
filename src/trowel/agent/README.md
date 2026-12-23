@@ -8,6 +8,8 @@ An installation without a Business connection issues no agent credential, includ
 
 This is the whole path on an empty installation. Use your own company page and report. It needs `trowel:search:write`, `trowel:change:write`, `trowel:page:read`, `trowel:release:write`, `trowel:release:manage`, `trowel:campaign:read` and `trowel:lead:read`, with an owner sponsor for publication. No step needs a person unless company policy asks for one.
 
+An installation on your own computer publishes to that computer only. For visitors from outside, [give it a public address](../../../OPERATIONS.md#give-it-a-public-address) first. Pages do not move there by themselves.
+
 ```js
 // 1. Evidence. Import a row of a real dated report, then choose a question the company can answer.
 const search = await trowel.search.snapshot_import({
@@ -56,9 +58,20 @@ To compare pages by the customers they brought, see [Compare searches by custome
 
 Send the header `DNT: 1` when you open the page yourself. `trowel.release.verify` is never counted. See [What a count means](#what-a-count-means).
 
-**What the page shows.** From top to bottom: `heading`, `brief.offer`, `answer`, then the button. `title` and `description` appear only in the browser tab and in search results. When the offer repeats the answer, visitors read the same words twice.
+**What the page shows.** From top to bottom: `heading`, `brief.offer`, `answer`, then the button. `title` and `description` appear only in the browser tab and in search results. When the offer repeats the answer, visitors read the same words twice. The company's name appears only where you write it, for example in the heading. With `href: "lead"` the button opens a form that asks for an email address, permission to reply and an optional marketing choice. It has no field for a name or a message.
 
-**Who can open it.** When `check.reach` is `this-computer`, the page is live on the computer Trowel runs on and nowhere else. `verified` then says only that this address serves the right page. Tell the owner so, and point them to [Give it a public address](../../../OPERATIONS.md#give-it-a-public-address).
+**When the quotation starts with a term.** Many company pages open with a number, as in “Multi-site is for businesses with two to six locations. Every location keeps its own rota. Multi-site costs £59 per month.” From “two” on, everything is terms, and your own short version of it is refused. These fit the first time:
+
+| Field | Wording that fits |
+|---|---|
+| Heading, title | The recorded question. Name the company in the question of the site read, and the heading can too: “How does Rotahut plan rotas for several locations?” |
+| Offer, description | One whole sentence without a price, time or promise: “Every location keeps its own rota.” Or `topic: "locations"` with “A closer look at Rotahut for locations” |
+| Answer | The whole quotation |
+| Button | “Send request” with `cta: null` in the citations |
+
+A sentence used as the offer then stands in the answer too. That is allowed.
+
+**Who can open it.** When `check.reach` is missing, the page's address is not limited to this computer. Open it once from outside before you call it public. When it is `this-computer`, the page is live on the computer Trowel runs on and nowhere else. `verified` then says only that this address serves the right page. Tell the owner so, and point them to [Give it a public address](../../../OPERATIONS.md#give-it-a-public-address).
 
 A refused proposal names every cited field to correct in one answer. Fix them together and use a new key. The rules are under [Check the citations](#check-the-citations).
 
@@ -548,7 +561,7 @@ const previewB = await trowel.page.preview({revisionId: b.revision.id})
 - Keep the exact read ID and `brief.fact`. If the observation itself is a site read, use its ID for both references. A source change needs a new read. Keep the old revision as `previous` on the same slug.
 - For each public field cite one or more complete consecutive sentences, copied exactly with punctuation. Trowel recognizes sentence breaks at a period, exclamation point or question mark followed by whitespace. Write your own text with content phrases from that field’s citation. Trowel checks consecutive content words together, ignoring case. The `support` description in `tools/list` lists the English linking and editorial words you may add. It does not generate copy. Unrecognized synonyms can be refused.
 - Starting with the first sentence containing a recognized qualifier, amount, trial, commitment, negation or commercial term, keep the entire remaining passage unchanged at the end of the answer. Include it in the citation. If used elsewhere, keep it together there too. One exception holds for the heading, offer, title and description: a whole sentence of that passage fits word for word when it names no price, time, offer, promise or exception and the sentence after it adds no condition. “Every location keeps its own rota.” is such a sentence. Never remove conditions or make a stronger promise. These conservative English checks can miss implications or block legitimate copy. Check meaning, currency, units, audience and eligibility against the full original. Keep unresolved language in a private editorial draft.
-- With a fully qualified quotation you can set `support.topic` to one to four unqualified words present in the query and a positive cited sentence. Use the topic for information only. For example, “A closer look at the team workspace” may introduce “The team workspace costs $10 per user per month, billed annually.” Keep that full sentence in the answer.
+- With a fully qualified quotation you can set `support.topic` to one to four unqualified words present in the query and a positive cited sentence. Use the topic for information only. Only the topic, the company name and the editorial words may stand in that field. For example, “A closer look at the team workspace” may introduce “The team workspace costs $10 per user per month, billed annually.” Keep that full sentence in the answer.
 - For an HTTPS link begin a cited label with View, See, Explore, Discover, Browse, Read or Learn about. For `href: "lead"` use Ask about or Inquire about and the cited topic. For a standard label such as Learn more or Send request, set `citations.cta` to null. Check that the destination actually delivers the stated action. A request cannot confirm a reservation or trial.
 - Compare `revision.support.citations`, `revision.support.terms`, `changes`, `digest` and `url` in each preview. If review is requested, share the private `review` and `preview` paths with the signed-in reviewer. Only explicitly authored fields go on the page. Keep the slug, destination and confirmed experiment goal visitor-safe too. Audience, channel, search coverage, rationale, draft notes and private source annotations stay out of the artifact.
 - A later recorded read for the same URL and visitor question makes the earlier support stale. `staleEvidence` checks that local history only. It cannot detect an unrecorded site change. A stale revision remains inspectable. Recheck the actual source and propose with current evidence before publishing or starting a new test.
