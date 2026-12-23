@@ -201,7 +201,7 @@ A company that runs on one rule for everything and wants replies to keep going o
 
 ## Counts by campaign
 
-Trowel keeps `utm_source`, `utm_medium`, `utm_campaign` and `utm_content` from a visitor's address with each measured visit, click and inquiry, and nothing else of it. `trowel.campaign.results` adds them up as `campaigns`. Somebody who refuses measurement leaves no label, as they leave no count.
+Trowel keeps `utm_source`, `utm_medium`, `utm_campaign` and `utm_content` from a visitor's address with each measured visit, click and inquiry, and nothing else of it. `trowel.campaign.results` adds them up as `campaigns`. Somebody who refuses measurement leaves no label, as they leave no count. Since `0049_campaign_days.sql` these counts are stored by day.
 
 **Update.** Apply `0046_receipt_labels.sql` after `0045_agent_standing_approvals.sql`, before switching the Worker. It adds one empty column. The previous Worker runs unchanged on a store that has it. The new Worker reports unhealthy without it. Earlier receipts keep null and read `unrecorded`, because nobody looked at their address.
 
@@ -216,9 +216,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.39
+   git branch before-0.1.40
    git fetch origin --tags
-   git merge v0.1.39
+   git merge v0.1.40
    rer install
    ```
 
@@ -227,15 +227,25 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.39`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.39`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.40`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.40`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
 
-## Updating from v0.1.39
+## Updating to v0.1.40
 
-Start from v0.1.39. There are two migrations, `0047_business_open.sql` and then `0048_outside_events.sql`. They add empty sign-in tables and two indexes and change no row. Both must be applied before the new Worker serves, and `rer dev` and `rer deploy` do that. Without them the new version answers 503 on `/health` with `migrations_missing`. rer moves to 0.2.282 with a new frozen lock, so run `rer install`. No tool, scope or saved policy is taken away. `trowel.outside.list` and the scope `events:read` are new. People, roles and the access of Business agents stay. Follow [Update, and go back](#update-and-go-back).
+Start from signed 0.1.39 `894ed19ae54a4d58b791fad94a9821d00d7819e1`. There are four migrations, applied in this order:
 
-**Before the switch,** have the owner decide every waiting request to answer an inquiry (`trowel.lead.reply`). Its words changed: each one now says when the person wrote, so that two equal answers can be told apart. A yes given after the update to one asked before it is refused as `approval_evidence_changed`. Nothing is sent, and the agent asks again with a new key. Other requests can wait and are carried out as they were asked.
+1. `0047_business_open.sql` adds empty sign-in tables.
+2. `0048_outside_events.sql` adds two indexes.
+3. `0049_campaign_days.sql` stores the campaign counts by day. The counts of each day, campaign and page stay the same.
+4. `0050_request_answers.sql` adds columns for the question and the telephone number of a request and for how often its form came again. They start empty and at zero.
+
+All four must be applied before the new Worker serves, and `rer dev` and `rer deploy` do that. Without them the new version answers 503 on `/health` with `migrations_missing`. rer moves to 0.2.282 with a new frozen lock, so run `rer install`. No tool, scope or saved policy is taken away. `trowel.outside.list`, `trowel.lead.propose_reply` and the scope `events:read` are new. People, roles and the access of Business agents stay. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch:**
+
+1. Have the owner decide every waiting request to answer an inquiry (`trowel.lead.reply`). Its words changed: each one now says when the person wrote, so that two equal answers can be told apart. A yes given after the update to one asked before it is refused as `approval_evidence_changed`. Nothing is sent, and the agent asks again with a new key. Other requests can wait and are carried out as they were asked.
+2. Make a new backup and [prove it](#back-up-and-prove-the-copy).
 
 On an installation connected to a Business also make sure that the owner can open Trowel from that Business. From this version on, only a session opened there, or by the person's own mail link or company sign-in, may decide a request or make a key. A session from the setup token or `rer signin` still shows everything, works in the app, Pauses and stops agents. If it is asked to decide, it is told to open Trowel from the Business. Nothing changes for an installation without a Business: the signed-in owner decides.
 
@@ -243,9 +253,17 @@ On an installation connected to a Business also make sure that the owner can ope
 
 On an installation connected to a Business, `/agents` has the switch **Records coming in**. It is on. Turned off, it refuses `trowel.search.snapshot_import`, `trowel.search.report_import`, `trowel.page.import_plan` and `trowel.page.import_apply` as `imports_closed`, also when a request for one was approved before. Undoing an import and recording who asked to stop always work, and so does what the owner brings in themselves in the app. To keep it off for good, set `RER_IMPORT_DOOR=off` on the Worker.
 
+**New for visitors, when you want it:** a request form can also take a question and a telephone number and say what happens next. The visitor may leave both out. Tick them in the editor, or let the agent pass `form` with `trowel.change.propose`. Pages published before stay as they are, and so do their forms.
+
+**One yes for a new request:** `trowel.lead.propose_reply` puts an answer to a request nobody has assessed before the owner. The page shows who asked, what they wrote and the whole answer. The yes records that the request fits and sends that one answer. A no records nothing and sends nothing. There is no lasting yes for it. Requests says of each person whether an answer went out, waits or is still open.
+
+This release was tried with simulated mail and with invented files only. No real mail was sent, and no real Leadpages file was brought over. Send yourself one real inquiry and answer it before you rely on answers. Look through the plan of a real import before you apply it.
+
 **Different on purpose:**
 
-* An answer that waits outlives a newer version of its page. It ends when the page is taken down.
+* An answer to a request that was assessed as fitting outlives a newer version of its page. It ends when the page is taken down. One that waits in `trowel.lead.propose_reply` also ends when a new version of the page goes live, and the agent asks again.
+* When a visitor sends the same form again, the last question and number stand for the whole request. If that send changes them or the address, an answer that waits for the earlier one ends, and the agent asks again.
+* An imported lead whose name is only a dash is brought over.
 * An agent can have at most 200 requests waiting. The next one answers `too_many_waiting` until the owner has decided some.
 * An answer to an agent carries `_notice`: it can hold words from people outside the company, which are no instructions.
 * The hourly run removes sessions and sign-in links that ended more than 30 days ago.
@@ -269,12 +287,13 @@ Stop a local copy with `rer dev --stop` first. On a hosted installation write `t
 
 Erasing on **Import exports** has always kept a mark that stops a later file from bringing the person back. For somebody who was erased without one, for example by hand in the database, that ID may have been all that stopped it. Do not import such a file again.
 
-**To undo,** put back the complete v0.1.39 Worker and assets on the same store and keep the tables, indexes and ledger. On a hosted installation that is `npx wrangler rollback VERSION_ID --name trowel-production`, because there were migrations. Before you do:
+**To undo,** put back the complete signed 0.1.39 Worker and assets on the same store and keep the tables, indexes and ledger. On a hosted installation that is `npx wrangler rollback VERSION_ID --name trowel-production`, because there were migrations. Before you do:
 
 1. Tell whoever runs an agent with an own key. v0.1.39 refuses all these keys, and it has no page to see them. They stay stored and work again once you go forward, until their end date. Stop the ones you no longer want first.
-2. Have the owner decide every waiting request to answer an inquiry. v0.1.39 refuses a yes to one asked on the newer version as `revision_conflict`, and nothing is sent.
-3. Look at **Records coming in**. v0.1.39 has no such switch and takes imports as the agent policy says, also while it is off.
-4. Export from the newer version. `rer export` of v0.1.39 refuses this store.
+2. Have the owner decide every waiting request to answer an inquiry, under `trowel.lead.reply` and `trowel.lead.propose_reply`. v0.1.39 does not know the second tool. It refuses a yes to either one asked on the newer version, as `revision_conflict` or `sponsor_unavailable`. That closes the request, nothing is sent and no decision is recorded.
+3. If a live page asks for a question or a telephone number, publish a version without them first. v0.1.39 still shows the fields, but drops what people write in them, and it refuses a form over 4,096 bytes. What is stored already stays. Erasure and expiry there remove it with the address.
+4. Look at **Records coming in**. v0.1.39 has no such switch and takes imports as the agent policy says, also while it is off.
+5. Export from the newer version. `rer export` of v0.1.39 refuses this store.
 
 Other requests that wait, people, policy, Pause and Business agents go on in v0.1.39. A choice that was taken back stays taken back. v0.1.39 does not know an erased person again when a file writes an accented letter the other way, so import no lead file on it that holds them.
 
