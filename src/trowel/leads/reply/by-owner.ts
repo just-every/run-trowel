@@ -1,7 +1,7 @@
 // The owner's own answer to one request, written and sent on the request's page.
 // It goes through the same claim as an agent's answer. The form has the owner's yes, so nobody is asked again.
 import { ToolRefusal } from '../../../modules/agent-door/index.ts'
-import { Invalid, type Context } from '../../model.ts'
+import { concealed, Invalid, type Context } from '../../model.ts'
 import { paused, stopped } from '../../outcomes/business-relay.ts'
 import { digest } from '../../revisions.ts'
 import { requestKey } from '../form.ts'
@@ -24,13 +24,14 @@ export async function openRequest(ctx: Context, releaseId: string, id: string) {
   if (!row?.replyRef) throw new Invalid('This request was erased or has expired, so nobody can be answered.', 404)
   const { result } = await selection(ctx.db, { releaseId, replyRef: row.replyRef }, ctx.actor, ctx.answers?.mail, true)
   const hold = (await ctx.db.prepare(`SELECT ${stopped} AS stopped, ${paused} AS paused`).first<{ stopped: number; paused: number }>())!
-  const undecided = result.eligibility === 'not_qualified' && result.decision === 'unknown'
+  // One yes decides both only before the first attempt. After it the assessment comes from the request itself.
+  const undecided = result.eligibility === 'not_qualified' && result.decision === 'unknown' && result.disposition === 'none'
   return { row, publication, result, undecided, blocked: blocked(result, undecided, hold), mail: { subject, closing: closing(publication.url) } }
 }
 export type OpenRequest = Awaited<ReturnType<typeof openRequest>>
 
 type Result = Awaited<ReturnType<typeof selection>>['result']
-function blocked({ eligibility, disposition, stop, retryAfter }: Result, undecided: boolean, hold: { stopped: number; paused: number }) {
+function blocked({ eligibility, disposition, decision, stop, retryAfter }: Result, undecided: boolean, hold: { stopped: number; paused: number }) {
   if (stop) return `This person told ${toldWhom(stop)} to stop, so no answer goes out from here.`
   if (eligibility === 'already_attempted') {
     return disposition === 'accepted' ? 'This request has its answer. One request gets one answer from here.' :
@@ -41,7 +42,8 @@ function blocked({ eligibility, disposition, stop, retryAfter }: Result, undecid
   if (eligibility === 'address_unavailable') return 'The address of this request cannot be used for an answer from here.'
   if (eligibility === 'retired') return 'The page of this request is no longer published, so no answer goes out from here.'
   if (eligibility === 'erased' || eligibility === 'expired') return 'This request was erased or has expired, so nobody can be answered.'
-  if (eligibility === 'not_qualified' && !undecided) return 'You ruled this request out. Correct that on the request before you answer it.'
+  if (eligibility === 'not_qualified' && !undecided) return decision === 'unknown'
+    ? 'Whether this request fits is open again. Record on the request that it is qualified before you answer it.' : 'You ruled this request out. Correct that on the request before you answer it.'
   if (hold.stopped) return 'Your Business has stopped Trowel, so no answer goes out from here until it starts it again.'
   if (hold.paused) return 'Trowel is paused under Agent access, so no answer goes out from here until you resume it.'
   if (eligibility === 'backoff') return `Your mail service takes this answer again from ${retryAfter?.slice(0, 16).replace('T', ' ')} UTC.`
@@ -59,7 +61,7 @@ export function readText(value: unknown) {
   const text = String(value ?? '').replaceAll('\r\n', '\n').trim()
   if (!text) throw new Invalid('Write the answer first.')
   if (text.length > longest) throw new Invalid(`The answer has ${text.length} characters. At most ${longest} fit.`)
-  if (/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text)) {
+  if (/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(text) || concealed(text)) {
     throw new Invalid('The answer holds characters that nobody can see. Write that part again by hand.')
   }
   return text

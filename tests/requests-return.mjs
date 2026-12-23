@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { step } from './hosted-worker.mjs'
 import { ownAgents } from './own-agents.mjs'
-import { web } from './pictures.mjs'
+import { screenshot, web } from './pictures.mjs'
 import { fixture } from './reply-fixture.mjs'
 
 const at = name => name + '@example.invalid'
@@ -88,13 +88,17 @@ test('requests, answers, stops, keys and pages go from v0.1.41 to this version, 
   assert.equal(subjects().length, 1)
   assert.equal((await rows("SELECT 1 FROM lead_notices WHERE state='waiting'")).length, 1)
   // A page with the company's look, and calls that wait for the owner.
-  await call('page.set_look', { version: 0, colour: '#14284F', photos: [{ data: web, alt: 'Rolls in a basket', standard: true }] })
-  const { photos: [photo] } = await call('page.look', {})
+  await call('page.set_look', { version: 0, colour: '#14284F', photos: [{ data: web, alt: 'Rolls in a basket', standard: true }, { data: screenshot, alt: 'The price list', standard: false }] })
+  const { photos: [photo, list] } = await call('page.look', {})
   const { items: [{ id: observationId }] } = { items: await rows('SELECT id FROM tw_observations') }
   const { revision } = await call('change.propose', { ...step('change.propose'), observationId, previous: null, slug: 'with-a-look', ownHeading: 'Welcome', photos: [photo.id] })
   const dressed = await call('release.publish', { revisionId: revision.id, expected: null, operation: revision.id })
   assert.equal((await call('release.verify', { releaseId: dressed.id })).outcome, 'verified')
   assert.match(await (await request(dressed.url)).text(), /<h1>Welcome<\/h1>/)
+  // A version that is only saved here goes live on the older Worker. Until then nobody sees its picture.
+  const { revision: saved } = await call('change.propose', { ...step('change.propose'), observationId, previous: null, slug: 'saved-first', photos: [list.id] })
+  const listed = () => request(origin + '/picture/' + list.id)
+  assert.equal((await listed()).status, 404)
   const newer = await qualified(at('newer'))
   await adopt({ ...autonomousPolicy(), ...every })
   const newerReply = await send(newer.args, 'approval_required')
@@ -104,8 +108,14 @@ test('requests, answers, stops, keys and pages go from v0.1.41 to this version, 
 
   await swap(old)
   assert.equal(await visit(), before)
-  const plain = await request(dressed.url)
-  assert.equal(plain.status, 200, 'a page with a look still opens and takes requests')
+  // A page with a look keeps its colour and heading. Its pictures do not open, and a new version made there has none of it.
+  const kept = await request(dressed.url), html = await kept.text()
+  assert.equal(kept.status, 200)
+  assert.ok(html.includes('#14284F') && html.includes('<h1>Welcome</h1>') && html.includes('/picture/' + photo.id))
+  assert.notEqual((await request(origin + '/picture/' + photo.id)).headers.get('content-type'), 'image/webp')
+  const { revision: undressed } = await call('change.propose', { ...step('change.propose'), observationId, previous: revision.id, slug: 'with-a-look' })
+  assert.deepEqual([undressed.look, undressed.ownHeading], [undefined, undefined])
+  await call('release.publish', { revisionId: saved.id, expected: null, operation: saved.id })
   // Runs every five minutes, as the newer version left the trigger, do nothing twice.
   for (let run = 0; run < 4; run++) await scheduled(Date.now() + run * 300_000)
   assert.equal(subjects().length, told)
@@ -126,6 +136,7 @@ test('requests, answers, stops, keys and pages go from v0.1.41 to this version, 
   await take('later')
 
   await swap('dist')
+  for (const picture of [photo, list]) assert.equal((await request(origin + '/picture/' + picture.id)).status, 200)
   assert.deepEqual(await keys(), newKeys)
   assert.match((await answer(later)).html, /told the company \(A call\) to stop/)
   assert.match((await answer(early)).html, /One request gets one answer from here/)

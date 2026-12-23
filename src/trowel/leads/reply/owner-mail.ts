@@ -7,7 +7,12 @@ import { relayMail, replyGaps } from './relay-mail.ts'
 
 type Env = Bindings & { TROWEL_REPLY_DOMAIN_ID?: string }
 /** How an answer the owner writes here leaves, or the settings that keep it here, by name. */
-export interface OwnerMail { mail?: ReplyMail; from?: string; missing: string[] }
+export interface OwnerMail {
+  mail?: ReplyMail
+  /** The sender people see and write back to. The relay sets its own, so there is none to name here. */
+  from?: string
+  missing: string[]
+}
 
 /**
  * The service that carries the sign-in links also carries what the owner writes and sends themselves.
@@ -34,7 +39,9 @@ function ownSender(env: Env): ReplyMail | undefined {
 export const asksAboutMail = (env: Env) => env.MAIL_PROVIDER === 'resend' ? replyMail(env) ?? ownSender(env) : undefined
 
 export function ownerMail(env: Env): OwnerMail {
-  const mail = relayMail(env) ?? replyMail(env) ?? ownSender(env)
+  const relay = relayMail(env)
+  if (relay) return { mail: relay, missing: [] }
+  const mail = replyMail(env) ?? ownSender(env)
   if (mail) return { mail, from: env.MAIL_FROM, missing: [] }
   const { on, missing } = noticeSetup(env)
   if (env.MAIL_PROVIDER === 'rer' && on) return { missing: replyGaps(env) }

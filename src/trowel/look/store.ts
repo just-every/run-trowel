@@ -222,11 +222,14 @@ export async function erasePicture(ctx: Context, id: string) {
 
 const headers = { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" }
 
+// A Worker from before looks publishes a page without marking its pictures, so the live page itself counts too.
+const visible = `(public_at IS NOT NULL OR ${shownNow})`
+
 /** The signed-in owner sees every picture. Anybody else only those of a page that is or was published. */
 export async function pictureResponse(db: D1Database, request: Request, id: string, owner = false) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers })
-  const row = await db.prepare(`SELECT type,data FROM tw_pictures WHERE id=? AND data IS NOT NULL ${owner ? '' : 'AND public_at IS NOT NULL'}`)
-    .bind(id).first<{ type: string, data: string }>()
+  const row = await db.prepare(`SELECT type,data FROM tw_pictures WHERE id=? AND data IS NOT NULL ${owner ? '' : 'AND ' + visible}`)
+    .bind(...owner ? [id] : [id, id, id]).first<{ type: string, data: string }>()
   if (!row) return new Response('Picture unavailable', { status: 404, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
   return new Response(request.method === 'HEAD' ? null : Uint8Array.from(atob(row.data), letter => letter.charCodeAt(0)), { headers: { ...headers,
     'Content-Type': row.type, 'Cache-Control': owner ? 'private, no-store' : 'public, max-age=31536000, immutable' } })

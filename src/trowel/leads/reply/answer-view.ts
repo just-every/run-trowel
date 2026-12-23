@@ -20,7 +20,7 @@ const fields = (open: OpenRequest, text?: string) => hidden('releaseId', open.pu
   (text === undefined ? '' : hidden('text', text))
 
 function write(ctx: Context, open: OpenRequest, text: string) {
-  return `<p>One request gets one answer from here. If they write back, their mail goes to ${e(ctx.answers?.from)}.</p>
+  return `<p>One request gets one answer from here. If they write back, their mail goes to ${ctx.answers?.from ? e(ctx.answers.from) : 'your company’s support address in Run Edit Run, or to its owner'}.</p>
     <form action="/app/answer" method="post" class="stack">${fields(open)}
     <label>Your answer<textarea name="text" required maxlength="${longest}" rows="9" autofocus>${e(text)}</textarea></label>
     <small>Up to ${longest} characters, plain text. Nothing is sent yet. You read the whole mail first.</small>
@@ -30,8 +30,9 @@ function write(ctx: Context, open: OpenRequest, text: string) {
 function review(ctx: Context, open: OpenRequest, text: string) {
   const { row, result, undecided, mail } = open
   return `<h2>The mail</h2>
-    <dl class="rows"><dt>From</dt><dd>${e(ctx.answers?.from)}</dd><dt>To</dt><dd>${e(row.email)}</dd><dt>Subject</dt><dd>${e(mail.subject)}</dd></dl>
+    <dl class="rows"><dt>From</dt><dd>${ctx.answers?.from ? e(ctx.answers.from) : 'Your company’s domain, as set in Run Edit Run'}</dd><dt>To</dt><dd>${e(row.email)}</dd><dt>Subject</dt><dd>${e(mail.subject)}</dd></dl>
     <blockquote class="mail">${e(text)}\n\n${e(mail.closing)}</blockquote>
+    ${ctx.answers?.from ? '' : '<p>Run Edit Run adds its own footer below, with a link to unsubscribe.</p>'}
     <p>One request gets one answer from here, so read it to the end. Trowel keeps no copy of it. ${undecided ? 'Sending it also records that this request fits what you offer. You can correct that afterwards.' : ''}</p>
     <form action="/app/answer" method="post" class="actions">${fields(open, text)}${hidden('version', result.version)}${hidden('precondition', result.precondition)}${hidden('key', crypto.randomUUID())}
       <button name="step" value="send">Send this answer</button><button name="step" value="write" class="secondary">Change it</button></form>`

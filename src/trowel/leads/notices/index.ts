@@ -89,14 +89,15 @@ async function settle(db: D1Database, person: string, mail: string, status: Mail
 }
 
 /** A copy brought back from a backup holds requests as waiting that the owner was told of since. Nobody can tell those
- * from the rest, so none that waited before the break is mailed. Requests lists them and says so. */
+ * from the rest, so none that waited before the break is mailed. Requests lists them and says so.
+ * An erasure clears the record of the last import. That is no new restore. */
 async function leaveOld(db: D1Database, now: number) {
   const restore = "(SELECT id FROM rer_portability_jobs WHERE kind='import' AND phase='complete' ORDER BY rowid DESC LIMIT 1)"
   await db.batch([
     db.prepare(`UPDATE lead_notices SET state='uncertain',sent_at=? WHERE state='waiting' AND EXISTS (SELECT 1 FROM tw_schedule s
-      WHERE lead_notices.queued_at<=s.mail_at+? AND (s.mail_at<? OR ${restore} IS NOT s.restored))`).bind(now, lease, now - silence),
+      WHERE lead_notices.queued_at<=s.mail_at+? AND (s.mail_at<? OR COALESCE(${restore},s.restored) IS NOT s.restored))`).bind(now, lease, now - silence),
     db.prepare(`INSERT INTO tw_schedule(id,mail_at,restored) VALUES(1,?,${restore})
-      ON CONFLICT(id) DO UPDATE SET mail_at=excluded.mail_at,restored=excluded.restored`).bind(now),
+      ON CONFLICT(id) DO UPDATE SET mail_at=excluded.mail_at,restored=COALESCE(excluded.restored,tw_schedule.restored)`).bind(now),
   ])
 }
 

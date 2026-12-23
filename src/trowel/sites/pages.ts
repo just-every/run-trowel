@@ -22,6 +22,7 @@ interface Saved {
   actor: string
   capturedAt: string
   startUrl: string
+  robots?: { crawlDelayMs: number | null }
   pages?: PageReceipt[]
   issues: Issue[]
   recheck: { auditId: string; issues: ReturnType<typeof compare> } | null
@@ -177,9 +178,15 @@ const problems: Record<Issue['code'], string> = {
   broken_internal_link: 'A link on the page leads to a missing page.',
 }
 
+/** A pause this long between two requests leaves one check too little time. */
+const longPause = 5000
+
 /** What came of opening the page, in words. */
-function outcome(page: PageReceipt | undefined): string {
+function outcome(page: PageReceipt | undefined, pause = 0): string {
   const to = page?.skipped ? ' ' + page.skipped : ''
+  if (page?.outcome === 'time_limit' && pause >= longPause) {
+    return `Not read. The robots.txt of the website asks for a pause of ${Math.round(pause / 1000)} seconds between two requests. That left no time for the page.`
+  }
   switch (page?.outcome) {
     case 'html': return 'Read.'
     case 'missing': return `The server says there is no such page (status ${page.status}).`
@@ -208,7 +215,7 @@ function told(saved: Saved, prior: Saved | null) {
   const issue = (item: Issue) => ({ code: item.code, meaning: problems[item.code] ?? item.code.replaceAll('_', ' '), url: item.url, ...(item.target && { target: item.target }) })
   return {
     checkId: saved.auditId, url: saved.startUrl, checkedAt: saved.capturedAt, checkedBy: saved.actor,
-    outcome: page?.outcome ?? 'unknown', meaning: outcome(page), status: page?.status ?? null,
+    outcome: page?.outcome ?? 'unknown', meaning: outcome(page, saved.robots?.crawlDelayMs ?? 0), status: page?.status ?? null,
     ...(page && page.url !== saved.startUrl && { finalUrl: page.url }),
     title: html?.title ?? null, description: html?.description ?? null, mainHeadings: html ? html.headings[0]! : null,
     ...(html && !html.complete && { partly: 'The markup of the page breaks off, so what comes after was not seen.' }),

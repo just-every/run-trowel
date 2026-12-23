@@ -248,6 +248,15 @@ test('a copy brought back from a backup tells nobody again about what waited the
   assert.equal(copy.sent.length, 0)
   assert.deepEqual(target.sql.prepare('SELECT state FROM lead_notices ORDER BY state').all().map(row => row.state), ['told', 'uncertain', 'uncertain'])
   assert.equal((await noticeState({ ...copy.ctx(), db: target })).uncertain, 2)
+  // An erasure there clears the record of the import. It is no second restore, so what came since is told.
+  const { id: old, release } = target.sql.prepare('SELECT id,release_id AS release FROM lead_receipts LIMIT 1').get()
+  await accept({ ...copy.ctx('visitor'), db: target }, { id: release, url: origin + '/p/pumps' },
+    new URLSearchParams({ release, request: crypto.randomUUID(), email, consent: 'on' }), false)
+  await eraseLead({ ...copy.ctx(), db: target }, release, old)
+  assert.equal(target.sql.prepare('SELECT count(*) AS n FROM rer_portability_jobs').get().n, 0)
+  target.sql.exec('UPDATE lead_notice_people SET next_at=0')
+  await copy.sendFrom(target)
+  assert.deepEqual(copy.sent.map(mail => mail.subject), ['New request on /p/pumps'])
   // The database put back as it was, half an hour later. A request that comes then is told.
   t.mock.timers.tick(30 * 60_000)
   for (const [table, rows] of saved) {

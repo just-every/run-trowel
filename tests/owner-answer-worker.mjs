@@ -49,7 +49,7 @@ test('an owner without a Business answers a request through the company’s own 
   const away = await request(origin + path(item), { redirect: 'manual' })
   assert.equal(new URL(away.headers.get('location'), origin).searchParams.get('returnTo'), path(item))
   assert.match(await view(path(item)), /visitor@example\.invalid[\s\S]*Your answer/)
-  for (const [words, reason] of [['  ', /Write the answer first/], ['a'.repeat(2001), /At most 2000 fit/], ['a\u202eb', /nobody can see/]]) {
+  for (const [words, reason] of [['  ', /Write the answer first/], ['a'.repeat(2001), /At most 2000 fit/], ['a\u202eb', /nobody can see/], ['a\u200b\u200b\u200b\u200bb', /nobody can see/]]) {
     const refused = await post({ releaseId: item.releaseId, id: item.id, text: words, step: 'read' })
     assert.equal(refused.status, 400)
     assert.match(refused.html, reason)
@@ -106,7 +106,8 @@ test('Pause, a stop, erasure and a request that was ruled out hold the owner’s
 })
 
 test('a refused answer can be corrected, and an uncertain one is never repeated', async t => {
-  const { capture, read, send, edge, view, path, sql } = await desk(t)
+  const site = await desk(t), { fields, save } = assessment(site)
+  const { capture, read, send, edge, view, path, sql } = site
   const item = await capture('visitor@example.invalid', false)
   edge.next = () => new Response('{}', { status: 400 })
   const refused = await send(await read(item))
@@ -128,6 +129,16 @@ test('a refused answer can be corrected, and an uncertain one is never repeated'
   assert.match((await send({ ...form, key: randomUUID(), text: 'Again' })).html, /may have gone out/)
   assert.equal(edge.mails.length, 3)
   assert.deepEqual((await sql('SELECT disposition FROM lead_replies ORDER BY started_at')).map(row => row.disposition), ['rate_limited', 'uncertain'])
+  // Setting the assessment back to unknown after a refusal closes nothing for good.
+  const third = await capture('third@example.invalid', false)
+  edge.next = () => new Response('{}', { status: 400 })
+  assert.equal((await send(await read(third))).status, 409)
+  edge.next = null
+  assert.equal(await save(await fields(third), 'unknown'), 303)
+  assert.match(await view(path(third)), /Record on the request that it is qualified/)
+  assert.equal(await save(await fields(third), 'qualified'), 303)
+  assert.equal((await send(await read(third, 'Other words.'))).status, 303)
+  assert.equal(edge.mails.length, 5)
 })
 
 test('the relay’s own rules hold the owner’s answer, and nothing is spent', async t => {
@@ -135,6 +146,9 @@ test('the relay’s own rules hold the owner’s answer, and nothing is spent', 
   const { capture, read, send, view, path } = await desk(t, relay)
   const item = await capture('visitor@example.invalid', false)
   relay.outside = 'off'
+  // The relay sets the sender and the footer, and what somebody writes back goes elsewhere than MAIL_FROM.
+  assert.match(await view(path(item)), /their mail goes to your company’s support address in Run Edit Run/)
+  assert.match((await read(item)).html, /Your company’s domain[\s\S]*adds its own footer below/)
   assert.match((await send(await read(item))).html, /Switch on Mail to customers and prospects/)
   relay.outside = 'on'
   assert.equal((await send(await read(item))).status, 303)

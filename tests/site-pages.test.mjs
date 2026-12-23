@@ -228,6 +228,13 @@ test('a slow server and a chain of redirects end the check', async t => {
   const slow = await company.check(site + '/slow')
   assert.deepEqual([slow.outcome, slow.title, slow.issues], ['timeout', null, null])
   assert.match(slow.meaning, /took too long/)
+  await cooldown()
+  // A pause the website asks for is kept, and is not called a slow server.
+  routes.set(site + '/robots.txt', () => new Response('User-agent: *\nCrawl-delay: 20'))
+  const paused = await company.check(site + '/calm')
+  assert.deepEqual([paused.outcome, paused.issues], ['time_limit', null])
+  assert.match(paused.meaning, /asks for a pause of 20 seconds/)
+  assert.ok(!opened.includes(site + '/calm'))
 })
 
 test('the next check says what is resolved, and one that read nothing settles nothing', async t => {
