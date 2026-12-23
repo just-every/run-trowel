@@ -1,4 +1,5 @@
-export async function storageReady(db: D1Database) {
+/** What keeps the store from serving this release, or undefined when it is ready. */
+export async function storageProblem(db: D1Database): Promise<{ reason: string; missing?: string; next: string } | undefined> {
   try {
     // Compile against the working schema even before this installation has data.
     await db.prepare(`SELECT reply.reference, attempt.disposition, attempt.retry_at, history.attempt, blocked.digest, stop.next_at, namespace.salt, link.lead_id, link.experiment_id, link.visit_id, reported.recorded_at, report.next_at, leads.erased_at, checks.reference, w.hours, g.generation, leads.assessment_ref, qualification.decision, qualification.basis, route.current_id, portability.epoch, draft.id, visit.click_hash, visit.clicked_at, visit.form_hash, a.withdrawn, experiment.accepted_inquiries
@@ -6,8 +7,10 @@ export async function storageReady(db: D1Database) {
         tw_experiment_inquiries link, tw_outcome_receipts reported, tw_inquiry_reports report, lead_receipts leads, lead_checks checks, lead_check_windows w, lead_check_generations g, lead_qualifications qualification, tw_routes route, rer_portability_state portability, tw_editorial_drafts draft,
         tw_experiment_visits visit, tw_experiment_assignments a, tw_experiments experiment
       LIMIT 0`).all()
-    return true
-  } catch {
-    return false
+  } catch (error) {
+    const missing = /no such (?:table|column): [\w.]+/.exec(String(error))?.[0]
+    return missing
+      ? { reason: 'migrations_missing', missing, next: "Run this release's migrations from its checkout: rer deploy, or rer dev for a copy on this computer. Keep the data. See When it stops working in OPERATIONS.md." }
+      : { reason: 'database_unavailable', next: 'The database gave no answer. Try again, then check the DB binding and the provider. Restore nothing yet.' }
   }
 }
