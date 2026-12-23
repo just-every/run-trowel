@@ -65,7 +65,7 @@ test('only the winning measured form counts and reaches the Business once',async
 })
 
 test('one network cannot bury the inquiries of everybody else',async t=>{
-  const {form,submit,report,database,scheduled} = await inquiries(t)
+  const {form,submit,report,database,scheduled,call,page} = await inquiries(t)
   const db = await database()
   const stored = () => db.prepare('SELECT count(*) AS n FROM lead_receipts').first('n')
   const from = address => ({'cf-connecting-ip':address})
@@ -91,6 +91,11 @@ test('one network cannot bury the inquiries of everybody else',async t=>{
   assert.equal(await stored(),64)
   await scheduled()
   assert.equal((await kept()).length,1)
+  // A form whose page is gone says so, also at the limit. Waiting would not help.
+  await db.prepare('UPDATE oa_limits SET count=60').run()
+  await submit(another(),from('2001:db8:7:9::1'),429)
+  await call('release.unpublish',{expected:page.id,operation:randomUUID()})
+  await submit(another(),from('2001:db8:7:9::1'),409)
 })
 
 test('refusal, prefetch and checks cannot be upgraded by a later submission',async t=>{

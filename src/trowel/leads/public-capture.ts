@@ -128,7 +128,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     .bind(...args, id)
   const result = await ctx.db.batch([...steps, accepted])
   if (!result.at(-1)?.results.length) {
-    if (ctx.sender && await ctx.db.prepare('SELECT 1 WHERE ' + full).bind(...from).first()) {
+    if (ctx.sender && await ctx.db.prepare(`SELECT 1 ${active} AND ${full}`).bind(...args, ...from).first()) {
       throw new Invalid('Your request was not sent. Too many came from your network. Try again in 15 minutes.', 429)
     }
     throw new Invalid('This form has changed. Open the current page.', 409)

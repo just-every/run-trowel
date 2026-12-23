@@ -38,7 +38,7 @@ Refresh `tools/list` on connection and after role, credential or policy changes.
 
 ## Limit on new inquiries
 
-One network can leave 60 new inquiries in each quarter of an hour. Later ones get 429, are not stored and are not counted, so one machine cannot bury the real inquiries. A repeat of an inquiry already stored is still confirmed. An IPv6 network is its first 64 bits. The counter is a row in `oa_limits` whose key starts with `inquiry:`. It holds a digest made with `SESSION_SECRET`, never the address, and the hourly schedule removes it once its quarter of an hour has passed. The limit relies on the `CF-Connecting-IP` header that Cloudflare sets. A sender with many networks can still send more: add a Cloudflare rate limiting rule or challenge on `/lead/*` when that happens. The number is `perNetwork` in `src/trowel/leads/intake-limit.ts`.
+One network can leave 60 new inquiries in each quarter of an hour. Later ones get 429, are not stored and are not counted, so one machine cannot bury the real inquiries. A repeat of an inquiry already stored is still confirmed. An IPv6 network is its first 64 bits. The counter is a row in `oa_limits` whose key starts with `inquiry:`. It holds a digest made with `SESSION_SECRET`, never the address, and the hourly schedule removes it once its quarter of an hour has passed. The limit relies on the `CF-Connecting-IP` header that Cloudflare sets. A sender with many networks can still send more, and one IPv6 customer can hold thousands of them: add a Cloudflare rate limiting rule or challenge on `/lead/*` when that happens. The number is `perNetwork` in `src/trowel/leads/intake-limit.ts`.
 
 ## Business inquiry reports
 
