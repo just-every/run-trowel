@@ -3,6 +3,7 @@ import { e, hidden } from '../fields.ts'
 import { Invalid, type Context, type Release } from '../model.ts'
 import { attachReference, type Handoff } from '../outcomes/handoff.ts'
 import { carryLabels, labelled, readLabels, type Labels } from '../outcomes/labels.ts'
+import { labelQuestions } from '../pages/questions.ts'
 import { actionLink } from '../pages/render.ts'
 import { leadPage } from '../leads/form.ts'
 import { release } from '../publishing.ts'
@@ -163,7 +164,7 @@ async function splitPage(ctx: Context, live: Release, { id, config }: Experiment
     page = html.replace(/<a class="cta" href="\/go\/[^"]+">.*?<\/a>/s, () => action)
     policy = policy.replace("form-action 'self'", "form-action 'self' " + target.origin)
   }
-  return new Response(page, { headers: {
+  return new Response(labelQuestions(page, live.url, labels), { headers: {
     ...headers, 'X-Trowel-Release': releaseId, 'Cache-Control': 'private, no-store, no-transform',
     'Content-Security-Policy': policy + "; script-src 'nonce-" + nonce + "'",
   } })
