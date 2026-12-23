@@ -275,6 +275,12 @@ test('whoever approves a publication sees where the new button leads', async t =
   // The Cyrillic letter in the address reads as the host a browser opens.
   for (const text of ['Heading “'+revision.copy.heading+'”','Button leads to https://xn--shp-ted.example.org/order',
     'Now the button leads to the inquiry form on the page','/app?revision='+revision.id]) assert.ok(page.includes(text),text)
+  // So does the page it points to, beside the address as somebody wrote it.
+  for (const tab of ['changes','evidence']) {
+    const record = await (await request(origin+'/app?revision='+revision.id+'&tab='+tab,{headers:{cookie}})).text()
+    assert.ok(record.includes('https://xn--shp-ted.example.org/order · written as shоp.example.org'),tab)
+    assert.ok(!record.includes('https://shоp.example.org/order'),tab)
+  }
 })
 
 test('MCP can resume beyond the recent revision and release summaries', async t => {

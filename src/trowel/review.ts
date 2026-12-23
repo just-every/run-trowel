@@ -1,4 +1,4 @@
-import { e } from './fields.ts'
+import { address,e } from './fields.ts'
 import { date,rows } from './shell.ts'
 import { report } from './search-view.ts'
 import { diff } from './pages/index.ts'
@@ -8,7 +8,8 @@ import type { Workspace } from './workspace.ts'
 import type { Detail } from './answers.ts'
 import type { Revision } from './model.ts'
 
-const link=(url:string)=>`<a rel="noreferrer" href="${e(url)}">${e(url)} ↗</a>`
+const link=(url:string)=>`<a rel="noreferrer" href="${e(url)}">${e(address(url))} ↗</a>`
+const shown=(value:unknown)=>typeof value==='string'?address(value):value
 const previewLink=(p:Revision)=>`<a href="/app/preview/${e(p.id)}" target="_blank" rel="noopener">Full preview · new tab ↗</a>`
 export const route=(p:Revision,tab:string)=>'/app?revision='+encodeURIComponent(p.id)+'&amp;tab='+tab
 
@@ -55,7 +56,7 @@ function pageFields(p:Revision){
 }
 function customer(p:Revision,w:Workspace){
  const b=p.brief
- return `<section><h3>Customer action</h3>${rows({Audience:e(b.audience),Channel:e(b.channel),Goal:e(b.goal),'Visitor action':e(b.cta),'Action destination':b.href==='lead'?'Request form':e(b.href),...(b.href==='lead'&&w.current?.release.revision===p.id&&w.totals?{'Form receipts':String(w.totals.leads)}:{})})}</section>`
+ return `<section><h3>Customer action</h3>${rows({Audience:e(b.audience),Channel:e(b.channel),Goal:e(b.goal),'Visitor action':e(b.cta),'Action destination':b.href==='lead'?'Request form':e(address(b.href)),...(b.href==='lead'&&w.current?.release.revision===p.id&&w.totals?{'Form receipts':String(w.totals.leads)}:{})})}</section>`
 }
 function comparison(p:Revision,origin:string,target:string|null|undefined){
  const url=origin+'/p/'+p.slug
@@ -125,7 +126,7 @@ export function record(w:Workspace,d:Detail,owner:boolean,origin:string,tab:stri
  `<div class="spread"><h2>Page revision</h2>${previewLink(p)}</div>
  <iframe sandbox title="Saved page preview" src="/app/preview/${e(p.id)}"></iframe><div id="layout" hidden>${e(w.html)}</div>
  ${pageFields(p)}<h3>Reason for the change</h3><p>${e(p.rationale)}</p>
- ${d.previous?changes.map(c=>`<div><b>${e(fieldLabels[c.field])}</b><del>${e(c.before)}</del><ins>${e(c.after)}</ins></div>`).join(''):''}`
+ ${d.previous?changes.map(c=>`<div><b>${e(fieldLabels[c.field])}</b><del>${e(shown(c.before))}</del><ins>${e(shown(c.after))}</ins></div>`).join(''):''}`
  return `<header><div><a href="/app?revision=${e(p.id)}${trail}">← Answers</a><h1>${title(p)}</h1></div>${switcher(w)}</header>
  <div class="tabs">${tabs}</div><div class="record"><article class="stack">${content}</article>
  <aside class="card stack"><h2>Checks</h2>${receipt(w,d,owner)}

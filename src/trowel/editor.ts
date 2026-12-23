@@ -1,4 +1,4 @@
-import { area, e, hidden, input } from './fields.ts'
+import { address, area, e, hidden, input } from './fields.ts'
 import { withRevision } from './links.ts'
 import { visitorPreview } from './pages/render.ts'
 import { citedFields } from './pages/support.ts'
@@ -21,7 +21,7 @@ export function editAuthored(page:Revision) {
         <button>Save and preview</button>
       </div>
       <aside class="card stack recap"><h2>${e(page.observation.query)}</h2>
-        <p>/p/${e(page.slug)} · ${copy.indexed?'Indexable':'Noindex'} · ${e(brief.href)}</p>
+        <p>/p/${e(page.slug)} · ${copy.indexed?'Indexable':'Noindex'} · ${e(address(brief.href))}</p>
         <blockquote>${e(brief.fact.assertion)}</blockquote>
         <p>${e(brief.fact.source)} · ${e(brief.fact.capturedAt)}</p>
         <p>Use phrases from each field’s citation. Keep terms together at the end of the answer.
