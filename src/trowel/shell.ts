@@ -10,7 +10,7 @@ export function action(tool:string,label:string,args:Record<string,unknown>,seco
 export function nav(brand:string,owner:boolean,active:string,revision?:string|null){
  const back=(url:string)=>e(withRevision(url,revision))
  const tabs=[['Answers',back('/app')],...(owner?[['Site checks','/app/checks'],['Requests','/app/requests']]:[]),
-   ['Editorial drafts',back('/app/drafts')],['Agent access',back('/agents')]]
+   ['Results','/app/results'],['Editorial drafts',back('/app/drafts')],['Agent access',back('/agents')]]
  return `${skip}<nav class="top"><a href="${back('/app')}" class="logo"><img src="/brand/trowel-mark-32.svg" width="32" height="32" alt="">
  <span>${e(brand)}<small>Search and landing pages</small></span></a>
  <div class="tabs">${tabs.map(([text,url])=>`<a href="${url}" ${text===active?'aria-current="page"':''}>${text}</a>`).join('')}</div>

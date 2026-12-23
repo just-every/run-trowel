@@ -19,7 +19,7 @@ import { propose, revision } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
 import { draftSource } from './observations/store.ts'
-import { checks,moveIn,releases } from './utilities.ts'
+import { checks,moveIn,releases,results } from './utilities.ts'
 import { changeSites,siteChecks } from './sites/screen.ts'
 import { finish } from './experiments/native.ts'
 import { view } from './view.ts'
@@ -90,7 +90,7 @@ async function draft(ctx:Context, data:Record<string,string>, brand:string, owne
 export async function app(ctx:Context, request:Request, brand:string, role:'owner'|'editor' = 'owner') {
   const {pathname, searchParams}=new URL(request.url)
   const owner = role === 'owner'
-  if (!owner && !(['/app','/app/draft','/app/drafts'].includes(pathname) || pathname.startsWith('/app/preview/') || pathname.startsWith('/app/look/picture/'))) {
+  if (!owner && !(['/app','/app/draft','/app/drafts','/app/results'].includes(pathname) || pathname.startsWith('/app/preview/') || pathname.startsWith('/app/look/picture/'))) {
     throw new Invalid('Owner access required', 403)
   }
   const screen=(html:string)=>new Response(html,{headers:privateHeaders})
@@ -109,6 +109,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
   if (request.method==='GET') {
     if(pathname==='/app/checks')return screen(await checks(ctx,brand,await siteChecks(ctx)))
     if(pathname==='/app/move')return screen(await moveIn(ctx,brand,searchParams.has('leads')))
+    if(pathname==='/app/results')return screen(await results(ctx,brand,owner,searchParams.get('after')??''))
     if(pathname==='/app/requests'||pathname==='/app/releases')return screen(await releases(ctx,brand,pathname==='/app/requests',searchParams.has('restore'),searchParams))
     if (pathname==='/app/contacts.csv') return new Response(await contactsCsv(ctx),{headers:{...privateHeaders,
       'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="contacts-${ctx.now.slice(0,10)}.csv"`}})

@@ -93,6 +93,6 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
   AND datetime(json_extract(saved,'$.expires_at'))>datetime(?) LIMIT 1`).bind(ctx.now).first()
  if(waits)body='<p class="item">A request from an agent waits for an answer. <a href="/agents">Open Agent access</a></p>'+body
  return `${head(brand+' · Search and landing pages',editing?editorStyle:reviewStyle)}
- ${nav(brand,owner,'Answers',selected)}<main id="main" tabindex="-1">${body}</main>
+ ${nav(brand,owner,!editing&&tab==='results'?'Results':'Answers',selected)}<main id="main" tabindex="-1">${body}</main>
  <script nonce="${nonce}">${script}</script></body></html>`
 }

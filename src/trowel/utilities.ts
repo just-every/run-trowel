@@ -11,8 +11,8 @@ import { commands } from './move/index.ts'
 import { reviewSource, type Source } from './move/source.ts'
 import { eraseImported, importedLeads, type leadCounts } from './move/leads.ts'
 
-function screen(brand:string,title:string,content:string){
- return `${head(title+' · '+brand,'main{max-width:900px}.card p{max-width:70ch}')} ${nav(brand,true,title)}
+function screen(brand:string,title:string,content:string,owner=true){
+ return `${head(title+' · '+brand,'main{max-width:900px}.card p{max-width:70ch}')} ${nav(brand,owner,title)}
  <main id="main"><header><h1>${title}</h1></header><article class="stack">${content}</article></main></body></html>`
 }
 const download=`<p><a href="/app/contacts.csv">Download all contacts (CSV)</a> · Requests from here and imported leads. Contacts from here expire after 30 days or sooner.
@@ -42,6 +42,19 @@ export async function releases(ctx:Context,brand:string,requests:boolean,restore
  return `<div class="spread item"><div><b>${e(new URL(r.url).pathname)}</b> · Release ${e(r.id.slice(0,8))} · Revision ${e(r.revision.slice(0,8))}${row.active?' · Current':''}<p>${date(r.publishedAt)}</p></div>
  <a href="${requests?'/app/leads?release='+e(r.id):'/app?revision='+e(r.revision)+'&amp;tab=checks#history'}">${requests?'Open requests':'Review release history'}</a></div>`
  }).join('')+(list.results.length>25?`<a href="?${restore?'restore&amp;':''}before=${list.results[24].seq}">Older releases</a>`:'')||'<p>No eligible releases.</p>'))
+}
+/** Every page that is live, with the way to its counts and tests. */
+export async function results(ctx:Context,brand:string,owner:boolean,after:string){
+ const list=await ctx.db.prepare(`SELECT t.slug,r.body,coalesce(json_extract(p.body,'$.ownHeading'),json_extract(p.body,'$.copy.heading')) heading
+ FROM tw_routes t JOIN tw_releases r ON r.id=t.current_id JOIN tw_revisions p ON p.id=json_extract(r.body,'$.revision')
+ WHERE r.action!='unpublish' AND t.slug>? ORDER BY t.slug LIMIT 51`).bind(after).all<{slug:string,body:string,heading:string}>()
+ const pages=list.results.slice(0,50)
+ return screen(brand,'Results',`<p>Views, clicks, requests and tests of each published page.</p>${pages.map(({slug,body,heading})=>{
+ const r=JSON.parse(body) as Release
+ return `<div class="spread item"><div><b>${e(heading)}</b><p>/p/${e(slug)} · Published ${date(r.publishedAt)}</p></div>
+ <a href="/app?revision=${e(r.revision)}&amp;tab=results">Open results</a></div>`
+ }).join('')||'<p>No page is published. Results start with the first one. <a href="/app">Open Answers</a></p>'}
+ ${list.results.length>50?`<a href="?after=${e(pages[49].slug)}">More pages</a>`:''}`,owner)
 }
 
 type MovePlan={planId:string,kind:'source',review:ReturnType<typeof reviewSource>}|{planId:string,kind:'leads',review:ReturnType<typeof leadCounts>}
