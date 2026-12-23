@@ -59,6 +59,21 @@ test('request capture and measurement commit once, including after a failed writ
   assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,1)
 })
 
+test('an address corrected on the same form reaches the company and counts one visitor',async t=>{
+  const {ctx,db,release,submit,form}=await setup(t)
+  const sent=email=>{const body=new URLSearchParams(form);body.set('email',email);return submit(body)}
+  const kept=()=>db.sql.prepare('SELECT email FROM lead_receipts ORDER BY rowid').all().map(row=>row.email)
+  for (const email of ['ann@exmaple.invalid','ann@example.invalid','ann@example.invalid','Ann@exmaple.invalid']) {
+    assert.equal((await sent(email)).status,200)
+  }
+  assert.deepEqual(kept(),['ann@exmaple.invalid','ann@example.invalid'])
+  assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,1)
+  // The same form still brings nobody back.
+  for (const {id} of db.sql.prepare('SELECT id FROM lead_receipts').all()) await eraseFromInbox(ctx,{releaseId:release.id,id})
+  assert.equal((await sent('ann@exmaple.invalid')).status,200)
+  assert.deepEqual(kept(),[null,null])
+})
+
 test('a failed inquiry count rolls back the capture and reply route together',async t=>{
   const {db,submit,count}=await setup(t)
   const leads=()=>db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n

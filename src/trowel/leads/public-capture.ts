@@ -3,6 +3,7 @@ import { boundedText } from '../body.ts'
 import type { Labels } from '../outcomes/labels.ts'
 import { kept, receiptHash } from '../outcomes/receipts.ts'
 import { queueReport } from '../outcomes/business-relay.ts'
+import { digest } from '../revisions.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
 import { countInquiry, full } from './intake-limit.ts'
@@ -47,7 +48,13 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   const handoff = answers('handoff')
   if (handoff.length > 1 || (handoff.length && handoff[0] !== 'on')) throw new Invalid('Check receiver consent')
   const email = emailAddress(form.get('email'))
-  const id = await receiptHash(release.id, 'lead', 'capture:' + request)
+  const first = await receiptHash(release.id, 'lead', 'capture:' + request)
+  // The same form again with another address corrects a slip. Keep both, and count the visitor once.
+  const known = await ctx.db.prepare('SELECT email FROM lead_receipts WHERE id=?').bind(first).first<string|null>('email')
+  const corrected = !!known && known.toLowerCase() !== email.toLowerCase()
+  if (corrected) measure = false
+  // The form's own key is never stored, so this ID confirms nobody's address after an erasure.
+  const id = corrected ? await digest(JSON.stringify([release.id, 'corrected', request, email.toLowerCase()])) : first
   const formHash = assigned ? await receiptHash(release.id, 'lead', request) : null
   const delivery = crypto.randomUUID()
   const now = Date.parse(ctx.now)
