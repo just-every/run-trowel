@@ -73,6 +73,29 @@ test('a failed inquiry count rolls back the capture and reply route together',as
   assert.deepEqual(totals(),[1,1,1])
 })
 
+test('an agent can tell how many addresses asked without seeing one',async t=>{
+  const {ctx,db,release}=await setup(t)
+  const ask=async(email,consent='on')=>{
+    const request=crypto.randomUUID()
+    await accept(ctx,release,new URLSearchParams({release:release.id,request,email,consent}),true)
+    return db.sql.prepare('SELECT id FROM lead_receipts ORDER BY rowid DESC LIMIT 1').get().id
+  }
+  const read=input=>leads['lead.requests'](ctx,{releaseId:release.id,...input})
+  assert.deepEqual((await read()).senders,{addresses:0,requests:0})
+  const maria=await ask('maria@example.invalid'), jon=await ask('jon@example.invalid'), again=await ask('Maria@example.invalid')
+  const all=await read()
+  assert.deepEqual(all.senders,{addresses:2,requests:3})
+  assert.deepEqual(all.items.map(item=>[item.id,item.sameSenderAs]),[[again,maria],[jon,undefined],[maria,undefined]])
+  // The same on a page of its own, and without an address anywhere.
+  assert.equal((await read({limit:1})).items[0].sameSenderAs,maria)
+  assert.doesNotMatch(JSON.stringify(all),/@example/i)
+  // Nobody can say who an erased request came from, so it leaves the senders and stays in the count.
+  await eraseFromInbox(ctx,{releaseId:release.id,id:maria})
+  const left=await read()
+  assert.deepEqual([left.senders,left.counts.captured,left.counts.erased],[{addresses:2,requests:2},2,1])
+  assert.equal(left.items.find(item=>item.id===again).sameSenderAs,undefined)
+})
+
 test('customers are compared by the search that brought them, without calling a few a result',async t=>{
   const {ctx,release:first}=await setup(t)
   const page=async(query,slug,previous,expected)=>{

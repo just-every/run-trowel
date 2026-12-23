@@ -140,5 +140,6 @@ export async function verify(ctx: Context, input: Input) {
   await write(ctx, check, action === 'unpublish' ? [update] : [update, follow])
   const outcome = await ctx.db.prepare('SELECT outcome FROM tw_checks WHERE id=?').bind(checkId).first<string>('outcome')
   return { release: (await release(ctx, body.id)).body, outcome, status, digest: hash, checkedAt: ctx.now,
-    scope: action === 'unpublish' ? 'route-removal' : 'served-artifact', claimAccuracy: 'unverified' }
+    scope: action === 'unpublish' ? 'route-removal' : 'served-artifact', claimAccuracy: 'unverified',
+    ...(loopbackOrigin(ctx.origin) && action !== 'unpublish' && { reach: 'this-computer', next: 'Only this computer can open the page, and the page names this address as its own. Before buyers can come, the owner gives the installation a public address. See Give it a public address in OPERATIONS.md. Then propose the page again and publish that revision.' }) }
 }
