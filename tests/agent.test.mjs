@@ -236,7 +236,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     return tools
   }
   const listed = await discover(undefined, surface.tools.filter(tool => !tool.scope.startsWith('trowel:lead:') && tool.scope !== 'events:read'))
-  for (const scope of ['events:read','trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:lead:reply','trowel:lead:recover','trowel:lead:suppress','trowel:lead:stops','trowel:page:read','']) {
+  for (const scope of ['events:read','trowel:lead:read','trowel:lead:manage','trowel:lead:confirm','trowel:lead:quality','trowel:lead:qualify','trowel:lead:reply','trowel:lead:recover','trowel:lead:suppress','trowel:lead:stops','trowel:page:read','trowel:site:read','trowel:site:write','']) {
     await discover({scope}, surface.tools.filter(tool => tool.scope === scope && tool.name !== 'trowel.experiment.qualification'))
   }
   const propose = listed.find(tool => tool.name === 'trowel.change.propose')

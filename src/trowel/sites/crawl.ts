@@ -46,7 +46,7 @@ function pageReceipt(requested: URL, source: Source, trail: Trail) {
 export type PageReceipt = ReturnType<typeof pageReceipt>
 
 export async function crawl(
-  network: Network, site: Scope, seeds: URL[], discover: boolean, recheckLinks?: Map<string, Set<string>>,
+  network: Network, site: Scope, seeds: URL[], discover: boolean, recheckLinks?: Map<string, Set<string>>, follow = true,
 ) {
   const skips: { kind: Kind; url: string; reason: string; from?: string }[] = []
   let skipsLimited = false
@@ -157,7 +157,7 @@ export async function crawl(
   for (const url of seeds) queue(url, recheckLinks ? 'recheck' : 'entry', url.href)
   const first = await visit()
   if (discover && (rules || absent)) await discoverSitemaps()
-  if (first) expand(first)
+  if (first && follow) expand(first)
   while (pending.size && pages.length < crawlLimits.pages) {
     const page = await visit()
     if (page) expand(page)

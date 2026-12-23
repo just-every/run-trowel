@@ -6,6 +6,7 @@ import type { RequestForm } from '../leads/asks.ts'
 import { requireExperiment, routedExperiment } from '../experiments/store.ts'
 import { digest as hash, revision } from '../revisions.ts'
 import { moveCommands, moveTools } from './move.ts'
+import { siteCommands, siteTools } from './site.ts'
 import { bindAgentCommands } from './tools.ts'
 
 // What a visitor can do on the page, with the address as a browser resolves it.
@@ -22,8 +23,8 @@ const asks = (form: RequestForm = {}, before: RequestForm = {}) => [
 
 // One installation has one workspace. Match the operator checks in the app.
 // The door independently resolves the current sponsor, company policy and Pause.
-export const nativeCommands = bindAgentCommands({ ...commands, ...moveCommands }, {
-  optionalTools: moveTools,
+export const nativeCommands = bindAgentCommands({ ...commands, ...moveCommands, ...siteCommands }, {
+  optionalTools: { ...moveTools, ...siteTools },
   discoveryRole: workspaceRole,
   async authorize(_name, _input, { person }) {
     return workspaceRole(person)

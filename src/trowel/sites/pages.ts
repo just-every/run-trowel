@@ -1,0 +1,245 @@
+import { field, Invalid, type Command, type Context, type Input } from '../model.ts'
+import { write } from '../write.ts'
+import { crawl, type PageReceipt } from './crawl.ts'
+import { commands as adapter } from './index.ts'
+import { compare, findings } from './issues.ts'
+import { attrs, scanMarkup } from './markup.ts'
+import { type Network, networkLimits, type Trail, withEgress } from './network.ts'
+import { crawlable, inScope, publicUrl, type Scope, urlLimit } from './urls.ts'
+
+// One page of the company's own website at a time. Whose website it is, its own server says before every check.
+
+interface Site extends Scope {
+  id: string
+  entry_url: string
+  token: string
+  registered_at: string
+  verified_at: string | null
+}
+type Issue = ReturnType<typeof findings>[number]
+interface Saved {
+  auditId: string
+  actor: string
+  capturedAt: string
+  startUrl: string
+  pages?: PageReceipt[]
+  issues: Issue[]
+  recheck: { auditId: string; issues: ReturnType<typeof compare> } | null
+}
+
+export const siteLimit = 20
+export const pageMegabytes = networkLimits.bodyBytes.page / 1024 / 1024
+export const proofName = 'trowel-verification'
+export const localCopy = 'This copy runs on somebody’s computer. A web address opened from here could lead into the network around it, so Trowel opens none. ' +
+  'Check pages once Trowel has its public address.'
+export const notMeasured = 'One page, read as its server sends it. Its scripts were not run and its links not opened. Speed and the place in search results were not measured.'
+
+/** Only a hosted installation opens pages. A copy on somebody's computer stands in a private network itself. */
+export function pageChecks(env: { AUTH_ORIGIN?: string; AUTH_LOCAL?: string; RER_DEMO?: string }): boolean {
+  return env.AUTH_LOCAL !== 'true' && env.RER_DEMO !== '1' && !!publicUrl(env.AUTH_ORIGIN ?? '')
+}
+
+function requireChecks(ctx: Context) {
+  if (!ctx.pageChecks) throw new Invalid(localCopy, 403)
+}
+
+function website(ctx: Context, input: Input): URL {
+  const url = publicUrl(field(input, 'url', urlLimit))
+  if (!url) throw new Invalid('Enter an address that starts with https:// and that anybody on the internet can open.')
+  if (url.origin === ctx.origin) throw new Invalid('This address belongs to Trowel. It opens each page it publishes by itself. Enter a page of your own website.')
+  return url
+}
+
+const proofFile = (site: Site) => new URL('/.well-known/trowel-verification/' + site.id + '.txt', site.origin)
+export const proofTag = (site: Pick<Site, 'token'>) => `<meta name="${proofName}" content="${site.token}">`
+
+/** The tag counts in the head alone. Visitors can write into the body of many websites. */
+function tagged(body: string, token: string): boolean {
+  let found = false, head = true, template = 0
+  scanMarkup(body, true, ({ name, closing, attributes }) => {
+    if (name === 'body' || (name === 'head' && closing)) head = false
+    if (name === 'template') template += closing ? -1 : 1
+    if (!head || template > 0 || closing || name !== 'meta') return
+    const data = attrs(attributes)
+    if (data.get('name')?.trim().toLowerCase() === proofName && data.get('content')?.trim() === token) found = true
+  })
+  return found
+}
+
+type Proof = { proven: true } | { proven: false; why: string }
+
+async function readProof(network: Network, site: Site): Promise<Proof> {
+  const exactly = (wanted: URL) => (url: URL) => url.href === wanted.href ? null : 'outside_scope' as const
+  const file = proofFile(site)
+  const kept = await network.walk(file, 'proof', exactly(file), 0)
+  if (kept.reply?.status === 200 && kept.reply.bodyState === 'read' && kept.reply.body.trim() === site.token) return { proven: true }
+  const entry = new URL(site.entry_url)
+  const home = await network.walk(entry, 'page', exactly(entry), 0)
+  if (home.reply?.status === 200 && home.reply.bodyState === 'read' && tagged(home.reply.body, site.token)) return { proven: true }
+  return { proven: false, why: unproven(entry, home) }
+}
+
+function unproven(entry: URL, home: Trail): string {
+  const moved = home.hops[0]?.location && publicUrl(home.hops[0].location, entry)
+  if (moved && moved.origin !== entry.origin) return `${entry.origin} sends visitors on to ${moved.origin}. Add that address instead.`
+  if (moved) return `The file is not there, and ${entry.href} sends visitors on to ${moved.href}, so its head was not read.`
+  if (home.outcome === 'private_address') return `The name ${entry.host} leads into a private network, so nothing was opened.`
+  if (home.outcome === 'timeout' || home.outcome === 'network_error') return `The server of ${entry.host} gave no answer.`
+  if (!home.reply) return `${entry.host} could not be read.`
+  if (home.reply.status !== 200) return `The file is not there, and ${entry.href} answered with status ${home.reply.status}.`
+  if (home.reply.bodyState !== 'read') return `The file is not there, and ${entry.href} could not be read as a web page.`
+  return `Neither the file nor the tag was found at ${entry.origin}.`
+}
+
+async function siteById(ctx: Context, input: Input): Promise<Site> {
+  const site = await ctx.db.prepare('SELECT * FROM trowel_sites WHERE id=?').bind(field(input, 'siteId', 80)).first<Site>()
+  if (!site) throw new Invalid('This website is no longer listed.', 404)
+  return site
+}
+
+/** The proven address that covers a page. Without one, whatever address waits for its proof. */
+async function covering(ctx: Context, url: URL): Promise<Site | undefined> {
+  const sites = await ctx.db.prepare('SELECT * FROM trowel_sites WHERE origin=? ORDER BY verified_at IS NULL,length(scope) DESC').bind(url.origin).all<Site>()
+  return sites.results.find(site => inScope(site, url))
+}
+
+export async function addSite(ctx: Context, input: Input) {
+  requireChecks(ctx)
+  const url = website(ctx, input)
+  if (url.search) throw new Invalid('Enter the address without the part after the question mark.')
+  if (!crawlable({ origin: url.origin, scope: '/' }, url)) throw new Invalid('Enter the home page of your website.')
+  const { n } = (await ctx.db.prepare('SELECT count(*) AS n FROM trowel_sites').first<{ n: number }>())!
+  if (n >= siteLimit) throw new Invalid(`${siteLimit} addresses are listed already. Remove one first.`, 409)
+  await adapter['site.register']!(ctx, { url: url.href })
+}
+
+export async function proveSite(ctx: Context, input: Input): Promise<Proof> {
+  requireChecks(ctx)
+  const site = await siteById(ctx, input)
+  return withEgress(ctx, site.origin, async network => {
+    const proof = await readProof(network, site)
+    if (proof.proven) await ctx.db.prepare('UPDATE trowel_sites SET verified_at=?,verified_by=? WHERE id=?').bind(ctx.now, ctx.actor, site.id).run()
+    return proof
+  })
+}
+
+/** Takes the checks of its pages along. */
+export async function removeSite(ctx: Context, input: Input) {
+  const { id } = await siteById(ctx, input)
+  await ctx.db.batch([ctx.db.prepare('DELETE FROM trowel_site_audits WHERE site_id=?').bind(id), ctx.db.prepare('DELETE FROM trowel_sites WHERE id=?').bind(id)])
+}
+
+// A check that could not read the page neither finds nor settles anything, so the next one is compared with the last that did.
+const readPrior = `SELECT receipt_json FROM trowel_site_audits WHERE site_id=? AND json_extract(receipt_json,'$.startUrl')=?
+  AND json_extract(receipt_json,'$.pages[0].outcome') IN ('html','missing','redirect_loop')
+  ORDER BY json_extract(receipt_json,'$.capturedAt') DESC,rowid DESC LIMIT 1`
+
+const checkPage: Command = async (ctx, input) => {
+  requireChecks(ctx)
+  const url = website(ctx, input)
+  const site = await covering(ctx, url)
+  if (!site?.verified_at || !crawlable(site, url)) {
+    throw new Invalid(`Nobody has shown yet that ${url.origin} is the company’s own website. The owner does that once under Site checks, /app/checks.`, 403)
+  }
+  return withEgress(ctx, site.origin, async network => {
+    const proof = await readProof(network, site)
+    if (!proof.proven) throw new Invalid(`The page was not opened, because its website does not show the company’s proof now. ${proof.why}`, 403)
+    const scope = { origin: site.origin, scope: site.scope }
+    const sampled = await crawl(network, scope, [url], false, undefined, false)
+    const issues = findings(sampled.pages, scope)
+    const row = await ctx.db.prepare(readPrior).bind(site.id, url.href).first<{ receipt_json: string }>()
+    const prior = row && JSON.parse(row.receipt_json) as Saved
+    const receipt = {
+      auditId: crypto.randomUUID(), siteId: site.id, actor: ctx.actor, capturedAt: ctx.now, scope, startUrl: url.href, ...sampled, issues,
+      // An issue is kept under the address that answered, which a redirect can make another one than was asked for.
+      recheck: prior ? { auditId: prior.auditId, issues: compare(prior.issues, issues,
+        [...sampled.pages, ...sampled.pages.map(page => ({ ...page, requestedUrl: page.url }))]) } : null,
+    }
+    await write(ctx, ctx.db.prepare('INSERT INTO trowel_site_audits(id,site_id,parameters,receipt_json) VALUES(?,?,?,?)')
+      .bind(receipt.auditId, site.id, JSON.stringify([url.href, prior?.auditId ?? null]), JSON.stringify(receipt)),
+    [ctx.db.prepare('UPDATE trowel_sites SET verified_at=?,verified_by=? WHERE id=?').bind(ctx.now, ctx.actor, site.id)])
+    return told(receipt, prior)
+  })
+}
+
+const problems: Record<Issue['code'], string> = {
+  noindex: 'The page asks search engines not to list it.',
+  missing_url: 'The page is missing.',
+  redirect_loop: 'The address leads back to itself and never opens.',
+  conflicting_canonical: 'The page names more than one main address for search engines.',
+  invalid_canonical: 'The main address the page names for search engines cannot be used.',
+  invalid_structured_data: 'The structured data for search engines has a mistake.',
+  broken_internal_link: 'A link on the page leads to a missing page.',
+}
+
+/** What came of opening the page, in words. */
+function outcome(page: PageReceipt | undefined): string {
+  const to = page?.skipped ? ' ' + page.skipped : ''
+  switch (page?.outcome) {
+    case 'html': return 'Read.'
+    case 'missing': return `The server says there is no such page (status ${page.status}).`
+    case 'redirect_loop': return 'The address leads back to itself.'
+    case 'robots_blocked': return 'Not read. The robots.txt of the website asks programs not to open this page.'
+    case 'robots_unavailable': return 'Not read. The robots.txt of the website could not be read, so the page was left alone.'
+    case 'protected': return `Not read. The server refused with status ${page.status}. It may ask for a sign-in or turn programs away.`
+    case 'outside_scope': return `Not read. The page sends visitors on to an address outside the website you proved:${to}`
+    case 'invalid_redirect': return 'Not read. The page sends visitors on to an address that cannot be opened from the internet.'
+    case 'redirect_limit': return 'Not read. The page sends visitors on too many times.'
+    case 'origin_rate_limit': return 'Not read. The server asked for a pause. Try again later.'
+    case 'http_error': return `Not read. The server answered with status ${page.status}.`
+    case 'body_limit': case 'total_body_limit': return `Not read. The page is larger than ${pageMegabytes} MB.`
+    case 'unparsed': return 'Not read. This is not a web page.'
+    case 'private_address': return 'Not read. The name of the website leads into a private network.'
+    case 'timeout': case 'time_limit': return 'Not read. The server took too long.'
+    case 'network_error': return 'Not read. The server gave no answer.'
+    default: return 'Not read.'
+  }
+}
+
+/** One recorded check. Whatever was not read is null, never an empty list. */
+function told(saved: Saved, prior: Saved | null) {
+  const page = saved.pages?.[0], html = page?.evidence?.html
+  const seen = !!html || saved.issues.length > 0
+  const issue = (item: Issue) => ({ code: item.code, meaning: problems[item.code] ?? item.code.replaceAll('_', ' '), url: item.url, ...(item.target && { target: item.target }) })
+  return {
+    checkId: saved.auditId, url: saved.startUrl, checkedAt: saved.capturedAt, checkedBy: saved.actor,
+    outcome: page?.outcome ?? 'unknown', meaning: outcome(page), status: page?.status ?? null,
+    ...(page && page.url !== saved.startUrl && { finalUrl: page.url }),
+    title: html?.title ?? null, description: html?.description ?? null, mainHeadings: html ? html.headings[0]! : null,
+    ...(html && !html.complete && { partly: 'The markup of the page breaks off, so what comes after was not seen.' }),
+    ...(html?.scripts && { scripts: 'The page runs scripts. What they add or change was not seen.' }),
+    issues: seen ? saved.issues.map(issue) : null,
+    earlier: (saved.recheck?.issues ?? []).flatMap(({ issueId, outcome }) => {
+      const found = prior?.issues.find(item => item.id === issueId)
+      return found ? [{ ...issue(found), foundAt: prior!.capturedAt, state: outcome }] : []
+    }),
+  }
+}
+export type Told = ReturnType<typeof told>
+
+export async function recorded(ctx: Pick<Context, 'db'>, limit: number, url?: string): Promise<Told[]> {
+  const { results } = await ctx.db.prepare(`SELECT a.receipt_json AS saved,p.receipt_json AS prior FROM trowel_site_audits a
+    LEFT JOIN trowel_site_audits p ON p.id=json_extract(a.receipt_json,'$.recheck.auditId') AND p.site_id=a.site_id
+    WHERE ?1 IS NULL OR json_extract(a.receipt_json,'$.startUrl')=?1
+    ORDER BY json_extract(a.receipt_json,'$.capturedAt') DESC,a.rowid DESC LIMIT ?2`).bind(url ?? null, limit).all<{ saved: string; prior: string | null }>()
+  return results.map(row => told(JSON.parse(row.saved) as Saved, row.prior ? JSON.parse(row.prior) as Saved : null))
+}
+
+export async function websites(ctx: Pick<Context, 'db'>) {
+  const { results } = await ctx.db.prepare('SELECT * FROM trowel_sites ORDER BY registered_at,rowid').all<Site>()
+  return results.map(site => ({
+    siteId: site.id, website: site.origin + (site.scope === '/' ? '/' : site.scope), covers: site.scope === '/' ? 'every page of this address' : 'this address and what is below it',
+    provenAt: site.verified_at, proof: { file: proofFile(site).href, text: site.token, page: site.entry_url, tag: proofTag(site) },
+  }))
+}
+
+const listSites: Command = async (ctx, input) => {
+  const url = input.url === undefined ? undefined : publicUrl(field(input, 'url', urlLimit))
+  if (url === null) throw new Invalid('Use the https address of the page that was checked.')
+  return {
+    canCheck: !!ctx.pageChecks, ...(!ctx.pageChecks && { why: localCopy }),
+    websites: await websites(ctx), checks: await recorded(ctx, Number(input.limit ?? 20), url?.href), note: notMeasured,
+  }
+}
+
+export const commands: Record<string, Command> = { 'site.check_page': checkPage, 'site.list': listSites }

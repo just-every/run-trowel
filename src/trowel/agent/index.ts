@@ -11,6 +11,7 @@ import { noticeSetup } from '../leads/notices/mail.ts'
 import { configuredHandoff } from '../outcomes/handoff.ts'
 import { goalReceiver } from '../outcomes/reported-goals.ts'
 import { businessRelay } from '../outcomes/business-relay.ts'
+import { pageChecks } from '../sites/pages.ts'
 import { maxBodyBytes, privateQualificationCalls } from './qualification-wire.ts'
 import { answers, unpairedAnswers } from './answers.ts'
 import { firstPage, instructions } from './guidance.ts'
@@ -50,7 +51,7 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
     limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB, ownKeys,
     imports: { setting: bindings.RER_IMPORT_DOOR },
     people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), !!optOutRelay(bindings), replyGaps(bindings),
-      { goalReceiver: goalReceiver(bindings), notices: noticeSetup(bindings) }), capabilities, prompts, answers: business ? answers : unpairedAnswers,
+      { goalReceiver: goalReceiver(bindings), notices: noticeSetup(bindings), pageChecks: pageChecks(bindings) }), capabilities, prompts, answers: business ? answers : unpairedAnswers,
     instructions,
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),
     ...(access.nativeProof ? { nativeProof: access.nativeProof } : {}),
