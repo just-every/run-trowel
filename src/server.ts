@@ -1,7 +1,7 @@
 import { storageProblem } from './trowel/readiness.ts'
 import { overdueSchedule } from './trowel/schedule.ts'
 import { expireReplayCalls } from './modules/agent-door/index.ts'
-import { expireLeads } from './trowel/leads/retention.ts'
+import { expireLeads, forgetWritten } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
 import { optOutRelay } from './trowel/leads/stops/relay.ts'
 import { expireStops, settleReplies, shareStops } from './trowel/leads/stops/share.ts'
@@ -43,6 +43,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     // What must be forgotten goes first. One failure holds up nothing else and is still reported.
     const work = [
       () => expireLeads({ db, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' }),
+      () => forgetWritten(db),
       () => expireStops(db),
       () => expireReplayCalls({ options: { db }, now: Date.now }),
       // A counter names who came by a keyed digest. It is of no use once its window has passed.

@@ -24,6 +24,11 @@ async function journal(ctx: Context) {
   return [...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db)]
 }
 
+const reviewErasure = (db: D1Database, named: string[]) =>
+  db.prepare(`UPDATE agent_door_reviews SET saved=json_set(saved,'$.summary',json('{"withheld":["erased"]}'))
+    WHERE EXISTS(SELECT 1 FROM json_each(?) person WHERE instr(lower(json_extract(saved,'$.summary')),lower(person.value))>0)`)
+    .bind(JSON.stringify(named))
+
 export async function eraseLead(ctx: Context, releaseId: string, id: string) {
   const existing = await ctx.db.prepare('SELECT erased_at,email FROM lead_receipts WHERE release_id=? AND id=?')
     .bind(releaseId, id).first<{erased_at: string | null, email: string | null}>()
@@ -33,9 +38,6 @@ export async function eraseLead(ctx: Context, releaseId: string, id: string) {
   const references = await ctx.db.prepare('SELECT reference FROM lead_reply_routes WHERE release_id=? AND lead_id=?')
     .bind(releaseId, id).all<{reference: string}>()
   const named = [id, existing.email, ...references.results.map(row => row.reference)].filter(value => value !== null)
-  const reviewed = ctx.db.prepare(`UPDATE agent_door_reviews SET saved=json_set(saved,'$.summary',json('{"withheld":["erased"]}'))
-    WHERE EXISTS(SELECT 1 FROM json_each(?) person WHERE instr(lower(json_extract(saved,'$.summary')),lower(person.value))>0)`)
-    .bind(JSON.stringify(named))
   const now = Date.parse(ctx.now)
   const expire = ctx.db.prepare(`UPDATE lead_attempts SET outcome='uncertain', failure='lease_expired'
     WHERE lead_id=? AND outcome='sending' AND expires_at<=?`).bind(id, now)
@@ -46,7 +48,7 @@ export async function eraseLead(ctx: Context, releaseId: string, id: string) {
   const update = ctx.db.prepare(redact + ' WHERE release_id=? AND id=? AND erased_at IS NULL')
     .bind(ctx.now, ctx.actor, releaseId, id)
   try {
-    await ctx.db.batch([expire, guard, ...await journal(ctx), update, ...heldCallErasure(ctx.db, named), reviewed,
+    await ctx.db.batch([expire, guard, ...await journal(ctx), update, ...heldCallErasure(ctx.db, named), reviewErasure(ctx.db, named),
       ctx.db.prepare('DELETE FROM rer_erasure_guard')])
   } catch (error) {
     if (error instanceof Error && /CHECK constraint failed: value=1/.test(error.message)) {
@@ -68,4 +70,18 @@ export async function expireLeads(ctx: Context) {
     AND NOT EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=r.id AND disposition='sending' AND started_at>?)`)
     .bind(ctx.now, ctx.actor, ctx.now, Date.parse(ctx.now)-lease)
   await ctx.db.batch([expire, ...await journal(ctx), update])
+  await forgetWritten(ctx.db)
+}
+
+/** What was written to people whose inquiry is gone, in requests for a yes and in reviews. Their reference outlives the
+ * inquiry and names nobody. The address is not searched for, so a stop that waits for a yes stays. */
+export async function forgetWritten(db: D1Database) {
+  const { results } = await db.prepare(`SELECT reference FROM lead_reply_routes WHERE lead_id IS NULL AND reference IN (
+      SELECT json_extract(saved,'$.summary.target.id') FROM agent_door_approvals WHERE state<>'executing'
+      UNION SELECT json_extract(saved,'$.summary.target.id') FROM agent_door_reviews)`).all<{reference: string}>()
+  // Each search reads every request, so a long list goes in parts.
+  for (let at = 0; at < results.length; at += 100) {
+    const named = results.slice(at, at + 100).map(row => row.reference)
+    await db.batch([...heldCallErasure(db, named), reviewErasure(db, named)])
+  }
 }

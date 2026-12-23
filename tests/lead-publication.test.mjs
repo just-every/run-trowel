@@ -13,7 +13,7 @@ import { accept } from '../src/trowel/leads/public-capture.ts'
 import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
 import { qualify, qualification } from '../src/trowel/leads/qualification.ts'
 import { suppress } from '../src/trowel/leads/reply/suppression.ts'
-import { expireLeads } from '../src/trowel/leads/retention.ts'
+import { expireLeads, forgetWritten } from '../src/trowel/leads/retention.ts'
 import { expireStops } from '../src/trowel/leads/stops/share.ts'
 
 async function setup(t) {
@@ -261,6 +261,42 @@ test('owner erasure and retention survive archive restore with the latest journa
   assert.equal(target.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,2)
   assert.equal((await submit()).status,200)
   assert.equal(db.sql.prepare('SELECT count(email) AS n FROM lead_receipts').get().n,0)
+})
+
+test('an inquiry that expires takes along what was written to the person, and leaves the rest waiting',async t=>{
+  const {ctx,db,submit,form}=await setup(t)
+  const sent=async (address,request)=>{const body=new URLSearchParams(form);body.set('email',address);body.set('request',request);assert.equal((await submit(body)).status,200)}
+  await sent('old@example.invalid',form.get('request'))
+  const references=()=>db.sql.prepare('SELECT reference FROM lead_reply_routes ORDER BY rowid').all().map(row=>row.reference)
+  const [old]=references()
+  const answer='We can call you on Tuesday.'
+  const hold=(id,state,tool,target,text)=>db.sql.prepare('INSERT INTO agent_door_approvals(id,state,saved) VALUES(?,?,?)')
+    .run(id,state,JSON.stringify({tool,decision_id:'decision-'+id,args:{text},summary:{target:{id:target},text},expires_at:'2999-01-01T00:00:00.000Z'}))
+  hold('waiting','pending','trowel.lead.reply',old,answer)
+  hold('closed','rejected','trowel.lead.reply',old,answer)
+  hold('running','executing','trowel.lead.reply',old,answer)
+  // A stop names the address. It must still be heard after the inquiry has gone.
+  hold('stop','pending','trowel.lead.record_stop','stops','old@example.invalid')
+  hold('other','pending','trowel.lead.reply','reply-of-somebody-else',answer)
+  db.sql.prepare("INSERT INTO agent_door_reviews(id,state,saved) VALUES('review','open',?)").run(JSON.stringify({summary:{target:{id:old},text:answer}}))
+  const read=()=>Object.fromEntries(db.sql.prepare(`SELECT id,state,saved FROM agent_door_approvals
+    UNION ALL SELECT id,state,saved FROM agent_door_reviews`).all().map(({id,state,saved})=>[id,[state,JSON.parse(saved)]]))
+  const before=read()
+  await forgetWritten(db)
+  assert.deepEqual(read(),before)
+  await expireLeads({...ctx,now:'2026-11-04T00:00:00Z',actor:'retention'})
+  const after=read()
+  for (const id of ['running','stop','other']) assert.deepEqual(after[id],before[id],id)
+  for (const [id,state] of [['waiting','refused'],['closed','rejected'],['review','open']]) {
+    assert.equal(after[id][0],state)
+    assert.deepEqual(after[id][1].summary,{withheld:['erased']})
+    assert.ok(!JSON.stringify(after[id]).includes('Tuesday'))
+  }
+  // The one that was running is cleared by the next pass, once it has ended.
+  db.sql.exec("UPDATE agent_door_approvals SET state='executed' WHERE id='running'")
+  await forgetWritten(db)
+  assert.deepEqual(read().running[1].summary,{withheld:['erased']})
+  assert.deepEqual(references(),[old])
 })
 
 test('qualification follows the shorter capture policy across reconfiguration and role loss',async t=>{
