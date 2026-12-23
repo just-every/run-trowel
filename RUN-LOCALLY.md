@@ -296,7 +296,7 @@ restore the latest clean archive before reopening writes.
 
 Keep writes stopped during backup and restore. The archive leaves out
 `.dev.vars` and your own commits, so keep both beside it and put `.dev.vars` back before
-`rer setup`. [Back up and prove the copy](OPERATIONS.md#back-up-and-prove-the-copy) has every step,
+`rer setup`, which then needs no `--owner-email`. [Back up and prove the copy](OPERATIONS.md#back-up-and-prove-the-copy) has every step,
 also for a hosted installation. Setup establishes the owner and
 private local configuration excluded from the archive. Start development to
 check the restored installation before resuming work.
