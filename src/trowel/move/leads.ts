@@ -219,11 +219,19 @@ export function removeLeads(ctx: Context, planId: string) {
   return ctx.db.prepare("DELETE FROM tw_move_leads WHERE plan_id = ? AND email <> ''").bind(planId)
 }
 
+/** An address in every spelling the files brought. The database folds only the letters A to Z. */
+async function spellings(ctx: Context, email: string) {
+  const wanted = email.trim().toLowerCase()
+  const { results } = await ctx.db.prepare("SELECT DISTINCT email FROM tw_move_leads WHERE email <> '' AND (lower(email) = ? OR ?)")
+    .bind(wanted, /[^\x00-\x7f]/.test(wanted) ? 1 : 0).all<{ email: string }>()
+  return results.map(row => row.email).filter(found => found.toLowerCase() === wanted)
+}
+
 /** The owner's own lookup by exact address, across every imported file. */
 export async function importedLeads(ctx: Context, email: string) {
   const { results } = await ctx.db.prepare('SELECT campaign, namespace, email, name, source_created_at AS submitted, imported_at AS imported ' +
-    "FROM tw_move_leads WHERE email <> '' AND lower(email) = lower(?) ORDER BY source_created_at DESC LIMIT 100")
-    .bind(email.trim()).all<{ campaign: string; namespace: string; email: string; name: string | null; submitted: string | null; imported: string }>()
+    "FROM tw_move_leads WHERE email IN (SELECT value FROM json_each(?)) ORDER BY source_created_at DESC LIMIT 100")
+    .bind(JSON.stringify(await spellings(ctx, email))).all<{ campaign: string; namespace: string; email: string; name: string | null; submitted: string | null; imported: string }>()
   return results
 }
 
@@ -231,12 +239,13 @@ export async function importedLeads(ctx: Context, email: string) {
 export async function eraseImported(ctx: Context, email: string) {
   // The first inquiry here makes the installation's salt. A company that has just moved may have none yet.
   await ctx.db.prepare('INSERT INTO lead_reply_namespace SELECT 1, lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM lead_reply_namespace)').run()
+  const found = await spellings(ctx, email), them = JSON.stringify(found)
   const mark = ctx.db.prepare('INSERT INTO tw_move_leads (campaign, namespace, source_id, email, imported_at, actor, plan_id) ' +
-    "SELECT ?, ?, ?, '', ?, ?, plan_id FROM tw_move_leads WHERE email <> '' AND lower(email) = lower(?) LIMIT 1 ON CONFLICT DO NOTHING")
-    .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email), ctx.now, ctx.actor, email.trim())
+    "SELECT ?, ?, ?, '', ?, ?, plan_id FROM tw_move_leads WHERE email IN (SELECT value FROM json_each(?)) LIMIT 1 ON CONFLICT DO NOTHING")
+    .bind(erasedMark.campaign, erasedMark.namespace, await addressMark(await markSalt(ctx), email), ctx.now, ctx.actor, them)
   const erase = ctx.db.prepare("UPDATE tw_move_leads SET email = '', name = NULL, source_created_at = NULL " +
-    "WHERE email <> '' AND lower(email) = lower(?)").bind(email.trim())
+    'WHERE email IN (SELECT value FROM json_each(?))').bind(them)
   const results = await ctx.db.batch([...await redactionStatements(ctx.db), ...await invalidateTransfersStatements(ctx.db),
-    ...heldCallErasure(ctx.db, [email]), mark, erase])
+    ...heldCallErasure(ctx.db, [email, ...found]), mark, erase])
   return results.at(-1)!.meta.changes
 }
