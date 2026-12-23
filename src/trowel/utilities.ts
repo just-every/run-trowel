@@ -9,6 +9,8 @@ function screen(brand:string,title:string,content:string){
  return `${head(title+' · '+brand,'main{max-width:900px}.card p{max-width:70ch}')} ${nav(brand,true,title)}
  <main id="main"><header><h1>${title}</h1></header><article class="stack">${content}</article></main></body></html>`
 }
+const download=`<p><a href="/app/contacts.csv">Download all contacts (CSV)</a> · Requests from here and imported leads. Contacts from here expire after 30 days or sooner.
+ Keep a copy only as long as you told people you would, and delete anyone you erase here from it too.</p>`
 type Audit={capturedAt:string,startUrl:string,issues:{id:string,url:string,code:string}[],recheck?:{auditId:string,issues:{issueId:string,outcome:string}[]}}
 export async function checks(ctx:Context,brand:string){
  const audits=await ctx.db.prepare(`SELECT a.receipt_json,p.receipt_json prior FROM trowel_site_audits a LEFT JOIN trowel_site_audits p ON p.id=json_extract(a.receipt_json,'$.recheck.auditId') AND p.site_id=a.site_id ORDER BY json_extract(a.receipt_json,'$.capturedAt') DESC,a.rowid DESC LIMIT 30`).all<{receipt_json:string,prior:string|null}>()
@@ -33,11 +35,11 @@ export async function releases(ctx:Context,brand:string,requests:boolean,restore
  WHERE coalesce((${at},r.rowid)<(SELECT ${at},r.rowid FROM tw_releases r WHERE r.rowid=?),1) AND r.action!='unpublish' AND (${requests?'1':restore?"json_extract(r.body,'$.verifiedAt') IS NOT NULL AND t.current_id!=r.id":'t.current_id=r.id'})
  ORDER BY ${at} DESC,r.rowid DESC LIMIT 26`).bind(Number(params.get('before'))||null).all<{seq:number,body:string,action:string,active:number}>()
  const title=requests?'Requests':restore?'Restore a release':'Retire a page'
- return screen(brand,title,list.results.slice(0,25).map(row=>{
+ return screen(brand,title,(requests?download:'')+(list.results.slice(0,25).map(row=>{
  const r=JSON.parse(row.body) as Release
  return `<div class="spread item"><div><b>${e(new URL(r.url).pathname)}</b> · Release ${e(r.id.slice(0,8))} · Revision ${e(r.revision.slice(0,8))}${row.active?' · Current':''}<p>${date(r.publishedAt)}</p></div>
  <a href="${requests?'/app/leads?release='+e(r.id):'/app?revision='+e(r.revision)+'&amp;tab=checks#history'}">${requests?'Open requests':'Review release history'}</a></div>`
- }).join('')+(list.results.length>25?`<a href="?${restore?'restore&amp;':''}before=${list.results[24].seq}">Older releases</a>`:'')||'<p>No eligible releases.</p>')
+ }).join('')+(list.results.length>25?`<a href="?${restore?'restore&amp;':''}before=${list.results[24].seq}">Older releases</a>`:'')||'<p>No eligible releases.</p>'))
 }
 
 type MovePlan={planId:string,kind:'source',review:ReturnType<typeof reviewSource>}|{planId:string,kind:'leads',review:ReturnType<typeof leadCounts>}
@@ -57,7 +59,7 @@ export async function moveIn(ctx:Context,brand:string,leads:boolean,data?:Record
  const find=leads?`<form method="post" class="stack" action="${path}"><h2>Find an imported lead</h2>${input('find','Email address',data?.find,'email')}<button class="secondary">Find</button></form>`:''
  if(leads&&data?.erase)return screen(brand,title,`<p>${await eraseImported(ctx,data.erase)} imported records erased.</p>${find}`)
  if(leads&&data?.find)return screen(brand,title,await lookup(ctx,data.find)+find)
- if(!data)return screen(brand,title,`${find}${leads?'<h2>Import a file</h2>':''}<p>${leads?'Stage a lead CSV separately from native requests. No messages will be sent.':'Bring your own HTML capture. Review the extracted copy before staging. No account connection or publication.'}</p>
+ if(!data)return screen(brand,title,`${find}${leads?download+'<h2>Import a file</h2>':''}<p>${leads?'Stage a lead CSV separately from native requests. No messages will be sent.':'Bring your own HTML capture. Review the extracted copy before staging. No account connection or publication.'}</p>
  <form method="post" class="stack" action="${path}">${input('campaign','Campaign')}
  ${leads?`${input('namespace','Source namespace')}<div class="pair">${input('sourceId','Source ID column',null,'text',false)}${input('email','Email column')}</div>
  <div class="pair">${input('createdAt','Submitted time column',null,'text',false)}${input('name','Name column',null,'text',false)}</div>
