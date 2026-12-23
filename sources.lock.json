@@ -2896,7 +2896,7 @@
       "executable": false
     },
     "tests/agent-journey.mjs": {
-      "sha256": "1ef906db1c39e63231db389535562cc451a9bbc9ea7a1602d7224230ebfb6206",
+      "sha256": "2b6b5215bb5bd904b45f0d6c20020f3affd5576683f7c937b67de857159e932f",
       "executable": false
     },
     "tests/agent-network.mjs": {
