@@ -1,6 +1,6 @@
 ## Read the counts
 
-Page views, CTA clicks, form receipts and confirmed goals measure different things. A click cannot prove that a trial started. Crawlers, link previews and other machines that show themselves are left out since 0.1.36. Do not compare older counts with newer ones. Privacy preferences can limit coverage. In **Requests** the owner can inspect a release’s contacts. **Erase contact** clears the contact details and keeps the anonymous count.
+Page views, CTA clicks, form receipts and confirmed goals measure different things. A click cannot prove that a trial started. Crawlers, link previews and other machines that show themselves are left out since 0.1.36. Do not compare older counts with newer ones. Privacy preferences can limit coverage. **Confirmed goals** needs a server of your own that reports each one, such as your signup server. Without it the screen shows 0, which only means that nobody told Trowel. In **Requests** the owner can inspect a release’s contacts. **Erase contact** clears the contact details and keeps the anonymous count.
 
 ## Read a test
 
@@ -8,7 +8,7 @@ Open **Results** on a revision in a recorded test. Compare the two releases, exp
 
 ## Run a trial test
 
-An editor can prepare two verified revisions of one URL through the agent door. Both need the same action destination and goal. Headings, offers, answers, metadata and button labels can differ. For confirmed trials, connect the signup receiver and check that it returns the signed click reference with each confirmed trial. An agent acting for an owner can start the test against the current release. Set `treatmentPercent` from 1 to 99 when preparing a local test. The default is 50. Imbalance is measured against the planned allocation. A separate clicks-only test can compare link use without a receiver.
+An editor can prepare two verified revisions of one URL through the agent door. Both need the same action destination and goal. Headings, offers, answers, metadata and button labels can differ. For confirmed trials, connect the signup receiver and check that it returns the signed click reference with each confirmed trial. An agent acting for an owner can start the test against the current release. Set `treatmentPercent` from 1 to 99 when preparing a local test. The default is 50. Imbalance is measured against the planned allocation. A test of clicks on a link, or of requests through the form, needs no receiver.
 
 Visitors see the control and can use its link without taking part. Choosing **Allow measurement and view version** assigns one version at random. This tab remembers the assignment for the stated window when tab storage is available. A return visit requires another affirmative choice. **Leave test and clear this assignment** stops further attribution. Privacy signals, prefetches and verification requests are excluded.
 

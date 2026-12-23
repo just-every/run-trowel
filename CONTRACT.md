@@ -32,7 +32,7 @@ The primary journey: The company's agent connects a site or imports a campaign, 
 1. Record a query and its observation window, supply the offer assertion and source URL, and preview the resulting page. Publish it, open the public URL, and confirm the owner sees the served revision as verified.
 2. Submit one consented request through the public form. The owner sees one counted request and can erase the contact details while retaining the count. A visitor opening the receipt URL cannot read the contact details.
 3. Retire the native page. Its public URL returns 404.
-4. On the public run site, trace the workshop question to the beginner guide report and the duration to the Saturday class page. The sample visitor link is inert. The example distinguishes interest from a confirmed booking. Open the Run chooser from the header and find the local command for Trowel.
+4. On the public run site, follow the invented workshop from one search to its source, its page, a request and the counts. The pictures are inert and show only labels the installation shows. The page names what it needs beside Trowel. Open the Run chooser and find the local command for Trowel.
 
 ## Target clauses
 
@@ -363,12 +363,13 @@ No field outcomes are claimed. Keep site contents, provider evidence and custome
 
 | Section | Claim | Clauses | Backing |
 |---|---|---|---|
-| Preview | Turn a search and a quotation into a private landing page preview. | PAGE-009 | `src/trowel/pages/index.ts`, `src/trowel/pages/render.ts` |
-| Report | Enter a search or reopen a supplied record with its coverage and available counts. | PAGE-009 | `src/trowel/search-view.ts`, `src/trowel/observations/store.ts` |
-| Source | Inspect the quotation and its source without changing a live page. | PAGE-009 | `src/trowel/review.ts`, `src/trowel/revisions.ts` |
-| Publication | Compare the intended and saved addresses. The owner can publish and check the served version. | PAGE-009 | `src/trowel/proof.ts`, `src/trowel/publishing.ts` |
-| Response | Review recorded requests or link clicks. A booking needs separate evidence. | PAGE-009, PAGE-007 | `src/trowel/public.ts`, `src/trowel/outcomes/index.ts` |
-| Drafts | A paired agent can save private drafts or propose a question from a quote. Proposed questions stay out of search reports. | PAGE-AGENT-001, PAGE-001 | `src/trowel/editorial.ts`, `src/trowel/observations/site.ts`, `src/trowel/observations/store.ts` |
+| Search | Answer a recorded search and see its impressions, clicks and state. | PAGE-009 | `src/trowel/view.ts`, `src/trowel/observations/store.ts` |
+| Source | The answer is a passage from the company's own website, kept with its address and time. | PAGE-009 | `src/trowel/review.ts`, `src/trowel/revisions.ts` |
+| Publication | Trowel opens the published page and compares it with the chosen version. | PAGE-009 | `src/trowel/proof.ts`, `src/trowel/publishing.ts` |
+| Requests | See who asked, their question and their telephone number. Trowel sends no notice. | PAGE-009, PAGE-006 | `src/trowel/utilities.ts`, `src/trowel/lead-view.ts` |
+| Counts | Page views and form receipts for each version of a page. | PAGE-009, PAGE-007 | `src/trowel/release-view.ts`, `src/trowel/outcomes/index.ts` |
+| Agent | An agent with the owner's key brings a report, writes, publishes and tests pages. Publishing can wait for the owner's yes. | PAGE-AGENT-001, PAGE-008 | `src/trowel/agent/own-keys.ts`, `src/modules/agent-door/approvals.ts` |
+| Move in | Bring old leads, page texts and results. Take the contacts along in one file. | PAGE-003 | `src/trowel/move/index.ts`, `src/trowel/leads/download.ts` |
 
 ## Status
 
