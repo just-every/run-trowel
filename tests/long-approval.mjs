@@ -1,9 +1,11 @@
-// A person has 30 days to answer a held request, or the wait the company's policy names.
+// A person has 30 days to answer a held request, or the wait the company's policy names. The owner's Business can show
+// a held answer to an inquiry, and a lasting yes lets later ones go to whom Trowel may still write.
 // Built Worker, real agent door and D1. Only the clock and the mail provider are simulated.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
+import { checks } from './hosted-worker.mjs'
 import { movableBuild } from './moved-clock.mjs'
 import { access, fixture } from './reply-fixture.mjs'
 
@@ -17,7 +19,7 @@ test('a held request waits for its person, runs once and ends with withdrawn aut
   t.mock.method(Date, 'now', () => now() + ahead)
 
   // The newest signed policy. Renewing it keeps its sequence and revision.
-  let document, revoked, version = 1
+  let document, revoked, version = 2 // The fixture adopted the first two.
   const push = async () => adopt(document, { seq: version, revision: version, ...(revoked && { revoked }) })
   const change = async (next, withdrawn = revoked) => {
     document = next
@@ -150,4 +152,82 @@ test('a held request waits for its person, runs once and ends with withdrawn aut
     stop: ['refused sponsor_unavailable', 'forbidden'],
     neverRan: [0, 0, 0, 0, 0, 0],
   })
+})
+
+test('the owner’s Today shows a held answer, and a lasting yes sends later ones once, never after a stop', async t => {
+  // One rule for everything names no external work, so the first answer waits for the owner.
+  const site = await fixture(t, undefined, undefined, autonomousPolicy())
+  const { businessRead, capture, cookie, discovery, edge, messages, origin, plan, post, qualified, request, rpc, send, suppress } = site
+  const kind = 'trowel.inquiry-reply'
+  const shown = { 'Rer-Native-Approval-Owner-Authority': 'v1', 'Rer-Native-Approval-Policy-Change': 'v1', 'Rer-Business-Today': 'v1' }
+  const asks = async () => (await discovery(access)).find(tool => tool.name === 'trowel.lead.reply')._meta['com.runeditrun/standing'].map(({ surface, yes }) => [surface, yes])
+  const hold = async args => {
+    const { result } = await (await rpc('tools/call', { name: 'trowel.lead.reply', arguments: args }, access)).json()
+    const held = result._meta['com.runeditrun/error']?.business_request
+    assert.equal(held?.tool, 'native_approval.reference', JSON.stringify(result))
+    return held.arguments
+  }
+  const today = (asked, claims) => businessRead('native-approval-read', 'rer-native-approval-read+jwt',
+    { manager: asked.actor, approval: asked.id, decision: asked.decision, ...claims }, shown)
+  const lasting = async () => (await businessRead('standing-approvals-read', 'rer-standing-approvals-read+jwt', {}, shown)).body.standing
+  const decide = async (id, yes) => {
+    const path = '/agents/api/approvals/' + id
+    const { approval: { revision, summary_sha256 } } = await (await request(origin + path, { headers: { cookie } })).json()
+    return post(path + '/approve', { revision, summary_sha256, yes }, { cookie })
+  }
+  const fresh = args => ({ ...args, idempotency_key: randomUUID() })
+  const during = async (action, args, code) => {
+    edge.verify = async () => { await action(); return Response.json(edge.domain) }
+    await send(args, code)
+    edge.verify = undefined
+  }
+
+  const first = await qualified('first@example.invalid'), second = await qualified('second@example.invalid')
+  assert.deepEqual(await asks(), [[kind, 'needed']])
+  const asked = await hold(first.args)
+  assert.doesNotMatch(JSON.stringify(asked), /@|Trials/)
+  const open = await today(asked)
+  assert.deepEqual([open.status, open.body.state, open.body.standing], [200, 'pending', true])
+  assert.equal(open.body.ask.text, first.args.text)
+  assert.match(open.body.ask.allows, /answer people who sent a request/)
+  assert.doesNotMatch(JSON.stringify(open.body), /@/)
+  assert.equal((await today(asked, { owner: 'another' })).status, 404)
+  assert.deepEqual(await lasting(), [])
+
+  // Pressed twice, the lasting yes sends the answer it was given for once.
+  await Promise.all([decide(asked.id, 'standing'), decide(asked.id, 'standing')])
+  assert.deepEqual(messages.map(mail => mail.body.to), [['first@example.invalid']])
+  assert.equal((await today(asked)).body.state, 'executed')
+  const [row, ...more] = await lasting()
+  assert.deepEqual([row.surface, row.words, row.in_force, row.granted_by_approval, more], [kind, open.body.ask.allows, true, asked.id, []])
+  assert.deepEqual(await asks(), [[kind, 'standing']])
+
+  // The next one goes unasked and once, whatever is repeated.
+  assert.equal((await send(second.args)).disposition, 'accepted')
+  assert.equal((await send(second.args)).disposition, 'accepted')
+  await send(fresh(second.args), 'revision_conflict')
+  assert.deepEqual(messages.map(mail => mail.body.to), [['first@example.invalid'], ['second@example.invalid']])
+
+  // It stands for nobody who opted out before or while the answer was prepared, and for no inquiry that is unassessed or erased.
+  const stopped = await qualified('stopped@example.invalid')
+  await suppress(stopped.item)
+  await send(stopped.args, 'revision_conflict')
+  await send(fresh((await plan(await capture('stopped@example.invalid', false))).args), 'revision_conflict')
+  const stopping = await qualified('stopping@example.invalid')
+  await during(() => suppress(stopping.item), stopping.args, 'revision_conflict')
+  await send((await plan(await capture('unknown@example.invalid', false))).args, 'revision_conflict')
+  const erased = await qualified('erased@example.invalid')
+  assert.equal(await checks(site).change('erase', { id: erased.item.id, releaseId: erased.item.releaseId }), 303)
+  await send(erased.args, 'revision_conflict')
+
+  // Pause holds it. Taken back while the next answer is prepared, that one stays here and waits for the owner again.
+  const last = await qualified('last@example.invalid')
+  assert.equal((await post('/agents/api/pause', { paused: true }, { cookie })).status, 200)
+  await send(last.args, 'agents_paused')
+  assert.equal((await post('/agents/api/pause', { paused: false }, { cookie })).status, 200)
+  const takeBack = async () => assert.equal((await post('/agents/api/standing/' + row.id + '/take-back', {}, { cookie })).status, 200)
+  await during(takeBack, last.args, 'standing_approval_withdrawn')
+  assert.deepEqual([await lasting(), await asks()], [[], [[kind, 'needed']]])
+  assert.equal((await today(await hold(last.args))).body.state, 'pending')
+  assert.equal(messages.length, 2)
 })

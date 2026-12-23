@@ -2,6 +2,7 @@
 // disposable installation bindings, D1, and the normal mail verification stand-in.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { autonomousPolicy } from './agent-signing.mjs'
 import { requestFixture, checks, assessment } from './hosted-worker.mjs'
 import { manager, yes } from './delegated-qualification.mjs'
 
@@ -40,9 +41,17 @@ function resend() {
   return edge
 }
 
-export async function fixture(t,wrangler,edge=resend()) {
+/** The company names external work, so answers go under policy alone. Without such a rule the owner is asked first. */
+export const contactPolicy = () => {
+  const policy = autonomousPolicy()
+  policy.rules.push({id:'external',class:'external',do:'autonomous'})
+  return policy
+}
+
+export async function fixture(t,wrangler,edge=resend(),policy=contactPolicy()) {
   const {messages,calls} = edge
   const site = await requestFixture(t,wrangler,edge)
+  await site.adopt(policy)
   const {call,capture,cookie,request,origin,post,view} = site
   const {change} = checks(site)
   const {path} = assessment(site)

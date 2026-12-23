@@ -68,7 +68,7 @@ In **Results**, owners can compare **Split qualification** with **Release qualif
 
 ### Can a manager answer a qualified inquiry?
 
-Yes, after [enabling the verified sender](OPERATIONS.md#updating-to-v0123). Give an owner-sponsored manager `trowel:lead:reply` separately from intake read access and set company policy for sensitive and external work. Follow the [worked example](src/trowel/agent/reply.md) for a single plain answer to the original submitter. Qualification alone never sends mail. Marketing and processor sharing remain independent.
+Yes, after [enabling the verified sender](OPERATIONS.md#updating-to-v0123). Give an owner-sponsored manager `trowel:lead:reply` separately from intake read access and set company policy for sensitive and external work. Where no rule names external work, the first answer [waits for the owner's yes](src/trowel/agent/reply.md#wait-for-the-owners-first-yes), for that answer or for later ones too. Follow the [worked example](src/trowel/agent/reply.md) for a single plain answer to the original submitter. Qualification alone never sends mail. Marketing and processor sharing remain independent.
 
 Open **Requests → Inquiry reply** to match an approval or check the original dispatch. Acceptance by Resend leaves delivery unconfirmed. Keep uncertain results on hold. Choose **Permanently suppress replies** for a request to stop future replies to that address across the installation. Suppress before erasing if the requester has withdrawn contact permission. Mail in flight cannot be recalled.
 

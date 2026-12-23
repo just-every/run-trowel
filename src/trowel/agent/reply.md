@@ -41,7 +41,15 @@ const result = await trowel.lead.reply(action)
 
 The Worker resolves one original address internally. It uses a fixed subject and appends an automated assistant disclosure. Supply only plain text up to 2,000 characters with line feeds. Omit addresses, personal information and secrets. Reviewers and approvers can see the exact answer. A held reply keeps the text only until it has run, was refused or timed out. Erasing the contact finds saved calls by the inquiry's ID and the address, not by a name in the text.
 
-Company policy evaluates one sensitive record and one external recipient classified as new. Autonomous authority executes directly. Review executes and opens a review. For prior approval, wait for the exact decision in `/agents`. The owner can match the reference and version in **Requests → Inquiry reply**. Approval can send immediately. Collect an approved result with the unchanged arguments and original key only under current authority. Refusals describe this call alone. On Pause, Stop, revocation or sponsor loss stop all work under that grant.
+Company policy evaluates one sensitive record and one external recipient classified as new. A policy that names external work decides alone: autonomous authority executes directly, review executes and opens a review. For prior approval, wait for the exact decision in `/agents`. The owner can match the reference and version in **Requests → Inquiry reply**. Approval can send immediately. Collect an approved result with the unchanged arguments and original key only under current authority. Refusals describe this call alone. On Pause, Stop, revocation or sponsor loss stop all work under that grant.
+
+## Wait for the owner's first yes
+
+Where no policy rule names external work, for example under a single rule for everything, the first answer waits for the owner once a sender is installed. The owner says yes to that answer only, or gives a lasting yes to answers of this kind. Read `_meta["com.runeditrun/standing"]` in `tools/list` before you call: for `trowel.inquiry-reply`, `needed` means the next one waits, `standing` means the owner gave a lasting yes and `not_needed` means policy names it.
+
+A held answer carries `business_request`. Pass its `arguments` unchanged to the Business tool it names, once, so that the request shows on the owner's Today. It holds no words and no address. The Business reads the exact answer from this installation. The owner still decides at the approval link here.
+
+A lasting yes replaces only that question. Each later answer still needs its own qualified inquiry, fresh status and new key. Stops, opt-outs, erasure, retirement, policy limits, Pause and Stop hold as before, and one inquiry gets one answer. The owner takes the yes back on `/agents`, also while an answer is being prepared. `standing_approval_withdrawn` means that happened first: read `reply_status`, and if nothing was sent, make the same call with the same key so that it waits for the owner. The receipt's `yes` says `once` or `standing`.
 
 ## Read the disposition
 

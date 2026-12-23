@@ -31,13 +31,18 @@ const { operatorAuth } = await import('../src/auth.server.ts')
 const { trowel } = await import('../src/trowel/http.ts')
 foundation.deregister()
 
-function database(t, file = ':memory:') {
-  const sql = new DatabaseSync(file)
-  t.after(() => sql.close())
-  const folder=new URL('../migrations/core/', import.meta.url)
-  for (const file of readdirSync(folder).filter(name => name.endsWith('.sql')).sort()) {
+const folder = new URL('../migrations/core/', import.meta.url)
+const migrate = (sql, chosen) => {
+  for (const file of readdirSync(folder).filter(name => name.endsWith('.sql') && chosen(name)).sort()) {
     sql.exec(readFileSync(new URL(file,folder),'utf8'))
   }
+}
+
+// `before` leaves out that migration and every later one.
+function database(t, file = ':memory:', before = '9999') {
+  const sql = new DatabaseSync(file)
+  t.after(() => sql.close())
+  migrate(sql, name => name < before)
   const prepare = (query, args = []) => ({
     bind: (...args) => prepare(query, /\?\d/u.test(query)
       ? [Object.fromEntries(args.map((value, i) => [i + 1, value]))] : args),
@@ -80,8 +85,8 @@ const done = result => {
   return result.structuredContent
 }
 
-async function installation(t, setupCommands, file) {
-  const { sql, db } = database(t, file)
+async function installation(t, setupCommands, file, before) {
+  const { sql, db } = database(t, file, before)
   const key = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const signer = { privateKey: key.privateKey, kid: 'test', issuer: 'https://business.test', installationId: 'trowel-test' }
   const env = {
@@ -137,4 +142,4 @@ function installEditor(sql) {
   return {email:editorEmail,sub:'editor-subject',act:{sub:'editor-agent',name:'Editor agent'}}
 }
 
-export { installation, installEditor, origin, agentSurface, code, done }
+export { installation, installEditor, migrate, origin, agentSurface, code, done }

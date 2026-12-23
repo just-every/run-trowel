@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { assessment, checks } from './hosted-worker.mjs'
 import { mailRelay } from './relay-fixture.mjs'
-import { access, answer, fixture } from './reply-fixture.mjs'
+import { access, answer, contactPolicy, fixture } from './reply-fixture.mjs'
 
 const block = {scope:'trowel:lead:suppress'}
 const shared = {scope:'trowel:lead:stops'}
@@ -249,7 +249,7 @@ test('a stop made elsewhere holds a reply already drafted and approved, and a pe
   assert.match(JSON.stringify(refused),/recipient_opted_out/)
   assert.notEqual((await decideOther()).state,'refused')
   assert.deepEqual(relay.messages.map(mail=>mail.to),['other@example.invalid'])
-  await adopt(autonomousPolicy())
+  await adopt(contactPolicy())
   const {eligibility,disposition,stop} = await status(buyer.selection)
   assert.deepEqual([eligibility,disposition],['suppressed','none'])
   assert.deepEqual([stop.source,stop.stoppedAt,stop.relay,stop.wroteAgain],['mail-relay',null,'given',null])
@@ -380,7 +380,7 @@ test('erasing a person clears held calls that name them, and no stop gets lost w
   assert.equal(await holding(),2)
   assert.equal(await checks(site).change('erase',{id:buyer.item.id,releaseId:buyer.item.releaseId}),303)
   assert.equal(await holding(),0)
-  await adopt(autonomousPolicy())
+  await adopt(contactPolicy())
   await call('lead.record_stop',waits,'subject_erased',shared)
   assert.deepEqual(await call('lead.record_stop',key(waits),undefined,shared),{recorded:1,alreadyStopped:1,invalid:[]})
   assert.equal((await status((await plan(await capture('left@example.invalid',false))).selection)).eligibility,'suppressed')

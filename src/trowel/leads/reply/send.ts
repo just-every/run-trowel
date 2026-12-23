@@ -37,6 +37,8 @@ export async function reply(ctx:Context, input:Input) {
 
   const hash = await digest(agent.key)
   const now = Date.now(), id = crypto.randomUUID()
+  // A lasting yes that was taken back while the sender was checked stops the claim.
+  const lasting = agent.standing ?? {sql:'1',values:[]}
   // One durable claim per original receipt across keys, assessment edits,
   // restarts, sponsor changes and timeouts. A lease expiry never unlocks it.
   const claim = ctx.db.prepare(`INSERT INTO lead_replies
@@ -46,7 +48,7 @@ export async function reply(ctx:Context, input:Input) {
       AND f.notice=? AND original.action<>'unpublish' AND live.action<>'unpublish' AND route.current_id=?
       AND q.criterion='fit-v1' AND q.version=? AND q.decision='qualified' AND ${retainedNow}
       AND n.salt=? AND NOT EXISTS (SELECT 1 FROM lead_reply_suppressions WHERE digest=?)
-      AND ${activeOwner} AND ${admitted}
+      AND ${activeOwner} AND ${admitted} AND ${lasting.sql}
       AND NOT EXISTS (SELECT 1 FROM lead_reply_history WHERE lead_id=r.id AND call_hash=?)
       AND (? IS NULL OR EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=r.id AND delivery_id=?))
     ON CONFLICT(lead_id) DO UPDATE SET
@@ -58,7 +60,7 @@ export async function reply(ctx:Context, input:Input) {
       AND lead_replies.refused_status=? AND lead_replies.retry_at=? AND lead_replies.answer_hash=?
       AND lead_replies.retry_at<=unixepoch('subsec')*1000 AND lead_replies.call_hash<>excluded.call_hash`)
     .bind(operationId,sponsor,agentId,hash,now,id,sender,answer,input.releaseId,input.replyRef,email,notice,row.currentId,
-      input.version,row.salt,block,sponsor,agentId,sponsor,operationId,'trowel.lead.reply',agent.consent,
+      input.version,row.salt,block,sponsor,agentId,sponsor,operationId,'trowel.lead.reply',agent.consent,...lasting.values,
       hash,row.deliveryId,row.deliveryId,row.deliveryId,row.disposition,row.refusedStatus,row.retryAt,row.answerHash)
   await commitOnce(ctx,claim,'Reply authority or request changed. Check lead.reply_status.')
 
