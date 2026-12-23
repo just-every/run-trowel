@@ -184,7 +184,8 @@ test('blocks non-public readback and checks redirects without following them', a
   assert.equal(blocked.event.state.preflight.evidence.reason, 'dns')
   assert.equal(web.calls.length, 0)
 
-  web.ipv6 = []
+  // An ordinary address below 2001:, where many web servers are, is public.
+  web.ipv6 = [{ type: 28, data: '2001:41d0:301::20' }]
   const sent = await handoff('redirect', 'apply')
   await report(sent, 'published')
   web.serve = () => new Response(null, { status: 301, headers: { location: 'https://other.example.com/private?token=x' } })

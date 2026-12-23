@@ -21,6 +21,8 @@ export async function digest(value: string | Uint8Array<ArrayBuffer>): Promise<s
 }
 
 class BodyLimit extends Error {}
+/** The name leads to an address that is not on the public internet. */
+export class PrivateAddress extends Error {}
 
 function discard(response: Response): void {
   void response.body?.cancel().catch(() => {})
@@ -61,7 +63,10 @@ function publicIp(type: number, value: string): boolean {
   // Accept IPv6 global unicast only. Exclude transition and special-purpose ranges.
   if (!/^[23][0-9a-f]{3}:[0-9a-f:]+$/i.test(value)) return false
   const host = URL.parse('https://[' + value + ']/')?.hostname
-  return !!host && !/^\[(?:2001|2002|3ffe|3fff):/.test(host)
+  if (!host || /^\[(?:2002|3ffe|3fff):/.test(host)) return false
+  // Of 2001::/16 only 2001::/23 and the documentation range are set aside. Many web servers live in the rest.
+  const second = /^\[2001:([0-9a-f]*):/.exec(host)?.[1]
+  return second === undefined || (second !== 'db8' && parseInt(second || '0', 16) >= 0x200)
 }
 
 async function get(url: URL, accept: string, signal: AbortSignal): Promise<Response> {
@@ -95,12 +100,19 @@ async function addresses(host: string, type: 'A' | 'AAAA', signal: AbortSignal):
   for (const answer of document.Answer) {
     if (!answer || typeof answer.data !== 'string') throw new Error('DNS')
     if (answer.type === 5 && namedHost(answer.data.replace(/\.$/, '').toLowerCase())) continue
-    if ((answer.type !== 1 && answer.type !== 28) || !publicIp(answer.type, answer.data)) {
-      throw new Error('DNS')
-    }
+    if (answer.type !== 1 && answer.type !== 28) throw new Error('DNS')
+    if (!publicIp(answer.type, answer.data)) throw new PrivateAddress()
     publicCount++
   }
   return publicCount
+}
+
+/** Whether a name leads to the public internet and nowhere else. One private address among several refuses it. */
+export async function publicName(host: string, signal: AbortSignal): Promise<boolean> {
+  const results = await Promise.allSettled([addresses(host, 'A', signal), addresses(host, 'AAAA', signal)])
+  const failed = results.filter(result => result.status === 'rejected').map(result => result.reason as unknown)
+  if (failed.length) throw failed.find(reason => reason instanceof PrivateAddress) ?? failed[0]
+  return results.some(result => result.status === 'fulfilled' && result.value > 0)
 }
 
 export function uniqueFragment(html: string, fragment: string): boolean {
@@ -159,12 +171,7 @@ export function sameSnapshot(left: Snapshot, right: Snapshot): boolean {
 export async function observe(publicUrl: string, check: Check, exclude: Check): Promise<Evidence> {
   const url = new URL(publicUrl)
   const signal = AbortSignal.timeout(5000)
-  const results = await Promise.allSettled([
-    addresses(url.hostname, 'A', signal),
-    addresses(url.hostname, 'AAAA', signal),
-  ])
-  if (results[0].status !== 'fulfilled' || results[1].status !== 'fulfilled' ||
-      results[0].value + results[1].value === 0) {
+  if (!await publicName(url.hostname, signal).catch(() => false)) {
     return { outcome: 'unavailable', reason: signal.aborted ? 'timeout' : 'dns' }
   }
   let status: number | undefined
