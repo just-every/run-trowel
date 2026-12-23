@@ -3,50 +3,14 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
-import { access, contactPolicy, fixture, intake } from './reply-fixture.mjs'
-import { assessment, checks, step } from './hosted-worker.mjs'
+import { access, contactPolicy } from './reply-fixture.mjs'
+import { assessment, checks } from './hosted-worker.mjs'
+import { asked, words } from './one-decision-fixture.mjs'
 
-const words = 'Yes, trials are available.\nWhich week suits you?'
-const form = {question:'What would you like to know?',telephone:'We call only about this request.'}
 const byApproval = (approver='person:owner') => {
   const policy = autonomousPolicy()
   policy.rules.push({id:'contact',class:'external',do:'approval',approver:[approver],wait:'PT1H'})
   return policy
-}
-
-async function asked(t, policy=autonomousPolicy()) {
-  const site = await fixture(t,undefined,undefined,policy)
-  const {call,request,origin,cookie,post,page,database,adopt} = site
-  await adopt(contactPolicy())
-  const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
-  const {revision} = await call('change.propose',{...step('change.propose'),observationId,previous:page.revision,form})
-  const live = await call('release.publish',{revisionId:revision.id,expected:page.id,operation:revision.id})
-  await adopt(policy)
-  const write = async (email,fields={}) => {
-    const html = await (await request(live.url)).text()
-    const body = new URLSearchParams({release:live.id,request:html.match(/name="request" value="([^"]+)"/)[1],email,consent:'on',...fields})
-    assert.equal((await request(origin+'/lead/'+live.revision,{method:'POST',headers:{origin},body})).status,200)
-    const {items} = await call('lead.requests',{releaseId:live.id},undefined,intake)
-    const {id} = await (await database()).prepare('SELECT id FROM lead_receipts WHERE email=? ORDER BY captured_at DESC').bind(email).first()
-    const {replyRef} = items.find(item=>item.id===id)
-    return {id,releaseId:live.id,selection:{releaseId:live.id,replyRef}}
-  }
-  const status = (item,code) => call('lead.reply_status',item.selection,code,access)
-  const args = async (item,text=words) => {
-    const {version,precondition} = await status(item)
-    return {...item.selection,version,precondition,text,idempotency_key:randomUUID()}
-  }
-  const propose = (input,code) => call('lead.propose_reply',input,code,access)
-  const open = (id,as=cookie) => request(origin+'/agents/approvals/'+id,{headers:{cookie:as}})
-  const decide = async (id,action='approve',extra={}) => {
-    const path = '/agents/api/approvals/'+id
-    const {approval} = await (await request(origin+path,{headers:{cookie}})).json()
-    const response = await post(path+'/'+action,{revision:approval.revision,summary_sha256:approval.summary_sha256,...extra},{cookie})
-    return {status:response.status,...await response.json()}
-  }
-  const stored = async id => (await (await database()).prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(id).first()).saved
-  const decisions = async item => (await (await database()).prepare('SELECT version,decision,sponsor,agent_id AS agent FROM lead_qualifications WHERE lead_id=?').bind(item.id).all()).results
-  return {...site,live,write,status,args,propose,open,decide,stored,decisions}
 }
 
 test('one yes records that a request fits and sends the answer, and the owner sees who asked',async t=>{
@@ -104,7 +68,7 @@ test('one yes records that a request fits and sends the answer, and the owner se
 
 test('a no, a change, an erasure or a stop sends nothing and records nothing',async t=>{
   const site = await asked(t)
-  const {write,status,args,propose,open,decide,decisions,messages,database,call,live,adopt} = site
+  const {write,status,args,propose,open,decide,decisions,messages,database,live,publish} = site
   const {fields,save} = assessment(site)
   const declined = await write('no@example.invalid')
   const id = await propose(await args(declined),'approval_required')
@@ -149,11 +113,8 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
     assert.match(line('out@example.invalid')[0],/^Ruled out\./)
     assert.match(line('stop@example.invalid')[0],/does not want to be written to/)
   }
-  await adopt(contactPolicy())
-  const {id:observationId} = await call('search.snapshot_import',step('search.snapshot_import'))
-  const {revision} = await call('change.propose',{...step('change.propose'),observationId,previous:live.revision,form:{}})
-  await call('release.publish',{revisionId:revision.id,expected:live.id,operation:revision.id})
-  await adopt(autonomousPolicy())
+  await publish(live,{})
+  assert.equal((await status(moved)).approval.outdated,true)
   assert.notEqual((await decide(old)).approval?.state,'executed')
   assert.deepEqual(await decisions(moved),[])
   assert.equal(messages.length,0)

@@ -10,6 +10,7 @@ import { erasureStatements } from '@runeditrun/rer/modules/portability/journal'
 import { portabilityPolicy } from '../scripts/installer/portability.mjs'
 import { guarded } from '../scripts/installer/restore.mjs'
 import { commands as leads } from '../src/trowel/leads/index.ts'
+import { newestAnswers } from '../src/trowel/leads/choices.ts'
 import { store } from './store.mjs'
 
 async function installation(t) {
@@ -37,6 +38,24 @@ test('an older backup is refused once somebody was erased or asked to stop, and 
     error.code==='restore_refused' && error.exitCode===4 && /Nothing was changed\. Restore the backup given with --journal/.test(error.message))
   assert.deepEqual(restored,[])
   for (const context of [{path:newest,journal:newest},{path:newest}]) assert.equal(await restore(context),'restored')
+})
+
+test('an older backup is refused once a visitor changed what they asked or took their number back',async t=>{
+  const {db,backup,restore,restored} = await installation(t)
+  db.sql.exec(`INSERT INTO tw_releases(id,slug,operation,action,previous,body) VALUES('one','repair','one','publish',NULL,'{}');
+    INSERT INTO lead_forms(release_id,notice) VALUES('one','Notice');
+    INSERT INTO lead_receipts(id,release_id,delivery_id,email,marketing,synthetic,captured_at) VALUES('ana','one','d','ana@example.invalid',0,0,'2026-10-03T12:00:00.000Z')`)
+  const send = (delivery,question,telephone) => newestAnswers(db,{releaseId:'one',form:'open',first:'ana',id:'ana',delivery,question,telephone})
+  const plain = await backup('plain')
+  await send('e','Do you fit pumps?','030 901820')
+  const added = await backup('added')
+  // Nothing went, so the backup from before is as good as ever.
+  assert.equal(await restore({path:plain,journal:added}),'restored')
+  await send('f','Do you fit pumps?',null)
+  const newest = await backup('newest')
+  await assert.rejects(restore({path:added,journal:newest}),{code:'restore_refused'})
+  assert.equal(await restore({path:newest,journal:newest}),'restored')
+  assert.equal(restored.length,2)
 })
 
 test('backups the restore can tell apart by itself are left to it',async t=>{

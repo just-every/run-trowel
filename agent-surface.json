@@ -3682,7 +3682,7 @@
                   },
                   "outdated": {
                     "type": "boolean",
-                    "description": "True when the page, the assessment or the sender changed after the question. A yes then sends nothing: ask the owner to decline it, or let it expire, and ask again."
+                    "description": "True when something the question rests on changed after it: what the visitor sent, the assessment or the sender, and for trowel.lead.propose_reply also the page. A yes then sends nothing: ask the owner to decline it, or let it expire, and ask again."
                   },
                   "declinedAt": {
                     "anyOf": [

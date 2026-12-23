@@ -110,6 +110,8 @@ const fieldLabels:Record<ReturnType<typeof diff>['changes'][number]['field'],str
  'brief.audience':'Audience','brief.channel':'Channel','brief.offer':'Offer',
  'brief.fact.assertion':'Source quote','brief.fact.source':'First-party source URL',
  'brief.fact.capturedAt':'Captured','brief.goal':'Goal','brief.cta':'Button','brief.href':'Destination',
+ 'form.question':'Question the form asks','form.telephone':'What the form says beside the telephone number',
+ 'form.next':'What the form says happens next',
  requestReceiver:'Optional request sharing with',omitGoalReference:'Leave out the goal reference',
  'copy.title':'Title','copy.heading':'Heading','copy.answer':'Answer','copy.description':'Description',
  'support.siteReadId':'Site read','support.topic':'Topic shared with the query',
