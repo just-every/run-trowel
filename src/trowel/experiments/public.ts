@@ -6,7 +6,8 @@ import { leadPage } from '../leads/form.ts'
 import { release } from '../publishing.ts'
 import { revision } from '../revisions.ts'
 import { click, present } from './attribution.ts'
-import { digest, reserveVisit, visitFrom } from './receipts.ts'
+import { uncounted } from '../outcomes/receipts.ts'
+import { digest, reserveVisit, visitFrom, type Visit } from './receipts.ts'
 import { releaseFor, routedExperiment, type Experiment } from './store.ts'
 
 async function submission(ctx: Context, request: Request) {
@@ -35,8 +36,10 @@ export async function experimentClick(ctx: Context, request: Request, revisionId
   const target = new URL(body.brief.href)
   const signed = test.config.metric !== 'clicks'
   if (measure && (!signed || target.href === handoff?.destination)) {
-    if (!await click(ctx, releaseId, clickId)) throw new Invalid('Experiment changed. Reload the page.', 409)
-    if (signed && handoff) await attachReference(target, ctx.origin, releaseId, handoff, clickId)
+    // Without a stored click there is nothing a later goal could belong to. The visitor still gets there.
+    const clicked = await click(ctx, releaseId, clickId).catch(error => uncounted('click', error))
+    if (clicked === false) throw new Invalid('Experiment changed. Reload the page.', 409)
+    if (clicked && signed && handoff) await attachReference(target, ctx.origin, releaseId, handoff, clickId)
   }
   return new Response(null, { status: 303, headers: {
     Location: target.href, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
@@ -76,17 +79,30 @@ export async function experimentPage(ctx: Context, request: Request, live: Relea
     return new Response(null, { status:303, headers:{ Location:live.url, 'Cache-Control':'no-store' } })
   }
   if (experiment.finished) throw new Invalid('Experiment no longer active', 409)
-  const { id, started, config } = experiment
-  if (!started || started.expected !== live.id || config.measurement.source !== 'local') {
+  const { started, config: { metric, measurement } } = experiment
+  if (!started || started.expected !== live.id || measurement.source !== 'local') {
     throw new Invalid('The experiment changed. Reload the page.', 409)
   }
   if (form && (form.start !== started.id || form.consent !== 'granted')) throw new Invalid('Check experiment consent', 409)
+  const eligible = measure && (metric === 'leads' || metric === 'clicks' || !!handoff)
+  const visit = eligible && form ? visitFrom(form) : null
+  const show = (seen: Visit | null) => splitPage(ctx, live, experiment, started, measurement, form, seen, eligible, headers, handoff)
+  try { return await show(visit) }
+  catch (error) {
+    if (!visit || error instanceof Invalid) throw error
+    // The visit could not be stored. Show the control as to anyone who is not taking part.
+    uncounted('visit', error)
+    return show(null)
+  }
+}
+
+async function splitPage(ctx: Context, live: Release, { id, config }: Experiment, started: NonNullable<Experiment['started']>,
+  local: Extract<Experiment['config']['measurement'], { source: 'local' }>, form: Record<string, string> | null,
+  visit: Visit | null, eligible: boolean, headers: Record<string, string>, handoff?: Handoff) {
   const leads = config.metric === 'leads'
   const signed = !leads && config.metric !== 'clicks'
-  const eligible = measure && (!signed || !!handoff)
-  const visit = eligible && form ? visitFrom(form) : null
-  const seconds = config.measurement.assignmentWindowSeconds
-  const assignment = visit && await reserveVisit(ctx, id, visit, seconds, config.measurement.treatmentPercent)
+  const seconds = local.assignmentWindowSeconds
+  const assignment = visit && await reserveVisit(ctx, id, visit, seconds, local.treatmentPercent)
   if (visit && !assignment) throw new Invalid('Assignment expired or changed. Reload the page.', 409)
   const releaseId = releaseFor(config, assignment?.arm ?? 'control')
   const saved = await release(ctx, releaseId)

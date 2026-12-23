@@ -24,6 +24,12 @@ export async function receiptHash(releaseId: string, kind: Kind, eventId: string
 const mark = 'people-'
 export const personReceipt = (hash: string) => mark + hash
 
+/** A visitor gets the page and the link even while the database takes no writes,
+ * as when its daily allowance is spent. The log says that a count is missing. */
+export function uncounted(kind: Kind, error: unknown): undefined {
+  console.error(`A ${kind} was served and not counted:`, error instanceof Error ? error.message : 'unknown error')
+}
+
 export const countingNote = 'Visits, clicks and measured inquiries leave out requests that say or show they are a machine: crawlers, link previews, uptime checks, scripts and headless browsers. A machine that sends all a browser sends still counts, and a person counts once per opening of the page. ' +
   'since is the first visit or click counted that way, or null when there is none yet. earlier is the part of these counts from before it, which can include machines: say so, and never compare it with a later count. ' +
   'A click means that somebody left for the other address. It does not show that they opened, started or finished anything there.'

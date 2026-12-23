@@ -4,6 +4,7 @@ import { attachReference, type Handoff } from './outcomes/handoff.ts'
 import { experimentClick, experimentPage } from './experiments/public.ts'
 import { routedExperiment } from './experiments/store.ts'
 import { record } from './outcomes/index.ts'
+import { uncounted } from './outcomes/receipts.ts'
 import { fromMachine } from './outcomes/machines.ts'
 import { loopbackOrigin } from './publishing.ts'
 import { accept, submittedForm } from './leads/public-capture.ts'
@@ -15,12 +16,8 @@ export const htmlHeaders = {
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'"
 }
 
-// A visitor gets the page and the link even while the database takes no writes,
-// as when its daily allowance is spent. The log says that a count is missing.
-async function count(ctx: Context, release: Release, kind: 'visit' | 'click') {
-  try { await record(ctx, release, kind, crypto.randomUUID()) }
-  catch (error) { console.error(`A ${kind} was served and not counted:`, error instanceof Error ? error.message : 'unknown error') }
-}
+const count = (ctx: Context, release: Release, kind: 'visit' | 'click') =>
+  record(ctx, release, kind, crypto.randomUUID()).catch(error => uncounted(kind, error))
 
 export async function publicPage(ctx: Context, request: Request, handoff?: Handoff): Promise<Response | null> {
   const path = new URL(request.url).pathname

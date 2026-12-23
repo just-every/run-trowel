@@ -183,7 +183,7 @@ test('another publication on the experiment URL supersedes the split and blocks 
 })
 
 test('withdrawal stops attribution and an explicit click test never reports a confirmed trial', async t => {
-  const { a,b,plan,results,write,post,send,env,tool,get } = await setup(t)
+  const { a,b,plan,results,write,post,send,env,tool,get,sql } = await setup(t)
   const join = async args => {
     const { expected } = done(await write('experiment.prepare',args))
     const { id:start } = done(await write('experiment.start',{id:args.id,expected}))
@@ -218,6 +218,20 @@ test('withdrawal stops attribution and an explicit click test never reports a co
   assert.equal(links.metric,'clicks')
   const arm = clicked.releaseId===a.id ? links.control : links.treatment
   assert.deepEqual([arm.exposures,arm.clicks,arm.completions],[1,1,null])
+
+  // With the database refusing writes, an open page still leads on and a new participant sees the control.
+  const logged = t.mock.method(console,'error',() => {})
+  for (const [name,change] of [['visits','INSERT ON tw_experiment_visits'],['clicks','UPDATE ON tw_experiment_visits'],
+    ['arms','INSERT ON tw_experiment_assignments']]) {
+    sql.exec(`CREATE TRIGGER full_${name} BEFORE ${change} BEGIN SELECT RAISE(ABORT,'no more writes today'); END`)
+  }
+  const revision = clicked.releaseId===a.id ? a.revision : b.revision
+  const go = await post('/go/'+revision,{releaseId:clicked.releaseId,clickId:clicked.clickId})
+  assert.deepEqual([go.status,go.headers.get('Location')],[303,href])
+  const shown = await post('/p/trial',{...clicked.consent,assignmentId:randomUUID(),visitId:randomUUID()})
+  assert.deepEqual([shown.status,shown.headers.get('X-Trowel-Release')],[200,a.id])
+  assert.ok(!(await shown.text()).includes('name="clickId"'))
+  assert.equal(logged.mock.callCount(),2)
 })
 
 test('signed goal punctuation and entity text survive as text before consent', async t => {
