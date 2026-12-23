@@ -158,6 +158,16 @@ const imported = await trowel.workspace.read({view: "imports"})
 - **When to cancel.** An hour after the switch, and again after the last old page is closed, ask for the lead files once more and import them with the same `namespace` and `mapping`: only new leads are added. Follow every ad address to its new page, and have the owner see one test request under **Requests**. Then the old product can go. Keep its files: what they hold beside name, email and time is nowhere else. For some weeks open an old address now and then. If it answers from the old product again, the DNS went back, and forms sent there are not here.
 - **Afterwards.** Before you change a moved page read `trowel.workspace.read({view: "imports", slug})`. Its notes say what was tried and how it went. `view: "pages"` shows how many there are. Imported visits, conversions and leads are the old product's figures. Never add them to counts here. The owner finds or erases one old lead by address under **Import exports**.
 
+### Leave with everything
+
+When the owner wants to go back or on to another product, switch nothing off and collect what you can read: `trowel.workspace.read` with `view: "pages"`, `"imports"`, `"revisions"`, `"releases"` and `"sources"`, following `next`, and the public HTML of each live page. Results for one page come from `trowel.campaign.results`.
+
+- **People.** You cannot read contacts. The owner chooses **Download all contacts** under **Requests**: one CSV with every current contact from here and every imported lead, their page, marketing choice and "do not contact" mark. Join it by email with the old lead files and the company's spreadsheet, which alone hold phone numbers, answers, status and quotes. New contacts expire, so ask for it early and once more at the end.
+- **Do not contact.** The new tool gets this list first. Take the marks from the download and from the company's own sheet. `trowel.lead.stops` counts the stops, but gives no address for somebody who is only an imported lead or no contact here, so compare its count with your list and name the difference.
+- **Pages.** Hand over the words and the HTML. The form and buttons lead to this Worker and must be built again. Keep the old path endings, so that ads on the company's own host need no edit.
+- **What breaks.** The own host name goes wherever its DNS points. Every link to a `/p/` or `/go/` address here needs a new one, and the owner's saved links stop. Leave Trowel running for some weeks after the switch.
+- **What you do not know.** Ask the new product which files it takes. Do not promise that it will read them.
+
 To watch an invented company do all this on a disposable store, build and run `node --test tests/movein-worker.mjs`. `node tests/movein-company.mjs <folder>` writes its files.
 
 ## Run several pages through a week

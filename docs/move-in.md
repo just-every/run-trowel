@@ -46,6 +46,18 @@ You can cancel the old product once all of this is true:
 
 Keep the files of the old product and your spreadsheet for good. If the DNS ever goes back by mistake, forms land in the old product again, or nowhere once it is closed.
 
+## Leave with everything
+
+You can go back, or on to another product, at any time. Your agent can prepare the files. Before you switch:
+
+1. Choose **Download all contacts** under **Requests**. The CSV holds every current contact from here and every imported lead, with email, name, time, page, marketing choice and a "do not contact" mark. Your agent cannot download it for you.
+2. Keep it with the old lead files and your spreadsheet. Only those hold phone numbers, form answers, status and quotes.
+3. Load the people marked "do not contact" into the new tool first, as blocked. Add those your spreadsheet marks. Somebody who asked to stop and is no contact here is missing from the download, because Trowel does not keep the address.
+4. Rebuild the pages in the new tool under the same endings, such as /storm-damage/. Your agent can hand you the text and the HTML of each page. Their forms and buttons lead to Trowel, so they do not work elsewhere as they are.
+5. Ask the new product which files it takes, and try ten leads before you load all of them.
+
+On the day, move the DNS of your own host name and put new links into every ad and post that uses a Trowel address. Results and visits do not carry on in the new tool: keep them as a table. Leave Trowel running for some weeks, look at **Requests** each day and download the contacts once more before you close it.
+
 ## Capture one page yourself
 
 Open **More actions** as the owner and choose **Move in from another tool**. Use your own saved HTML. Give the campaign a stable name, name the old product, enter the original HTTPS URL, target path and variant, and paste the captured HTML. No provider account connection is required.

@@ -17,7 +17,7 @@ An agent can connect at `/mcp` once the installation is connected to a Business.
 
 ## Move in from Leadpages, Unbounce or Instapage
 
-Give your agent the files of your old account and your spreadsheet. The [guide for owners](docs/move-in.md) says which files, what comes across, what stays behind and when you can cancel. Agents follow [Move from another product](src/trowel/agent/README.md#move-from-another-product).
+Give your agent the files of your old account and your spreadsheet. The [guide for owners](docs/move-in.md) says which files, what comes across, what stays behind, when you can cancel and how to [leave with everything](docs/move-in.md#leave-with-everything). Agents follow [Move from another product](src/trowel/agent/README.md#move-from-another-product).
 
 ## Save copy before you have a source
 
