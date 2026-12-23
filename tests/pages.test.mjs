@@ -36,8 +36,11 @@ test('a request form asks a question and a number only when the page says so, an
   assert.ok(!('form' in bare))
   assert.equal(same(make({ form: {} })), same(bare))
   assert.doesNotMatch(same(bare), /textarea|tel|optional\)/)
-  // The thank-you sentence changes nothing on the page itself.
-  assert.equal(same(make({ form: { next: 'We answer within one working day.' } })), same(bare))
+  // What happens next stands above the button, and changes nothing else on the page.
+  const line = '<p class="notice" data-ask="next">We answer within one working day.</p>\n        '
+  const promised = same(make({ form: { next: 'We answer within one working day.' } }))
+  assert.ok(promised.includes(line + '<button class="cta" type="submit">'))
+  assert.equal(promised.replace(line, ''), same(bare))
   const form = { question: 'What would you like to know?', telephone: 'We call <you> only about this.', next: 'We answer within one working day.' }
   const asks = make({ form: { ...form, telephone: 'We call you only about this.' } }, bare)
   const html = same(asks)
