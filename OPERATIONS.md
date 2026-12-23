@@ -131,6 +131,33 @@ To undo, put back the previous Worker on the same store and keep the table and l
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 
+## Updating to v0.1.37
+
+Start from signed 0.1.36 `bbf1b8e10d63fe485ed5aaf9ed539d06e2acc633`.
+
+1. Have the owner decide every waiting request on `/agents`. A request the new version words differently is refused as `approval_evidence_changed` when the yes comes later. Nothing runs, and the agent asks again with a new key.
+2. Read the company's `external` rules. They decide whether the owner is asked before the first inquiry reply, as described below.
+3. Apply `0045_agent_standing_approvals.sql` after 0044, before the new Worker serves. It adds one empty table. The 0.1.36 Worker runs unchanged on a store that has it. The new Worker reports unhealthy without it.
+4. Install with the new frozen lock, because the rer pin moves to 0.2.278. Switch the Worker and assets together and refresh `tools/list`.
+
+No scope is new and saved policies are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.37 as the newer version.
+
+**The first inquiry reply can wait for the owner.** The company's policy decides:
+
+| Rule in place | What happens to `trowel.lead.reply` |
+|---|---|
+| A rule names `external` and says autonomous or review | As before. That rule is the owner's yes |
+| A rule names `external` and says approval, or blocks it | As before |
+| Only a rule for everything (`*`) allows it | New. The first reply waits for the owner, who says yes to this one or to all later ones of the kind `trowel.inquiry-reply` |
+
+A company that runs on one rule for everything and wants replies to keep going out unasked adds an autonomous rule for `external`, or the owner gives the lasting yes once. The owner takes it back on `/agents`. A stop, an opt-out, erasure, Pause, Stop and every policy limit hold over a lasting yes. When the company's Run Edit Run Business supports it, a waiting reply also shows on the owner's Today there.
+
+The table holds who gave the yes, for which kind and when. It holds no contact, text or page. An archive carries it, so look at `/agents` after a restore.
+
+**To undo,** first have the owner decide every waiting request. Then put back the complete signed 0.1.36 Worker and assets on the same store and keep the table and ledger. A first reply that waited for lack of a rule is refused there as `approval_evidence_changed` and nothing is sent. **0.1.36 asks nobody before the first reply under a rule for everything.** To keep being asked there, add an approval rule for `external` before you go back. Lasting yeses stay in the table, do nothing on 0.1.36 and count again when you go forward. Export from a checkout of 0.1.37. Pages published on 0.1.37 stay live, but 0.1.36 refuses an edit that keeps wording only 0.1.37 accepts.
+
+Going back further, to 0.1.35 or older, has one more effect. A visit or click in a running split that was already counted since 0.1.36 is counted once more in the release's visits or clicks, though not in `trowel.experiment.results`, when the browser sends the same request again before you go forward. Going forward does not remove it. Going back to 0.1.36 does not do this.
+
 ## Updating to v0.1.36
 
 Start from signed 0.1.35 `07a74280177c4b0ddf643287ca1783b1cfc743aa`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together and refresh `tools/list`. rer 0.2.273, the frozen lock, every scope and every saved policy are unchanged. The holds and external isolation under v0.1.30 still apply, now with 0.1.36 as the newer version.
