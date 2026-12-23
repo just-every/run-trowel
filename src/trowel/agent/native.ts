@@ -1,6 +1,7 @@
 import { workspaceRole } from '../access.ts'
 import { commands } from '../commands.ts'
 import { field, type Revision } from '../model.ts'
+import { pictureName, shownHeading } from '../pages/index.ts'
 import { release } from '../publishing.ts'
 import type { RequestForm } from '../leads/asks.ts'
 import { requireExperiment, routedExperiment } from '../experiments/store.ts'
@@ -20,6 +21,13 @@ const asks = (form: RequestForm = {}, before: RequestForm = {}) => [
   ...(form.telephone ? ['The form asks for a telephone number, optional, and says “' + form.telephone + '”'] : before.telephone ? ['The form no longer asks for a telephone number'] : []),
   ...(form.next ? ['Before and after sending, the visitor reads “' + form.next + '”'] : before.next ? ['The visitor no longer reads “' + before.next + '”'] : []),
 ]
+
+// The colour and pictures visitors will see, and what a new version takes away.
+const looks = ({ look }: Revision, before: Revision | null) => look ? [
+  look.colour ? 'Colour ' + look.colour : 'Trowel’s own green',
+  ...(look.logo ? ['Logo ' + pictureName(look.logo)] : []),
+  ...(look.photos.length ? [(look.photos.length === 1 ? 'Photo ' : 'Photos ') + look.photos.map(pictureName).join(', ')] : []),
+] : before?.look ? ['The page no longer shows the company’s colour, logo or photos'] : []
 
 // One installation has one workspace. Match the operator checks in the app.
 // The door independently resolves the current sponsor, company policy and Pause.
@@ -51,7 +59,8 @@ export const nativeCommands = bindAgentCommands({ ...commands, ...moveCommands, 
       const live = input.expected == null ? null : await release(ctx, field(input, 'expected'))
       const shown = live && live.action !== 'unpublish' ? (await revision(ctx, live.body.revision)).body : null
       const before = shown && action(shown)
-      details.push(...asks(body.form, shown?.form),'Heading “' + body.copy.heading.replace(/\s+/g, ' ') + '”', 'Button leads to ' + action(body),
+      details.push(...asks(body.form, shown?.form),'Heading “' + shownHeading(body).replace(/\s+/g, ' ') + '”' + (body.ownHeading ? ', in the company’s own words and without a source' : ''),
+        ...looks(body, shown), 'Button leads to ' + action(body),
         ...(before && before !== action(body) ? ['Now the button leads to ' + before] : []),
         'Read the page at /app?revision=' + body.id)
     }

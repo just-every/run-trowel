@@ -66,7 +66,7 @@ function paintPreview() {
   const doc=frame.contentDocument
   if (!doc?.querySelector('main') || !preview.clientWidth) return
   const link=fields.actionType.value==='link'
-  doc.querySelector('h1').textContent=composition().title
+  doc.querySelector('h1').textContent=fields.ownHeading.value.trim() || composition().title
   doc.querySelector('.answer').textContent=fields.assertion.value.trim()
   doc.querySelector('.action').hidden=link
   doc.querySelector('.action--link').hidden=!link

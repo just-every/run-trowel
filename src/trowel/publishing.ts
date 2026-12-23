@@ -4,6 +4,7 @@ import { notice, withoutLeadEnvelope } from './leads/form.ts'
 import { decorateLabel } from '../modules/demo/label.mjs'
 import { field, Invalid, type Context, type Input, type Release } from './model.ts'
 import { digest, evidenceGuard, revision, staleEvidence } from './revisions.ts'
+import { picturesGuard, requirePictures, showPictures } from './look/store.ts'
 
 type Action = 'publish' | 'rollback' | 'unpublish'
 interface Stored { body: string, action: Action, previous: string | null, slug: string }
@@ -40,12 +41,15 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
   // its quotation has since been superseded. Retirement must always work.
   const guard = action === 'publish' || decision ? evidenceGuard(page) : { sql: '1', args: [] }
   // The guard and route move run in one D1 transaction. A replay never moves traffic.
+  // Neither may a page come back without a picture that was deleted. Retirement needs none.
+  if (action !== 'unpublish') await requirePictures(ctx, page)
+  const pictures = action === 'unpublish' ? { sql: '1', args: [] } : picturesGuard(page)
   const insert = ctx.db.prepare(`INSERT INTO tw_releases(id,slug,body,operation,previous,action)
-    SELECT ?,?,?,?,?,? WHERE (SELECT current_id FROM tw_routes WHERE slug=?) IS ? AND ${guard.sql}
+    SELECT ?,?,?,?,?,? WHERE (SELECT current_id FROM tw_routes WHERE slug=?) IS ? AND ${guard.sql} AND ${pictures.sql}
       ${decision ? `AND EXISTS (SELECT 1 FROM tw_experiments WHERE id=? AND url=?
         AND finished IS NULL AND json_extract(started,'$.expected')=?)` : ''}
     ON CONFLICT(operation) DO NOTHING`)
-    .bind(result.id, page.slug, JSON.stringify(result), operation, expected, action, page.slug, expected, ...guard.args,
+    .bind(result.id, page.slug, JSON.stringify(result), operation, expected, action, page.slug, expected, ...guard.args, ...pictures.args,
       ...(decision ? [decision.experimentId, url, expected] : []))
   const move = ctx.db.prepare(`INSERT INTO tw_routes(slug,current_id)
     SELECT slug,id FROM tw_releases WHERE id=? ON CONFLICT(slug) DO UPDATE SET current_id=excluded.current_id`)
@@ -64,6 +68,7 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
       .bind(JSON.stringify(end), url, expected, result.id))
   }
   steps.push(move)
+  if (action !== 'unpublish') steps.push(...showPictures(ctx, page, result.id))
   if (page.brief.href === 'lead' && action !== 'unpublish') {
     if (page.requestReceiver && !rollback) {
       if (ctx.requestReceiver !== page.requestReceiver) throw new Invalid('Request receiver is no longer configured', 409)

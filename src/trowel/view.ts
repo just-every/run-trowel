@@ -9,6 +9,7 @@ import { editorStyle } from './editor-style.ts'
 import { head,nav } from './shell.ts'
 import { listAnswers,details,type Answers } from './answers.ts'
 import { appWorkspace } from './workspace.ts'
+import { companyLook,pageLook } from './look/store.ts'
 import { Invalid,type Context } from './model.ts'
 
 const count=(v:number|null)=>v==null?'—':v.toLocaleString('en-US')
@@ -55,7 +56,7 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
  const w=await appWorkspace(ctx,selected)
  let body='',script=''
  if(editing&&!params.has('new')&&w.page?.support){
-  body=editAuthored(w.page)
+  body=editAuthored(w.page,owner)
  }else if(editing){
   if(params.has('source')){
    const saved=await ctx.db.prepare('SELECT body FROM tw_observations WHERE id=?').bind(params.get('source')).first<string>('body')
@@ -64,7 +65,8 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
    if(!search.query||search.siteRead)throw new Invalid('Choose a recorded search')
    w.observations=[search,...w.observations.filter(o=>o.id!==search.id)]
   }
-  body=editor(w,ctx.origin,params.has('new'),params.has('source')?w.observations[0]:undefined)
+  body=editor(w,ctx.origin,params.has('new'),params.has('source')?w.observations[0]:undefined,
+   pageLook(await companyLook(ctx.db),undefined,params.has('new')?null:w.page),owner)
   script=editorScript
  }else if(tab&&w.page){
   if(!['evidence','changes','checks','results'].includes(tab))throw new Invalid('Unknown record view',404)

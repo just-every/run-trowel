@@ -3,6 +3,8 @@ import { field, Invalid, type Context, type Input, type Revision } from './model
 import { draftSource } from './observations/store.ts'
 import { object } from './observations/validate.ts'
 import { makeRevision, renderPage, diff } from './pages/index.ts'
+import { colourNotes } from './look/colour.ts'
+import { companyLook, pageLook, picturesGuard, requirePictures } from './look/store.ts'
 
 export async function digest(text: string) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -50,19 +52,25 @@ export async function propose(ctx: Context, input: Input) {
   const previous = input.previous == null ? null : (await revision(ctx, field(input, 'previous'))).body
   const read = input.support === undefined ? null :
     await draftSource(ctx, field(object(input.support, 'support'), 'siteReadId', 64))
-  const next = makeRevision(input, observation, previous, ctx.actor, ctx.now, read)
+  const next = makeRevision(input, observation, previous, ctx.actor, ctx.now, read, pageLook(await companyLook(ctx.db), input.photos, previous))
   if (previous && previous.slug !== next.slug) throw new Invalid('Choose the previous revision at this address')
   if (next.requestReceiver && next.requestReceiver !== ctx.requestReceiver) {
     throw new Invalid('Use the exact company-configured request receiver or omit requestReceiver', 409)
   }
   const html = renderPage(next, ctx.origin)
   const hash = await digest(html)
-  const guard = evidenceGuard(next)
-  const saved = await run(ctx, ctx.db.prepare('INSERT INTO tw_revisions(id,slug,body,html,digest) SELECT ?,?,?,?,? WHERE ' + guard.sql)
-    .bind(next.id, next.slug, JSON.stringify(next), html, hash, ...guard.args))
-  if (!saved.meta.changes) throw new Invalid('Site read is stale. Check the latest quotation and update the citations.', 409)
-  return { revision: next, digest: hash, changes: diff(previous, next) }
+  const guard = evidenceGuard(next), pictures = picturesGuard(next)
+  const saved = await run(ctx, ctx.db.prepare(`INSERT INTO tw_revisions(id,slug,body,html,digest) SELECT ?,?,?,?,? WHERE ${guard.sql} AND ${pictures.sql}`)
+    .bind(next.id, next.slug, JSON.stringify(next), html, hash, ...guard.args, ...pictures.args))
+  if (!saved.meta.changes) {
+    await requirePictures(ctx, next)
+    throw new Invalid('Site read is stale. Check the latest quotation and update the citations.', 409)
+  }
+  return { revision: next, digest: hash, changes: diff(previous, next), ...lookNotes(next) }
 }
+
+/** What the company's colour does on this page and what was changed so that people can read it. */
+const lookNotes = ({ look }: Revision) => look?.colour ? { colourNotes: colourNotes(look.colour) } : {}
 
 export async function prepare(ctx: Context, input: Input) {
   const { body, digest } = await revision(ctx, field(input, 'revisionId'))
@@ -70,7 +78,7 @@ export async function prepare(ctx: Context, input: Input) {
   const current = await ctx.db.prepare('SELECT current_id FROM tw_routes WHERE slug=?')
     .bind(body.slug).first<string>('current_id')
   const handoff = !body.omitGoalReference && ctx.goalDestination && body.brief.href !== 'lead' && new URL(body.brief.href).href === ctx.goalDestination
-  return { revision: body, digest, goalHandoff: handoff ? 'trowel_ref' : null, changes: diff(previous, body), expected: current,
+  return { revision: body, digest, goalHandoff: handoff ? 'trowel_ref' : null, changes: diff(previous, body), expected: current, ...lookNotes(body),
     ...(body.support && { staleEvidence: await staleEvidence(ctx, body), claimCheck: 'Source wording and terms only. Review meaning and accuracy.' }),
     url: ctx.origin + '/p/' + body.slug, preview: '/app/preview/' + body.id,
     review: '/app?revision=' + encodeURIComponent(body.id) + '&tab=evidence' }

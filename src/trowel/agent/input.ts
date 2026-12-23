@@ -15,6 +15,9 @@ import { fromRelay, own } from '../leads/stops/store.ts'
 import { editorial } from '../pages/support.ts'
 import { subjects } from '../observations/ranked.ts'
 import { reportRowLimit } from '../observations/store.ts'
+import { headingLimit } from '../look/heading.ts'
+import { pictureLimit, pictureRules } from '../look/picture.ts'
+import { altLimit, libraryLimit, photosOnPage } from '../look/store.ts'
 
 const text = (maxLength: number) => ({
   type: 'string', maxLength, pattern: '^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$',
@@ -233,6 +236,15 @@ export const replyStatusOutput = closed({
 const answerText = {type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$',
   description:'Plain answer only. Use line feeds. No personal details, addresses or advertising. Give a price, a date or a promise only as the company gave it to you. The @ sign is refused, also in the company’s own address.'}
 
+const picture = { type: 'string', pattern: '^[a-f0-9]{64}$' }
+const pictureInput = (more: Record<string, JsonSchema>) => closed({
+  id: { ...picture, description: 'A picture that is in the look already.' },
+  data: { type: 'string', maxLength: Math.ceil(pictureLimit / 3) * 4, description: `Or a new one as base64: ${pictureRules}. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored.` },
+  alt: { ...text(altLimit), description: 'What the picture shows, for people who do not see it. For a logo the name on it.' },
+  decorative: { const: true, description: 'In place of alt, for a picture that only decorates.' },
+  ...more,
+}, ['id', 'data', 'alt', 'decorative', ...Object.keys(more)])
+
 export const schemas = {
   'lead.stops': closed({
     since:{...datetime,description:'Stops recorded here at this time or later. Use nextSince from your last run.'},
@@ -287,7 +299,16 @@ export const schemas = {
       next: { ...text(askLimits.next), description: 'One sentence about what happens next, such as how soon somebody answers. Visitors read it above the button and again on the thank-you page. A promise in the company’s name, so take it from the owner.' },
     }, ['question', 'telephone', 'next']), description: 'What a request form asks beside the email address, in the company’s words. Only with href lead. Leave out to keep what the previous revision has. {} removes all of it.' },
     omitGoalReference: { type: 'boolean', description: 'Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false.' },
-  }, ['support', 'requestReceiver', 'form', 'omitGoalReference']),
+    ownHeading: { anyOf: [text(headingLimit), { type: 'null' }], description: 'What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. copy.heading stays the question the page answers. Leave out to keep what the previous revision has. null shows copy.heading again.' },
+    photos: { anyOf: [{ type: 'array', maxItems: photosOnPage, items: picture }, { type: 'null' }], description: 'Photo ids from page.look for this page only. [] shows none. null takes the photos of every new page. Leave out to keep what the previous revision has.' },
+  }, ['support', 'requestReceiver', 'form', 'omitGoalReference', 'ownHeading', 'photos']),
+  'page.look': closed({}),
+  'page.set_look': closed({
+    version: { ...version, description: 'version from page.look.' },
+    colour: { anyOf: [{ type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' }, { type: 'null' }], description: 'Any #rrggbb. It fills the box with the button or form. Trowel derives readable text from it and says what it changed. null is Trowel’s own green.' },
+    logo: { anyOf: [pictureInput({ on: { enum: ['light', 'colour'], description: 'Behind the logo: the light page (default) or the colour, for a white logo.' } }), { type: 'null' }], description: 'null takes the logo off.' },
+    photos: { type: 'array', maxItems: libraryLimit, items: pictureInput({ standard: { type: 'boolean', description: `Show it on every new page that has no photos of its own. Up to ${photosOnPage}.` } }), description: 'The complete list. A photo that is left out is taken out of the look and stays on pages that show it.' },
+  }, ['colour', 'logo', 'photos']),
   'page.preview': closed({ revisionId: token }),
   'release.prepare': closed({ revisionId: token }),
   'release.publish': closed({

@@ -1,6 +1,8 @@
 import { Invalid, concealed, field } from '../model.ts'
 import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../model.ts'
 import { askLimits, askNames, type RequestForm } from '../leads/asks.ts'
+import { checkOwnHeading, headingLimit } from '../look/heading.ts'
+import type { Look, Picture } from '../look/store.ts'
 import { normalized, ownAction, questions, readSupport } from './support.ts'
 
 export { renderPage } from './render.ts'
@@ -137,9 +139,19 @@ function readForm(value: unknown, href: string, previous: Revision | null): Requ
   return Object.freeze(form)
 }
 
+// The company's own heading stays with the page until somebody changes it. null brings the question back.
+function readOwnHeading(value: unknown, heading: string, previous: Revision | null): string | undefined {
+  if (value === undefined) return previous?.ownHeading
+  if (value === null) return undefined
+  const words = checkOwnHeading(plain({ ownHeading: value }, 'ownHeading', headingLimit))
+  return words === heading ? undefined : words
+}
+/** The heading as visitors read it. */
+export const shownHeading = ({ ownHeading, copy }: Pick<Revision, 'ownHeading' | 'copy'>) => ownHeading ?? copy.heading
+
 export function makeRevision(
   input: Input, observation: Observation, previous: Revision | null, actor: string, now: string,
-  siteRead: Observation | null = null,
+  siteRead: Observation | null = null, look?: Look,
 ): Revision {
   const draft = record(input, 'revision')
   if (!observation.query.trim()) throw new Invalid('Choose an observation with a search query or visitor question')
@@ -164,6 +176,7 @@ export function makeRevision(
   const form = readForm(draft.form, brief.href, previous)
   const omitReference = draft.omitGoalReference ?? (brief.href !== 'lead' && previous?.omitGoalReference)
   if (omitReference && brief.href === 'lead') throw new Invalid('Only a link can omit a goal reference')
+  const ownHeading = readOwnHeading(draft.ownHeading, copy.heading, previous)
   return Object.freeze({
     id: crypto.randomUUID(),
     slug,
@@ -175,12 +188,17 @@ export function makeRevision(
     ...(requestReceiver && { requestReceiver }),
     ...(form && { form }),
     ...(omitReference === true && { omitGoalReference: true as const }),
+    ...(look && { look }),
+    ...(ownHeading && { ownHeading }),
     ...(support && { support }),
     rationale: plain(draft, 'rationale', 2000),
     createdAt: now,
     actor,
   })
 }
+
+/** A picture in one line: what it shows, and the start of its hash, which tells two alike apart. */
+export const pictureName = ({ alt, id }: Picture) => (alt ? '“' + alt + '”' : 'Decoration') + ' (' + id.slice(0, 8) + ')'
 
 function editable(revision: Revision) {
   const { slug, observation, brief, copy, rationale } = revision
@@ -202,6 +220,10 @@ function editable(revision: Revision) {
     'form.telephone': revision.form?.telephone ?? null,
     'form.next': revision.form?.next ?? null,
     omitGoalReference: revision.omitGoalReference ?? null,
+    ownHeading: revision.ownHeading ?? null,
+    'look.colour': revision.look?.colour ?? null,
+    'look.logo': revision.look?.logo ? pictureName(revision.look.logo) + (revision.look.logo.on === 'colour' ? ', on the colour' : '') : null,
+    'look.photos': revision.look?.photos.map(pictureName).join('; ') || null,
     'copy.title': copy.title,
     'copy.heading': copy.heading,
     'copy.answer': copy.answer,
@@ -239,7 +261,7 @@ export function diff(previous: Revision | null, next: Revision) {
     check: {
       path: '/p/' + next.slug,
       title: next.copy.title,
-      heading: next.copy.heading,
+      heading: shownHeading(next),
       indexed: next.copy.indexed,
     },
   }

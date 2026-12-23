@@ -2068,6 +2068,35 @@
           "omitGoalReference": {
             "type": "boolean",
             "description": "Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false."
+          },
+          "ownHeading": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. copy.heading stays the question the page answers. Leave out to keep what the previous revision has. null shows copy.heading again."
+          },
+          "photos": {
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Photo ids from page.look for this page only. [] shows none. null takes the photos of every new page. Leave out to keep what the previous revision has."
           }
         },
         "required": [
@@ -4537,6 +4566,27 @@
       }
     },
     {
+      "name": "trowel.page.look",
+      "scope": "trowel:page:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "trowel.page.preview",
       "scope": "trowel:page:read",
       "readOnly": true,
@@ -4586,6 +4636,127 @@
         },
         "required": [
           "draftId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "trowel.page.set_look",
+      "scope": "trowel:page:manage",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999999,
+            "description": "version from page.look."
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any #rrggbb. It fills the box with the button or form. Trowel derives readable text from it and says what it changed. null is Trowel’s own green."
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "description": "A picture that is in the look already."
+                  },
+                  "data": {
+                    "type": "string",
+                    "maxLength": 1000000,
+                    "description": "Or a new one as base64: PNG, JPEG or WebP, up to 750 KB and 4,096 pixels on each side. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored."
+                  },
+                  "alt": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                    "description": "What the picture shows, for people who do not see it. For a logo the name on it."
+                  },
+                  "decorative": {
+                    "const": true,
+                    "description": "In place of alt, for a picture that only decorates."
+                  },
+                  "on": {
+                    "enum": [
+                      "light",
+                      "colour"
+                    ],
+                    "description": "Behind the logo: the light page (default) or the colour, for a white logo."
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null takes the logo off."
+          },
+          "photos": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$",
+                  "description": "A picture that is in the look already."
+                },
+                "data": {
+                  "type": "string",
+                  "maxLength": 1000000,
+                  "description": "Or a new one as base64: PNG, JPEG or WebP, up to 750 KB and 4,096 pixels on each side. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored."
+                },
+                "alt": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                  "description": "What the picture shows, for people who do not see it. For a logo the name on it."
+                },
+                "decorative": {
+                  "const": true,
+                  "description": "In place of alt, for a picture that only decorates."
+                },
+                "standard": {
+                  "type": "boolean",
+                  "description": "Show it on every new page that has no photos of its own. Up to 3."
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "description": "The complete list. A photo that is left out is taken out of the look and stays on pages that show it."
+          }
+        },
+        "required": [
+          "version"
         ],
         "additionalProperties": false
       },

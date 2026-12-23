@@ -54,6 +54,10 @@ export interface Revision {
   /** Absent on a form that asks for the email address only. */
   form?: import('./leads/asks.ts').RequestForm
   omitGoalReference?: true
+  /** The colour, logo and photos this version was made with. Absent on a page in Trowel's own design. */
+  look?: import('./look/store.ts').Look
+  /** What visitors read as the heading, in the company's own words. copy.heading keeps the question the page answers. */
+  ownHeading?: string
   support?: CopySupport
   rationale: string
   createdAt: string

@@ -10,6 +10,7 @@ import { requestReceiver } from './leads/delivery.ts'
 import { movedAddress } from './move/records.ts'
 import { boundedText } from './body.ts'
 import { publicPage } from './public.ts'
+import { pictureResponse } from './look/store.ts'
 import { sender } from './leads/intake-limit.ts'
 import { app } from './app.ts'
 import { recordSignedGoal } from './outcomes/index.ts'
@@ -53,6 +54,8 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
       await recordSignedGoal({...base,actor:'downstream'},input,{secret:env.TROWEL_GOAL_SECRET})
       return new Response(null,{status:204})
     }
+    const picture=/^\/picture\/([a-f0-9]{64})$/.exec(pathname)?.[1]
+    if (picture) return await pictureResponse(env.DB,request,picture)
     if (pathname==='/api/rer/business-settings') return business().handle(request)
     if (pathname==='/app'||pathname.startsWith('/app/')) {
       const session=await operatorAuth(env).getSession(request)
