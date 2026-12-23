@@ -2,6 +2,7 @@ import { head,nav,date } from './shell.ts'
 import { e,hidden,input } from './fields.ts'
 import type { Context, Release } from './model.ts'
 import { latestInquiries, latestLimit } from './leads/inbox.ts'
+import { requestTime } from './leads/reply/mail.ts'
 import { commands } from './move/index.ts'
 import { reviewSource, type Source } from './move/source.ts'
 import { eraseImported, importedLeads, type leadCounts } from './move/leads.ts'
@@ -33,7 +34,7 @@ export async function checks(ctx:Context,brand:string){
 // Who wrote, across every page. Without it the owner opens each release to find out.
 async function newest(ctx:Context){
  const list=await latestInquiries(ctx)
- return `<h2>Newest requests</h2>${list.map(row=>`<div class="spread item"><div><b>${e(row.email)}</b>${row.stopped?' <span class="pill amber">Do not contact</span>':''}<p>/p/${e(row.slug)} · ${date(row.capturedAt)}</p></div>
+ return `<h2>Newest requests</h2>${list.map(row=>`<div class="spread item"><div><b>${e(row.email)}</b>${row.stopped?' <span class="pill amber">Do not contact</span>':''}<p>/p/${e(row.slug)} · ${e(requestTime(row.capturedAt))}</p></div>
  <a href="/app/leads?release=${e(encodeURIComponent(row.releaseId))}&amp;receipt=${e(encodeURIComponent(row.id))}">Open</a></div>`).join('')||'<p>No requests here. Contacts expire after 30 days or sooner.</p>'}
  ${list.length===latestLimit?`<p>These are the newest ${latestLimit}. The download has all of them.</p>`:''}`
 }
