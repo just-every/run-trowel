@@ -8,6 +8,7 @@ import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } fro
 import { emailAddress } from './email.ts'
 import { answered, type RequestForm } from './asks.ts'
 import { countInquiry, full } from './intake-limit.ts'
+import { queueNotices } from './notices/index.ts'
 
 export async function submittedForm(request: Request) {
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
@@ -134,6 +135,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     if (ctx.inquiryRelay) steps.push(queueReport(ctx, release.id, reportId))
   }
   if (ctx.sender) steps.push(ctx.db.prepare(countInquiry(fresh)).bind(...from, id, delivery))
+  if (ctx.notices?.on) steps.push(queueNotices(ctx, fresh, id, delivery))
   const accepted = ctx.db.prepare(`SELECT (SELECT email FROM lead_receipts WHERE id=?) AS email ${active}
     AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`).bind(id, ...args, id)
   const result = await ctx.db.batch<{ email: string | null }>([...steps, accepted])

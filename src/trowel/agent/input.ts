@@ -255,7 +255,7 @@ export const schemas = {
   'experiment.list': list,
   'lead.qualification': closed({releaseId:releaseKey, compareReleaseId:releaseKey}, ['compareReleaseId']),
   'lead.requests': closed({ releaseId:token, ...paging,
-    view: { enum:['searches'], description:'Every search with its request pages and inquiry counts. Without releaseId.' },
+    view: { enum:['searches','notices'], description:'searches: every search with its request pages and inquiry counts. notices: every request nobody has answered yet, across all pages, and whether a person got a mail about it. Without releaseId.' },
     deals: { type:'array', maxItems:200, description:'With view searches: your CRM’s current deal counts by original release, one deal per inquiry. Leave out releases you have no counts for. Not saved.',
       items: closed({ releaseId:releaseKey, won:inquiries, lost:inquiries, open:inquiries }) },
   }, ['releaseId', 'view', 'deals', ...Object.keys(paging)]),

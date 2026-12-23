@@ -5,6 +5,8 @@ import { expireLeads, forgetWritten } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
 import { optOutRelay } from './trowel/leads/stops/relay.ts'
 import { expireStops, settleReplies, shareStops } from './trowel/leads/stops/share.ts'
+import { expireNotices, sendNotices } from './trowel/leads/notices/index.ts'
+import { noticeMail } from './trowel/leads/notices/mail.ts'
 import { moved, trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
 import { expireSignInRows } from './modules/operator-auth/index.mjs'
@@ -19,6 +21,8 @@ import { setupStateResponse } from './base/setup-state'
 import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 
+/** wrangler.jsonc declares the same. */
+const fiveMinutes = '2-59/5 * * * *'
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', async context => {
   const { env } = context
@@ -39,10 +43,13 @@ function noTransform(response: Response): Response {
 }
 
 export default withDemo<Bindings, ExportedHandler<Bindings>>({
-  async scheduled(_event, env) {
-    const db = env.DB, relay = businessRelay(env), optOuts = optOutRelay(env)
+  async scheduled(event, env) {
+    const db = env.DB, relay = businessRelay(env), optOuts = optOutRelay(env), mail = noticeMail(env)
+    const notices = [() => expireNotices(db), ...(mail ? [() => sendNotices(db, mail, env.AUTH_ORIGIN)] : [])]
+    // One trigger every five minutes, for the mails that wait. The rest runs once an hour, as ever.
+    const hourly = event.cron !== fiveMinutes || new Date(event.scheduledTime).getUTCMinutes() === 17
     // What must be forgotten goes first. One failure holds up nothing else and is still reported.
-    const work = [
+    const work = !hourly ? notices : [
       () => expireLeads({ db, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' }),
       () => forgetWritten(db),
       () => expireStops(db),
@@ -51,6 +58,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
       async () => operatorAuth(runtimeBindings(env)).expireLimits(),
       // Nor is a session or a sign-in link that ended a month ago.
       () => expireSignInRows(db),
+      ...notices,
       ...(relay ? [() => sendReports(db, relay)] : []),
       ...(optOuts ? [() => shareStops(db, optOuts), () => settleReplies(db, optOuts)] : []),
     ]

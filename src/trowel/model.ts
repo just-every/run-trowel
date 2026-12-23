@@ -78,6 +78,8 @@ export interface Context {
   requestReceiver?: string
   /** This installation has a Business relay, so measured inquiries are queued for it. */
   inquiryRelay?: boolean
+  /** Whether the people who can answer get a mail when a request arrives. */
+  notices?: import('./leads/notices/mail.ts').NoticeSetup
   /** The company sends through a relay that keeps one opt-out list for all its tools. */
   sharedOptOuts?: boolean
   /** Who sends this inquiry, for the limit on new ones from one network. */

@@ -17,6 +17,8 @@ import { businessRelay, sendReports } from './outcomes/business-relay.ts'
 import { optOutRelay } from './leads/stops/relay.ts'
 import { shareStops } from './leads/stops/share.ts'
 import { showPeople } from './leads/reply/person.ts'
+import { sendNotices } from './leads/notices/index.ts'
+import { noticeMail, noticeSetup } from './leads/notices/mail.ts'
 import { Invalid } from './model.ts'
 
 /** A visitor sent to this installation from an address the company used before, or to a page under another of its own names. */
@@ -32,7 +34,7 @@ export async function moved(request:Request,env:Bindings) {
 }
 
 export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promise<unknown>)=>void) {
-  const {pathname}=new URL(request.url)
+  const {pathname,search}=new URL(request.url)
   const business=()=>createBusinessSettings({db:env.DB,trust:env.RER_BUSINESS_TRUST,
     business:{settings:1,values:['display_name'],team:{roles:{admin:'member',member:'member'}}},
     team:operatorAuth(env).businessTeam})
@@ -40,7 +42,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
   const optOuts=optOutRelay(env)
   // A stop is recorded and answered whatever the relay does. The schedule gives what is left.
   const share=() => { if (optOuts && request.method==='POST') waitUntil?.(shareStops(env.DB,optOuts)) }
-  const base={db:env.DB,inquiryRelay:!!relay,sharedOptOuts:!!optOuts,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
+  const base={db:env.DB,notices:noticeSetup(env),inquiryRelay:!!relay,sharedOptOuts:!!optOuts,requestReceiver:requestReceiver(env),origin:env.AUTH_ORIGIN,now:new Date().toISOString()}
   try {
     if (pathname==='/api/trowel/goal' && request.method==='POST') {
       if (!env.TROWEL_GOAL_SECRET) throw new Invalid('No goal is connected',404)
@@ -51,7 +53,9 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
     if (pathname==='/api/rer/business-settings') return business().handle(request)
     if (pathname==='/app'||pathname.startsWith('/app/')) {
       const session=await operatorAuth(env).getSession(request)
-      if (!session) return new Response(null,{status:303,headers:{Location:'/signin','Cache-Control':'no-store'}})
+      // The mail about a request links to that request, so the sign-in goes back to it.
+      const back=request.method==='GET' && /^\/app\/(leads|requests)$/.test(pathname) ? '?returnTo='+encodeURIComponent(pathname+search) : ''
+      if (!session) return new Response(null,{status:303,headers:{Location:'/signin'+back,'Cache-Control':'no-store'}})
       if (pathname==='/app/signout' && request.method==='POST') {
         if (request.headers.get('Origin')!==env.AUTH_ORIGIN) throw new Invalid('Invalid origin',403)
         const {cookie}=await operatorAuth(env).signOut(request)
@@ -69,6 +73,8 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
       const response=await publicPage({...base,actor:'visitor',sender:from},request,configuredHandoff(env))
       // The inquiry is stored and answered whatever the relay does.
       if (relay && pathname.startsWith('/lead/')) waitUntil?.(sendReports(env.DB,relay))
+      const mail=pathname.startsWith('/lead/') && request.method==='POST' ? noticeMail(env) : undefined
+      if (mail) waitUntil?.(sendNotices(env.DB,mail,env.AUTH_ORIGIN))
       return response
     }
     const response = await agentResponse(request,env,nativeCommands)

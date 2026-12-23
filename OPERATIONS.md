@@ -98,6 +98,20 @@ Refresh `tools/list` on connection and after role, credential or policy changes.
 
 One network can leave 60 new inquiries in each quarter of an hour. Later ones get 429, are not stored and are not counted, so one machine cannot bury the real inquiries. A repeat of an inquiry already stored is still confirmed. An IPv6 network is its first 64 bits. The counter is a row in `oa_limits` whose key starts with `inquiry:`. It holds a digest made with `SESSION_SECRET`, never the address, and the hourly schedule removes it once its quarter of an hour has passed. The limit relies on the `CF-Connecting-IP` header that Cloudflare sets. It counts each network by itself, so also add a Cloudflare rate limiting rule or challenge on `/lead/*` to a public installation. The number is `perNetwork` in `src/trowel/leads/intake-limit.ts`.
 
+## Mail when a request arrives
+
+Each active owner gets a mail when a visitor sends a request. It goes through the service that also carries the sign-in links: `MAIL_PROVIDER` (`resend`, `sendgrid`, `cloudflare` or `rer`), `MAIL_FROM` and `MAIL_API_KEY`, with `MAIL_RELAY_URL` for `rer` and `MAIL_ACCOUNT_ID` or the `EMAIL` binding for `cloudflare`. Nothing else has to be switched on. A copy with local sign-in or a demo sends none. **Requests** then says that nobody is told and names what is missing.
+
+**What it says.** The page, the time and a link to the request behind the sign-in. The visitor's address, question and telephone number stay out of it.
+
+**How often.** The first request is told at once. For ten minutes after a mail, later requests wait and then go together in one. The schedule in `wrangler.jsonc` runs every five minutes for them. Its other work still runs once an hour, at 17 minutes past. During Pause and Stop nothing goes, and what waited is told in one mail afterwards. A request that was answered, ruled out, erased or has expired by then is left out.
+
+**When it fails.** A mail the service refused goes again with whatever has come since, after 5 minutes at first and a day at most. A mail whose answer was lost is never repeated, because it may have arrived. **Requests** says so to the person it was for.
+
+**Turn it off.** Each owner chooses for themselves with **Stop these mails** under **Requests**.
+
+**Update and way back.** Apply `0051_request_notices.sql` before switching the Worker. The new Worker reports unhealthy without it. It adds `lead_notices` and `lead_notice_people`, both empty, so nobody is told about older requests. An older Worker ignores both tables and tells nobody. Its schedule should be the older `17 * * * *` again, which its own deploy sets.
+
 ## Business inquiry reports
 
 Trowel tells the company's Run Edit Run Business about each measured, non-synthetic inquiry once. This needs `MAIL_PROVIDER=rer`, the assigned `MAIL_RELAY_URL` and its private `MAIL_API_KEY`, the same settings that send sign-in mail through the Business. Nothing else has to be switched on. With any other mail provider, a missing or invalid setting, local sign-in or demo mode, Trowel queues and sends nothing, and campaign results say `relay-not-configured`.

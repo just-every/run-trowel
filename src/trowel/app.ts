@@ -1,6 +1,7 @@
 import { suppress } from './leads/reply/suppression.ts'
 import { changeWindow } from './leads/window.ts'
 import { qualify } from './leads/qualification.ts'
+import { chooseNotices } from './leads/notices/index.ts'
 import { contactsCsv } from './leads/download.ts'
 import { inbox, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
@@ -120,6 +121,10 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       return openRevision(result.revision)
     }
     if (pathname==='/app/draft') return draft(ctx,args)
+    if (pathname==='/app/notices') {
+      await chooseNotices(ctx,form)
+      return new Response(null,{status:303,headers:{...privateHeaders,Location:'/app/requests#mail'}})
+    }
     if (['/app/leads/suppress','/app/leads/window','/app/leads/qualify','/app/leads/erase','/app/leads/reconcile','/app/leads/delegate','/app/leads/withdraw'].includes(pathname)) {
       const targeted=pathname!=='/app/leads/erase' && pathname!=='/app/leads/window'
       const current={...ctx,now:new Date().toISOString()}

@@ -3808,9 +3808,10 @@
           },
           "view": {
             "enum": [
-              "searches"
+              "searches",
+              "notices"
             ],
-            "description": "Every search with its request pages and inquiry counts. Without releaseId."
+            "description": "searches: every search with its request pages and inquiry counts. notices: every request nobody has answered yet, across all pages, and whether a person got a mail about it. Without releaseId."
           },
           "deals": {
             "type": "array",
