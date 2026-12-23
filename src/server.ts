@@ -41,6 +41,8 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
       () => expireLeads({ db, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' }),
       () => expireStops(db),
       () => expireReplayCalls({ options: { db }, now: Date.now }),
+      // A counter names who came by a keyed digest. It is of no use once its window has passed.
+      async () => operatorAuth(runtimeBindings(env)).expireLimits(),
       ...(relay ? [() => sendReports(db, relay)] : []),
       ...(optOuts ? [() => shareStops(db, optOuts), () => settleReplies(db, optOuts)] : []),
     ]
