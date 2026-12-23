@@ -4,7 +4,7 @@ import { slugOf, type Note, type Source } from './source.ts'
 // What a company brought from its previous product. It stays beside this product's own counts and never inside them.
 const applied = "kind='source' AND applied_at IS NOT NULL"
 /** An address without its scheme, query or closing slash. An old page is reached in all those ways. */
-const address = (value: string) => { const url = new URL(value); return url.host + url.pathname.replace(/\/+$/, '') }
+const address = (value: string) => { const url = new URL(value); return url.host + url.pathname.replace(/(?<!\/)\/+$/, '') }
 
 export interface ImportedPage {
   slug: string | null
