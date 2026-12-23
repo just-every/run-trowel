@@ -36,10 +36,12 @@ export async function afterStep({step,args,request,origin,result:answer,fixtures
   }
   // This installation has no verified reply domain. Never use auth mail by default.
   if (step.tool==='trowel.lead.reply_status') {
-    assert.equal(result.eligibility,'sender_unavailable')
+    const undecided = step.id==='lead.undecided'
+    assert.equal(result.eligibility,undecided ? 'not_qualified' : 'sender_unavailable')
+    assert.equal(result.mayPropose,false)
     assert.equal(result.disposition,'none')
     assert.equal(result.delivery,'unconfirmed')
-    assert.equal(result.decision,'qualified')
+    assert.equal(result.decision,undecided ? 'unknown' : 'qualified')
   }
   if (step.tool==='trowel.lead.reply_history') assert.deepEqual(result,{record:null})
   if (step.tool==='trowel.lead.suppress') assert.deepEqual(result,{status:'suppressed'})
@@ -55,7 +57,7 @@ export async function afterStep({step,args,request,origin,result:answer,fixtures
     assert.ok(own.length && own.every(item=>item.email?.startsWith('visitor-')))
     assert.equal(result.items.length,own.length+1)
   }
-  if (step.tool==='trowel.lead.reply') assert.deepEqual(result,{disposition:'sender_unavailable',delivery:'unconfirmed'})
+  if (['trowel.lead.reply','trowel.lead.propose_reply'].includes(step.tool)) assert.deepEqual(result,{disposition:'sender_unavailable',delivery:'unconfirmed'})
   if (step.tool==='trowel.lead.handoff') assert.equal(result.status,'receiver_unavailable')
   if (step.tool==='trowel.lead.confirm') assert.equal(result.status,'held')
   if (step.tool==='trowel.release.verify') assert.equal(result.outcome,'verified')

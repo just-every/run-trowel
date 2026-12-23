@@ -168,6 +168,10 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['lead.qualification', release, ['sensitive']],
     ['lead.requests', release, ['sensitive']],
     ['lead.assessment', {...release,assessmentRef:from('lead.requests','/items/0/assessmentRef')}, ['sensitive']],
+    ['lead.reply_status', {...release,replyRef:from('lead.requests','/items/0/replyRef')}, ['sensitive'], 'lead.undecided'],
+    ['lead.propose_reply', {...release,replyRef:from('lead.requests','/items/0/replyRef'),
+      version:from('lead.undecided','/version'), precondition:from('lead.undecided','/precondition'),
+      text:'Thanks for asking. Trials are available. Which dates work for you?'}, ['sensitive','external']],
     ['lead.qualify', {...release,assessmentRef:from('lead.requests','/items/0/assessmentRef'),
       version:from('lead.assessment','/version'),criterion:'fit-v1',decision:'qualified',
       evidence:{fit:'yes',followUp:'yes',basis:'company_record'}}, ['sensitive']],
@@ -214,7 +218,7 @@ test('signed Business access carries an observation through a guarded, replay-sa
     ['release.unpublish', {expected:from('experiment.finish','/publishedReleaseId'),operation:from('experiment.finish','/publishedReleaseId')},
       ['live','external','destructive'], 'trial.unpublish'],
   ].map(([name, args, classes, id=name]) => ({ id, tool: 'trowel.' + name, args,
-    ...(name.startsWith('lead.reply') || name==='lead.suppress' ? {target:{kind:'inquiry',id:from('lead.requests','/items/0/replyRef')}} : {}),
+    ...(name.startsWith('lead.reply') || name==='lead.propose_reply' || name==='lead.suppress' ? {target:{kind:'inquiry',id:from('lead.requests','/items/0/replyRef')}} : {}),
     expect: classes.map(risk => ({ class: risk })) }))
   const surface = agentSurface(commands, { witness, journey, verification:{
     journey:'tests/agent-journey.mjs',

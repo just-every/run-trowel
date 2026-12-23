@@ -148,6 +148,6 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     }
     throw new Invalid('This form has changed. Open the current page.', 409)
   }
-  await newestAnswers(ctx.db, { ...sent, question, telephone })
+  await newestAnswers(ctx.db, { ...sent, id, question, telephone })
   return { id }
 }

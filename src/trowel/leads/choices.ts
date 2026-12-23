@@ -21,15 +21,16 @@ async function earlierSends({ releaseId, form, first, delivery }: Sent) {
 }
 
 /** The question and the number of the last send stand for the whole request, also when it leaves one out.
+ * An answer that waits for a yes ends when they change or when the form came back with another address (`resent`).
  * An older backup must not bring back what the visitor changed. */
-export async function newestAnswers(db: D1Database, { question, telephone, ...sent }: Sent & { question: string | null; telephone: string | null }) {
-  const changed = `${earlier} AND (r.question IS NOT ? OR r.telephone IS NOT ?)`
-  const values = [...await earlierSends(sent), question, telephone]
+export async function newestAnswers(db: D1Database, { id, question, telephone, ...sent }: Sent & { id: string; question: string | null; telephone: string | null }) {
+  const changed = `${earlier} AND (r.id<>? OR r.question IS NOT ? OR r.telephone IS NOT ?)`
+  const values = [...await earlierSends(sent), id, question, telephone]
   const replaced = await db.prepare(`SELECT MAX(r.question IS NOT NULL AND r.question IS NOT ? OR r.telephone IS NOT NULL AND r.telephone IS NOT ?)
     AS replaced FROM lead_receipts r WHERE ${changed}`).bind(question, telephone, ...values).first<number | null>('replaced')
   if (replaced === null) return
   await db.batch([
-    db.prepare(`UPDATE lead_receipts AS r SET question=?,telephone=? WHERE ${changed}`).bind(question, telephone, ...values),
+    db.prepare(`UPDATE lead_receipts AS r SET question=?,telephone=?,resent=resent+1 WHERE ${changed}`).bind(question, telephone, ...values),
     ...replaced ? await redactionStatements(db) : [],
   ])
 }

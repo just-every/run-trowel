@@ -65,7 +65,7 @@ To compare pages by the customers they brought, see [Compare searches by custome
 
 A Search Console export lists its queries without their pages. Record it with `trowel.search.report_import` as under [Run several pages through a week](#run-several-pages-through-a-week) and pass an `id` from `view: "ranked"` as `observationId`. Later search rows cannot be tied to this page then. Visits and inquiries still can.
 
-To answer an inquiry, the owner first tells you two facts about that exact request: it fits the offer, and the person wants an answer. The form proves neither. Record them as in [Qualify a request or correct a decision](#qualify-a-request-or-correct-a-decision), then follow [Answer one qualified inquiry](reply.md). The first answer usually waits for the owner's yes.
+To answer an inquiry, write the answer and pass it to `trowel.lead.propose_reply`. The owner decides once, on one page: whether the request fits and whether these words go. See [Ask the owner once](reply.md#ask-the-owner-once). The form proves neither that a request fits nor that the person wants an answer, so never decide that yourself. When the owner already told you both facts, you can record them as in [Qualify a request or correct a decision](#qualify-a-request-or-correct-a-decision) and use `trowel.lead.reply`.
 
 Send the header `DNT: 1` when you open the page yourself. `trowel.release.verify` is never counted. See [What a count means](#what-a-count-means).
 
@@ -164,7 +164,7 @@ This brings a company from Leadpages, Unbounce, Instapage or another page builde
 
 `imports_closed` means that the owner lets agents bring no records in. Nothing ran. Its `next` says who can change that: ask them once and wait. An undo and `trowel.lead.record_stop` still work.
 
-**Say first what will differ.** Trowel's form asks for an email address and, when the owner wants it, [a question and a telephone number](#ask-visitors-what-they-want-to-know) that the visitor may leave out. It has no other fields and no field for a file. Trowel sends the company no mail about a new request. Somebody opens **Requests** every working day, or you read `trowel.lead.requests` for each live release and say how many wrote, for which page and since when. Only the owner sees who. An answer you write yourself needs a qualified request and usually [the owner's yes](reply.md#wait-for-the-owners-first-yes). New contacts expire after 30 days or sooner, so the owner keeps the **Download all contacts** file or copies them out. The new pages carry no photos and only what the company's own site says. When the company must have a phone number before it can do anything, [send buyers to a form somewhere else](#send-buyers-to-a-form-somewhere-else).
+**Say first what will differ.** Trowel's form asks for an email address and, when the owner wants it, [a question and a telephone number](#ask-visitors-what-they-want-to-know) that the visitor may leave out. It has no other fields and no field for a file. Trowel sends the company no mail about a new request. Somebody opens **Requests** every working day, or you read `trowel.lead.requests` for each live release and say how many wrote, for which page and since when. Only the owner sees who. An answer you write to a new request needs [one yes of the owner](reply.md#ask-the-owner-once). New contacts expire after 30 days or sooner, so the owner keeps the **Download all contacts** file or copies them out. The new pages carry no photos and only what the company's own site says. When the company must have a phone number before it can do anything, [send buyers to a form somewhere else](#send-buyers-to-a-form-somewhere-else).
 
 **Ask once.** Everything the owner alone can fetch fits in one message:
 
@@ -276,7 +276,7 @@ With all scopes and an autonomous policy, an active installation owner sees 38 t
 | [Count measured inquiries by release](#count-measured-inquiries) | `trowel:campaign:read` | Editor |
 | Learn what people outside did, by ids and times | `events:read` | Any role |
 | Read request status without contacts | `trowel:lead:read` | Editor |
-| [Answer one qualified inquiry and read disposition](reply.md) | `trowel:lead:reply` | Owner |
+| [Propose or send one answer to an inquiry and read disposition](reply.md) | `trowel:lead:reply` | Owner |
 | [Read a numbered reply attempt](reply.md#recover-a-refused-attempt) | `trowel:lead:recover` plus `trowel:lead:reply` for a fresh send | Owner |
 | [Permanently suppress inquiry replies](reply.md#handle-a-complaint-or-opt-out) | `trowel:lead:suppress` | Owner |
 | [Carry stops between the company's tools](#carry-stops-between-tools) | `trowel:lead:stops` | Owner |
@@ -407,7 +407,7 @@ For a [missing reply](#recover-a-missing-reply) keep the original key. A saved r
 
 ## Answer a qualified inquiry
 
-Use the [worked manager guide](reply.md) to match an exact request, check eligibility, reply through the verified sender and read disposition, including after a lost result. A reply requires its own scope. Aggregate reports, handoff and qualification grant no contact authority.
+For a request nobody has assessed, [ask the owner once](reply.md#ask-the-owner-once). Use the [worked manager guide](reply.md) to match an exact request, check eligibility, reply through the verified sender and read disposition, including after a lost result. A reply requires its own scope. Aggregate reports, handoff and qualification grant no contact authority.
 
 ## Carry stops between tools
 

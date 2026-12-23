@@ -3,7 +3,8 @@ import { digest } from '../../revisions.ts'
 import { notice } from '../form.ts'
 import { retainedNow } from '../retention.ts'
 import { activeOwner } from '../window.ts'
-import { commitOnce } from './checkpoint.ts'
+import { approvedFit } from '../qualification.ts'
+import { claimed, commitOnce } from './checkpoint.ts'
 import { learnStop } from '../stops/store.ts'
 import { lease, type Sent } from './mail.ts'
 import { prepared, source } from './status.ts'
@@ -22,12 +23,24 @@ const release = (db:D1Database, id:string) => db.batch([
   db.prepare('DELETE FROM lead_reply_history WHERE delivery_id IN (SELECT delivery_id FROM lead_replies)'),
 ])
 
-export async function reply(ctx:Context, input:Input) {
+/** The approver who is an owner here. Only their yes can also say that a request fits. */
+async function decidingOwner(db:D1Database, approvers:string[]=[]) {
+  for (const id of approvers) if (await db.prepare(`SELECT 1 WHERE ${activeOwner}`).bind(id).first()) return id
+  throw new Invalid('Only the owner can decide this, on the approval page of this exact call, and company policy lets it run without asking them. Record their decision with trowel.lead.qualify, then use trowel.lead.reply.',409)
+}
+
+export const reply = (ctx:Context, input:Input) => answerOnce(ctx,input,false)
+
+/** For a request nobody has assessed. The owner's yes to the words records that it fits and sends them, or does neither. */
+export const proposeReply = (ctx:Context, input:Input) => answerOnce(ctx,input,true)
+
+async function answerOnce(ctx:Context, input:Input, proposed:boolean) {
   const agent = ctx.replyAgent
   if (!agent?.key || !agent.consent) throw new Invalid('Delegated reply authority required',403)
   const {sponsor,agentId,operationId,mail} = agent
-  const {row,email,sender,block,answer} = await prepared(ctx.db,input,sponsor,mail,agent.recover)
+  const {row,email,sender,block,answer} = await prepared(ctx.db,input,sponsor,mail,agent.recover,proposed)
   if (!email || !block) throw new Invalid('Address unavailable',409)
+  const owner = proposed && mail ? await decidingOwner(ctx.db,agent.approvers) : null
   const ready = mail && sender ? await mail.ready(email) : null
   if (!mail || !sender || !ready) return {disposition:'sender_unavailable',delivery:'unconfirmed'}
   if (ready.standing!=='allowed') {
@@ -44,7 +57,7 @@ export async function reply(ctx:Context, input:Input) {
   const claim = ctx.db.prepare(`INSERT INTO lead_replies
       (lead_id,version,operation_id,sponsor,agent_id,call_hash,started_at,delivery_id,sender_ref,answer_hash,disposition)
     SELECT r.id,q.version,?,?,?,?,?,?,?,?,'sending' ${source}
-    WHERE t.release_id=? AND t.reference=? AND t.invalid=0 AND r.email=? AND r.erased_at IS NULL
+    WHERE t.release_id=? AND t.reference=? AND t.invalid=0 AND r.email=? AND r.resent=? AND r.erased_at IS NULL
       AND f.notice=? AND original.action<>'unpublish' AND live.action<>'unpublish' AND route.current_id=?
       AND q.criterion='fit-v1' AND q.version=? AND q.decision='qualified' AND ${retainedNow}
       AND n.salt=? AND NOT EXISTS (SELECT 1 FROM lead_reply_suppressions WHERE digest=?)
@@ -59,10 +72,14 @@ export async function reply(ctx:Context, input:Input) {
     WHERE lead_replies.delivery_id=? AND lead_replies.disposition=? AND lead_replies.provider_id IS NULL
       AND lead_replies.refused_status=? AND lead_replies.retry_at=? AND lead_replies.answer_hash=?
       AND lead_replies.retry_at<=unixepoch('subsec')*1000 AND lead_replies.call_hash<>excluded.call_hash`)
-    .bind(operationId,sponsor,agentId,hash,now,id,sender,answer,input.releaseId,input.replyRef,email,notice,row.currentId,
-      input.version,row.salt,block,sponsor,agentId,sponsor,operationId,'trowel.lead.reply',agent.consent,...lasting.values,
+    .bind(operationId,sponsor,agentId,hash,now,id,sender,answer,input.releaseId,input.replyRef,email,row.resent,notice,row.currentId,
+      row.version+(owner ? 1 : 0),row.salt,block,sponsor,agentId,sponsor,operationId,
+      'trowel.lead.'+(proposed ? 'propose_reply' : 'reply'),agent.consent,...lasting.values,
       hash,row.deliveryId,row.deliveryId,row.deliveryId,row.disposition,row.refusedStatus,row.retryAt,row.answerHash)
-  await commitOnce(ctx,claim,'Reply authority or request changed. Check lead.reply_status.')
+  const conflict = 'Reply authority or request changed. Check lead.reply_status.'
+  // The decision and the claim it opens stand or fall together.
+  if (owner) await commitOnce(ctx,approvedFit(ctx.db,String(input.releaseId),String(input.replyRef),row.version,owner,now),conflict,[claim,claimed(ctx.db)])
+  else await commitOnce(ctx,claim,conflict)
 
   const outcome: Sent = Date.now()-now < lease/2 ? await mail.send(id,email,input.text as string)
     : {disposition:'uncertain',providerId:null}

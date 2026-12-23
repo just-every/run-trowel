@@ -304,8 +304,8 @@
     {
       "binding": "DB",
       "name": "0050_request_answers.sql",
-      "sha256": "beb50b6cf0c086c5fd250dc4ba54ddd6cab256ab5842df0120cde56dee272606",
-      "sql": "-- What a visitor chose to write in a request form that asks for it. Null when the page\n-- did not ask, or the visitor left it out. Part of the request like its address.\nALTER TABLE lead_receipts ADD COLUMN question TEXT;\nALTER TABLE lead_receipts ADD COLUMN telephone TEXT;\n\n-- Also for an older Worker, which erases and expires requests without knowing these columns.\nCREATE TRIGGER lead_answers_erase AFTER UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL AND (NEW.question IS NOT NULL OR NEW.telephone IS NOT NULL)\nBEGIN\n  UPDATE lead_receipts SET question=NULL,telephone=NULL WHERE id=NEW.id;\nEND;\n"
+      "sha256": "5bc098f6b7ff9fe7c826ac41a283cb4882dc88c52c1fe705c3b5e047fbce8273",
+      "sql": "-- What a visitor chose to write in a request form that asks for it. Null when the page\n-- did not ask, or the visitor left it out. Part of the request like its address.\nALTER TABLE lead_receipts ADD COLUMN question TEXT;\nALTER TABLE lead_receipts ADD COLUMN telephone TEXT;\n-- How often the same form came again with another address, question or number. An answer\n-- that waits for a yes rests on this count, so it is asked for again after such a change.\nALTER TABLE lead_receipts ADD COLUMN resent INTEGER NOT NULL DEFAULT 0;\n\n-- Also for an older Worker, which erases and expires requests without knowing these columns.\nCREATE TRIGGER lead_answers_erase AFTER UPDATE OF erased_at ON lead_receipts\nWHEN NEW.erased_at IS NOT NULL AND (NEW.question IS NOT NULL OR NEW.telephone IS NOT NULL)\nBEGIN\n  UPDATE lead_receipts SET question=NULL,telephone=NULL WHERE id=NEW.id;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

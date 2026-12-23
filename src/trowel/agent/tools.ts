@@ -3,7 +3,7 @@ import {
 } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import type { ReplyMail } from '../leads/reply/mail.ts'
-import { replyContext, replyPermission, replyStanding, replySummary, replyTarget } from './reply.ts'
+import { proposalStanding, proposalSummary, replyContext, replyPermission, replyStanding, replySummary, replyTarget } from './reply.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
 import { outsideList } from '../leads/outside.ts'
@@ -229,7 +229,7 @@ export function agentRegistry(
       outputSchema: name === 'campaign.results' ? campaignOutput :
         name === 'lead.stops' ? stopsOutput : name === 'lead.record_stop' ? recordStopOutput :
         name==='lead.suppress' ? suppressionOutput : name==='lead.reply_history' ? historyOutput :
-        name === 'lead.reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
+        name === 'lead.reply' || name === 'lead.propose_reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
         name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
         name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {
@@ -248,8 +248,8 @@ export function agentRegistry(
       },
       ...(imports ? {imports} : {}),
       ...(replyPermission(name) ? {target:replyTarget} : {}),
-      // The only tool that writes to a customer. A handoff goes to the company's own processor.
-      ...(name === 'lead.reply' ? {standing:replyStanding(mail)} : {}),
+      // The only tools that write to a customer. A handoff goes to the company's own processor.
+      ...(name === 'lead.reply' ? {standing:replyStanding(mail)} : name === 'lead.propose_reply' ? {standing:proposalStanding(mail)} : {}),
       ...(exactRelease ? {
         async target(input, ctx) { return { kind: 'release', id: (await release(input, ctx)).id } },
         async summary(input, ctx) {
@@ -279,6 +279,7 @@ export function agentRegistry(
           if (name === 'lead.reply') {
             return replySummary(input,ctx,mail)
           }
+          if (name === 'lead.propose_reply') return proposalSummary(input,ctx,mail)
           if (name === 'lead.qualify') {
             // Resolve the selection before creating a hold and again on approval.
             // The native insert still guards the final race with an owner edit.

@@ -18,7 +18,7 @@ function protect(bytes: Uint8Array) {
   const split = name === 'trowel.experiment.qualification'
   const suppress = name === 'trowel.lead.suppress'
   const history = name === 'trowel.lead.reply_history'
-  const reply = name === 'trowel.lead.reply'
+  const reply = name === 'trowel.lead.reply' || name === 'trowel.lead.propose_reply'
   const status = name === 'trowel.lead.reply_status'
   if (!suppress && !history && !split && !reply && !status && name !== 'trowel.lead.qualify' && name !== 'trowel.lead.assessment') return bytes
   const write = suppress || reply || name === 'trowel.lead.qualify'

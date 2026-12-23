@@ -417,6 +417,70 @@
       ]
     },
     {
+      "id": "lead.undecided",
+      "tool": "trowel.lead.reply_status",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "replyRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "target": {
+        "kind": "inquiry",
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.propose_reply",
+      "tool": "trowel.lead.propose_reply",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "replyRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        },
+        "version": {
+          "$from": "lead.undecided",
+          "pointer": "/version"
+        },
+        "precondition": {
+          "$from": "lead.undecided",
+          "pointer": "/precondition"
+        },
+        "text": "Thanks for asking. Trials are available. Which dates work for you?"
+      },
+      "target": {
+        "kind": "inquiry",
+        "id": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/replyRef"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        },
+        {
+          "class": "external"
+        }
+      ]
+    },
+    {
       "id": "lead.qualify",
       "tool": "trowel.lead.qualify",
       "args": {
@@ -2783,6 +2847,107 @@
       }
     },
     {
+      "name": "trowel.lead.propose_reply",
+      "scope": "trowel:lead:reply",
+      "readOnly": false,
+      "classes": [
+        "sensitive",
+        "external"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "replyRef": {
+            "type": "string",
+            "pattern": "^reply-[a-f0-9]{32}$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999999999999999
+          },
+          "precondition": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^(?=[\\s\\S]*\\S)[^@\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069]*$",
+            "description": "Plain answer only. Use line feeds. No personal details, addresses, advertising or commitments. The @ sign is refused, also in the company’s own address."
+          }
+        },
+        "required": [
+          "releaseId",
+          "replyRef",
+          "version",
+          "precondition",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "disposition": {
+            "enum": [
+              "accepted",
+              "uncertain",
+              "rejected",
+              "rate_limited",
+              "not_sent",
+              "sender_unavailable"
+            ],
+            "description": "not_sent: the mail relay refused for the company reason named in reason. Nothing left and the inquiry keeps its answer."
+          },
+          "delivery": {
+            "const": "unconfirmed"
+          },
+          "reason": {
+            "enum": [
+              "opted_out",
+              "outside_mail_off",
+              "domain_unsigned",
+              "relay_refused_sender",
+              "reply_address_forbidden"
+            ],
+            "description": "opted_out is final for this person. The others are for the owner to settle."
+          },
+          "limit": {
+            "enum": [
+              "person",
+              "opted_out",
+              "tool",
+              "email_domain",
+              "company",
+              "owner",
+              "platform"
+            ],
+            "description": "Whose limit the mail relay named with rate_limited. person: go on with other people. tool, company, owner, platform: hold every reply until retryAfter."
+          },
+          "retryAfter": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 40,
+            "description": "Beside limit: nothing was sent, and no new attempt before this time."
+          }
+        },
+        "required": [
+          "disposition",
+          "delivery"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "trowel.lead.qualification",
       "scope": "trowel:lead:quality",
       "readOnly": true,
@@ -3324,6 +3489,10 @@
               "erased"
             ]
           },
+          "mayPropose": {
+            "type": "boolean",
+            "description": "True when nobody has decided whether the request fits and nothing else stands against an answer. trowel.lead.propose_reply then asks the owner for both decisions in one step."
+          },
           "precondition": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
@@ -3592,6 +3761,7 @@
           "attempt",
           "retryAfter",
           "eligibility",
+          "mayPropose",
           "precondition",
           "version",
           "decision",

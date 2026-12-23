@@ -92,6 +92,10 @@ In **Requests**, check the latest agent, sponsor and findings. For a pending app
 
 In **Results**, owners can compare **Split qualification** with **Release qualification**. Use the share of mature assignments with at least one qualified inquiry. Check unresolved windows and unattributed intake alongside the rate. Repeat submissions can raise the submission count without changing that share. One qualified request before a test can raise a release total while leaving the split unchanged. For a particular test, an owner-sponsored manager with both experiment read and quality access can use [this worked example](src/trowel/agent/README.md#compare-one-experiment). See the [upgrade and reversal steps](OPERATIONS.md#updating-to-v0127).
 
+### Can an agent answer somebody who wrote?
+
+Yes, and you decide once. Your agent writes the answer and gives you a link. The page behind it shows you who asked, what they wrote and the whole mail. **Approve** says that the request fits and sends the mail. **Decline** sends nothing. The address stands on that page only while you are signed in here. The approval itself keeps none, because your Run Edit Run Business can read it. See [Ask the owner once](src/trowel/agent/reply.md#ask-the-owner-once).
+
 ### Can a manager answer a qualified inquiry?
 
 Yes, after [enabling the verified sender](OPERATIONS.md#updating-to-v0123). Give an owner-sponsored manager `trowel:lead:reply` separately from intake read access and set company policy for sensitive and external work. Where no rule names external work, the first answer [waits for the owner's yes](src/trowel/agent/reply.md#wait-for-the-owners-first-yes), for that answer or for later ones too. Follow the [worked example](src/trowel/agent/reply.md) for a single plain answer to the original submitter. Qualification alone never sends mail. Marketing and processor sharing remain independent.

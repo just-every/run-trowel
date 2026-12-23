@@ -1,7 +1,7 @@
 import { recordStops, stops } from './stops/index.ts'
 import { suppressInquiry } from './reply/suppression.ts'
 import { replyHistory } from './reply/history.ts'
-import { reply } from './reply/send.ts'
+import { proposeReply, reply } from './reply/send.ts'
 import { replyStatus } from './reply/status.ts'
 import { assessment, qualifyByAgent, qualification } from './qualification.ts'
 import { field, Invalid } from '../model.ts'
@@ -194,6 +194,7 @@ export const commands: Record<string, Command> = {
   'lead.suppress': suppressInquiry,
   'lead.reply_history': replyHistory,
   'lead.reply': reply,
+  'lead.propose_reply': proposeReply,
   'lead.reply_status': replyStatus,
   'lead.assessment': assessment,
   'lead.qualify': qualifyByAgent,
