@@ -31,7 +31,7 @@ export function readFormFields(data:Record<string,string>):RequestForm {
 // The page answers the question either way. This is only what visitors read first.
 const headingField=(value:string|undefined,question='')=>
   `<div class="stack"><label>Heading in your own words · or empty for the question<input name="ownHeading" maxlength="${headingLimit}" value="${e(value)}" placeholder="${e(question)}" aria-describedby="heading-rule"></label>
-    <small id="heading-rule">Greet, name or invite. A number, price, time, offer or promise stays in the answer, beside its source.</small></div>`
+    <small id="heading-rule">Visitors read it at the top and in the browser tab, unless the page has a title of its own. Greet, name or invite. A number, price, time, offer or promise stays in the answer, beside its source.</small></div>`
 const rationaleUse='A note for you and your team. It stays with this version.'
 const lookLink=(owner:boolean)=>owner?'<a href="/app/look">Colour, logo and photos</a>':''
 

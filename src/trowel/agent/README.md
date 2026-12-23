@@ -109,7 +109,7 @@ A refused proposal names every cited field to correct in one answer. Fix them to
 
 Read `trowel.page.look`. With the owner's choice, call `trowel.page.set_look` with its `version`, and tell the owner `colourNotes`: they say what Trowel changed so that text stays readable. A field you leave out stays as it is, but `photos` is the complete list. Use only pictures the company may publish. While the call waits for a yes, it keeps each picture as you sent it, so send a file without place and time.
 
-No page changes by this. Propose a new revision to show the look, with `ownHeading` for a heading in the owner's words and `photos` for this page alone. An own heading has no source, so it cannot state a number, price, time, offer or promise.
+No page changes by this. Propose a new revision to show the look, with `ownHeading` for a heading in the owner's words and `photos` for this page alone. An own heading has no source, so it cannot state a number, price, time, offer or promise. When `copy.title` only repeats `copy.heading`, the browser tab and search results show the own heading too. Any other `copy.title` stays as you wrote it.
 
 ### Check a page of the company's website
 

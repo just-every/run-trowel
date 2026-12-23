@@ -233,7 +233,7 @@ export function renderPage(revision: Revision, origin: string): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escape(copy.title)}</title>
+  <title>${escape(revision.tabTitle ?? copy.title)}</title>
   <meta name="description" content="${escape(copy.description)}">
   <meta name="robots" content="${copy.indexed ? 'index, follow' : 'noindex, follow'}">
   <link rel="canonical" href="${escape(canonical.href)}">

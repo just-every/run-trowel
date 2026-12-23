@@ -58,6 +58,8 @@ export interface Revision {
   look?: import('./look/store.ts').Look
   /** What visitors read as the heading, in the company's own words. copy.heading keeps the question the page answers. */
   ownHeading?: string
+  /** What the browser tab says instead of copy.title. A version saved before this existed has none and keeps its page. */
+  tabTitle?: string
   support?: CopySupport
   rationale: string
   createdAt: string

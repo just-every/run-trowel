@@ -1,7 +1,7 @@
 import { address,e } from './fields.ts'
 import { date,rows } from './shell.ts'
 import { report } from './search-view.ts'
-import { diff,pictureName,shownHeading } from './pages/index.ts'
+import { diff,pictureName,shownHeading,shownTitle } from './pages/index.ts'
 import { colourNotes } from './look/colour.ts'
 import { citedFields } from './pages/support.ts'
 import { history,primary,receipt,testResults,totals } from './release-view.ts'
@@ -53,7 +53,7 @@ function evidence(p:Revision,d:Detail){
  <details><summary>Reason for the change</summary>${e(p.rationale)}</details></section>`
 }
 function pageFields(p:Revision){
- return rows({Page:'/p/'+e(p.slug),Revision:e(p.id.slice(0,8)),Title:e(p.copy.title),Button:e(p.brief.cta),Discovery:p.copy.indexed?'Allow indexing':'Campaign only · noindex'})
+ return rows({Page:'/p/'+e(p.slug),Revision:e(p.id.slice(0,8)),Title:e(shownTitle(p)),Button:e(p.brief.cta),Discovery:p.copy.indexed?'Allow indexing':'Campaign only · noindex'})
 }
 // What visitors see of the company, and what was changed so that they can read it.
 function appearance({look,ownHeading}:Revision){
@@ -120,7 +120,7 @@ const fieldLabels:Record<ReturnType<typeof diff>['changes'][number]['field'],str
  'brief.fact.capturedAt':'Captured','brief.goal':'Goal','brief.cta':'Button','brief.href':'Destination',
  'form.question':'Question the form asks','form.telephone':'What the form says beside the telephone number',
  'form.next':'What the form says happens next',
- ownHeading:'Heading in the company’s own words','look.colour':'Colour','look.logo':'Logo','look.photos':'Photos',
+ ownHeading:'Heading in the company’s own words',tabTitle:'Heading as the browser tab title','look.colour':'Colour','look.logo':'Logo','look.photos':'Photos',
  requestReceiver:'Optional request sharing with',omitGoalReference:'Leave out the goal reference',
  'copy.title':'Title','copy.heading':'Heading','copy.answer':'Answer','copy.description':'Description',
  'support.siteReadId':'Site read','support.topic':'Topic shared with the query',

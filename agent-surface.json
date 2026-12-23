@@ -2136,7 +2136,7 @@
                 "type": "null"
               }
             ],
-            "description": "What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. copy.heading stays the question the page answers. Leave out to keep what the previous revision has. null shows copy.heading again."
+            "description": "What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. copy.heading stays the question the page answers. The browser tab and search results show it too when copy.title only repeats copy.heading. Any other copy.title stays. Leave out to keep what the previous revision has. null shows copy.heading again."
           },
           "photos": {
             "anyOf": [

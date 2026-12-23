@@ -169,7 +169,7 @@ export async function lookScreen(ctx: Context, brand: string, nonce: string, sai
       <div><button>Save the look</button></div></form>
     <section class="card stack" id="pages"><h2>Show a page in this look</h2>
       <p>This makes a private version of the page with the same text. You see it first and publish it yourself.</p>
-      <p id="own-heading">A heading in your own words can greet, name and invite. A number, price, time, offer or promise stays in the answer, beside its source. Leave it empty for the question the page answers.</p>
+      <p id="own-heading">A heading in your own words can greet, name and invite. It is the browser tab title too, unless the page has a title of its own. A number, price, time, offer or promise stays in the answer, beside its source. Leave it empty for the question the page answers.</p>
       ${rows.map(row => pageForm(company, row)).join('') || '<p>There is no page yet. <a href="/app?new">Make the first page</a>. It takes this look by itself.</p>'}
       ${more ? `<p>These are the first ${pageLimit} pages. Any other page takes the look with its next version.</p>` : ''}</section>
     ${pictures.length ? `<section class="card stack"><h2>Delete a picture for good</h2>

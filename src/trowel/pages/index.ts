@@ -148,6 +148,8 @@ function readOwnHeading(value: unknown, heading: string, previous: Revision | nu
 }
 /** The heading as visitors read it. */
 export const shownHeading = ({ ownHeading, copy }: Pick<Revision, 'ownHeading' | 'copy'>) => ownHeading ?? copy.heading
+/** The title as the browser tab and search results show it. */
+export const shownTitle = ({ tabTitle, copy }: Pick<Revision, 'tabTitle' | 'copy'>) => tabTitle ?? copy.title
 
 export function makeRevision(
   input: Input, observation: Observation, previous: Revision | null, actor: string, now: string,
@@ -189,7 +191,8 @@ export function makeRevision(
     ...(form && { form }),
     ...(omitReference === true && { omitGoalReference: true as const }),
     ...(look && { look }),
-    ...(ownHeading && { ownHeading }),
+    // A title that only repeats the question gives way to the company's own heading. Any other title was chosen and stays.
+    ...(ownHeading && { ownHeading, ...(normalized(copy.title) === normalized(copy.heading) && { tabTitle: ownHeading }) }),
     ...(support && { support }),
     rationale: plain(draft, 'rationale', 2000),
     createdAt: now,
@@ -221,6 +224,7 @@ function editable(revision: Revision) {
     'form.next': revision.form?.next ?? null,
     omitGoalReference: revision.omitGoalReference ?? null,
     ownHeading: revision.ownHeading ?? null,
+    tabTitle: revision.tabTitle ?? null,
     'look.colour': revision.look?.colour ?? null,
     'look.logo': revision.look?.logo ? pictureName(revision.look.logo) + (revision.look.logo.on === 'colour' ? ', on the colour' : '') : null,
     'look.photos': revision.look?.photos.map(pictureName).join('; ') || null,
@@ -260,7 +264,7 @@ export function diff(previous: Revision | null, next: Revision) {
     changes,
     check: {
       path: '/p/' + next.slug,
-      title: next.copy.title,
+      title: shownTitle(next),
       heading: shownHeading(next),
       indexed: next.copy.indexed,
     },

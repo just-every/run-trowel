@@ -8,6 +8,7 @@ import { STOP_CALLS, STOP_SCOPES } from '../leads/stops/company-stops.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
 import { outsideList } from '../leads/outside.ts'
+import { normalized } from '../pages/support.ts'
 import { loopbackOrigin } from '../publishing.ts'
 import { lookSummary } from '../look/index.ts'
 import { planLook } from '../look/store.ts'
@@ -93,7 +94,7 @@ function written(name: string, input: Input): { text?: string } {
   if (name === 'change.propose') {
     const { heading, answer, title, description, indexed } = input.copy as Input, { offer, cta, href } = input.brief as Input
     return lines(input.ownHeading ? `Heading in the company’s own words, without a source: ${input.ownHeading}` : undefined, heading, answer, `Offer ${offer}`, `Button “${cta}” leads to ${href === 'lead' ? 'the inquiry form on the page' : URL.parse(String(href))?.href ?? href}`,
-      `Title for search ${title}`, `Description for search ${description}`, indexed ? 'Search engines may list the page' : 'Search engines are asked not to list the page',
+      `Title for search ${input.ownHeading && normalized(String(title)) === normalized(String(heading)) ? input.ownHeading : title}`, `Description for search ${description}`, indexed ? 'Search engines may list the page' : 'Search engines are asked not to list the page',
       input.requestReceiver && `Optional request sharing with ${input.requestReceiver}`)
   }
   return {}

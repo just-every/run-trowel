@@ -143,8 +143,15 @@ test('a heading in the company’s own words can greet and invite, and cannot pr
   const own = revisionOf({ ownHeading: 'Welcome to Harbour Bakes' })
   const html = renderPage(own, origin)
   assert.ok(html.includes('<h1>Welcome to Harbour Bakes</h1>'))
-  assert.ok(html.includes('<title>Bread for a wedding?</title>'))
-  assert.equal(diff(null, own).check.heading, 'Welcome to Harbour Bakes')
+  assert.ok(html.includes('<title>Welcome to Harbour Bakes</title>'))
+  const { check } = diff(null, own)
+  assert.deepEqual([check.heading, check.title], ['Welcome to Harbour Bakes', 'Welcome to Harbour Bakes'])
+  // A title somebody chose stays, and so does the page of a version saved before the tab took the heading.
+  const titled = revisionOf({ ownHeading: 'Welcome to Harbour Bakes', copy: { ...own.copy, title: 'Looking for bread for a wedding?' } })
+  assert.ok(renderPage(titled, origin).includes('<title>Looking for bread for a wedding?</title>'))
+  const { tabTitle: _, ...older } = own
+  assert.ok(renderPage(older, origin).includes('<title>Bread for a wedding?</title>'))
+  assert.equal(revisionOf({ previous: older.id }, {}, older).tabTitle, 'Welcome to Harbour Bakes')
   // It stays with the page until somebody changes it.
   assert.equal(revisionOf({ previous: own.id }, {}, own).ownHeading, 'Welcome to Harbour Bakes')
   assert.equal('ownHeading' in revisionOf({ previous: own.id, ownHeading: null }, {}, own), false)
