@@ -9,7 +9,7 @@ Three things stay with you. Download the files, because only your sign-in opens 
 - The form here asks for an email address only. No name, phone number or question.
 - Trowel sends no mail when a request arrives. Open **Requests** every working day. It names everybody who wrote, newest first.
 - New contacts expire after 30 days or sooner. **Download all contacts** under **Requests** saves them as a CSV.
-- The new pages have no photos and say what your own website says.
+- The new pages have no photos or logo and say what your own website says. Ask your agent to put your company's name in the heading or the text.
 - Old leads keep their name, email, time and page. Status, quote, phone number and notes stay in your spreadsheet.
 - A "do not contact" mark in your spreadsheet stops nothing here until your agent records it. Tell it who asked to stop.
 
