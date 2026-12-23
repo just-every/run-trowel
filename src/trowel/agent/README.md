@@ -97,7 +97,7 @@ const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 `campaigns` in `trowel.campaign.results` splits the visits, clicks and inquiries of a release by the same labels, for pages with their own form too. `named` lists each campaign. `unlabelled` came without labels. `unrecorded` was counted without looking at them, so it can belong to any campaign: never call it zero or unlabelled. Set a campaign's spend from the tool that bought it beside the entry with the same `utm_source` and `utm_campaign`. A new revision is a new release: add up the releases that `trowel.workspace.read({view: "pages"})` lists to follow a campaign across them.
 
 - **Offer.** Words such as prices, amounts, limits and "coming soon" are terms. Quote them whole in the answer and keep them out of the offer. Without them, "A closer look at" and the `topic` always fits.
-- **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". Never promise on the button what the other address does.
+- **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". When the company's own page offers the action in so many words, such as "Buy the course", the button can say it: read it as a line of its own at the end of the quotation, use it unchanged and cite it in `cta`. It then closes the answer too, after the terms. Never promise on the button what the other address does.
 
 ### What a count means
 

@@ -191,6 +191,31 @@ test('authored fields cannot borrow an unsupported claim, drop a condition or ch
   }
 })
 
+test('a link carries the whole action of its source, and the terms stay in the answer', () => {
+  const action = 'Buy the course', full = assertion + ' ' + action
+  const site = {...read,siteRead:{...read.siteRead,assertion:full}}
+  const draft = authored()
+  draft.brief.fact.assertion = full
+  Object.assign(draft.brief, {cta:action,href:'https://pay.example.net/course'})
+  draft.copy.answer += ' ' + action
+  draft.support.citations.answer += ' ' + action
+  draft.support.citations.cta = action
+  const create = () => makeRevision(draft,{...observation},null,actor,now,site)
+  assert.ok(renderPage(create(),origin).includes('>' + action + ' <span'))
+  draft.brief.href = 'lead'
+  assert.throws(create, Invalid)
+  draft.brief.href = 'https://pay.example.net/course'
+  for (const [cta,quote] of [['Buy',action],['Buy the studio',action],['Buy the course now',action],[action,terms]]) {
+    draft.brief.cta = cta
+    draft.support.citations.cta = quote
+    assert.throws(create, Invalid, cta)
+  }
+  draft.brief.cta = action
+  draft.support.citations.cta = action
+  draft.copy.answer = draft.copy.answer.replace(terms,'')
+  assert.throws(create, /complete terms/)
+})
+
 test('a qualified single sentence permits a shared topic only as information', () => {
   const quote = 'The team workspace costs $10 per user per month, billed annually.'
   const site = {...read,query:'What is the team workspace?',siteRead:{...read.siteRead,assertion:quote}}

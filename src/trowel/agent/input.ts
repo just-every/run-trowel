@@ -78,7 +78,7 @@ const support = {
       cta: { anyOf: [text(2000), { type: 'null' }] },
     }),
   }, ['topic']),
-  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query as a question. Elsewhere use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: ' + editorial,
+  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query as a question. Elsewhere use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. A link can carry the whole action the source offers, such as Buy the course: cite it. Editorial words: ' + editorial,
 }
 
 const paging = { after: text(200), limit: { type:'integer', minimum:1, maximum:100 } }
