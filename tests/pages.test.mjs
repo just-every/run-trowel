@@ -242,6 +242,35 @@ test('a whole harmless sentence, the recorded question and the company name fit 
   assert.throws(() => create(d => { d.support.topic = 'staff rota' }), /Topic “staff rota” does not fit.*Words in both: “rota”, “locations”/)
 })
 
+test('a field may name only the company when the cited passage names it', () => {
+  const fact = 'Fernside repairs bikes in Leeds.'
+  const make = value => {
+    const draft = authored()
+    draft.brief.fact.assertion = fact
+    Object.assign(draft.brief, {offer:value,cta:'Send request',href:'lead'})
+    draft.copy = {title:value,heading:value,answer:fact,description:value,indexed:false}
+    draft.support.citations = {heading:fact,title:fact,offer:fact,answer:fact,description:fact,cta:null}
+    return makeRevision(draft,{...observation},null,actor,now,{...read,siteRead:{...read.siteRead,assertion:fact,companySite:'https://fernside.example.org/'}})
+  }
+  make('A closer look at Fernside')
+  assert.throws(() => make('A closer look'), /name something from the cited passage/)
+})
+
+test('“but” starts no terms, and a sentence it follows does not stand alone', () => {
+  const small = 'Our studio is small but friendly.', plan = 'Every plan has phone support. Solo is different, however. Plans cost £9.'
+  const make = (fact, value) => {
+    const draft = authored()
+    draft.brief.fact.assertion = fact
+    Object.assign(draft.brief, {offer:value,cta:'Send request',href:'lead'})
+    const quote = fact
+    draft.copy = {title:observation.query + '?',heading:observation.query + '?',answer:fact === small ? 'Our studio is friendly.' : fact,description:value,indexed:false}
+    draft.support.citations = {heading:quote,title:quote,offer:quote,answer:quote,description:quote,cta:null}
+    return makeRevision(draft,{...observation},null,actor,now,{...read,siteRead:{...read.siteRead,assertion:fact}})
+  }
+  assert.equal(make(small,'Our friendly studio').support.terms, null)
+  assert.throws(() => make(plan,'Every plan has phone support.'), /belongs to the terms/)
+})
+
 test('a link carries the whole action of its source, and the terms stay in the answer', () => {
   const action = 'Buy the course', full = assertion + ' ' + action
   const site = {...read,siteRead:{...read.siteRead,assertion:full}}
