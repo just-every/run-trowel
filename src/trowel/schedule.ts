@@ -1,9 +1,17 @@
 const retention = 30 * 86_400_000 // The longest any contact is kept (leads/retention.ts).
 const late = 2 * 3_600_000
 const keep = 300_000
+const hour = 57 * 60_000 // Short of an hour, so that a trigger every five minutes comes round after twelve runs.
 let clear = 0
 
-/** Proof that the hourly schedule stopped: a contact it should have cleared is still here.
+/** Whether the run of this moment does the hourly work too. One run in each hour takes it, also when the
+ * one before was missed or the same run comes twice. */
+export async function takeHour(db: D1Database, at: number) {
+  return !!await db.prepare(`INSERT INTO tw_schedule(id,hour_at) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET hour_at=excluded.hour_at
+    WHERE abs(excluded.hour_at-tw_schedule.hour_at)>=? RETURNING id`).bind(at, hour).first()
+}
+
+/** Proof that the hourly work stopped: a contact it should have cleared is still here.
  * No such contact proves nothing, so then this says nothing. */
 export async function overdueSchedule(db: D1Database, now = Date.now()) {
   if (now - clear < keep) return // /health is public. Do not search the contacts for every caller.

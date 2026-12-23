@@ -1,11 +1,11 @@
 import { storageProblem } from './trowel/readiness.ts'
-import { overdueSchedule } from './trowel/schedule.ts'
+import { overdueSchedule, takeHour } from './trowel/schedule.ts'
 import { expireReplayCalls } from './modules/agent-door/index.ts'
 import { expireLeads, forgetWritten } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
 import { optOutRelay } from './trowel/leads/stops/relay.ts'
 import { expireStops, settleComplaints, settleReplies, shareStops } from './trowel/leads/stops/share.ts'
-import { replyMail } from './trowel/leads/reply/mail.ts'
+import { asksAboutMail } from './trowel/leads/reply/owner-mail.ts'
 import { expireNotices, sendNotices } from './trowel/leads/notices/index.ts'
 import { noticeMail } from './trowel/leads/notices/mail.ts'
 import { moved, trowel } from './trowel/http'
@@ -22,8 +22,6 @@ import { setupStateResponse } from './base/setup-state'
 import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 
-/** wrangler.jsonc declares the same. */
-const fiveMinutes = '2-59/5 * * * *'
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', async context => {
   const { env } = context
@@ -45,10 +43,11 @@ function noTransform(response: Response): Response {
 
 export default withDemo<Bindings, ExportedHandler<Bindings>>({
   async scheduled(event, env) {
-    const db = env.DB, relay = businessRelay(env), optOuts = optOutRelay(env), ownMail = replyMail(runtimeBindings(env)), mail = noticeMail(env)
+    const db = env.DB, relay = businessRelay(env), optOuts = optOutRelay(env), ownMail = asksAboutMail(runtimeBindings(env)), mail = noticeMail(env)
+    const errors: unknown[] = []
     const notices = [() => expireNotices(db), ...(mail ? [() => sendNotices(db, mail, env.AUTH_ORIGIN)] : [])]
-    // One trigger every five minutes, for the mails that wait. The rest runs once an hour, as ever.
-    const hourly = event.cron !== fiveMinutes || new Date(event.scheduledTime).getUTCMinutes() === 17
+    // One trigger every five minutes, for the mails that wait. The rest still runs once an hour.
+    const hourly = await takeHour(db, event.scheduledTime).catch(error => { errors.push(error); return true })
     // What must be forgotten goes first. One failure holds up nothing else and is still reported.
     const work = !hourly ? notices : [
       () => expireLeads({ db, origin: env.AUTH_ORIGIN, now: new Date().toISOString(), actor: 'retention' }),
@@ -64,7 +63,6 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
       ...(optOuts ? [() => shareStops(db, optOuts), () => settleReplies(db, optOuts)] : []),
       ...(ownMail ? [() => settleComplaints(db, ownMail)] : []),
     ]
-    const errors: unknown[] = []
     for (const run of work) await run().catch(error => errors.push(error))
     if (errors.length) throw errors[0]
   },

@@ -43,7 +43,9 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   const post = (path, body, headers) => request(origin + path, {method:'POST', body:JSON.stringify(body),
     headers:{origin, 'Content-Type':'application/json', ...headers}})
   const database = async () => (await hosted.preparation()).database('DB')
-  const scheduled = async () => (await hosted.preparation()).scheduled()
+  // Each run comes an hour after the one before, unless the test names its time.
+  let hours = 0
+  const scheduled = async (scheduledTime = Date.now() + hours++ * 3_600_000) => (await hosted.preparation()).scheduled({scheduledTime})
   if (localOwner) return {request,origin,cookie,post,database,scheduled,rebind:hosted.rebind}
   const {issuer, installationId, kid, pair, business} = keys
   async function settingsRevision(rev, detached = false) {

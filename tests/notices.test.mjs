@@ -1,6 +1,13 @@
 // A mail when a request arrives: who gets it, what it says, and what keeps it back. Only the mail service is simulated.
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
+import { createPortability } from '@runeditrun/rer/modules/portability'
+import { exportArchive, importArchive } from '@runeditrun/rer/modules/portability/files'
+import { portabilityPolicy } from '../scripts/installer/portability.mjs'
+import { takeHour } from '../src/trowel/schedule.ts'
 import { accept } from '../src/trowel/leads/public-capture.ts'
 import { chooseNotices, noticeState, sendNotices, expireNotices, together } from '../src/trowel/leads/notices/index.ts'
 import { noticeMail, noticeSetup } from '../src/trowel/leads/notices/mail.ts'
@@ -37,7 +44,8 @@ function setup(t) {
   }
   const send = () => sendNotices(db, mail, origin)
   const later = () => sql.exec('UPDATE lead_notice_people SET next_at=0')
-  return { db, sql, release, person, sent, edge, ctx, ask, send, later }
+  const sendFrom = from => sendNotices(from, mail, origin)
+  return { db, sql, release, person, sent, edge, ctx, ask, send, sendFrom, later }
 }
 
 test('everybody who can answer gets one mail with a link and nothing about the visitor', async t => {
@@ -211,6 +219,56 @@ test('a request that is sent twice is told once', async t => {
     later()
   }
   assert.equal(sent.length, 1)
+})
+
+test('a copy brought back from a backup tells nobody again about what waited then, and still tells what comes since', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T09:00:00Z') })
+  const site = setup(t), { db, sql, sent, ask, send } = site
+  const folder = await mkdtemp(join(tmpdir(), 'trowel-notices-'))
+  t.after(() => rm(folder, { recursive: true }))
+  await ask()
+  await send()
+  t.mock.timers.tick(60_000)
+  await ask(); await ask()
+  await send()
+  assert.equal(sent.length, 1, 'two wait for the next mail')
+  const path = join(folder, 'waiting.rer')
+  await exportArchive(await createPortability({ db, policy: portabilityPolicy }), path, [])
+  const tables = ['lead_notices', 'lead_notice_people', 'tw_schedule']
+  const saved = tables.map(table => [table, sql.prepare('SELECT * FROM ' + table).all()])
+  t.mock.timers.tick(10 * 60_000)
+  await send()
+  assert.equal(sent[1].subject, '2 new requests')
+  // rer import into an empty store, at once.
+  const copy = setup(t), target = store()
+  t.after(() => target.close())
+  await importArchive(await createPortability({ db: target, policy: portabilityPolicy }), path, [])
+  target.sql.exec("UPDATE oa_operators SET role='owner',status='active'")
+  await copy.sendFrom(target)
+  assert.equal(copy.sent.length, 0)
+  assert.deepEqual(target.sql.prepare('SELECT state FROM lead_notices ORDER BY state').all().map(row => row.state), ['told', 'uncertain', 'uncertain'])
+  assert.equal((await noticeState({ ...copy.ctx(), db: target })).uncertain, 2)
+  // The database put back as it was, half an hour later. A request that comes then is told.
+  t.mock.timers.tick(30 * 60_000)
+  for (const [table, rows] of saved) {
+    sql.exec('DELETE FROM ' + table)
+    for (const row of rows) sql.prepare(`INSERT INTO ${table}(${Object.keys(row)}) VALUES(${Object.keys(row).map(() => '?')})`).run(...Object.values(row))
+  }
+  await ask()
+  await send()
+  await send()
+  assert.deepEqual(sent.slice(2).map(mail => mail.subject), ['New request on /p/pumps'])
+})
+
+test('work for each hour is taken by one run in it, also after a missed one', async t => {
+  const db = store()
+  t.after(() => db.close())
+  const start = Date.parse('2026-12-23T09:02:00Z'), taken = []
+  for (let run = 0; run <= 36; run++) {
+    if (run === 12) continue // This one never came.
+    for (const again of [0, 40_000]) if (await takeHour(db, start + run * 300_000 + again)) taken.push(run * 5)
+  }
+  assert.deepEqual(taken, [0, 65, 125])
 })
 
 test('without a mail service the tool says that nobody is told, and an agent reads the same list', async t => {

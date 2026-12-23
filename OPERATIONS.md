@@ -52,7 +52,7 @@ Look before you change anything. Keep the database: no fault below needs a reset
 | A setting is missing from `.dev.vars` | Put it back from your private copy. Without one, `rer dev` makes a new `SESSION_SECRET`, `INSTALLATION_KEY` or `SETUP_TOKEN` by itself. A new `SESSION_SECRET` signs everybody out and loses nothing else |
 | A setting is missing on the hosted Worker | `rer deploy --set-secret NAME --env-file /private/path/settings.env` |
 | `inquiryRelay` is `held` with `relay-refused-sender`, or a stop reads `relay_refused_sender` | The mail relay key has expired or was withdrawn. Make a new one in Run Edit Run and set `MAIL_API_KEY` as above. What waited goes out by itself with its original keys, so nothing is sent twice. A wait that is already set still runs out first, so look again after the next hourly run. Do not send or record anything again. Sign-in mail was refused too: ask people to request a new link |
-| `/health` 200 with `schedule.state` `overdue`, or the other tools hear nothing without an error | The hourly schedule stopped, at the latest at `since`. `/health` can tell only from a contact kept past its limit, so no `schedule` there proves nothing. List the Worker's Cron Triggers in the Cloudflare dashboard. `17 * * * *` must be there. Run `rer deploy` and look again. If it is still missing, add it there. Then look at its past runs in the same place |
+| `/health` 200 with `schedule.state` `overdue`, or the other tools hear nothing without an error | The hourly schedule stopped, at the latest at `since`. `/health` can tell only from a contact kept past its limit, so no `schedule` there proves nothing. List the Worker's Cron Triggers in the Cloudflare dashboard. `2-59/5 * * * *` must be there: Trowel runs every five minutes and does its hourly work in one of these runs. Run `rer deploy` and look again. If it is still missing, add it there. Then look at its past runs in the same place |
 | One inquiry is in Requests but the Business never heard of it, and nothing waits | Trowel reports only measured inquiries. `localOnly` in `inquiryRelay` counts the others. This is no fault and there is nothing to send |
 
 The schedule clears expired contacts, passes on stops and sends waiting reports. After a gap its next run catches up by itself, reports at about 10 an hour. Contacts kept past their limit are cleared in that run. A stop that waited more than 30 days is no longer passed on: read those with `trowel.lead.stops` and tell the other tools yourself.
@@ -104,13 +104,21 @@ Each active owner gets a mail when a visitor sends a request. It goes through th
 
 **What it says.** The page, the time and a link to the request behind the sign-in. The visitor's address, question and telephone number stay out of it.
 
-**How often.** The first request is told at once. For ten minutes after a mail, later requests wait and then go together in one. The schedule in `wrangler.jsonc` runs every five minutes for them. Its other work still runs once an hour, at 17 minutes past. During Pause and Stop nothing goes, and what waited is told in one mail afterwards. A request that was answered, ruled out, erased or has expired by then is left out.
+**How often.** The first request is told at once. For ten minutes after a mail, later requests wait and then go together in one. The schedule in `wrangler.jsonc` runs every five minutes for them. Its other work still runs about once an hour: one run in each hour takes it, and the next one does when that run was missed. During Pause and Stop nothing goes, and what waited is told in one mail afterwards. A request that was answered, ruled out, erased or has expired by then is left out.
 
 **When it fails.** A mail the service refused goes again with whatever has come since, after 5 minutes at first and a day at most. A mail whose answer was lost is never repeated, because it may have arrived. **Requests** says so to the person it was for.
 
 **Turn it off.** Each owner chooses for themselves with **Stop these mails** under **Requests**.
 
-**Update and way back.** Apply `0051_request_notices.sql` before switching the Worker. The new Worker reports unhealthy without it. It adds `lead_notices` and `lead_notice_people`, both empty, so nobody is told about older requests. An older Worker ignores both tables and tells nobody. Its schedule should be the older `17 * * * *` again, which its own deploy sets.
+**After a restore.** A backup holds requests as waiting that somebody was told of since. Trowel mails none of them again: what waited in the backup counts as uncertain, and **Requests** says so. It sees a restore by `rer import` at once, and any other one, such as a SQL file or D1 Time Travel, when the schedule had not run on that store for 20 minutes. If you put a SQL copy to work sooner than that, first run this on it:
+
+```sh
+npx wrangler d1 execute trowel-production-db --remote --command "UPDATE lead_notices SET state='uncertain' WHERE state='waiting'"
+```
+
+The same holds when the schedule itself stood still for 20 minutes: requests that waited before it are not mailed, and those that come since are.
+
+**Update and way back.** Apply `0051_request_notices.sql` and `0053_schedule.sql` before switching the Worker. The new Worker reports unhealthy without them. The tables are empty, so nobody is told about older requests. An older Worker ignores them and tells nobody. `wrangler rollback` leaves the schedule as it is, so an older Worker would do its hourly work every five minutes. That does nothing twice, but it asks the mail service more often than needed. Set the Cron Trigger back to `17 * * * *` in the Cloudflare dashboard, under the Worker's settings. The next `rer deploy` of a newer version sets `2-59/5 * * * *` again.
 
 ## Answer a request yourself
 
@@ -118,7 +126,7 @@ An owner opens **Requests**, chooses **Answer**, writes, reads the whole mail an
 
 **What it needs.** The mail service of the sign-in links: `MAIL_PROVIDER` (`resend`, `sendgrid`, `cloudflare` or `rer`), `MAIL_API_KEY` and `MAIL_FROM` as one bare address with its domain in lower case. `cloudflare` also needs `MAIL_ACCOUNT_ID` or the `EMAIL` binding. `rer` needs what [answers through the relay](#through-the-run-edit-run-mail-relay) need. With Resend and `TROWEL_REPLY_DOMAIN_ID` set, Trowel also checks the domain before each answer. An agent's answers still need the sender described under [Enable one reply per inquiry](#enable-one-reply-per-inquiry). A private copy with local sign-in sends nothing: the screen names what is missing and opens the owner's own mail program.
 
-**What holds it.** The same as an agent's answer. It goes only to the address on the request, once. A person who told the company to stop, an erased or expired contact, a request that was ruled out, a page that was taken down, Pause and Stop each hold it, and the screen says which. A refused answer can be corrected and sent again when the service allows it. An answer whose result was lost is never sent again from here. Check it with the mail service.
+**What holds it.** The same as an agent's answer. It goes only to the address on the request, once. A person who told Trowel, another of the company's tools or its mail relay to stop, an erased or expired contact, a request that was ruled out, a page that was taken down, Pause and Stop each hold it, and the screen says which. A refused answer can be corrected and sent again when the service allows it. An answer whose result was lost is never sent again from here. Check it with the mail service.
 
 **What is kept.** The time, the result and digests, not the words. Sending an answer to a request that nobody had assessed also records it as qualified. Correct that on the request afterwards if it is wrong.
 
@@ -209,7 +217,7 @@ There is no shared list. An owner's own agent needs a **Look and work** key made
 
 **How long an address is kept.** A stop here is a one-way mark that outlives the contact. So that the round can name the person, Trowel keeps the address beside the mark for 30 days at most, as it does for the relay. When the owner erases the person, it goes at once, and the mark still holds. If such a person says stop again later in another tool, the round brings the address here once more, for 30 days at most. After that `address_unknown` counts the stop and no list names it. Let the round run at least monthly, and before you erase somebody who told only Trowel to stop. If you connect the relay within the 30 days, it gets these stops too.
 
-**A report as spam** is a stop. The hourly schedule asks Resend about up to 20 accepted replies of the last seven days and records one it finds. `trowel.lead.reply_status` with `checkDelivery` shows a complaint at once but records nothing: use `trowel.lead.suppress` then. The API key must be allowed to read emails for this. Without that nobody can tell, and a complaint you hear of goes in by hand. Through the relay, Trowel learns of one when the relay counts it as an opt-out.
+**A report as spam** is a stop. The hourly schedule asks Resend about up to 20 accepted replies of the last seven days, the owner's own among them, and records one it finds. With SendGrid and Cloudflare Trowel does not ask, so record a complaint you hear of by hand. `trowel.lead.reply_status` with `checkDelivery` shows a complaint at once but records nothing: use `trowel.lead.suppress` then. The API key must be allowed to read emails for this. Without that nobody can tell, and a complaint you hear of goes in by hand. Through the relay, Trowel learns of one when the relay counts it as an opt-out.
 
 The older `trowel.lead.stops` and `trowel.lead.record_stop` under `trowel:lead:stops` still work and share the same list. A call held for approval keeps the addresses it names until it has run, was refused or timed out. Erasing one of these people closes it, and all of its stops must be recorded again. An approved `trowel.lead.stops` keeps its answer until the time the request had, so that the agent can collect it.
 

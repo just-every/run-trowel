@@ -145,7 +145,54 @@ test('the relay’s own rules hold the owner’s answer, and nothing is spent', 
   relay.stop('gone@example.invalid')
   assert.match((await send(await read(gone))).html, /told another of (your|the) company’s tools/)
   assert.match(await view(path(gone)), /told another of the company’s tools/)
+  // No clear answer about the person is no permission. The letter stays in the form and goes once the relay is well.
+  const held = await capture('held@example.invalid', false)
+  const status = body => () => Response.json({ outside: 'on', opted_out: [], invalid: [], sends: [], ...body })
+  for (const [answer, reason] of [
+    [() => new Response(null, { status: 503 }), /did not say whether this person may be written to/],
+    [status({ opt_outs: [{ email: 'held@example.invalid', at: new Date().toISOString() }] }), /did not say whether this person may be written to/],
+    [() => Response.json({ limit: 'tool' }, { status: 429, headers: { 'Retry-After': '60' } }), /takes no more questions just now/],
+    [() => new Response(null, { status: 401 }), /no longer accepts the saved key/],
+  ]) {
+    relay.instead['outside/status'] = answer
+    const refused = await send(await read(held))
+    assert.equal(refused.status, 409)
+    assert.match(refused.html, reason)
+    assert.ok(refused.html.includes(text))
+  }
   assert.equal(relay.messages.length, 1)
+  relay.instead = {}
+  assert.equal((await send(await read(held))).status, 303)
+  assert.equal(relay.messages.length, 2)
+})
+
+test('a stop heard by any tool holds the owner’s answer, said again too, and a report as spam is one', async t => {
+  const mails = [], edge = { mails, event: 'sent', bindings: { MAIL_PROVIDER: 'resend', MAIL_FROM: 'hello@studio.example.invalid', MAIL_API_KEY: 'synthetic' },
+    async fetch(request) {
+      if (request.method === 'POST') {
+        const body = await request.json(), mail = { ...body, id: randomUUID() }
+        if (body.to[0] !== 'owner@example.invalid') mails.push(mail)
+        return Response.json({ id: mail.id })
+      }
+      const mail = mails.find(mail => request.url === 'https://api.resend.com/emails/' + mail.id)
+      return mail ? Response.json({ ...mail, last_event: edge.event }) : new Response(null, { status: 404 })
+    } }
+  const { capture, read, send, call, view, path, scheduled } = await desk(t, edge)
+  const item = await capture('visitor@example.invalid', false), form = await read(item)
+  const take = at => call('stops.take', { stops: [{ email: 'Visitor@example.invalid', at, said_to: 'Dial, a call' }] }, undefined, { scope: 'stops:write' })
+  assert.equal((await take('2026-03-01')).taken, 1)
+  assert.match((await send(form)).html, /told the company \(Dial, a call\) to stop/)
+  assert.equal((await take('2026-04-01')).taken, 1)
+  const again = await capture('visitor@example.invalid', false)
+  assert.match(await view(path(again)), /told the company \(Dial, a call\) to stop/)
+  assert.equal(mails.length, 0)
+  const other = await capture('other@example.invalid', false)
+  assert.equal((await send(await read(other))).status, 303)
+  assert.equal(mails.length, 1)
+  edge.event = 'complained'
+  await scheduled()
+  const next = await capture('other@example.invalid', false)
+  assert.match(await view(path(next)), /an answer reported as spam\) to stop/)
 })
 
 test('without a mail service the screen names what is missing and points to the owner’s own mailbox', async t => {

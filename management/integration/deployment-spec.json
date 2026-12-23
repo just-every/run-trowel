@@ -318,6 +318,12 @@
       "name": "0052_company_look.sql",
       "sha256": "4d510d19cfbe854288b4285772f8dcfda6dc9771a07531d5e512f1bbc4d8df52",
       "sql": "-- How the company's pages look: a colour, a logo and photos. The newest version counts for page versions\n-- made from now on. A page version keeps the look it was made with inside itself.\nCREATE TABLE tw_looks (\n  version INTEGER PRIMARY KEY CHECK(version>0),\n  body TEXT NOT NULL CHECK(json_valid(body)),\n  saved_at TEXT NOT NULL,\n  actor TEXT NOT NULL\n);\n\n-- A picture without anything a camera wrote beside it. The id is the SHA-256 of the picture itself, so the page\n-- that names it cannot show another. As base64 text, which stays below the size a D1 row can hold.\nCREATE TABLE tw_pictures (\n  id TEXT PRIMARY KEY CHECK(length(id)=64),\n  type TEXT NOT NULL CHECK(type IN ('image/png','image/jpeg','image/webp')),\n  width INTEGER NOT NULL,\n  height INTEGER NOT NULL,\n  bytes INTEGER NOT NULL,\n  data TEXT,\n  added_at TEXT NOT NULL,\n  actor TEXT NOT NULL,\n  -- Set when a page with it is first published. Before that only the signed-in owner sees it.\n  public_at TEXT,\n  -- Deleted for good. The row stays, so that an older page version is not restored without its picture.\n  erased_at TEXT,\n  CHECK((data IS NULL)=(erased_at IS NOT NULL))\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0053_schedule.sql",
+      "sha256": "296689aa870c73a1243638d6550c264523ca6dc31a8889a14bd812c449e4b677",
+      "sql": "-- One row, written by the first run of the schedule after this update.\nCREATE TABLE tw_schedule (\n  id INTEGER PRIMARY KEY CHECK (id=1),\n  -- The run that last took the hourly work.\n  hour_at INTEGER NOT NULL DEFAULT 0,\n  -- When the mails about requests were last looked after, and the last restore they know of.\n  mail_at INTEGER NOT NULL DEFAULT 0,\n  restored TEXT\n) STRICT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

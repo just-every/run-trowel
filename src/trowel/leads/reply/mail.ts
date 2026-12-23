@@ -96,6 +96,16 @@ export async function dispatch(config:SenderConfig, binding:object, message:Mess
   return { disposition:'uncertain', providerId:null }
 }
 
+/** What Resend says became of one answer that left with this sender address. */
+export async function resendDelivery(id:string, to:string, from:string, apiKey:string) {
+  const row = await lookup('emails',id,apiKey)
+  if (row?.from===from && row.subject===subject && Array.isArray(row.to) && row.to.length===1 &&
+      row.to[0]===to && ['delivered','bounced','complained','suppressed'].includes(row.last_event)) {
+    return String(row.last_event)
+  }
+  return 'unconfirmed'
+}
+
 // Installing sign-in mail alone must never enable contact. Only the pinned
 // provider, its verified sending domain and the installation mailbox may send.
 export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}): ReplyMail|undefined {
@@ -116,14 +126,7 @@ export function replyMail(env:Bindings & {TROWEL_REPLY_DOMAIN_ID?:string}): Repl
       },
       send: (deliveryId, to, text, closing=footer) => dispatch(config,{},{deliveryId,from,to:[to],subject,text:text+'\n\n'+closing},
         id=>!!id && requestKey.test(id)),
-      async delivery(id, to) {
-        const row = await lookup('emails',id,apiKey)
-        if (row?.from===from && row.subject===subject && Array.isArray(row.to) && row.to.length===1 &&
-            row.to[0]===to && ['delivered','bounced','complained','suppressed'].includes(row.last_event)) {
-          return String(row.last_event)
-        }
-        return 'unconfirmed'
-      }
+      delivery: (id, to) => resendDelivery(id,to,from,apiKey),
     }
   } catch { return }
 }

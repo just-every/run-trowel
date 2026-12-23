@@ -2,7 +2,7 @@ import type { Bindings } from '../../../auth.server.ts'
 import { createMailSender } from '../../../modules/mail/index.mjs'
 import { digest } from '../../revisions.ts'
 import { noticeSetup } from '../notices/mail.ts'
-import { dispatch, mailbox, replyMail, subject, footer, type ReplyMail } from './mail.ts'
+import { dispatch, mailbox, replyMail, resendDelivery, subject, footer, type ReplyMail } from './mail.ts'
 import { relayMail, replyGaps } from './relay-mail.ts'
 
 type Env = Bindings & { TROWEL_REPLY_DOMAIN_ID?: string }
@@ -26,9 +26,12 @@ function ownSender(env: Env): ReplyMail | undefined {
     ready: async () => ({ standing: 'allowed', optedOutAt: null }),
     send: (deliveryId, to, text, closing = footer) =>
       dispatch(config, binding, { deliveryId, from, to: [to], subject, text: text + '\n\n' + closing }, () => true),
-    delivery: async () => 'unconfirmed',
+    delivery: async (id, to) => provider === 'resend' ? resendDelivery(id, to, from, env.MAIL_API_KEY!) : 'unconfirmed',
   }
 }
+
+/** The company's own mail service, when it can say later that an answer was reported as spam. */
+export const asksAboutMail = (env: Env) => env.MAIL_PROVIDER === 'resend' ? replyMail(env) ?? ownSender(env) : undefined
 
 export function ownerMail(env: Env): OwnerMail {
   const mail = relayMail(env) ?? replyMail(env) ?? ownSender(env)
