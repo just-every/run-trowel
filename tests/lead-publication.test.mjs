@@ -301,7 +301,10 @@ test('an inquiry that expires takes along what was written to the person, and le
   assert.deepEqual(read(),before)
   await expireLeads({...ctx,now:'2026-11-04T00:00:00Z',actor:'retention'})
   const after=read()
-  for (const id of ['running','stop','other']) assert.deepEqual(after[id],before[id],id)
+  for (const id of ['stop','other']) assert.deepEqual(after[id],before[id],id)
+  // The one that is running can commit nothing more and does not go back to waiting.
+  const [state,saved]=before.running
+  assert.deepEqual(after.running,[state,{...saved,withdrawn:'subject_erased'}])
   for (const [id,state] of [['waiting','refused'],['closed','rejected'],['review','open']]) {
     assert.equal(after[id][0],state)
     assert.deepEqual(after[id][1].summary,{withheld:['erased']})

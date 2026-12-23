@@ -1,4 +1,4 @@
-// TROWEL_V038_DIST is the untouched build from 5e1c795c735ef67c8feab3240208336831ccf274.
+// TROWEL_V039_DIST is the untouched build from 894ed19ae54a4d58b791fad94a9821d00d7819e1.
 import assert from 'node:assert/strict'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { test } from 'node:test'
@@ -7,7 +7,7 @@ import { worker } from './hosted-worker.mjs'
 import { ownAgents } from './own-agents.mjs'
 
 async function builds(t) {
-  const old = process.env.TROWEL_V038_DIST
+  const old = process.env.TROWEL_V039_DIST
   assert.ok(old)
   const dir = await mkdtemp('.own-keys-return-')
   t.after(()=>rm(dir,{recursive:true,force:true}))
@@ -21,7 +21,7 @@ async function builds(t) {
   return {old,swap,wrangler:dir+'/server/wrangler.json'}
 }
 
-test('work begun on v0.1.38 goes on after the update, beside a Business and the owner’s own key, and on the way back',async t=>{
+test('work begun on v0.1.39 goes on after the update, beside a Business and the owner’s own key, and on the way back',async t=>{
   const {old,swap,wrangler} = await builds(t)
   const site = await worker(t,undefined,undefined,{wrangler})
   const {adopt,call,claimed,cookie,database,discovery,origin,post,request} = site
