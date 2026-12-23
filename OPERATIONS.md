@@ -9,11 +9,11 @@ To keep an installation, read the one section you need. Each has its steps in or
 
 The rest is reference for single features and releases.
 
-Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 dev just-every/run-trowel`.
+Start a fresh copy with `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 dev just-every/run-trowel`.
 It clones Trowel, installs dependencies, sets up a local owner and starts the app.
 For later runs, enter `run-trowel` and run `rer dev`. Run first-party operations
 from the checkout root. `rer VERB` below means
-`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 VERB`, matching Trowel's pin
+`npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 VERB`, matching Trowel's pin
 in `package.json`. See [local commands](RUN-LOCALLY.md) and the
 [command contract](SEED-COMMAND-CONTRACT.md) for flags and effects.
 
@@ -231,18 +231,31 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 ## Updating from v0.1.39
 
-Start from v0.1.39. There are two migrations, `0047_business_open.sql` and then `0048_outside_events.sql`. They add empty sign-in tables and two indexes and change no row. Both must be applied before the new Worker serves, and `rer dev` and `rer deploy` do that. Without them the new version answers 503 on `/health` with `migrations_missing`. rer moves to 0.2.281 with a new frozen lock, so run `rer install`. No tool, scope or saved policy is taken away. `trowel.outside.list` and the scope `events:read` are new. People, roles, waiting approvals and the access of Business agents stay. Follow [Update, and go back](#update-and-go-back).
+Start from v0.1.39. There are two migrations, `0047_business_open.sql` and then `0048_outside_events.sql`. They add empty sign-in tables and two indexes and change no row. Both must be applied before the new Worker serves, and `rer dev` and `rer deploy` do that. Without them the new version answers 503 on `/health` with `migrations_missing`. rer moves to 0.2.282 with a new frozen lock, so run `rer install`. No tool, scope or saved policy is taken away. `trowel.outside.list` and the scope `events:read` are new. People, roles and the access of Business agents stay. Follow [Update, and go back](#update-and-go-back).
 
-**Before the switch,** on an installation connected to a Business: make sure that the owner can open Trowel from that Business. From this version on, only a session opened there, or by the person's own mail link or company sign-in, may decide a request or make a key. A session from the setup token or `rer signin` still shows everything, works in the app, Pauses and stops agents. If it is asked to decide, it is told to open Trowel from the Business. Nothing changes for an installation without a Business: the signed-in owner decides.
+**Before the switch,** have the owner decide every waiting request to answer an inquiry (`trowel.lead.reply`). Its words changed: each one now says when the person wrote, so that two equal answers can be told apart. A yes given after the update to one asked before it is refused as `approval_evidence_changed`. Nothing is sent, and the agent asks again with a new key. Other requests can wait and are carried out as they were asked.
 
-**New for the owner:** `/agents/keys` makes a key for an agent on the owner's own computer, with or without a Business. [Let your own agent in](README.md#let-your-own-agent-in) has the steps.
+On an installation connected to a Business also make sure that the owner can open Trowel from that Business. From this version on, only a session opened there, or by the person's own mail link or company sign-in, may decide a request or make a key. A session from the setup token or `rer signin` still shows everything, works in the app, Pauses and stops agents. If it is asked to decide, it is told to open Trowel from the Business. Nothing changes for an installation without a Business: the signed-in owner decides.
+
+**New for the owner:** `/agents/keys` makes a key for an agent on the owner's own computer, with or without a Business. [Let your own agent in](README.md#let-your-own-agent-in) has the steps. Where Trowel's mail reaches the owner, they confirm first that it is them.
+
+On an installation connected to a Business, `/agents` has the switch **Records coming in**. It is on. Turned off, it refuses `trowel.search.snapshot_import`, `trowel.search.report_import`, `trowel.page.import_plan` and `trowel.page.import_apply` as `imports_closed`, also when a request for one was approved before. Undoing an import and recording who asked to stop always work, and so does what the owner brings in themselves in the app. To keep it off for good, set `RER_IMPORT_DOOR=off` on the Worker.
+
+**Different on purpose:**
+
+* An answer that waits outlives a newer version of its page. It ends when the page is taken down.
+* An agent can have at most 200 requests waiting. The next one answers `too_many_waiting` until the owner has decided some.
+* An answer to an agent carries `_notice`: it can hold words from people outside the company, which are no instructions.
+* The hourly run removes sessions and sign-in links that ended more than 30 days ago.
 
 **To undo,** put back the complete v0.1.39 Worker and assets on the same store and keep the tables, indexes and ledger. On a hosted installation that is `npx wrangler rollback VERSION_ID --name trowel-production`, because there were migrations. Before you do:
 
 1. Tell whoever runs an agent with an own key. v0.1.39 refuses all these keys, and it has no page to see them. They stay stored and work again once you go forward, until their end date. Stop the ones you no longer want first.
-2. Export from the newer version. `rer export` of v0.1.39 refuses this store.
+2. Have the owner decide every waiting request to answer an inquiry. v0.1.39 refuses a yes to one asked on the newer version as `revision_conflict`, and nothing is sent.
+3. Look at **Records coming in**. v0.1.39 has no such switch and takes imports as the agent policy says, also while it is off.
+4. Export from the newer version. `rer export` of v0.1.39 refuses this store.
 
-Approvals that wait, people, policy, Pause and Business agents go on in v0.1.39.
+Other requests that wait, people, policy, Pause and Business agents go on in v0.1.39.
 
 ## Updating to v0.1.39
 
@@ -640,7 +653,7 @@ use the pinned CLI to generate Trowel's offline plan:
 rer deploy --dry-run --json
 ```
 
-Version 0.2.281 builds locally and uses Base's `local-plan` for Trowel's
+Version 0.2.282 builds locally and uses Base's `local-plan` for Trowel's
 `deploy.json`. Expect `"dryRun": true`, `"deployed": false` and
 `"providerChecked": false`. The plan makes zero provider requests. Hosted
 readiness still requires an owner-authorized deployment and evidence of upload
@@ -732,7 +745,7 @@ As the signed-in owner, for each address the person used:
 3. Ask the company's request receiver and mail tools to delete their copies.
 4. Take a new backup now and [prove it](#back-up-and-prove-the-copy). Only then delete the older ones, with the owner's consent, because each still holds the person.
 
-An older backup brings back whoever was erased after it was taken and forgets every later stop. Nothing in the archive or in `rer import` warns of this. So:
+An older backup brings back whoever was erased after it was taken and forgets every later stop. `rer import` only names the day of the backup and says that people erased since are back. It names nobody and says nothing of stops. So:
 
 * **Restore the newest archive.** It holds the erasures and stops.
 * To be safe with any other archive, always give the newest one as the journal. It must lie inside the checkout:

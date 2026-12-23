@@ -70,8 +70,13 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
     row.decision!=='qualified' ? 'not_qualified' : waiting ? 'backoff' : !mail ? 'sender_unavailable' :
     retry && state==='rejected' ? 'correction_required' : 'eligible'
   const sender = await mail?.fingerprint
-  const precondition = await digest(JSON.stringify([input.releaseId,input.replyRef,row.currentId,row.version,sender,
+  // An answer rests on its inquiry, the assessment and the sender. A newer version of the page does not end it, a page
+  // that was taken down does (retired).
+  const resting = (...page:unknown[]) => digest(JSON.stringify([input.releaseId,input.replyRef,...page,row.version,sender,
     ...(row.deliveryId ? [row.salt,row.deliveryId,state,row.retryAt,eligibility] : [])]))
+  const precondition = await resting()
+  // Up to v0.1.39 a status named the live release as well. One an agent still holds counts while that release is live.
+  const accepted = [precondition,await resting(row.currentId)]
   const result = {
     attempt:row.retained ? row.attempt : null,
     retryAfter:retry ? new Date(row.retryAt!).toISOString() : null,
@@ -82,7 +87,7 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
     callHash:row.retained ? row.callHash : null, delivery:'unconfirmed',
     stop:stop && {...stop,wroteAgain:wroteAgain(stop,row.capturedAt!)},
   }
-  return {row,email,block,sender,result}
+  return {row,email,block,sender,accepted,result}
 }
 
 export async function replyStatus(ctx:Context, input:Input) {
@@ -100,14 +105,14 @@ export async function replyStatus(ctx:Context, input:Input) {
 
 export async function prepared(db:D1Database, input:Input, sponsor:string, mail?:ReplyMail, recover=false) {
   const selected = await selection(db,input,sponsor,mail,recover)
-  const {result,row,sender} = selected
+  const {result,row,sender,accepted} = selected
   if (result.stop) {
     throw new Invalid('This person told '+toldWhom(result.stop)+' to stop, so nothing goes to them from here.'+
       (result.stop.wroteAgain ? ' They wrote in again since. Tell the owner, who decides whether to answer from their own mailbox.' : ''),409)
   }
   if (concealed(String(input.text))) throw new Invalid('Remove the invisible characters from the answer')
   const answer = await digest(JSON.stringify([row.salt,input.replyRef,String(input.text).trim().replace(/\s+/g,' ')]))
-  if (input.version!==result.version || input.precondition!==result.precondition ||
+  if (input.version!==result.version || !accepted.includes(String(input.precondition)) ||
       !['eligible','correction_required','sender_unavailable'].includes(result.eligibility) ||
       result.disposition==='rejected' && row.answerHash===answer && row.senderRef===sender) {
     throw new Invalid('Reply unavailable, already attempted or superseded. Check lead.reply_status.',409)

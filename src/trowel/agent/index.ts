@@ -41,9 +41,12 @@ export async function agentResponse(request: Request, env: Bindings, commands: R
     session: request => operatorAuth(bindings).getSession(request),
     // Without a Business there is no Open to prove anybody by, and the signed-in owner decides.
     ...(business ? { provesPerson: (request: Request) => operatorAuth(bindings).provesPerson!(request) } : {}),
+    // A key outlives the session that makes it, so an owner whom mail reaches confirms first.
+    provenNow: request => operatorAuth(bindings).provenWhereMailReaches!(request),
   })
   return createAgentDoor({
     limits:{maxBodyBytes}, seed, name: branding.name, specialist, origin: bindings.AUTH_ORIGIN, trust: business, db: bindings.DB, ownKeys,
+    imports: { setting: bindings.RER_IMPORT_DOOR },
     people, ...agentRegistry(commands, people.person, configuredHandoff(bindings)?.destination, requestReceiver(bindings), relayMail(bindings) ?? replyMail(bindings), !!businessRelay(bindings), !!optOutRelay(bindings), replyGaps(bindings)), capabilities, prompts, answers: business ? answers : unpairedAnswers,
     instructions,
     ...(access.companyPolicy ? { companyPolicy: access.companyPolicy } : {}),

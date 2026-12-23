@@ -31,7 +31,7 @@ const action = {
 }
 ```
 
-Keep this exact call, acting identity and time privately before proceeding. The opaque precondition binds the selection, current route, qualification version and installation sender. Recheck any intervening changes. The example assumes the trial assertion is accurate and complete for this case.
+Keep this exact call, acting identity and time privately before proceeding. The opaque precondition binds the selection, qualification version and installation sender, and that the page is still live. Recheck any intervening changes. The example assumes the trial assertion is accurate and complete for this case.
 
 When the owner wants to read the answer first, show them `before.mail.subject`, your text and `before.mail.closing`. That is the whole mail. The company relay adds its own unsubscribe link below. Nothing has to be sent for this, and `trowel.lead.reply` has no draft mode.
 
@@ -51,7 +51,7 @@ A held answer carries `business_request`. Pass its `arguments` unchanged to the 
 
 `reply_status` does not show that an answer waits, nor that the owner said no. It still says `eligible` and `none`, so keep the key and the link of the held call. Before you write anything else to that person, make the same call with the same key: `approval_rejected` brings the owner's reason, and then nothing goes out unless they ask for other words. The approval keeps no address. It says when the request arrived, and the owner finds that time beside the address in **Requests**. An answer to another person is a call of its own and can wait beside it: send all you have, and the owner decides each. “Do not start another action” in the held answer means the same inquiry under another key. One inquiry gets one answer, but one person can have sent several. When `lead.requests` shows `sameSenderAs`, answer only the first of them, also under a lasting yes: nothing else holds back a second mail to the same person. `lead.requests` never shows that an answer went out. `captured` and `delivered` there are about handing the request to an outside processor.
 
-Publish a changed page before you prepare answers, and leave the page alone while they wait. A new version of it makes each waiting answer out of date: the owner's yes is then refused with “the record changed first”, nothing is sent, and you ask again with a fresh status and a new key.
+A newer version of the page leaves waiting answers as they are. Read them again when it changes a price, a date or an offer that they repeat. Do not take the page down while answers wait: that ends each of them, the owner's yes is refused and nothing is sent. Once the page is live again, ask again with a fresh status and a new key.
 
 A held answer cannot be edited. When the owner wants other words, or a price or a date in it is no longer true, they decline it. Nothing is sent, and you make a new call with the new text and a new key. The contact can expire before the approval does. A yes after that sends nothing.
 

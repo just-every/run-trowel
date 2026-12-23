@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import surface from '../agent-surface.json' with {type:'json'}
 import { app } from '../src/trowel/app.ts'
 import { workspaceRole } from '../src/trowel/access.ts'
+import { answered } from './agent-answer.mjs'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { receiver, requestFixture, step } from './hosted-worker.mjs'
 
@@ -38,7 +39,7 @@ async function direct(rpc, name, args, code, status = 200) {
     assert.ok(response.headers.get('www-authenticate').includes('scope="'+tool.scope+'"'))
   }
   if (code === 'forbidden') assert.match(result.content[0].text,/role/)
-  if (!code) return result.structuredContent
+  if (!code) return answered(result)
 }
 
 async function preparePair({call,page}) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { answered } from './agent-answer.mjs'
 
 /** What the owner's browser and the agent on the owner's computer each send to the built Worker. */
 export function ownAgents({request,origin,post,cookie}) {
@@ -18,7 +19,7 @@ export function ownAgents({request,origin,post,cookie}) {
       const response = await rpc('tools/call',{name:'trowel.'+name,arguments:args})
       const {result,error} = await response.json()
       const problem = result?._meta?.['com.runeditrun/error'] ?? error?.data
-      return {status:response.status,code:problem?.code,problem,result:problem ? undefined : result?.structuredContent}
+      return {status:response.status,code:problem?.code,problem,result:problem ? undefined : result && answered(result)}
     }
     return {rpc,call}
   }

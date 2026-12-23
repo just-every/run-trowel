@@ -7,6 +7,7 @@ import { optOutRelay } from './trowel/leads/stops/relay.ts'
 import { expireStops, settleReplies, shareStops } from './trowel/leads/stops/share.ts'
 import { moved, trowel } from './trowel/http'
 import { withDemo } from './modules/demo/index.mjs'
+import { expireSignInRows } from './modules/operator-auth/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
@@ -48,6 +49,8 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
       () => expireReplayCalls({ options: { db }, now: Date.now }),
       // A counter names who came by a keyed digest. It is of no use once its window has passed.
       async () => operatorAuth(runtimeBindings(env)).expireLimits(),
+      // Nor is a session or a sign-in link that ended a month ago.
+      () => expireSignInRows(db),
       ...(relay ? [() => sendReports(db, relay)] : []),
       ...(optOuts ? [() => shareStops(db, optOuts), () => settleReplies(db, optOuts)] : []),
     ]

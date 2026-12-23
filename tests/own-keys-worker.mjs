@@ -1,10 +1,11 @@
-// Run after build. An owner without a Business and without mail lets their own agents in, on the built Worker.
+// Run after build. An owner without a Business lets their own agents in, with and without mail, on the built Worker.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { heldPolicy } from './agent-signing.mjs'
 import { step, worker } from './hosted-worker.mjs'
 import { ownAgents } from './own-agents.mjs'
+import { mailRelay } from './relay-fixture.mjs'
 import { ownKeys } from '../src/trowel/agent/own-keys.ts'
 import surface from '../agent-surface.json' with {type:'json'}
 
@@ -82,6 +83,41 @@ test('an owner without a Business makes, sees and stops keys for their own agent
     assert.equal((await post('/agents/api/pause',{paused},{cookie})).status,200)
     assert.equal((await reader.call('workspace.version')).code,paused ? 'agents_paused' : undefined)
   }
+})
+
+test('an owner whom mail reaches confirms by a mailed link before a key is made',async t=>{
+  const relay = mailRelay()
+  const site = await worker(t,undefined,undefined,{localOwner:true,mail:relay})
+  const {request,origin,cookie,post} = site
+  const refused = await post('/agents/api/keys',{name:'Reader',access:'look',days:30},{cookie})
+  assert.deepEqual([refused.status,(await refused.json()).code],[403,'step_up_required'])
+  const {html} = await ownAgents(site).view('/agents/keys')
+  assert.match(html,/To make a key, confirm it is you/)
+  const form = html.match(/<form method="post" action="\/auth\/step-up">[\s\S]*?<\/form>/)[0]
+  const send = (path,fields,sent) => request(origin+path,{method:'POST',redirect:'manual',headers:{origin,cookie:sent},body:new URLSearchParams(fields)})
+  const asked = await send('/auth/step-up',Object.fromEntries([...form.matchAll(/name="(\w+)" value="([^"]+)"/g)].map(([,name,value])=>[name,value])),cookie)
+  assert.equal(asked.status,303)
+  for (let i=0;i<100 && !relay.links.length;i++) await new Promise(resolve=>setTimeout(resolve,50))
+  assert.deepEqual(relay.links.map(link=>link.to),['owner@example.invalid'])
+  const token = new URL(relay.links[0].text.match(/https?:\/\/\S+\/auth\/confirm\?\S+/)[0]).searchParams.get('token')
+  const confirmed = await send('/auth/confirm',{token},cookie)
+  assert.deepEqual([confirmed.status,confirmed.headers.get('location')],[303,'/agents/keys'])
+  const proven = {...site,cookie:confirmed.headers.getSetCookie().map(value=>value.split(';',1)[0]).join('; ') || cookie}
+  const agents = ownAgents(proven)
+  assert.match((await agents.view('/agents/keys')).html,/Make a key/)
+  const {key} = await agents.make('Reader','look')
+  assert.ok((await agents.connect(key.token).call('workspace.version')).result.version)
+})
+
+test('the schedule clears sign-ins that ended over a month ago and leaves the others',async t=>{
+  const {request,origin,cookie,database,scheduled} = await worker(t,undefined,undefined,{localOwner:true})
+  const db = await database(), day = 86_400_000
+  for (const [id,ended] of [['long',31],['lately',29]]) await db.prepare(`INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,created_at,expires_at)
+    SELECT ?1,?1,id,version,'native',?2,?2 FROM oa_operators WHERE role='owner'`).bind(id,Date.now()-ended*day).run()
+  await scheduled()
+  const {results} = await db.prepare("SELECT id FROM oa_sessions WHERE id IN ('long','lately')").all()
+  assert.deepEqual(results,[{id:'lately'}])
+  assert.equal((await request(origin+'/agents/keys',{headers:{cookie}})).status,200)
 })
 
 test('an agent sees what people outside did, by ids and times alone',async t=>{

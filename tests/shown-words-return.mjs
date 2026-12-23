@@ -17,7 +17,8 @@ test('a v0.1.38 store updates and goes back without a migration, and a yes runs 
   await cp('dist/server/assets',dir+'/server/assets',{recursive:true})
   await cp(old,dir,{recursive:true})
   const site = await fixture(t,dir+'/server/wrangler.json')
-  const {adopt,call,cookie,database,messages,origin,post,qualified,rebind,request,send} = site
+  const {adopt,call,database,messages,origin,post,qualified,rebind,request,send} = site
+  let {cookie} = site
   const swap = async build => {
     await cp(build,dir,{recursive:true})
     await rebind([])
@@ -60,6 +61,8 @@ test('a v0.1.38 store updates and goes back without a migration, and a yes runs 
 
   const before = await ask(0,buyers[0])
   await swap('dist')
+  // From v0.1.40 on the owner opens Trowel from the Business before they decide.
+  cookie = await site.open()
   assert.deepEqual(await answers(before),changed)
   assert.deepEqual([messages.length,await count('tw_observations')],[0,records])
   // Asked again, the request shows the words, and the yes runs them.

@@ -40,7 +40,7 @@ test('v0.1.37 runs on a store with 0045 and 0046, and the lasting yes and what i
 
   await swap(old)
   // The earlier version asks nobody first, and cannot open the first ask that was waiting.
-  assert.equal((await decide(unanswered)).approval.code,'approval_evidence_changed')
+  assert.equal((await decide(unanswered)).approval.code,'revision_conflict')
   assert.equal((await send((await qualified('earlier@example.invalid')).args)).disposition,'accepted')
   const stopped = await qualified('stopped@example.invalid')
   await suppress(stopped.item)

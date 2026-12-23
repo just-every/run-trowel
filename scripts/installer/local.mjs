@@ -1,4 +1,5 @@
 import { portabilityPolicy } from './portability.mjs';
+import { guarded } from './restore.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { operatorInstaller, developmentTarget, previewTarget } from '@runeditrun/rer/operator-installer';
@@ -27,7 +28,7 @@ export const { install } = lifecycle;
 export const commandAdapter = createCommandAdapter(lifecycle, {
  mailOffSignIn: 'rer signin',
  dev: developmentTarget, preview: previewTarget, verify: ['pnpm', ['run', 'verify:app']], deploy: ownerDeploy('deploy.json', lifecycle),
- portability: localPortability({ database: 'marketing-trowel', policy: portabilityPolicy, transient: ['local runtime caches and logs'] }),
+ portability: guarded(localPortability({ database: 'marketing-trowel', policy: portabilityPolicy, transient: ['local runtime caches and logs'] })),
  setup: { manifestFile: 'rer-setup.json' }, browserModule: 'scripts/installer/ui/seed.mjs',
  // The run site (rer build --site, rer deploy --site, RER_SITE): pages from
  // edition identity and Run data, written to an ignored folder; its domain is in deploy-site.json.

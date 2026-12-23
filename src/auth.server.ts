@@ -41,6 +41,8 @@ export interface Bindings {
  RER_DEV_IDENTITY?: string
  RER_INSTALLATION_ID?: string
  RER_MANAGEMENT_ORIGIN?: string
+ /** `off` keeps agents of a connected Business from bringing records in, whatever the owner chose on Agents. */
+ RER_IMPORT_DOOR?: string
  OWNER_EMAIL: string
  SESSION_SECRET: string
  INSTALLATION_KEY: string

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
+import { answered } from './agent-answer.mjs'
 import { autonomousPolicy, seconds } from './agent-signing.mjs'
 import { requestFixture, checks } from './hosted-worker.mjs'
 
@@ -64,7 +65,7 @@ test('committed before lost acknowledgement: explicit recording only, replay, pr
   const decisions = await site.decisions()
   assert.ok(decisions.some(row=>row.tool==='trowel.lead.confirm'))
   const wire = await (await site.rpc('tools/call',{name:'trowel.lead.confirm',arguments:keys[winner]},{scope})).json()
-  assert.deepEqual(wire.result.structuredContent,results[winner])
+  assert.deepEqual(answered(wire.result),results[winner])
   const visible = JSON.stringify([tools,wire,results,lost,await read(item),audit.results,history,decisions])
   assert.ok(!visible.includes(posts[0].id))
   assert.ok(!/buyer@example|private-marker|deliveryId|"marketing":|checked_at|verifier/.test(visible))

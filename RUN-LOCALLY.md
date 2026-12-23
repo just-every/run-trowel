@@ -7,17 +7,17 @@ Allow roughly 500 MB–1 GB of downloads and 1–3 GB of disk space for a first 
 Start Trowel with Node 22 or later and Git. From outside the checkout, run:
 
 ```sh
-npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 dev just-every/run-trowel
+npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 dev just-every/run-trowel
 ```
 
 It clones Trowel into `./run-trowel`, installs its dependencies, sets up a local
 owner and starts the app. The clone has every commit and release tag (file
 contents arrive as a checkout needs them), so `git checkout <tag>` adopts an
 older release. Use the rer pin in that release's `package.json`. To set up
-without starting, use `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 setup just-every/run-trowel`.
+without starting, use `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 setup just-every/run-trowel`.
 To start this checkout again, run `cd run-trowel` and then `rer dev`.
 
-In this guide, `rer VERB` means `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 VERB`
+In this guide, `rer VERB` means `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 VERB`
 from the Trowel checkout. Trowel pins that exact package in `package.json` and
 declares its first-party commands in `OPERATIONS.json`. First-party commands fetch and verify
 the exact pnpm version declared in `package.json` when it is missing, using
@@ -27,11 +27,11 @@ off PATH, so where a project's docs say `pnpm run X -- ARGS`, run
 `rer run` alone lists the scripts.
 
 Downloaded JavaScript tools also run with rer's runtime. Open the
-folder containing the file and run `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 run --script ./tool.mjs`
+folder containing the file and run `npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 run --script ./tool.mjs`
 followed by its arguments. For the Oncall PagerDuty exporter, from Downloads:
 
 ```sh
-npx -y --cache .rer-home/npm @runeditrun/rer@0.2.281 run --script ./oncall-export.mjs pagerduty
+npx -y --cache .rer-home/npm @runeditrun/rer@0.2.282 run --script ./oncall-export.mjs pagerduty
 ```
 
 This uses the Node running `rer`. It
@@ -289,7 +289,7 @@ Protect archives in encrypted independent storage, including the latest archive 
 When restoring an earlier snapshot, first copy the latest archive into this checkout as `.rer/recovery/latest.rer`
 (mode 0600, in a folder of mode 0700), because a journal outside it is refused. Then use
 `rer import --input /private/path/earlier.rer --journal .rer/recovery/latest.rer`. Without `--journal` an earlier snapshot
-brings erased people back and forgets later stops, and nothing warns of it:
+brings erased people back and forgets later stops. The import then names the day of the backup, not the people:
 [what to do](OPERATIONS.md#delete-a-person-and-restore-a-backup-afterwards).
 Both inputs must come from the same installation. If an erasure checkpoint refuses the earlier snapshot,
 restore the latest clean archive before reopening writes.
@@ -356,7 +356,7 @@ toolchain and locked dependencies installed, run:
 rer deploy --dry-run --json
 ```
 
-In `@runeditrun/rer` 0.2.281, this builds Trowel and invokes Base's `local-plan`
+In `@runeditrun/rer` 0.2.282, this builds Trowel and invokes Base's `local-plan`
 against `deploy.json`. The JSON result includes `"dryRun": true`,
 `"deployed": false` and `"providerChecked": false`. The offline plan uses local inputs,
 makes zero provider requests and may list outstanding inputs under

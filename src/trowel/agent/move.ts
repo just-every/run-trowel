@@ -108,6 +108,7 @@ export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
     inputSchema: object({ campaign, kind: { enum: ['source', 'leads'] }, source, leads }, ['source', 'leads']),
     outputSchema: { type: 'object' },
     classes: ['standard', 'sensitive'],
+    imports: true,
     classify: async input => [standard(1), sensitive(input.kind === 'leads' ? 'imported leads' : 'imported pages', await planned(input))],
     summary: async input => ({ target: { id: String(input.campaign) }, items: input.kind === 'leads'
       ? [`Check a lead file of ${some(await planned(input), 'row', 'rows')}. The plan keeps its digest and no contact.`, kept]
@@ -118,6 +119,7 @@ export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
     inputSchema: object({ campaign, planId: { type: 'string', pattern: '^[a-f0-9]{64}$' }, csv, undo: { type: 'boolean' } }, ['csv', 'undo']),
     outputSchema: { type: 'object' },
     classes: ['standard', 'sensitive', 'destructive', 'live'],
+    imports: input => input.undo !== true,
     async classify(input, ctx) {
       const { records, underneath, ...own } = await touched(input, ctx)
       const live = own.live + underneath.length

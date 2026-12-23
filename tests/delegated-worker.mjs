@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
+import { answered } from './agent-answer.mjs'
 import { autonomousPolicy, seconds } from './agent-signing.mjs'
 import { assessment, checks, requestFixture } from './hosted-worker.mjs'
 import { manager, grant, yes, no, clear } from './delegated-qualification.mjs'
@@ -107,7 +108,7 @@ test('lost acknowledgement, duplicate keys and concurrent corrections preserve o
   for (const response of same) {
     const {result} = await response.json()
     if (result.isError) assert.equal(result._meta['com.runeditrun/error'].code,'call_in_progress')
-    else assert.deepEqual(result.structuredContent,{status:'recorded',version:2})
+    else assert.deepEqual(answered(result),{status:'recorded',version:2})
   }
   assert.deepEqual(await submit(correction),{status:'recorded',version:2})
   const fresh = await prepare(item,clear)

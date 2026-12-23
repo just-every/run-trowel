@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { test } from 'node:test'
 import { createObservationCommands, googleOrganic } from '../src/trowel/observations/index.ts'
+import { answered } from './agent-answer.mjs'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { store } from './store.mjs'
 import { worker } from './hosted-worker.mjs'
@@ -154,7 +155,7 @@ test('paired reader follows recorded runs independently on retained D1', async t
     VALUES(?,'editor',1,'active',?,'admin')`).bind(editor.email,editor.sub).run()
   const rpc = await connect({...reader,...editor})
   const resume = async () => (await (await rpc('tools/call',{name:'trowel.'+name,arguments:more})).json()).result
-  assert.deepEqual((await resume()).structuredContent,last)
+  assert.deepEqual(answered(await resume()),last)
   await target.prepare("UPDATE oa_operators SET role='member' WHERE id='editor'").run()
   const denied = await resume()
   assert.equal(denied._meta['com.runeditrun/error'].code,'forbidden')

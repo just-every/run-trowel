@@ -15,7 +15,7 @@ import { campaignOutput, recordStopOutput, stopsOutput, suppressionOutput, histo
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
-type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'outputSchema' | 'classes' | 'classify' | 'authority' | 'summary' | 'target'>
+type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'outputSchema' | 'classes' | 'classify' | 'authority' | 'summary' | 'target' | 'imports'>
 type NativeAdapters = Pick<AgentDoorOptions, 'nativeProof' | 'companyPolicy' | 'currentScopes' | 'localCredentials'>
 
 export interface AgentAccess extends NativeAdapters {
@@ -210,7 +210,7 @@ export function agentRegistry(
   const tools: ToolDefinition[] = []
   for (const name of Object.keys(essentials) as Array<keyof typeof essentials>) {
     if (!Object.hasOwn(commands, name) || typeof commands[name] !== 'function') continue
-    const { role, description, facts, readOnly, clauses, exactRelease } = essentials[name]
+    const { role, description, facts, readOnly, clauses, exactRelease, imports } = essentials[name]
     const inputSchema = schemas[name]
     async function release(input: Input, ctx: ToolContext) {
       try {
@@ -246,6 +246,7 @@ export function agentRegistry(
         if (name === splitQuality || name === 'lead.qualification' && input.compareReleaseId) classes[0]!.facts.measure = 2
         return classes
       },
+      ...(imports ? {imports} : {}),
       ...(replyPermission(name) ? {target:replyTarget} : {}),
       // The only tool that writes to a customer. A handoff goes to the company's own processor.
       ...(name === 'lead.reply' ? {standing:replyStanding(mail)} : {}),

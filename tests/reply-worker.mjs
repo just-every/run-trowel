@@ -137,6 +137,7 @@ test('only the reply scope reveals selection, exact resource and current evidenc
   assert.equal((await status(selection)).eligibility,'retired')
   await send(before.args,'revision_conflict')
   await call('release.rollback',{releaseId,expected:retired.id,operation:randomUUID()})
-  await send(before.args,'revision_conflict')
   assert.equal(calls.length,0)
+  // The page is back as a new release. The answer rests on its inquiry, so it stands.
+  assert.equal((await send({...before.args,idempotency_key:randomUUID()})).disposition,'accepted')
 })

@@ -31,11 +31,13 @@ async function populate({database, adopt, call}) {
   // Choose the other reviewer for subsequent reads before opening the holds,
   // so the exact approval revision stays current through the decision.
   policy.reviewers = ['person:editor-subject']
-  policy.rules.push({id:'other',class:'sensitive',agent:'other',do:'approval',approver:['person:editor-subject'],wait:'PT1H'})
+  // One agent can leave at most 200 requests waiting.
+  const others = ['other','another']
+  for (const agent of others) policy.rules.push({id:agent,class:'sensitive',agent,do:'approval',approver:['person:editor-subject'],wait:'PT1H'})
   await adopt(policy)
   const exact = await draft('Selected draft','selected')
   const changed = await draft('Changed authority','selected')
-  for (let i=0; i<400; i++) await draft('Other draft '+i,'other')
+  for (let i=0; i<400; i++) await draft('Other draft '+i,others[i%2])
   for (let i=0; i<400; i++) await review()
   const expected = {approvals:[changed,exact], reviews:[reviewId]}
   for (const queue of Object.keys(expected)) {

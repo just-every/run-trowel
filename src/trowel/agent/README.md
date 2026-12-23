@@ -146,6 +146,8 @@ const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 
 This brings a company from Leadpages, Unbounce, Instapage or another page builder, Google Search Console and its own spreadsheet. It needs `trowel:page:write`, `trowel:page:manage`, `trowel:search:write`, `trowel:search:read` and `trowel:workspace:read`, `trowel:lead:stops` for people who must not be contacted, and the scopes above to publish.
 
+`imports_closed` means that the owner lets agents bring no records in. Nothing ran. Its `next` says who can change that: ask them once and wait. An undo and `trowel.lead.record_stop` still work.
+
 **Say first what will differ.** Trowel's form asks for an email address and nothing else. It sends the company no mail about a new request. Somebody opens **Requests** every working day, or you read `trowel.lead.requests` for each live release and say how many wrote, for which page and since when. Only the owner sees who. An answer you write yourself needs a qualified request and usually [the owner's yes](reply.md#wait-for-the-owners-first-yes). New contacts expire after 30 days or sooner, so the owner keeps the **Download all contacts** file or copies them out. The new pages carry no photos and only what the company's own site says. When the company needs a phone number first, [send buyers to a form somewhere else](#send-buyers-to-a-form-somewhere-else).
 
 **Ask once.** Everything the owner alone can fetch fits in one message:

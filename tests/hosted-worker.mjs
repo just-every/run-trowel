@@ -2,21 +2,22 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { serveHosted } from '../node_modules/@runeditrun/rer/cli/hosted-output.mjs'
-import { businessOpenSession } from '../node_modules/@runeditrun/rer/cli/hosted-business-open.mjs'
+import { businessOpenSession, signedOpenBinding } from '../node_modules/@runeditrun/rer/cli/hosted-business-open.mjs'
 import { bootstrapOwner, hostedRequest, ownerBindings, ownerKeys, ownerSession } from '../node_modules/@runeditrun/rer/cli/hosted-owner.mjs'
+import { answered } from './agent-answer.mjs'
 import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
 import { visitor } from './visitor.mjs'
 import surface from '../agent-surface.json' with {type:'json'}
 
 export const receiver = 'https://receiver.example.invalid/request'
-export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = true, mail, meter, checkPairing = false, localOwner = false} = {}) {
+export async function worker(t, deliveries, reply, {wrangler, fixturePreparation = true, mail, bindings, meter, checkPairing = false, localOwner = false} = {}) {
   const person = {email:'owner@example.invalid', sub:'owner'}
   const keys = await ownerKeys(process.cwd(), {}, person)
   const owner = localOwner ? {OWNER_EMAIL:person.email,SETUP_TOKEN:keys.token}
     : ownerBindings(keys, {native:{}, email:person.email})
   const hosted = await serveHosted(process.cwd(), {
     wrangler, fixturePreparation, meter,
-    bindings: {...owner, MAIL_PROVIDER:'none', ...mail?.bindings,
+    bindings: {...owner, MAIL_PROVIDER:'none', ...mail?.bindings, ...bindings,
       ...(deliveries && {TROWEL_REQUEST_RECEIVER:receiver})},
     async outboundService(request) {
       if (mail && !request.url.startsWith(hosted.origin+'/p/') && request.url!==receiver) return mail.fetch(request)
@@ -43,7 +44,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     headers:{origin, 'Content-Type':'application/json', ...headers}})
   const database = async () => (await hosted.preparation()).database('DB')
   const scheduled = async () => (await hosted.preparation()).scheduled()
-  if (localOwner) return {request,origin,cookie,post,database,rebind:hosted.rebind}
+  if (localOwner) return {request,origin,cookie,post,database,scheduled,rebind:hosted.rebind}
   const {issuer, installationId, kid, pair, business} = keys
   async function settingsRevision(rev, detached = false) {
     const iat = seconds()
@@ -80,7 +81,8 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
   // The claim shows only that somebody holds the deployment. The owner who decides opened Trowel from the Business.
   const claimed = cookie
   const open = () => businessOpenSession(hosted, {signer:context.signer, ownerId:person.sub})
-  cookie = await open()
+  // Releases before v0.1.40 know no signed Open. There the claimed session decides.
+  if (!wrangler || await signedOpenBinding(hosted)) cookie = await open()
   await adopt(autonomousPolicy())
   // Keep one synthetic bearer across role changes and Worker restarts.
   async function connect(overrides) {
@@ -102,7 +104,7 @@ export async function worker(t, deliveries, reply, {wrangler, fixturePreparation
     }
     const problem = result?.isError ? JSON.parse(result.content[0].text) : error?.data
     assert.equal(problem?.code, refusal, name + ' ' + (problem?.message ?? response.status))
-    return refusal ? problem.message : result.structuredContent
+    return refusal ? problem.message : answered(result)
   }
   async function discovery(overrides) {
     const response = await rpc('tools/list',{},overrides)

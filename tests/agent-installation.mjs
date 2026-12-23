@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
+import { answered } from './agent-answer.mjs'
 import { accessToken, policyEnvelope, seconds, signJws } from './agent-signing.mjs'
 import { browser } from './visitor.mjs'
 import { opaqueToken } from '../src/modules/operator-auth/crypto.mjs'
@@ -84,7 +85,7 @@ const email = 'owner@example.test'
 const code = result => result._meta?.['com.runeditrun/error']?.code ?? result.error?.data?.code
 const done = result => {
   assert.equal(code(result), undefined)
-  return result.structuredContent
+  return answered(result)
 }
 
 async function installation(t, setupCommands, file, before) {

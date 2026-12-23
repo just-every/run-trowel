@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
-import { assessment, checks } from './hosted-worker.mjs'
+import { assessment, checks, step } from './hosted-worker.mjs'
 import { access, contactPolicy, fixture } from './reply-fixture.mjs'
 
 function policy(action) {
@@ -54,6 +54,27 @@ test('approval binds content and exact inquiry across correction, erasure, suppr
   assert.equal((await status(four.selection)).disposition,'accepted')
   assert.equal((await send(four.args)).disposition,'accepted')
   await send(fresh(four.args),'revision_conflict')
+  assert.equal(messages.length,1)
+})
+
+test('an answer waits while its page gets a newer version, and ends when the page is taken down',async t=>{
+  const {adopt,call,hold,messages,page,qualified} = await fixture(t)
+  const kept = await qualified('kept@example.invalid'), late = await qualified('late@example.invalid')
+  const doc = policy('approval')
+  doc.rules.at(-1).agent = 'writer'
+  await adopt(doc)
+  const [yes,tooLate] = [await hold(kept.args),await hold(late.args)]
+  // Another agent goes on with the page meanwhile.
+  const other = {act:{sub:'publisher',name:'Publisher'}}
+  const work = (name,args) => call(name,args,undefined,other)
+  const {id:observationId} = await work('search.snapshot_import',step('search.snapshot_import'))
+  const {revision} = await work('change.propose',{...step('change.propose'),observationId,previous:page.revision,rationale:'A newer version'})
+  const newer = await work('release.publish',{revisionId:revision.id,expected:page.id,operation:revision.id})
+  assert.notEqual(newer.id,page.id)
+  assert.equal((await yes()).state,'executed')
+  assert.deepEqual(messages.map(mail=>mail.body.to),[['kept@example.invalid']])
+  await work('release.unpublish',{expected:newer.id,operation:randomUUID()})
+  assert.equal((await tooLate()).code,'revision_conflict')
   assert.equal(messages.length,1)
 })
 

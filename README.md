@@ -35,7 +35,9 @@ Neither key shows who wrote, answers anybody or says yes for you. **Look and wor
 
 The same page lists every key with its last action. **Stop** ends a key at once. **Pause** on `/agents` holds all agents. Keep keys out of chats and shared files.
 
-An agent begins with [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). It never needs your private owner link. An installation connected to a Business also takes the agents of that Business. There, open Trowel from the Business once before you make a key.
+An agent begins with [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). It never needs your private owner link. An installation connected to a Business also takes the agents of that Business. There, open Trowel from the Business before you make a key.
+
+Where Trowel's mail reaches you, `/agents/keys` first asks you to confirm that it is you. Choose **Mail me a link** and open that link in the same browser, or open Trowel from the Business again. You can then make keys for 10 minutes.
 
 ## Move in from Leadpages, Unbounce or Instapage
 
