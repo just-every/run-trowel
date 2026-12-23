@@ -1,4 +1,5 @@
 import { storageProblem } from './trowel/readiness.ts'
+import { overdueSchedule } from './trowel/schedule.ts'
 import { expireReplayCalls } from './modules/agent-door/index.ts'
 import { expireLeads } from './trowel/leads/retention.ts'
 import { businessRelay, sendReports } from './trowel/outcomes/business-relay.ts'
@@ -22,7 +23,9 @@ api.get('/health', async context => {
   const { env } = context
   const problem = await storageProblem(env.DB)
   if (problem) return context.json({ status: 'unavailable', ok: false, ...problem }, 503)
-  return context.json({ status: 'ok', ...deploymentHealth(env) })
+  // A late schedule harms no visitor, so the installation stays healthy.
+  const schedule = await overdueSchedule(env.DB)
+  return context.json({ status: 'ok', ...deploymentHealth(env), ...(schedule && { schedule }) })
 })
 
 // Start documents keep their own cache policy and add no-transform, so no proxy
