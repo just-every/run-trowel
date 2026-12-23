@@ -8,7 +8,9 @@ import { moveCommands, moveTools } from './move.ts'
 import { bindAgentCommands } from './tools.ts'
 
 // What a visitor can do on the page, with the address as a browser resolves it.
-const action = ({ brief }: Revision) => brief.href === 'lead' ? 'the inquiry form on the page' : URL.parse(brief.href)?.href ?? brief.href
+// Brackets are written as a browser may also send them, so that the whole address is shown.
+const action = ({ brief }: Revision) => brief.href === 'lead' ? 'the inquiry form on the page' :
+  (URL.parse(brief.href)?.href ?? brief.href).replaceAll('(', '%28').replaceAll(')', '%29')
 
 // One installation has one workspace. Match the operator checks in the app.
 // The door independently resolves the current sponsor, company policy and Pause.
