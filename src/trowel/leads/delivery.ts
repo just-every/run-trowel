@@ -1,6 +1,7 @@
 import { blockingAttempt, disclosed, optedIn } from './state.ts'
 import { withinRetention } from './retention.ts'
 import type { Context } from '../model.ts'
+import { stopsFor, wroteAgain } from './stops/store.ts'
 
 const sendTimeout = 10_000
 const leaseTime = 60_000
@@ -40,6 +41,7 @@ interface Payload {
   email: string
   marketing: number
   synthetic: number
+  capturedAt: string
   endpoint: string
 }
 
@@ -96,7 +98,7 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
       RETURNING id
     `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now, ...args)
   const read = ctx.db.prepare(`
-      SELECT r.delivery_id AS deliveryId, r.email, r.marketing, r.synthetic, d.endpoint
+      SELECT r.delivery_id AS deliveryId, r.email, r.marketing, r.synthetic, r.captured_at AS capturedAt, d.endpoint
       ${eligible}
     `).bind(releaseId, id, ctx.now, ...args)
   // A prior send, including an expired lease, blocks the agent. The owner
@@ -108,6 +110,9 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
   const payload = data?.results[0] as Payload | undefined
   if (!attempt || !('id' in attempt) || !payload || !('endpoint' in payload)) return
 
+  // A yes to marketing that a later stop took back does not travel with the request.
+  const [stop] = payload.marketing ? await stopsFor(ctx.db, [payload.email]) : []
+  if (stop && wroteAgain(stop, payload.capturedAt) !== true) payload.marketing = 0
   const result = await send(payload, expiresAt)
   await ctx.db.prepare(`
     UPDATE lead_attempts SET outcome = ?, failure = ?, http_status = ?
