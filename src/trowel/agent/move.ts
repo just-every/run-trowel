@@ -93,9 +93,9 @@ async function touched({ planId, campaign, csv, undo }: Input, { db }: Pick<Tool
   if (!row) return { kind: null, records: 1, live: 0, underneath: [], settled: false }
   const { kind, body, live } = row
   // Undoing what is not applied changes nothing, nor does applying old pages twice. A lead file sent again can still bring leads back.
-  if (undo === true ? !row.applied : kind === 'source' && !!row.applied) return { kind, records: 1, live: 0, underneath: [], settled: true }
+  const settled = undo === true ? !row.applied : kind === 'source' && !!row.applied
   const records = kind === 'leads' && undo !== true ? (await confirmLeadCsv(csv, JSON.parse(body) as LeadPlan)).total : row.records
-  return { kind, records: records || 1, live, underneath: kind === 'source' ? await pagesUnderneath(db, String(planId), undo === true) : [], settled: false }
+  return { kind, records: records || 1, live, underneath: kind === 'source' ? await pagesUnderneath(db, String(planId), undo === true) : [], settled }
 }
 const standard = (measure: number): ClassAndFacts => ({ class: 'standard', facts: { measure } })
 const sensitive = (kind: string, measure: number): ClassAndFacts => ({ class: 'sensitive', facts: { kind, measure } })
@@ -119,8 +119,7 @@ export const moveTools: NonNullable<AgentAccess['optionalTools']> = {
     outputSchema: { type: 'object' },
     classes: ['standard', 'sensitive', 'destructive', 'live'],
     async classify(input, ctx) {
-      const { records, underneath, settled, ...own } = await touched(input, ctx)
-      if (settled) return [standard(records)]
+      const { records, underneath, ...own } = await touched(input, ctx)
       const live = own.live + underneath.length
       return [standard(records), sensitive('imported records', records),
         ...(input.undo === true ? [{ class: 'destructive' as const, facts: { measure: records } }] : []),

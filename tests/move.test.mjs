@@ -183,7 +183,8 @@ test('says when a later plan takes a working old address away, and when undoing 
   const nothing = async (planId, undo) => {
     const input = { campaign, planId, ...(undo && { undo }) }, { classify, summary } = moveTools['page.import_apply']
     const stored = () => JSON.stringify(sqlite.prepare('SELECT * FROM tw_move_plans ORDER BY id').all()), before = stored()
-    assert.deepEqual(await classify(input, { db }), [{ class: 'standard', facts: { measure: 1 } }])
+    // The company's rule for imports holds for every call, and whoever is asked reads that this one changes nothing.
+    assert.ok((await classify(input, { db })).some(item => item.class === 'sensitive'))
     assert.match((await summary(input, { db })).items[0], undo ? /^Nothing changes\. This plan is not applied\.$/ : /^Nothing changes\. This plan is applied already\.$/)
     await call('import_apply', { planId, ...(undo && { undo }) })
     assert.equal(stored(), before)
