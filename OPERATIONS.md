@@ -39,22 +39,38 @@ cookie. Mail is silently suppressed; there is no email-reading step.
 
 Look before you change anything. Keep the database: no fault below needs a reset, a restore or a new installation.
 
-1. Read `/health`. It answers 503 with a `reason` and a `next` step when the store does not fit the release.
+1. Read `/health`. It answers 503 with a `reason` and a `next` step when the store does not fit the release. If a local copy does not start, read the error that `rer dev` prints instead.
 2. Open a published page, then `/app` and **Requests** as the owner.
 3. Read `trowel.campaign.results` for a live release (`inquiryRelay`) and `trowel.lead.stops` (`relay`). They name what waits and why.
 4. Compare the settings with your private copy. Print names only, never values.
 
 | What you see | What to do |
 |---|---|
-| `/health` 503, `migrations_missing` | An update stopped half way. Run it again from the same checkout: `rer deploy`, or `rer dev` for a local copy. It applies only what is missing. Do not go back to the older version first |
-| `rer dev` or `rer setup` stops at a migration with `already exists` | The table is there but the ledger does not say so. Take a copy of `.wrangler/state` first. Only if `SELECT sql FROM sqlite_master WHERE name='TABLE'` matches everything that migration file creates, record it: `INSERT INTO d1_migrations(name) VALUES('0044_lead_stops.sql')`. If it differs, change nothing and ask Trowel's maintainers |
+| `/health` 503, `migrations_missing` | An update stopped half way. Run it again from the same checkout: `rer deploy`, or `rer dev` for a local copy. It applies only what is missing. Do not go back to the older version first. If it stops with `already exists`, read the next row |
+| `rer dev` or `rer setup` stops at a migration with `already exists` | On a local copy: the migration ran but the ledger does not say so. [Record it](#record-a-migration-that-ran). On a hosted installation change nothing and ask Trowel's maintainers |
 | `/health` 503, `database_unavailable` | The database did not answer. Try again, then check the `DB` binding and the provider's status |
 | A setting is missing from `.dev.vars` | Put it back from your private copy. Without one, `rer dev` makes a new `SESSION_SECRET`, `INSTALLATION_KEY` or `SETUP_TOKEN` by itself. A new `SESSION_SECRET` signs everybody out and loses nothing else |
 | A setting is missing on the hosted Worker | `rer deploy --set-secret NAME --env-file /private/path/settings.env` |
-| `inquiryRelay` is `held` with `relay-refused-sender`, or a stop reads `relay_refused_sender` | The mail relay key has expired or was withdrawn. Make a new one in Run Edit Run and set `MAIL_API_KEY` as above. What waited goes out by itself with its original keys, so nothing is sent twice. Do not send or record anything again. Sign-in mail was refused too: ask people to request a new link |
-| `/health` 200 with `schedule.state` `overdue`, or the other tools hear nothing without an error | The hourly schedule stopped, at the latest at `since`. `/health` can tell only from a contact kept past its limit, so no `schedule` there proves nothing. List the Worker's Cron Triggers in the Cloudflare dashboard. `17 * * * *` must be there. `rer deploy` attaches it again. Then look at its past runs in the same place |
+| `inquiryRelay` is `held` with `relay-refused-sender`, or a stop reads `relay_refused_sender` | The mail relay key has expired or was withdrawn. Make a new one in Run Edit Run and set `MAIL_API_KEY` as above. What waited goes out by itself with its original keys, so nothing is sent twice. A wait that is already set still runs out first, so look again after the next hourly run. Do not send or record anything again. Sign-in mail was refused too: ask people to request a new link |
+| `/health` 200 with `schedule.state` `overdue`, or the other tools hear nothing without an error | The hourly schedule stopped, at the latest at `since`. `/health` can tell only from a contact kept past its limit, so no `schedule` there proves nothing. List the Worker's Cron Triggers in the Cloudflare dashboard. `17 * * * *` must be there. Run `rer deploy` and look again. If it is still missing, add it there. Then look at its past runs in the same place |
+| One inquiry is in Requests but the Business never heard of it, and nothing waits | Trowel reports only measured inquiries. `localOnly` in `inquiryRelay` counts the others. This is no fault and there is nothing to send |
 
 The schedule clears expired contacts, passes on stops and sends waiting reports. After a gap its next run catches up by itself, reports at about 10 an hour. Contacts kept past their limit are cleared in that run. A stop that waited more than 30 days is no longer passed on: read those with `trowel.lead.stops` and tell the other tools yourself.
+
+### Record a migration that ran
+
+Stop the copy with `rer dev --stop` and copy `.wrangler/state` to a private place. Then compare what is there with the file that `rer dev` stopped at, here `migrations/core/0044_lead_stops.sql`:
+
+```sh
+npx wrangler d1 execute marketing-trowel --local --command "SELECT type, name, sql FROM sqlite_master WHERE tbl_name='lead_stops'"
+```
+
+Every table, index and trigger that the file creates must be there with the same columns and rules. Comments and spacing do not count. If the file also changes rows, or anything is missing or different, change nothing and ask Trowel's maintainers. Otherwise record it and start again:
+
+```sh
+npx wrangler d1 execute marketing-trowel --local --command "INSERT INTO d1_migrations(name) VALUES('0044_lead_stops.sql')"
+rer dev
+```
 
 ## Finding older approvals and reviews
 
@@ -159,21 +175,21 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 1. Read `git describe --tags` for your version and pick the newest tag of [the releases](https://github.com/just-every/run-trowel/releases). Between the two, read only what each "Updating to" section below says under **before the switch** and **to undo**. Do what it asks before you go on. You need the isolation described under v0.1.30 only if one of your two versions is older than 0.1.30.
 2. Stop a local copy with `rer dev --stop`. [Back up](#back-up-and-prove-the-copy).
-3. Mark where you are and merge the release. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
+3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git tag before-update
+   git branch before-0.1.36
    git fetch origin --tags
    git merge v0.1.36
    rer install
    ```
 
-4. Start it: `rer dev`, or for a hosted installation `rer deploy --env-file /private/path/settings.env`. Both apply the missing migrations before the new version serves. Note the previous version ID that `npx wrangler deployments list --name trowel-production` shows first. If this stops half way, see [When it stops working](#when-it-stops-working).
-5. Check `/health` (200, on a hosted installation with the new `version`), a published page, Requests and `/agents`. Compare the number of waiting approvals, stops and imports with before. Let connected agents read `tools/list` again. Work under way stays in the database: do not repeat it.
+4. Start it: `rer dev`, or for a hosted installation `rer deploy --env-file /private/path/settings.env`. Both apply the missing migrations before the new version serves. If this stops half way, see [When it stops working](#when-it-stops-working).
+5. Check `/health` (200, on a hosted installation with the new `version`; for a local copy `git describe --tags` names it), a published page, Requests and `/agents`. Compare the number of waiting approvals, stops and imports with before. Let connected agents read `tools/list` again. Work under way stays in the database: do not repeat it.
 
-**Go back** on the same data. Never restore the backup for this, because it would lose everything since.
+**Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git checkout before-update`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Local: `rer dev --stop`, `git switch before-0.1.36`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
 * Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
 
@@ -551,7 +567,7 @@ rer dev
 
 `.dev.vars` goes in before `rer setup`. Without it, setup makes a new file: your own settings are missing and nothing says so.
 
-**Prove it** the same way while the installation stays as it is. For a check beside it, leave out `.dev.vars` and use `rer setup --owner-email you@example.com --port 8809`. `rer import` checks the archive's integrity and prints its tables and rows. Then compare the rows of each table in both copies, a few published pages, Requests, imported leads and stops. Check the saved `.dev.vars` against the original by name and digest, never by printing values. These differ and are no loss: `oa_*` (everyone signs in again, and people other than the owner need a new invite), the times in `d1_migrations`, and `rer_portability_*`, the bookkeeping of the copy itself.
+**Prove it** the same way while the installation stays as it is. For a check beside it, leave out `.dev.vars` and use `rer setup --owner-email you@example.com --port 8809`. `rer import` checks the archive's integrity and prints its tables and rows. These are fewer than in the store, because the archive leaves out sign-in sessions, the migration ledger and its own bookkeeping. Then compare the rows of each table in both copies, a few published pages, Requests, imported leads and stops. Check the saved `.dev.vars` against the original by name and digest, never by printing values. These differ and are no loss: `oa_*` (everyone signs in again, and people other than the owner need a new invite), the times in `d1_migrations`, and `rer_portability_*`, the bookkeeping that export and import keep in either store. Rows can come back in another order, so compare them sorted.
 
 For a hosted SQL file, load it into an empty local store and count there. `rer import` does not read it:
 
@@ -589,7 +605,7 @@ As the signed-in owner, for each address the person used:
 1. In **Requests**, open every release they wrote to and choose **Erase contact**. If they also said stop, use **Permanently suppress replies** first, because it needs the address.
 2. Under **Import exports** (`/app/move?leads`), find the address and choose **Erase this person from imported leads**. Requests does not show imported leads, and erasing there does not reach them.
 3. Ask the company's request receiver and mail tools to delete their copies.
-4. Take a new backup now. Then delete the older ones as soon as the company can, because each still holds the person.
+4. Take a new backup now and [prove it](#back-up-and-prove-the-copy). Only then delete the older ones, with the owner's consent, because each still holds the person.
 
 An older backup brings back whoever was erased after it was taken and forgets every later stop. Nothing in the archive or in `rer import` warns of this. So:
 
