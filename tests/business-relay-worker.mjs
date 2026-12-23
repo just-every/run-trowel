@@ -122,3 +122,17 @@ test('without a relay nothing is queued, sent or claimed, and earlier captures a
   assert.equal(relay.recorded.size,1)
   assert.ok(![...relay.recorded].some(key=>before.includes(key)))
 })
+
+test('health tells of a schedule that stopped, until its next run has caught up',async t=>{
+  const {form,submit,request,origin,scheduled,database} = await inquiries(t)
+  const health = async () => (await request(origin+'/health')).json()
+  await submit(await form())
+  const captured = new Date(Date.now()-33*86400000).toISOString()
+  await (await database()).prepare('UPDATE lead_receipts SET captured_at=?').bind(captured).run()
+  const {ok,schedule} = await health()
+  assert.equal(ok,true)
+  assert.equal(schedule.state,'overdue')
+  assert.equal(schedule.since,new Date(Date.parse(captured)+30*86400000).toISOString())
+  await scheduled()
+  assert.equal((await health()).schedule,undefined)
+})
