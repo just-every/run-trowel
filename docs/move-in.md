@@ -13,11 +13,11 @@ Three things stay with you. Download the files, because only your sign-in opens 
 - New contacts expire after 30 days or sooner. **Download all contacts** under **Requests** saves them as a CSV.
 - The new pages have no photos or logo and say what your own website says. Ask your agent to put your company's name in the heading or the text.
 - Old leads keep their name, email, time and page. Status, quote, phone number and notes stay in your spreadsheet.
-- A "do not contact" mark in your spreadsheet stops nothing here until your agent records it. Tell it who asked to stop.
+- A "do not contact" mark in your spreadsheet, a tag or a note stops nothing here until your agent records it. Tell it who asked to stop, and how your files say so.
 
 ## Get the files
 
-**Leadpages.** Open the Leads library, select all leads and **Export**. The link goes to your account's mailbox and ends after 72 hours. Leadpages offers the export with its larger plans. Its HTML download only loads the live page, so open each published version in the browser, view the page source and save it. Write down the visits and conversions of each version. There is no file of them, and Leadpages deletes them with the test.
+**Leadpages.** Open the Leads library, select all leads and **Export**. The link goes to your account's mailbox and ends after 72 hours. Leadpages offers the export with its larger plans. If your forms had its consent field, the file leaves those answers out. Open the leads in the library and note who refused. Its HTML download only loads the live page, so open each published version in the browser, view the page source and save it. Write down the visits and conversions of each version. There is no file of them, and Leadpages deletes them with the test.
 
 **Unbounce.** Open a page and its **Leads**, choose all dates and **Download CSV**. Do this for every page. Unbounce has no HTML download, so open each published variant, view the page source and save it. Write down the visitors and conversions of each variant from the Page Overview.
 
