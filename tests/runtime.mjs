@@ -46,3 +46,5 @@ try {
 }
 // The same build again, with its clock moved: how long a held request waits for its person.
 await import('./long-approval.mjs')
+// Publishing, undo and passing on a request, with the approvals, erasures and stops that must hold it back.
+await import('./copy-worker.mjs')
