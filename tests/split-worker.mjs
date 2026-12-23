@@ -6,6 +6,34 @@ import { assessment, checks, requestFixture } from './hosted-worker.mjs'
 import { manager, no, yes } from './delegated-qualification.mjs'
 import { both, name, split } from './split-fixture.mjs'
 
+test('a publication approved before a split began cannot end it, and a later one says that it will',async t=>{
+  const site = await requestFixture(t)
+  const {call,adopt,request,origin,cookie,post,page} = site
+  const {id,start,other} = await split(site)
+  const held = autonomousPolicy()
+  held.rules.push({id:'live',class:'live',do:'approval',approver:['sponsor'],wait:'PT1H'})
+  const ask = async operation => {
+    await adopt(held)
+    const path = '/agents/api/approvals/'+await call('release.publish',{revisionId:page.revision,expected:other.id,operation},'approval_required')
+    await adopt(autonomousPolicy())
+    const {approval} = await (await request(origin+path,{headers:{cookie}})).json()
+    return {items:approval.summary.items,approve:async () => {
+      const {revision,summary_sha256} = approval
+      return (await (await post(path+'/approve',{revision,summary_sha256},{cookie})).json()).approval
+    }}
+  }
+  const line = 'Ends the running experiment '+id
+  const early = await ask('early')
+  assert.ok(!early.items.includes(line))
+  await start()
+  assert.equal((await early.approve()).code,'approval_evidence_changed')
+  assert.equal((await call('experiment.results',{id})).experiment.finished,null)
+  const late = await ask('late')
+  assert.ok(late.items.includes(line))
+  assert.equal((await late.approve()).state,'executed')
+  assert.equal((await call('experiment.results',{id})).experiment.finished.superseded,true)
+})
+
 test('one split only, current corrections, unmeasured intake, withdrawal and expiry',async t=>{
   const site = await requestFixture(t)
   const {call,page,posts,database} = site

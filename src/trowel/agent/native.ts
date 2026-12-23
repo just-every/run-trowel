@@ -2,7 +2,7 @@ import { workspaceRole } from '../access.ts'
 import { commands } from '../commands.ts'
 import { field, type Revision } from '../model.ts'
 import { release } from '../publishing.ts'
-import { requireExperiment } from '../experiments/store.ts'
+import { requireExperiment, routedExperiment } from '../experiments/store.ts'
 import { digest as hash, revision } from '../revisions.ts'
 import { moveCommands, moveTools } from './move.ts'
 import { bindAgentCommands } from './tools.ts'
@@ -43,6 +43,10 @@ export const nativeCommands = bindAgentCommands({ ...commands, ...moveCommands }
         ...(before && before !== action(body) ? ['Now the button leads to ' + before] : []),
         'Read the page at /app?revision=' + body.id)
     }
+    // Any other release at this address ends the running split. Naming it here also refuses an approval
+    // given before the split began.
+    const split = name === 'experiment.finish' ? null : await routedExperiment(ctx, url)
+    if (split?.started && !split.finished && split.started.expected === input.expected) details.push('Ends the running experiment ' + split.id)
     return { id: digest, revisionId, url, details }
   }
 })
