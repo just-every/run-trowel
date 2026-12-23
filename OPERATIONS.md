@@ -112,6 +112,16 @@ Each active owner gets a mail when a visitor sends a request. It goes through th
 
 **Update and way back.** Apply `0051_request_notices.sql` before switching the Worker. The new Worker reports unhealthy without it. It adds `lead_notices` and `lead_notice_people`, both empty, so nobody is told about older requests. An older Worker ignores both tables and tells nobody. Its schedule should be the older `17 * * * *` again, which its own deploy sets.
 
+## Answer a request yourself
+
+An owner opens **Requests**, chooses **Answer**, writes, reads the whole mail and sends it. This needs no connected Business and no agent. When an agent has proposed an answer that still waits, its words stand in the form as a start.
+
+**What it needs.** The mail service of the sign-in links: `MAIL_PROVIDER` (`resend`, `sendgrid`, `cloudflare` or `rer`), `MAIL_API_KEY` and `MAIL_FROM` as one bare address with its domain in lower case. `cloudflare` also needs `MAIL_ACCOUNT_ID` or the `EMAIL` binding. `rer` needs what [answers through the relay](#through-the-run-edit-run-mail-relay) need. With Resend and `TROWEL_REPLY_DOMAIN_ID` set, Trowel also checks the domain before each answer. An agent's answers still need the sender described under [Enable one reply per inquiry](#enable-one-reply-per-inquiry). A private copy with local sign-in sends nothing: the screen names what is missing and opens the owner's own mail program.
+
+**What holds it.** The same as an agent's answer. It goes only to the address on the request, once. A person who told the company to stop, an erased or expired contact, a request that was ruled out, a page that was taken down, Pause and Stop each hold it, and the screen says which. A refused answer can be corrected and sent again when the service allows it. An answer whose result was lost is never sent again from here. Check it with the mail service.
+
+**What is kept.** The time, the result and digests, not the words. Sending an answer to a request that nobody had assessed also records it as qualified. Correct that on the request afterwards if it is wrong.
+
 ## Business inquiry reports
 
 Trowel tells the company's Run Edit Run Business about each measured, non-synthetic inquiry once. This needs `MAIL_PROVIDER=rer`, the assigned `MAIL_RELAY_URL` and its private `MAIL_API_KEY`, the same settings that send sign-in mail through the Business. Nothing else has to be switched on. With any other mail provider, a missing or invalid setting, local sign-in or demo mode, Trowel queues and sends nothing, and campaign results say `relay-not-configured`.

@@ -48,7 +48,7 @@ export function relayMail(env:Bindings): ReplyMail|undefined {
     via:'Run Edit Run mail relay',
     fingerprint:digest(JSON.stringify(['rer',relayUrl])),
     ready:to=>relay.standing(to),
-    async send(deliveryId,to,text): Promise<Sent> {
+    async send(deliveryId,to,text,closing=footer): Promise<Sent> {
       try {
         let refusal = {status:0,delay:null as string|null,code:undefined as unknown,reason:undefined as unknown,limit:undefined as unknown}
         const sender = createMailSender(config,{timeoutMilliseconds:10000,async fetch(url,init) {
@@ -59,7 +59,7 @@ export function relayMail(env:Bindings): ReplyMail|undefined {
           }
           return response
         }})
-        const result = await sender.send({deliveryId,messageKey:'reply:'+deliveryId,from,to:[to],subject,text:text+'\n\n'+footer,
+        const result = await sender.send({deliveryId,messageKey:'reply:'+deliveryId,from,to:[to],subject,text:text+'\n\n'+closing,
           // A hosted app's mail without this field counts as sign-in mail and would reach people who
           // opted out. The relay replaces the value with its own one-click link.
           headers:{'List-Unsubscribe':'<'+env.AUTH_ORIGIN+'/>'}})

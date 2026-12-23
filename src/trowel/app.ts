@@ -1,4 +1,5 @@
 import { suppress } from './leads/reply/suppression.ts'
+import { answerForm, answerPage } from './leads/reply/answer-view.ts'
 import { changeWindow } from './leads/window.ts'
 import { qualify } from './leads/qualification.ts'
 import { chooseNotices } from './leads/notices/index.ts'
@@ -23,6 +24,10 @@ const privateHeaders = { ...htmlHeaders, 'X-Robots-Tag': 'noindex,nofollow' }
 function openRevision(id:string) {
   return new Response(null, { status:303, headers:{ ...privateHeaders, Location:'/app?revision='+encodeURIComponent(id) } })
 }
+
+const answered=(screen:Awaited<ReturnType<typeof answerPage>>)=>'location' in screen ?
+  new Response(null,{status:303,headers:{...privateHeaders,Location:screen.location}}) :
+  new Response(screen.html,{status:screen.status,headers:privateHeaders})
 
 async function draft(ctx:Context, data:Record<string,string>) {
   const originalPage=data.previous ? (await revision(ctx,data.previous)).body : null
@@ -91,6 +96,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       const receipt = searchParams.get('receipt')
       return new Response(leadView(await inbox(ctx, releaseId, page, receipt), brand, page, receipt!==null), {headers:privateHeaders})
     }
+    if (pathname==='/app/answer') return answered(await answerPage(ctx,brand,searchParams.get('release') ?? '',searchParams.get('receipt') ?? ''))
     if (pathname.startsWith('/app/preview/')) {
       const page=await revision(ctx,pathname.slice('/app/preview/'.length))
       return new Response(page.html,{ headers:{ ...privateHeaders,
@@ -121,6 +127,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       return openRevision(result.revision)
     }
     if (pathname==='/app/draft') return draft(ctx,args)
+    if (pathname==='/app/answer') return answered(await answerForm({...ctx,now:new Date().toISOString()},brand,args))
     if (pathname==='/app/notices') {
       await chooseNotices(ctx,form)
       return new Response(null,{status:303,headers:{...privateHeaders,Location:'/app/requests#mail'}})

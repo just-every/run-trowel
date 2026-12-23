@@ -1,0 +1,39 @@
+import type { Bindings } from '../../../auth.server.ts'
+import { createMailSender } from '../../../modules/mail/index.mjs'
+import { digest } from '../../revisions.ts'
+import { noticeSetup } from '../notices/mail.ts'
+import { dispatch, mailbox, replyMail, subject, footer, type ReplyMail } from './mail.ts'
+import { relayMail, replyGaps } from './relay-mail.ts'
+
+type Env = Bindings & { TROWEL_REPLY_DOMAIN_ID?: string }
+/** How an answer the owner writes here leaves, or the settings that keep it here, by name. */
+export interface OwnerMail { mail?: ReplyMail; from?: string; missing: string[] }
+
+/**
+ * The service that carries the sign-in links also carries what the owner writes and sends themselves.
+ * An agent still needs the sender that was set up for its answers.
+ */
+function ownSender(env: Env): ReplyMail | undefined {
+  const from = mailbox(env.MAIL_FROM), provider = env.MAIL_PROVIDER
+  if (env.AUTH_LOCAL !== 'false' || !from || !noticeSetup(env).on ||
+      provider !== 'resend' && provider !== 'sendgrid' && provider !== 'cloudflare') return
+  const config = { provider, mode: 'production', apiKey: env.MAIL_API_KEY,
+    ...(provider === 'cloudflare' && { accountId: env.MAIL_ACCOUNT_ID }) } as Parameters<typeof createMailSender>[0]
+  const binding = provider === 'cloudflare' && env.EMAIL ? { EMAIL: env.EMAIL } : {}
+  return {
+    via: { resend: 'Resend', sendgrid: 'SendGrid', cloudflare: 'Cloudflare' }[provider],
+    fingerprint: digest(JSON.stringify([provider, from])),
+    ready: async () => ({ standing: 'allowed', optedOutAt: null }),
+    send: (deliveryId, to, text, closing = footer) =>
+      dispatch(config, binding, { deliveryId, from, to: [to], subject, text: text + '\n\n' + closing }, () => true),
+    delivery: async () => 'unconfirmed',
+  }
+}
+
+export function ownerMail(env: Env): OwnerMail {
+  const mail = relayMail(env) ?? replyMail(env) ?? ownSender(env)
+  if (mail) return { mail, from: env.MAIL_FROM, missing: [] }
+  const { on, missing } = noticeSetup(env)
+  if (env.MAIL_PROVIDER === 'rer' && on) return { missing: replyGaps(env) }
+  return { missing: missing.length ? missing : ['MAIL_FROM: one bare address with its domain in lower case'] }
+}

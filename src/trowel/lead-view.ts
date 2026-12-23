@@ -1,8 +1,10 @@
 import { action,head,nav } from './shell.ts'
 import { e,hidden } from './fields.ts'
 
+import { requestKey } from './leads/form.ts'
 import { mailbox, requestTime } from './leads/reply/mail.ts'
 import { standingLine } from './leads/reply/standing.ts'
+import { answerAction } from './leads/reply/answer-view.ts'
 import { canRenew, toldWhom, wroteAgain, type Stop } from './leads/stops/store.ts'
 import { criterion, definition, type QualificationCounts } from './leads/qualification.ts'
 import { windowHours, type CheckWindow } from './leads/window.ts'
@@ -60,7 +62,7 @@ function replyDetails(row:RequestRow,releaseId:string) {
   if (!row.replyRef) return ''
   const {id,replyRef,stop}=row
   // The relay's receipts are Message-IDs. Resend's are UUIDs.
-  const via = row.providerId?.startsWith('<') ? 'mail relay' : 'Resend'
+  const via = row.providerId?.startsWith('<') ? 'mail relay' : requestKey.test(row.providerId ?? '') ? 'Resend' : 'your mail service'
   const label = row.reply==='accepted' ? 'Accepted by '+via+' · delivery unconfirmed' : row.reply.replace('_',' ')
   const control = row.invalid || !mailbox(row.email) ? 'Address unavailable' :
     (stop ? stopDetails(stop,row.capturedAt) : '')+(stop && !canRenew(stop,row.capturedAt) ? '' :
@@ -144,6 +146,7 @@ export function leadView({ counts, window, now, publication, results, more }: Aw
     ${single ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>` : ''}
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
       <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing?'allowed':'off'}</p>${wrote(row)}${standingLine(row.standing)}
+      <p class="actions" style="margin:12px 0">${answerAction(row,publication.id)}</p>
       ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || '<p>No current contact details for this release.</p>'}
     <p class="actions">${page>1?`<a href="${e(link)}&amp;page=${page-1}">Previous</a>`:''}

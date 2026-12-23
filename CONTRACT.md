@@ -366,7 +366,7 @@ No field outcomes are claimed. Keep site contents, provider evidence and custome
 | Search | Answer a recorded search and see its impressions, clicks and state. | PAGE-009 | `src/trowel/view.ts`, `src/trowel/observations/store.ts` |
 | Source | The answer is a passage from the company's own website, kept with its address and time. | PAGE-009 | `src/trowel/review.ts`, `src/trowel/revisions.ts` |
 | Publication | Trowel opens the published page and compares it with the chosen version. | PAGE-009 | `src/trowel/proof.ts`, `src/trowel/publishing.ts` |
-| Requests | See who asked, their question and their telephone number. With a mail service set up, a mail says that a request arrived. Trowel keeps a contact for 30 days at most. | PAGE-009, PAGE-006 | `src/trowel/utilities.ts`, `src/trowel/lead-view.ts`, `src/trowel/leads/notices/index.ts` |
+| Requests | See who asked, their question and their telephone number. With a mail service set up, a mail says that a request arrived, and the owner answers it in Trowel. Trowel keeps a contact for 30 days at most. | PAGE-009, PAGE-006 | `src/trowel/utilities.ts`, `src/trowel/lead-view.ts`, `src/trowel/leads/notices/index.ts`, `src/trowel/leads/reply/by-owner.ts` |
 | Counts | Page views and form receipts for each release of a page. | PAGE-009, PAGE-007 | `src/trowel/release-view.ts`, `src/trowel/outcomes/index.ts` |
 | Agent | An agent with the owner's key brings a report, writes, publishes and tests pages. Publishing can wait for the owner's yes. | PAGE-AGENT-001, PAGE-008 | `src/trowel/agent/own-keys.ts`, `src/modules/agent-door/approvals.ts` |
 | Move in | Bring old leads, page texts and results. Take the contacts along in one file. | PAGE-003 | `src/trowel/move/index.ts`, `src/trowel/leads/download.ts` |

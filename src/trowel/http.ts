@@ -17,6 +17,7 @@ import { businessRelay, sendReports } from './outcomes/business-relay.ts'
 import { optOutRelay } from './leads/stops/relay.ts'
 import { shareStops } from './leads/stops/share.ts'
 import { showPeople } from './leads/reply/person.ts'
+import { ownerMail } from './leads/reply/owner-mail.ts'
 import { sendNotices } from './leads/notices/index.ts'
 import { noticeMail, noticeSetup } from './leads/notices/mail.ts'
 import { Invalid } from './model.ts'
@@ -54,7 +55,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
     if (pathname==='/app'||pathname.startsWith('/app/')) {
       const session=await operatorAuth(env).getSession(request)
       // The mail about a request links to that request, so the sign-in goes back to it.
-      const back=request.method==='GET' && /^\/app\/(leads|requests)$/.test(pathname) ? '?returnTo='+encodeURIComponent(pathname+search) : ''
+      const back=request.method==='GET' && /^\/app\/(leads|requests|answer)$/.test(pathname) ? '?returnTo='+encodeURIComponent(pathname+search) : ''
       if (!session) return new Response(null,{status:303,headers:{Location:'/signin'+back,'Cache-Control':'no-store'}})
       if (pathname==='/app/signout' && request.method==='POST') {
         if (request.headers.get('Origin')!==env.AUTH_ORIGIN) throw new Invalid('Invalid origin',403)
@@ -64,7 +65,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
       const role = workspaceRole({role:session.operator.role, active:session.operator.status==='active'})
       if (!role) throw new Invalid('Workspace access required',403)
       const {displayName}=await business().publicBrand()
-      const response=await app({...base,actor:session.operator.id},request,displayName ?? branding.name, role)
+      const response=await app({...base,answers:ownerMail(env),actor:session.operator.id},request,displayName ?? branding.name, role)
       if (pathname==='/app/leads/suppress') share()
       return response
     }
