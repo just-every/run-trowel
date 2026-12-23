@@ -4,9 +4,22 @@ Give your agent the files and say what you used. It can bring up to 40 page vari
 
 Three things stay with you. Download the files, because only your sign-in opens your old account. Decide when the old address moves here. Keep the original files, because phone numbers, messages and other form answers are not stored in Trowel.
 
+## What changes
+
+- The form here asks for an email address only. No name, phone number or question.
+- Trowel sends no mail when a request arrives. Open **Requests** every working day. It names everybody who wrote, newest first.
+- New contacts expire after 30 days or sooner. **Download all contacts** under **Requests** saves them as a CSV.
+- The new pages have no photos and say what your own website says.
+- Old leads keep their name, email, time and page. Status, quote, phone number and notes stay in your spreadsheet.
+- A "do not contact" mark in your spreadsheet stops nothing here until your agent records it. Tell it who asked to stop.
+
 ## Get the files
 
-In Unbounce open a page and its **Leads**, choose all dates and **Download CSV**. Do this for every page. Unbounce has no HTML download, so open each published variant, view the page source and save it. Write down the visitors and conversions of each variant from the Page Overview.
+**Leadpages.** Open the Leads library, select all leads and **Export**. The link goes to your account's mailbox and ends after 72 hours. Leadpages offers the export with its larger plans. Its HTML download only loads the live page, so open each published version in the browser, view the page source and save it. Write down the visits and conversions of each version. There is no file of them, and Leadpages deletes them with the test.
+
+**Unbounce.** Open a page and its **Leads**, choose all dates and **Download CSV**. Do this for every page. Unbounce has no HTML download, so open each published variant, view the page source and save it. Write down the visitors and conversions of each variant from the Page Overview.
+
+**Your spreadsheet.** Save it as CSV. People who came through the old forms are in the lead files too, so your agent takes them from there once.
 
 In Google Search Console open **Performance**, choose the dates and **Export**, then **Download CSV**. The file holds at most 1,000 searches. Its searches never add up to the total in the chart, because Google leaves rare searches out of the list. Trowel keeps both.
 
@@ -16,9 +29,22 @@ Trowel cannot continue a test that another product began. Its visitors were divi
 
 ## Move the old address
 
-Your ads can keep their links. Attach the old host name to this Worker and point its DNS here. A visitor to an old page address then goes to the new page with every tracking parameter, as long as the import is applied and the new page is live. Other old addresses stay unavailable.
+Ads that use your own domain can keep their links. Write down the old DNS record and delete it. Then open this Worker in Cloudflare and choose **Settings**, **Domains & Routes**, **Add**, **Custom domain** for the old host name. Cloudflare allows this only for a domain that is active in the same account. A visitor to an old page address then goes to the new page with every tracking parameter, as long as the import is applied and the new page is live. Other old addresses stay unavailable.
 
-Until that moment only the old product receives visitors and forms. Afterwards only Trowel does. An hour later download the lead files once more and bring them in. Only the new leads are added. Then try one ad link, and close the old account.
+An address that belongs to the old product, such as yourname.lpages.co, cannot move. Put the new link into every ad, post and mail that uses it, then close the old page.
+
+Until that moment only the old product receives visitors and forms. Afterwards only Trowel does.
+
+## Know when to cancel
+
+You can cancel the old product once all of this is true:
+
+1. Every ad link opens its new page.
+2. A test request of your own shows under **Requests**.
+3. No page of the old product takes forms any more. Open the addresses that could not move and see that they are gone.
+4. You downloaded the lead files once more after that, and your agent brought them in. Only the new leads are added.
+
+Keep the files of the old product and your spreadsheet for good. If the DNS ever goes back by mistake, forms land in the old product again, or nowhere once it is closed.
 
 ## Capture one page yourself
 
