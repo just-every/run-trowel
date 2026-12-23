@@ -102,6 +102,7 @@ const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 - **Machines are left out.** A request counts only when it looks like a person's browser: its user agent begins like a browser's and names no crawler, link preview, uptime check, script or headless browser, it asks for HTML, and it says which languages its reader wants. Where the Cloudflare plan judges bots, that verdict counts too. The page is served to everyone, and Trowel stores nothing about who asked.
 - **What still gets through:** a machine that sends all a browser sends, such as some mail link scanners or an agent driving an ordinary browser. **Who can be missed:** somebody whose browser, extension or company proxy removes those headers, and anyone who asked not to be measured. Both make the counts estimates.
 - **From when.** `counting.since` is the first visit or click counted this way. Up to 0.1.35 machines counted too: `counting.earlier` says how much of the figure is from then. Say so when you report it, and never compare it with a later figure. `delta` is null when a comparison would do that.
+- **After an undo to 0.1.35 or older,** a visit or click in a running split that was already counted counts once more in the release's `visits` or `clicks`, though not in `experiment.results`, if the visitor's browser sends it again before you go forward, and the extra count stays.
 
 ## Move from another product
 
