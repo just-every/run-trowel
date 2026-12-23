@@ -80,7 +80,7 @@ Delegate permanent complaint handling separately with `trowel:lead:suppress`. Fo
 
 ### What if someone tells another of our tools to stop?
 
-Trowel does not write to them. If the company sends through the Run Edit Run mail relay, Trowel asks the relay before each reply and gives it each new stop once, so your other tools on that relay stop too. With your own mail provider, let an agent carry stops both ways under `trowel:lead:stops`. **Requests → Inquiry reply** shows whom they told, and whether they have written in again since. Then you decide. See [stops across the company's tools](OPERATIONS.md#stops-across-the-companys-tools).
+Trowel does not write to them. If the company sends through the Run Edit Run mail relay, Trowel asks the relay before each reply and gives it each new stop once, so your other tools on that relay stop too. With your own mail provider, let an agent carry stops both ways once a day, with the two calls all your tools share, `trowel.stops.read` and `trowel.stops.take`. A stop said to you in person goes in the same way. **Requests → Inquiry reply** shows whom they told, and whether they have written in again since. Then you decide. See [stops across the company's tools](OPERATIONS.md#stops-across-the-companys-tools).
 
 An explicitly assigned installation editor can save and preview drafts. Owners control publication, retirement and contact details. This installation has one workspace. Separate sites requiring separate access need separate installations. Search reports can be reviewed and entered in the editor. Old pages, their results and lead files come in through the agent or the owner's **Move in from another tool**.
 
