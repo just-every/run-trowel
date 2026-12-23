@@ -124,6 +124,11 @@ test('A stale public response stays unverified. Reconcile, count the action, rep
   assert.equal(await leaves(asked.slice(release.url.length)),await leaves(ad))
   assert.match(asked,/utm_campaign=spring%20trade$/)
   assert.deepEqual([await question(''),await question(ad,{headers:{DNT:'1'}})],[release.url,release.url])
+  // The end of an address is somebody else's. Only a whole one becomes a link.
+  for (const other of ['o&#39;brien@press.example.org','søren@press.example.org','jürgen.müller@press.example.org','sales&amp;support@press.example.org','info@press.müller.example']) {
+    assert.equal(linkQuestions('Write to '+other+'.',release.url),'Write to '+other+'.')
+  }
+  assert.match(linkQuestions('Write to &#39;info@press.example.org&#39;.',release.url),/<a href="mailto:info@press\.example\.org\?/)
   // A destination that names its own campaign keeps it, and the signed receiver gets its exact address.
   const own=new URL(form+'?utm_campaign=fixed'),signed=new URL(form),labels=readLabels(release.url+ad)
   carryLabels(own,labels)
