@@ -42,10 +42,10 @@ test('approval binds content and exact inquiry across correction, erasure, suppr
   assert.equal(await save(await fields(one.item),'qualified'),303)
   assert.equal(await checks(site).change('erase',{id:two.item.id,releaseId:two.item.releaseId}),303)
   await site.suppress(three.item)
-  assert.equal((await approve[0]()).code,'revision_conflict')
+  // Erasing the person closes the answer that waits for them, so the owner is no longer asked about it.
   await approve[1]('approve',409)
   await send(two.args,'subject_erased')
-  assert.equal((await approve[2]()).code,'revision_conflict')
+  for (const decide of [approve[0],approve[2]]) assert.equal((await decide()).code,'revision_conflict')
   await send({...four.args,text:'Changed'},'idempotency_conflict')
   assert.equal(calls.length,0)
   assert.equal((await approve[3]()).state,'executed')
