@@ -15,7 +15,7 @@ const action = ({ brief }: Revision) => brief.href === 'lead' ? 'the inquiry for
 const asks = (form: RequestForm = {}, before: RequestForm = {}) => [
   ...(form.question ? ['The form also asks “' + form.question + '”, optional'] : before.question ? ['The form no longer asks “' + before.question + '”'] : []),
   ...(form.telephone ? ['The form asks for a telephone number, optional, and says “' + form.telephone + '”'] : before.telephone ? ['The form no longer asks for a telephone number'] : []),
-  ...(form.next ? ['After sending, the visitor reads “' + form.next + '”'] : before.next ? ['The visitor no longer reads “' + before.next + '”'] : []),
+  ...(form.next ? ['Before and after sending, the visitor reads “' + form.next + '”'] : before.next ? ['The visitor no longer reads “' + before.next + '”'] : []),
 ]
 
 // One installation has one workspace. Match the operator checks in the app.

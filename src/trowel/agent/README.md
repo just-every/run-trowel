@@ -67,15 +67,17 @@ Send the header `DNT: 1` when you open the page yourself. `trowel.release.verify
 
 ### Ask visitors what they want to know
 
-A form can also offer a text field and a telephone field, both optional for the visitor, and the thank-you page can say what happens next. Pass `form` with `trowel.change.propose`, in the owner's words:
+A form can also offer a text field and a telephone field, both optional for the visitor, and say what happens next. Pass `form` with `trowel.change.propose`, in the owner's words:
 
 ```js
 form: {
   question: 'What would you like to know?',                  // the label of the text field, up to 120 characters
   telephone: 'We use it only to call you about this request.', // what the number is used for, shown beside the field
-  next: 'We answer by email within one working day.'         // one sentence on the thank-you page
+  next: 'We answer by email within one working day.'         // one sentence, above the button and on the thank-you page
 }
 ```
+
+**Tell the owner how they notice.** Trowel sends nobody a mail when a request arrives. Somebody has to look every working day: the owner in **Requests**, or you with `trowel.lead.requests`. Agree who does before you publish a promise. Give the owner the address of **Requests** for this page: this installation's address, then `/app/leads?release=` and the release id.
 
 Leave out what the owner does not want. A later proposal without `form` keeps what the revision named in `previous` has, and `form: {}` takes all of it off. Pages published before stay as they are. The owner can tick the same fields in the editor. What `telephone` says binds the company: nobody calls about anything else. `next` is a promise, so ask the owner how soon somebody really answers. Whoever approves the publication reads all three sentences.
 
