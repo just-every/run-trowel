@@ -67,7 +67,9 @@ function sentences(assertion: string) {
         (end === assertion.length || /[.!?]$/.test(quote) && /^\s/.test(assertion.slice(end)))
     })
   }
-  return { start, locate }
+  const alone = starts.map((at, i) => assertion.slice(at, starts[i+1]).trim())
+    .filter((line, i) => line.length <= 250 && standsAlone(line, assertion.slice(starts[i]! + line.length)))
+  return { start, locate, alone }
 }
 
 // For an entirely qualified quote, allow one named subject in informational
@@ -86,9 +88,9 @@ function checkTopic(topic: string, query: string, assertion: string) {
   }
 }
 
-function informational(text: string, topic: string, quote: string) {
+function informational(text: string[], topic: string, quote: string) {
   const subject = words(topic)
-  const parts = words(text)
+  const parts = [...text]
   const index = parts.findIndex((_, i) => subject.every((word, j) => parts[i+j] === word))
   if (index < 0 || !namesTopic(quote, subject)) return false
   parts.splice(index, subject.length)
@@ -135,7 +137,7 @@ function checkWords(name: string, parts: string[], quote: string, open: string, 
     ? 'In ' + name + ', ' + phraseText + ' belongs to the terms, which start with the sentence that says ' + excerpt(trigger ?? terms) +
       '. Use everything from ' + excerpt(terms) + ' to the end of the quotation, or leave it out.' +
       (name === 'cta' ? ' A standard label such as “Send request” or “Learn more” needs no citation (null).'
-        : name === 'answer' ? '' : ' A whole sentence also fits word for word when it names no price, time, offer, promise or exception and the sentence after it adds no condition.')
+        : '')
     : 'In ' + name + ', ' + phraseText + ' is not a phrase in the cited passage. Use its exact words with editorial words between them' +
       (name === 'heading' || name === 'title' ? ', or ask the recorded search with a question mark: ' + excerpt(asked) + '.' : '.'))
 }
@@ -151,7 +153,7 @@ export function readSupport(input: Input, read: Observation | null, query: strin
   keys(supplied, ['heading','offer','answer','title','description','cta'])
   const topic = input.topic === undefined ? undefined : field(input, 'topic', 80)
   if (topic) checkTopic(topic, query, assertion)
-  const { start, locate } = sentences(assertion)
+  const { start, locate, alone } = sentences(assertion)
   const terms = assertion.slice(start) || null
   // The site read's own question is as recorded as the search is, and asserts as little.
   const asked = [...questions(query), ...questions(read.query)]
@@ -175,18 +177,20 @@ export function readSupport(input: Input, read: Observation | null, query: strin
     if ((name === 'heading' || name === 'title') && asks(value)) return quote
     const at = name === 'answer' || name === 'cta' ? undefined : locate(value)
     if (at !== undefined && quote.includes(value) && standsAlone(value, assertion.slice(at + value.length))) return quote
-    if (!topic || !informational(value, topic, quote)) {
+    if (!topic || !informational(words(value), topic, quote) && !informational(named(value), topic, quote)) {
       checkWords(name, named(value), quote, assertion.slice(index, Math.max(index, Math.min(start,end))), terms, query.trim().replace(/\?+$/, '') + '?')
     }
     return quote
   }
   // Report every field at once so one correction can settle them all.
   const problems: string[] = []
+  let wording = false
   function cite(name: keyof CopySupport['citations'], value: string) {
     try { return check(name, value) }
     catch (error) {
       if (!(error instanceof Invalid)) throw error
       problems.push(error.message)
+      wording ||= name !== 'answer' && name !== 'cta'
       return ''
     }
   }
@@ -198,6 +202,9 @@ export function readSupport(input: Input, read: Observation | null, query: strin
     description: cite('description', copy.description),
     cta: supplied.cta === null ? null : cite('cta', brief.cta),
   })
+  if (wording) problems.push(alone.length
+    ? 'Heading, offer, title and description take a whole sentence word for word, cited in that field: ' + alone.slice(0, 3).map(line => '“' + line + '”').join(' or ')
+    : 'No single sentence of this quotation fits those fields alone, because each names a price, time, offer, promise or exception or is followed by a condition.')
   if (problems.length) throw new Invalid(problems.join(' '))
   return Object.freeze({ siteReadId: read.id, companySite: read.siteRead.companySite, question: read.query,
     ...(topic && { topic }), terms, citations })
