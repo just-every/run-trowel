@@ -2,9 +2,12 @@ export const e = (value: unknown) => String(value ?? '').replaceAll('&','&amp;')
 // A letter from another alphabet can pass for one of ours, and a mark can turn an address around.
 // For reading only: such an address is shown as the browser will open it. Any other stays as written.
 export function address(url: string) {
-  if (!/^https?:\S+$/i.test(url) || /^[\x21-\x7e]*$/.test(url)) return url
-  const actual = URL.parse(url)?.href, host = /^https?:\/\/([^/?#]*)/i.exec(url)?.[1] ?? ''
-  return actual ? actual + (/[^\x21-\x7e]/.test(host) ? ' · written as ' + host : '') : url
+  const host = /^https?:\/\/([^/?#\s]*)\S*$/i.exec(url)?.[1]
+  const foreign = host && /[^\x21-\x7e]/.test(host)
+  // A path in the reader's own script says more as it is.
+  if (!foreign && !(host && /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/u.test(url))) return url
+  const actual = URL.parse(url)?.href
+  return actual ? actual + (foreign ? ' · written as ' + host : '') : url
 }
 export const hidden = (name: string, value: unknown) => `<input type="hidden" name="${name}" value="${e(value)}">`
 
