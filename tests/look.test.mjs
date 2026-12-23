@@ -16,6 +16,7 @@ import { colourChanges, colourNotes, contrast, contrasts, palette, readColour } 
 import { checkOwnHeading } from '../src/trowel/look/heading.ts'
 import { cleanPicture, pictureLimit } from '../src/trowel/look/picture.ts'
 import { companyLook, erasePicture, olderPictures, pageLook, pictureResponse, planLook, saveLook, storedPicture, withPictures } from '../src/trowel/look/store.ts'
+import { pageAddress } from '../src/trowel/pages/address.ts'
 import { diff, renderPage } from '../src/trowel/pages/index.ts'
 import { receivedPage } from '../src/trowel/pages/render.ts'
 import { publish, verify } from '../src/trowel/publishing.ts'
@@ -297,17 +298,28 @@ test('a deleted picture is gone from every version, and never from a page that i
   assert.equal((await publish(ctx, { revisionId: page.id, expected: null, operation: 'one' }, 'publish')).id, release.id)
 })
 
-test('a new page with a heading that cannot stand stores nothing', async t => {
+test('a new page with a heading that cannot stand, or an address nobody has seen, stores nothing', async t => {
   const ctx = setup(t)
-  const draft = ownHeading => app(ctx, new Request(origin + '/app/draft', { method: 'POST', headers: { origin }, body: new URLSearchParams({
+  const draft = (ownHeading, slug = 'wedding-bread') => app(ctx, new Request(origin + '/app/draft', { method: 'POST', headers: { origin }, body: new URLSearchParams({
     query: 'bread for a wedding', framing: 'direct', url: 'https://bakes.example.org/', source: 'Notes', start: '2026-01-01', end: '2026-01-31', coverage: 'Calls',
-    slug: 'wedding-bread', rationale: 'First page', audience: 'Couples', channel: 'Website', goal: 'Request', href: 'lead', indexed: 'yes',
+    slug, rationale: 'First page', audience: 'Couples', channel: 'Website', goal: 'Request', href: 'lead', indexed: 'yes',
     assertion: 'We bake bread for weddings.', factSource: 'https://bakes.example.org/', ownHeading }) }), 'Trowel')
   const count = () => ctx.db.sql.prepare('SELECT count(*) AS n FROM tw_observations').get().n
   await assert.rejects(draft('Bread in 3 days'), { status: 400, message: /Leave “3” out/ })
+  // The form comes back with the address the words make, and with everything else that was filled in.
+  for (const [typed, address] of [['Wedding Bread', 'wedding-bread'], [' Müller’s Süßes & Brot! ', 'mullers-susses-brot'], ['結婚式', '']]) {
+    const response = await draft('Welcome to Harbour Bakes', typed), html = await response.text()
+    assert.equal(response.status, 400)
+    assert.match(html, new RegExp(`<input name="slug" [^>]*value="${address}"`))
+    assert.ok(html.includes('name="ownHeading" value="Welcome to Harbour Bakes"') && html.includes('name="assertion" value="We bake bread for weddings."'))
+  }
   assert.equal(count(), 0)
   assert.equal((await draft('Welcome to Harbour Bakes')).status, 303)
   assert.equal(count(), 1)
+  // An address that is valid already stays as it is, and a long one ends between two words.
+  for (const address of ['a', '2-for-tea', 'a'.repeat(80)]) assert.equal(pageAddress(address), address)
+  assert.equal(pageAddress('fresh '.repeat(20)), Array(13).fill('fresh').join('-'))
+  assert.equal(pageAddress('a'.repeat(90)).length, 80)
 })
 
 test('the thank-you page belongs to the page the request came from', () => {

@@ -2,7 +2,7 @@
 
 Open the source page and copy the complete offer, including its conditions. Paste it under **Answer · exact offer from your source** and enter the HTTPS **First-party source URL**. For a new manual quote Trowel records the time you save it. Check the words yourself. Saving a quote does not fetch or verify the original site.
 
-Choose the **Visitor question** and give the reason under **Why change this page?** Set **Page address under /p/** with lowercase letters, numbers and single hyphens. Choose **Allow indexing** or **Campaign only · noindex** in **Discovery**. Noindex still allows anyone with the public link to open the page.
+Choose the **Visitor question** and give the reason under **Why change this page?** Set **Page address under /p/**. Plain words are enough: “Bike Repair” becomes `bike-repair`, and the editor shows the address before you save. Choose **Allow indexing** or **Campaign only · noindex** in **Discovery**. Noindex still allows anyone with the public link to open the page.
 
 ## Choose the action
 

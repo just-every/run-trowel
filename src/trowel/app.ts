@@ -7,12 +7,14 @@ import { chooseNotices } from './leads/notices/index.ts'
 import { contactsCsv } from './leads/download.ts'
 import { inbox, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
-import { readFormFields } from './editor.ts'
+import { addressForm, readFormFields } from './editor.ts'
 import { editorialView } from './editorial-view.ts'
 import { leadView } from './lead-view.ts'
 import { type Context, type Observation, Invalid, field } from './model.ts'
 import { htmlHeaders } from './public.ts'
+import { pageAddress } from './pages/address.ts'
 import { questionTitle } from './pages/index.ts'
+import { head, nav } from './shell.ts'
 import { propose, revision } from './revisions.ts'
 import { publish, verify } from './publishing.ts'
 import { commands } from './observations/index.ts'
@@ -33,7 +35,7 @@ const answered=(screen:Awaited<ReturnType<typeof answerPage>>)=>'location' in sc
   new Response(null,{status:303,headers:{...privateHeaders,Location:screen.location}}) :
   new Response(screen.html,{status:screen.status,headers:privateHeaders})
 
-async function draft(ctx:Context, data:Record<string,string>) {
+async function draft(ctx:Context, data:Record<string,string>, brand:string, owner:boolean) {
   const originalPage=data.previous ? (await revision(ctx,data.previous)).body : null
   // An emptied field brings the question back as the heading. A form without the field changes nothing.
   const ownHeading=data.ownHeading===undefined ? undefined : data.ownHeading.trim() || null
@@ -46,6 +48,11 @@ async function draft(ctx:Context, data:Record<string,string>) {
       copy:{...copy,heading,answer,title,description},brief:{...brief,offer,cta},
       support:{siteReadId:support.siteReadId,topic:support.topic,citations:support.citations}})
     return openRevision(result.revision.id)
+  }
+  if (!originalPage && data.slug) {
+    const slug=pageAddress(data.slug)
+    if (slug!==data.slug.trim()) return new Response(`${head('Page address · '+brand,'main{max-width:900px}')}${nav(brand,owner,'Answers')}
+      <main id="main" tabindex="-1">${addressForm(data,slug)}</main></body></html>`,{status:400,headers:privateHeaders})
   }
   let observationId = data.observationId
   let query: string
@@ -151,7 +158,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       await verify(ctx,{releaseId:result.publishedReleaseId})
       return openRevision(result.revision)
     }
-    if (pathname==='/app/draft') return draft(ctx,args)
+    if (pathname==='/app/draft') return draft(ctx,args,brand,owner)
     if (pathname==='/app/answer') return answered(await answerForm({...ctx,now:new Date().toISOString()},brand,args))
     if (pathname==='/app/notices') {
       await chooseNotices(ctx,form)

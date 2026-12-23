@@ -1,4 +1,5 @@
 import { headingClaims, headingRefusal } from './look/heading.ts'
+import { addressSteps } from './pages/address.ts'
 import { framing, titleLimit } from './pages/index.ts'
 import { searchScript } from './search-view.ts'
 
@@ -8,6 +9,9 @@ const steps=[...form.querySelectorAll('.step')]
 const report=one('#report')
 const recorded=()=>one('[data-record]:not([hidden])')
 const slug=fields.slug
+const addressSteps=[${addressSteps.map(([from,to])=>`[${from},'${to}']`).join(',')}]
+const pageAddress=words=>addressSteps.reduce((text,[from,to])=>text.replace(from,to),words.normalize('NFKD').toLowerCase())
+let typed=slug.value
 const prefixes=${JSON.stringify(framing)}
 const limit=${titleLimit}
 const error=document.createElement('span')
@@ -107,9 +111,12 @@ function update() {
   one('#composition').hidden=!query
   document.querySelectorAll('.progress li').forEach((li,i)=>li.classList.toggle('selected',i===current))
   paintPreview()
-  one('#proposed').hidden=!slug.value || !slug.validity.valid
-  one('#no-address').hidden=!one('#proposed').hidden
-  one('#proposed span').textContent=one('#proposed').dataset.base+slug.value
+  const address=pageAddress(slug.value), change=one('#address-change')
+  one('#proposed').hidden=one('#saved-address').hidden=!address
+  one('#no-address').hidden=!!address
+  one('#proposed span').textContent=one('#saved-address b').textContent=one('#proposed').dataset.base+address
+  change.hidden=!address || typed===address
+  change.textContent='“'+typed+'” becomes '+address
   one('#discovery').textContent=fields.indexed.selectedOptions[0].text
   const link=fields.actionType.value==='link'
   one('#link').hidden=one('#link input').disabled=!link
@@ -124,24 +131,32 @@ function update() {
     readout.textContent=field.value
   })
 }
+// The field takes the address it stands for as soon as it is left. What was typed stays beside it.
+function settleAddress() {
+  slug.value=pageAddress(slug.value) || slug.value
+}
 function validate(container) {
+  settleAddress()
   if (fields.end) fields.end.min=fields.start.value
   const invalid=container.querySelector('input:invalid,textarea:invalid,select:invalid')
   if (!invalid) return !container.contains(fields.framing) || checkQuestion()
   if (invalid.closest('#report')) report.open=true
   openStep(steps.indexOf(invalid.closest('.step')),false)
-  if (invalid===slug && !slug.value) {
+  if (invalid===slug) {
     one('#address-error').hidden=false
     slug.setAttribute('aria-invalid','true')
-    slug.setAttribute('aria-describedby','address-error')
+    slug.setAttribute('aria-describedby','address-error slug-why')
     slug.focus()
   } else invalid.reportValidity()
   return false
 }
 slug.oninput=()=>{
+  typed=slug.value
   one('#address-error').hidden=true
   slug.removeAttribute('aria-invalid')
+  slug.setAttribute('aria-describedby','slug-why address-change')
 }
+slug.onchange=settleAddress
 const sizes=one('.sizes').querySelectorAll('button')
 sizes.forEach((button,i)=>button.onclick=()=>{
   preview.classList.toggle('mobile',i===1)

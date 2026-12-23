@@ -61,6 +61,19 @@ export function editAuthored(page:Revision,owner=true) {
     </form>`
 }
 
+const addressNeeds='Enter a page address with letters from a to z or numbers.'
+/** Without its script the editor cannot show the address a page gets. This asks before anything is saved. */
+export function addressForm(data:Record<string,string>,slug:string) {
+  const {slug:typed,...rest}=data
+  return `<header><h1>Check the page address</h1></header>
+    <form class="card stack" action="/app/draft" method="post">
+      <p>${slug?`“${e(typed)}” becomes ${e(slug)}, because an address holds only small letters, numbers and hyphens, 80 at most.`:addressNeeds} Nothing is saved yet.</p>
+      ${Object.entries(rest).map(([name,value])=>hidden(e(name),value)).join('')}
+      ${input('slug','Page address under /p/',slug)}
+      <div><button>Save and preview</button></div>
+    </form>`
+}
+
 function step(n:number, title:string, panel:string, summary='') {
   return `<section class="step">
     <h2><button type="button" aria-controls="step-${n}" aria-expanded="${n===1}">
@@ -94,7 +107,8 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
     ${input('factSource','First-party source URL',b?.fact.source,'url',true,!!o?.siteRead,'The page of your website that says so. It stays in your records.')}
     ${area('rationale','Why change this page?',p?.rationale,false,rationaleUse)}
     ${input('slug','Page address under /p/',p?.slug,'text',true,!!p,'The last part of the address that visitors open.')}
-    <span role="alert" id="address-error" hidden>Enter a page address.</span>
+    <p id="address-change" hidden></p>
+    <span role="alert" id="address-error" hidden>${addressNeeds}</span>
     <label>Discovery<select name="indexed"><option value="yes">Allow indexing</option>
       <option value="no" ${c?.indexed===false?'selected':''}>Campaign only · noindex</option>
     </select></label>`
@@ -116,6 +130,7 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
     <div class="intent" role="group" aria-describedby="intent-why"><p class="sub" id="intent-why">Who the page is for, where they come from and what you want them to do. Only you and your team read this, beside the results.</p>
       ${input('audience','Audience',b?.audience)}${input('channel','Channel',b?.channel)}
       ${input('goal','Goal',b?.goal)}</div>
+    <p id="saved-address" hidden>Page address · <b></b></p>
     <div class="actions"><button type="submit">Save and preview</button>
       <small>Saving keeps the public page unchanged.</small></div>`
   return `<header><h1>${p?o?.siteRead?'Revise the answer':'Edit a copy':'What did visitors search for?'}</h1>

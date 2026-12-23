@@ -16,7 +16,7 @@ const described = (name:string, why:string) => why && `aria-describedby="${name}
 const reason = (name:string, why:string) => why && `<p class="sub" id="${name}-why">${why}</p>`
 
 export function input(name:string, title:string, value?:unknown, type='text', required=true, readonly=false, why='') {
-  const rules = name==='slug'?'maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" title="Use lowercase letters, numbers and single hyphens."':
+  const rules = name==='slug'?'maxlength="250" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" title="Use lowercase letters, numbers and single hyphens."':
     type==='url'?`maxlength="2048" pattern="${name==='url'?'[Hh][Tt][Tt][Pp][Ss]?':'[Hh][Tt][Tt][Pp][Ss]'}://.+"`:
     type==='number'?'min="0"':type==='text'?'maxlength="500"':''
   return `<div><label>${title}<input name="${name}" type="${type}" value="${e(value)}" ${rules}
