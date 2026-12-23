@@ -104,11 +104,13 @@ export function drawer(w:Workspace,d:Detail,owner:boolean,origin:string,close:st
  ${customer(p,w)}
  ${switcher(w)}${history(w,owner)}</aside>`
 }
-const fieldLabels:Record<string,string>={
+// Typed by what the comparison returns, so that no change stands without a name.
+const fieldLabels:Record<ReturnType<typeof diff>['changes'][number]['field'],string>={
  slug:'Page address','observation.id':'Search record','observation.url':'Observed page',
  'brief.audience':'Audience','brief.channel':'Channel','brief.offer':'Offer',
  'brief.fact.assertion':'Source quote','brief.fact.source':'First-party source URL',
  'brief.fact.capturedAt':'Captured','brief.goal':'Goal','brief.cta':'Button','brief.href':'Destination',
+ requestReceiver:'Optional request sharing with',omitGoalReference:'Leave out the goal reference',
  'copy.title':'Title','copy.heading':'Heading','copy.answer':'Answer','copy.description':'Description',
  'support.siteReadId':'Site read','support.topic':'Topic shared with the query',
  'support.citations.heading':'Heading citation','support.citations.offer':'Offer citation',

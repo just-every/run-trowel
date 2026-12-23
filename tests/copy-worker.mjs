@@ -181,6 +181,8 @@ test('built Worker binds handoff to the submitted disclosure and live authority 
   const legacy = await submit(old,true)
   await call('change.propose',{...step('change.propose'),observationId,requestReceiver:receiver+'/elsewhere'},'revision_conflict')
   const page = await publishForm(old, receiver)
+  const changed = await (await request(origin+'/app?revision='+page.revision+'&tab=changes',{headers:{cookie}})).text()
+  assert.ok(changed.includes('<b>Optional request sharing with</b><del></del><ins>'+receiver+'</ins>'))
   const declined = await submit(page,false)
   const accepted = await submit(page,true)
   const list = await call('lead.requests',{releaseId:page.id,limit:1})
