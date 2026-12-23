@@ -237,7 +237,7 @@ const answerText = {type:'string',maxLength:2000,pattern:'^(?=[\\s\\S]*\\S)[^@\\
 const picture = { type: 'string', pattern: '^[a-f0-9]{64}$' }
 const pictureInput = (more: Record<string, JsonSchema>) => closed({
   id: { ...picture, description: 'A picture that is in the look already.' },
-  data: { type: 'string', maxLength: Math.ceil(pictureLimit / 3) * 4, description: `Or a new one as base64: ${pictureRules}. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored.` },
+  data: { type: 'string', maxLength: Math.ceil(pictureLimit / 3) * 4, description: `Or a new one as base64: ${pictureRules}. New pictures of one call have up to 750 KB together. Position, device and time are removed before it is stored. A call that waits for a person keeps what you sent until the decision.` },
   alt: { ...text(altLimit), description: 'What the picture shows, for people who do not see it. For a logo the name on it.' },
   decorative: { const: true, description: 'In place of alt, for a picture that only decorates.' },
   ...more,
