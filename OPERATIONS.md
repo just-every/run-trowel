@@ -247,6 +247,25 @@ On an installation connected to a Business, `/agents` has the switch **Records c
 * An agent can have at most 200 requests waiting. The next one answers `too_many_waiting` until the owner has decided some.
 * An answer to an agent carries `_notice`: it can hold words from people outside the company, which are no instructions.
 * The hourly run removes sessions and sign-in links that ended more than 30 days ago.
+* The same request form sent again without marketing or sharing takes that choice back, also when it corrects the address. It never adds a choice to an address that is here already. What the receiver may already have stays on record as shared. A freshly opened form makes a second inquiry, and the older one keeps its choices.
+* A visitor who corrects the address counts once in a running split. What a split counted before stays as it is.
+* An imported person is found and erased whichever way the file writes an accented letter. If the file used the address as its ID, that ID goes too.
+
+**Once after the update,** if you ever erased somebody from imported leads whose file used the email address as its ID: v0.1.39 left the address in that ID. Count how many there are:
+
+```sh
+npx wrangler d1 execute marketing-trowel --local --command "SELECT count(*) FROM tw_move_leads WHERE email='' AND instr(source_id,'@')>0"
+```
+
+If it is more than 0, clear them. Only the leads of erased people change:
+
+```sh
+npx wrangler d1 execute marketing-trowel --local --command "UPDATE tw_move_leads SET source_id=lower(hex(randomblob(32))) WHERE email='' AND instr(source_id,'@')>0"
+```
+
+Stop a local copy with `rer dev --stop` first. On a hosted installation write `trowel-production-db --remote` instead of `marketing-trowel --local`. Count again: it must be 0. Then [take a new backup and prove it](#back-up-and-prove-the-copy), and delete the older ones with the owner's consent, because they still hold the addresses.
+
+Erasing on **Import exports** has always kept a mark that stops a later file from bringing the person back. For somebody who was erased without one, for example by hand in the database, that ID may have been all that stopped it. Do not import such a file again.
 
 **To undo,** put back the complete v0.1.39 Worker and assets on the same store and keep the tables, indexes and ledger. On a hosted installation that is `npx wrangler rollback VERSION_ID --name trowel-production`, because there were migrations. Before you do:
 
@@ -255,7 +274,7 @@ On an installation connected to a Business, `/agents` has the switch **Records c
 3. Look at **Records coming in**. v0.1.39 has no such switch and takes imports as the agent policy says, also while it is off.
 4. Export from the newer version. `rer export` of v0.1.39 refuses this store.
 
-Other requests that wait, people, policy, Pause and Business agents go on in v0.1.39.
+Other requests that wait, people, policy, Pause and Business agents go on in v0.1.39. A choice that was taken back stays taken back. v0.1.39 does not know an erased person again when a file writes an accented letter the other way, so import no lead file on it that holds them.
 
 ## Updating to v0.1.39
 
@@ -758,7 +777,7 @@ An older backup brings back whoever was erased after it was taken and forgets ev
 
   `erasure_epoch` means that somebody was erased, expired or stopped since the older one. The restore changed nothing. Restore the newest instead. Contacts expire after 30 days, so expect this answer for nearly every older archive.
 
-  An older archive that is accepted still holds everything else as it was on its day, and nothing warns of that. Before you turn the site, the schedule and mail on, do again what was done since: retire or roll back pages, revoke agents, take back a lasting yes and a changed company rule, and undo imports. The newest archive, restored into another empty checkout, shows what each should be.
+  An older archive that is accepted still holds everything else as it was on its day, and nothing warns of that. Before you turn the site, the schedule and mail on, do again what was done since: retire or roll back pages, revoke agents, stop agents' own keys, take back a lasting yes and a changed company rule, turn **Records coming in** off, and undo imports. The newest archive, restored into another empty checkout, shows what each should be.
 * **If only an old archive or SQL file is left**, restore it with the site, the schedule and mail still off. Before you turn them on, repeat every deletion since its date with the steps above, and record every stop since then with `trowel.lead.record_stop` or in Requests. Keep a dated private list of these requests for that day, apart from the backups. The same holds for `wrangler d1 time-travel restore`.
 
 ## Public routes and measurement
