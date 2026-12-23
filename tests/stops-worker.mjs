@@ -467,8 +467,9 @@ test('the two calls every tool shares carry stops through a company with its own
   await adopt(policy)
   const decide = await hold(buyer.args)
   const said = {email:' "Buyer" <BUYER@Example.invalid> ',at:'2026-03-01T10:00:00Z',said_to:buoy}
-  const first = await take([said,{email:'not an address',at:'2026-03-01',said_to:buoy},{email:'new@example.invalid',at:'someday',said_to:buoy}],'')
-  assert.deepEqual([first.taken,first.already,first.unreadable,first.stops],[1,0,[{row:1,why:'address'},{row:2,why:'day'}],[]])
+  const first = await take([said,{email:'not an address',at:'2026-03-01',said_to:buoy},{email:'new@example.invalid',at:'someday',said_to:buoy},
+    {email:'new@example.invalid',at:'2026-02-31T10:00:00Z',said_to:buoy}],'')
+  assert.deepEqual([first.taken,first.already,first.unreadable,first.stops],[1,0,[{row:1,why:'address'},{row:2,why:'day'},{row:3,why:'day'}],[]])
   const refused = await decide()
   assert.equal(refused.state,'refused')
   await adopt(contactPolicy())
