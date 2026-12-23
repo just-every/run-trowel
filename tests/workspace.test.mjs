@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commands } from '../src/trowel/commands.ts'
 import { publicPage } from '../src/trowel/public.ts'
+import { listAnswers } from '../src/trowel/answers.ts'
+import { history } from '../src/trowel/agent/history.ts'
 import { visitor } from './visitor.mjs'
 import { store } from './store.mjs'
 
@@ -80,6 +82,26 @@ test('workspace follows the public route after releases and checks are restored 
   assert.equal(unrouted.totals, null)
   assert.equal(unrouted.history.length, 25)
   assert.ok(unrouted.history.every(({ release }) => release.id !== live.id))
+})
+
+test('the newest page and draft stay first after a restore put the rows back in another order', async t => {
+  const { db, call } = setup(t)
+  const observation = { id: 'search', query: 'trial', start: day(1), end: day(2) }
+  await db.prepare('INSERT INTO tw_observations VALUES (?,?)').bind(observation.id, JSON.stringify(observation)).run()
+  for (const [id, previous, created] of [['c-newest', 'a-older', 4], ['a-older', 'b-oldest', 3], ['b-oldest', null, 2]]) {
+    const body = { id, slug, previous, observation, copy: { heading: id }, brief: { href: 'lead' }, createdAt: day(created) }
+    await db.prepare('INSERT INTO tw_revisions VALUES (?,?,?,?,?)').bind(id, slug, JSON.stringify(body), '<h1>' + id + '</h1>', id).run()
+    await db.prepare('INSERT INTO tw_editorial_drafts VALUES (?,NULL,?,?,NULL,?,?)').bind(id, id, 'Copy', 'operator', day(created)).run()
+  }
+  const newestFirst = ['c-newest', 'a-older', 'b-oldest']
+  assert.deepEqual((await call('workspace.read')).revisions.map(row => row.id), newestFirst)
+  const { matches } = await listAnswers({ db, origin, now }, new URLSearchParams())
+  assert.deepEqual(matches.map(row => row.revision), ['c-newest'])
+  for (const view of ['drafts', 'revisions']) {
+    const first = await history({ db, origin, now }, { limit: 2 }, view)
+    const rest = await history({ db, origin, now }, { limit: 2, after: first.next }, view)
+    assert.deepEqual([...first.items, ...rest.items].map(row => row.id), newestFirst, view)
+  }
 })
 
 test('workspace version tracks agent writes across ordinary public traffic', async t => {

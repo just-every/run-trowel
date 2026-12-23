@@ -47,7 +47,7 @@ export async function readDraft(ctx:Context, input:Input) {
 export async function draftPage(ctx:Context, params:URLSearchParams) {
   const before = params.get('before')
   const {results} = await ctx.db.prepare(`SELECT id,title,created_at AS createdAt FROM tw_editorial_drafts
-    WHERE ? IS NULL OR rowid < (SELECT rowid FROM tw_editorial_drafts WHERE id=?) ORDER BY rowid DESC LIMIT 21`)
+    WHERE ? IS NULL OR (created_at,rowid) < (SELECT created_at,rowid FROM tw_editorial_drafts WHERE id=?) ORDER BY created_at DESC,rowid DESC LIMIT 21`)
     .bind(before,before).all<Pick<Entry,'id'|'createdAt'> & {title:string}>()
   const draftId = params.get('id') ?? results[0]?.id
   return { selected:draftId === undefined ? null : await readDraft(ctx,{draftId}),

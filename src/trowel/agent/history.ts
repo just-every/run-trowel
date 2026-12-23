@@ -4,25 +4,27 @@ import { importedLeadCounts, importedPages } from '../move/records.ts'
 import { livePages } from './pages.ts'
 
 // Each index stays under the same scope as its detail read. Only these fixed
-// projections enter SQL. Row order survives a new insertion between pages.
+// projections enter SQL. The order survives a new insertion between pages. It is
+// the time a record carries, because a restored archive does not keep row order.
+// A source carries only when its page was read, so it keeps row order.
 const indexes = {
-  drafts: ['tw_editorial_drafts', 'title, created_at AS createdAt'],
-  experiments: ['tw_experiments', 'url, started IS NOT NULL AS started, finished IS NOT NULL AS finished'],
-  revisions: ['tw_revisions', "slug, json_extract(body,'$.copy.heading') AS heading"],
+  drafts: ['tw_editorial_drafts', 'title, created_at AS createdAt', 'created_at'],
+  experiments: ['tw_experiments', 'url, started IS NOT NULL AS started, finished IS NOT NULL AS finished', "json_extract(prepared,'$.at')"],
+  revisions: ['tw_revisions', "slug, json_extract(body,'$.copy.heading') AS heading", "json_extract(body,'$.createdAt')"],
   releases: ['tw_releases', `slug, action, json_extract(body,'$.revision') AS revisionId,
     json_extract(body,'$.verifiedAt') AS verifiedAt,
-    EXISTS (SELECT 1 FROM tw_routes WHERE slug=tw_releases.slug AND current_id=tw_releases.id) AS current`],
-  sources: ['tw_observations', 'body'],
+    EXISTS (SELECT 1 FROM tw_routes WHERE slug=tw_releases.slug AND current_id=tw_releases.id) AS current`, "json_extract(body,'$.publishedAt')"],
+  sources: ['tw_observations', 'body', "''"],
 } as const
 
 export async function history(ctx: Context, input: Input, view: keyof typeof indexes) {
-  const [table, projection] = indexes[view]
+  const [table, projection, at] = indexes[view]
   const limit = Number(input.limit ?? 50)
   const after = input.after === undefined ? null : field(input,'after',200)
   const { results } = await ctx.db.prepare(`SELECT id, ${projection} FROM ${table}
-    WHERE (? IS NULL OR rowid < (SELECT rowid FROM ${table} WHERE id=?))
+    WHERE (? IS NULL OR (${at},rowid) < (SELECT ${at},rowid FROM ${table} WHERE id=?))
       ${view === 'sources' ? "AND json_type(body,'$.siteRead') IS NOT NULL" : ''}
-    ORDER BY rowid DESC LIMIT ?`).bind(after,after,limit+1).all<{id:string,body?:string}>()
+    ORDER BY ${at} DESC,rowid DESC LIMIT ?`).bind(after,after,limit+1).all<{id:string,body?:string}>()
   const page = results.slice(0,limit)
   return { items: page.map(row => row.body ? JSON.parse(row.body) : row),
     next: results.length > limit ? page.at(-1)!.id : null }

@@ -16,7 +16,7 @@ export async function listAnswers(ctx:Context,params:URLSearchParams){
    FROM tw_observations WHERE json_type(body,'$.siteRead') IS NULL ORDER BY period DESC LIMIT 100`).all<{period:string}>()
  const {results}=await ctx.db.prepare(`WITH ranked AS (
    SELECT id,slug,json_extract(body,'$.observation.id') obs,
-    row_number() OVER(PARTITION BY json_extract(body,'$.observation.id'),slug ORDER BY rowid DESC) n
+    row_number() OVER(PARTITION BY json_extract(body,'$.observation.id'),slug ORDER BY json_extract(body,'$.createdAt') DESC,rowid DESC) n
    FROM tw_revisions
  )
  SELECT o.body,r.id revision,r.slug,json_extract(ev.body,'$.metrics.averagePosition') position,
@@ -50,12 +50,12 @@ export async function details(ctx:Context,w:Workspace,owner:boolean){
  AND json_extract(a.body,'$.scope.query')=json_extract(o.body,'$.scope.query')
  ORDER BY a.captured DESC LIMIT 12`).bind(page.observation.id).all<{body:string}>()
  const checks=w.current?await ctx.db.prepare(`SELECT checked_at,status,digest,
-   (SELECT json_extract(body,'$.revision') FROM tw_releases WHERE slug=?1 AND json_extract(body,'$.digest')=tw_checks.digest ORDER BY rowid DESC LIMIT 1) served
+   (SELECT json_extract(body,'$.revision') FROM tw_releases WHERE slug=?1 AND json_extract(body,'$.digest')=tw_checks.digest ORDER BY json_extract(body,'$.publishedAt') DESC,rowid DESC LIMIT 1) served
    FROM tw_checks WHERE release_id=?2 ORDER BY julianday(checked_at) DESC,id DESC LIMIT 1`).bind(page.slug,w.current.release.id)
    .first<{checked_at:string,status:number|null,digest:string|null,served:string|null}>():null
  const test=await ctx.db.prepare(`SELECT x.id,r.id arm FROM tw_experiments x JOIN tw_releases r
  ON r.id IN (json_extract(x.config,'$.controlReleaseId'),json_extract(x.config,'$.treatmentReleaseId'))
- WHERE json_extract(r.body,'$.revision')=? ORDER BY x.finished IS NULL DESC,x.rowid DESC LIMIT 1`).bind(page.id).first<{id:string,arm:string}>()
+ WHERE json_extract(r.body,'$.revision')=? ORDER BY x.finished IS NULL DESC,json_extract(x.prepared,'$.at') DESC,x.rowid DESC LIMIT 1`).bind(page.id).first<{id:string,arm:string}>()
  const experiment=test?await findExperiment(ctx,test.id):null
  const measurement=experiment?.config.measurement
  const report=experiment?.started&&measurement?.source==='local'?await localReport(ctx,experiment.id,measurement.assignmentWindowSeconds,measurement.minimumSamplePerArm, experiment.config.metric, measurement.treatmentPercent):null

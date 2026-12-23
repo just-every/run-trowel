@@ -24,9 +24,9 @@ export async function rankedReports(ctx: Context, input: Input) {
     // Only reports that lie wholly inside the dates are listed, so a guessed window would hide the ones there are.
     const missing = [input.start === undefined && 'start', input.end === undefined && 'end'].filter(Boolean).join(' and ')
     const newest = await ctx.db.prepare(`SELECT substr(json_extract(body,'$.start'),1,10) AS start, substr(json_extract(body,'$.end'),1,10) AS "end"
-      FROM tw_observations WHERE json_type(body,'$.siteRead') IS NULL ORDER BY rowid DESC LIMIT 1`).first<{ start: string, end: string }>()
+      FROM tw_observations WHERE json_type(body,'$.siteRead') IS NULL ORDER BY "end" DESC,start DESC LIMIT 1`).first<{ start: string, end: string }>()
     throw new Invalid(`Send ${missing} too, as YYYY-MM-DD. The ranked view lists reports that lie wholly inside both dates, so it has no default. ` +
-      (newest ? `The report recorded last runs from ${newest.start} to ${newest.end}.` : 'No report is recorded yet. Record one with trowel.search.report_import.'))
+      (newest ? `The latest period recorded runs from ${newest.start} to ${newest.end}.` : 'No report is recorded yet. Record one with trowel.search.report_import.'))
   }
   const range = window(input)
   const limit = number(input.limit, 'limit', 1, 100) ?? 50

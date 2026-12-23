@@ -43,7 +43,7 @@ export async function inquiriesBySearch(ctx: Context, input: Input) {
   const { results } = await ctx.db.prepare(`SELECT f.release_id AS releaseId, ${origin},
       EXISTS (SELECT 1 FROM tw_routes t WHERE t.current_id=l.id) AS live,
       (SELECT COUNT(*) FROM lead_receipts r WHERE r.release_id=f.release_id AND r.synthetic=0) AS inquiries
-    FROM ${tables} ORDER BY l.rowid DESC`).all<Row>()
+    FROM ${tables} ORDER BY publishedAt DESC,l.rowid DESC`).all<Row>()
 
   const releases = new Map(results.map(row => [row.releaseId, row]))
   const supplied = new Map<string, Deals>()
