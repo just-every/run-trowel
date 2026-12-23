@@ -1660,23 +1660,25 @@
                 "type": "string",
                 "maxLength": 250,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
-                "description": "The observation query as a question, or authored words with support."
+                "description": "Browser tab and search result only. The observation query or the site read question, with a question mark, or authored words with support."
               },
               "heading": {
                 "type": "string",
                 "maxLength": 300,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
-                "description": "The observation query as a question, or authored words with support."
+                "description": "First on the page. The observation query or the site read question, with a question mark, or authored words with support."
               },
               "answer": {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "On the page under brief.offer. The page shows heading, offer and answer, so do not repeat the answer in the offer."
               },
               "description": {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "Search results only. Never shown on the page."
               },
               "indexed": {
                 "type": "boolean",
@@ -1702,7 +1704,7 @@
               "topic": {
                 "type": "string",
                 "maxLength": 80,
-                "description": "Optional informational subject of one to four words present in the query and citation. Use this to introduce a qualified quotation without asserting its terms separately."
+                "description": "Optional informational subject of one to four words that stand together in both the query and one cited sentence. Use this to introduce a qualified quotation without asserting its terms separately."
               },
               "citations": {
                 "type": "object",
@@ -1761,7 +1763,7 @@
               "citations"
             ],
             "additionalProperties": false,
-            "description": "For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query as a question. Elsewhere use exact content phrases in your own order. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: a an the and or in on at for by with of to into from around across through as your you our we my its it this that these those is are do does how what which where when why who see view explore discover browse read learn find meet look inside take closer details information ask about inquire"
+            "description": "For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query or the site read question, with a question mark. Elsewhere use exact content phrases in your own order. The company name as its web address spells it fits anywhere. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. Outside the answer a whole sentence of them also fits word for word when it names no price, time, offer, promise or exception and the next sentence adds no condition. For a generic action like Learn more or Send request set citations.cta to null. Editorial words: a an the and or in on at for by with of to into from around across through as your you our we my its it this that these those is are do does how what which where when why who see view explore discover browse read learn find meet look inside take closer details information ask about inquire"
           },
           "rationale": {
             "type": "string",

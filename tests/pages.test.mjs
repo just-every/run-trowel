@@ -208,6 +208,38 @@ test('authored fields cannot borrow an unsupported claim, drop a condition or ch
   }
 })
 
+test('a whole harmless sentence, the recorded question and the company name fit a quotation full of terms', () => {
+  // A plan page: "two" makes the first sentence a term, so nothing before it is free to use.
+  const plan = 'Multi-site is for businesses with two to six locations. Every location keeps its own rota. ' +
+    'Multi-site costs £59 per month. Every plan has phone support. Except Solo. You can cancel at the end of any month.'
+  const site = {...read, id:'plan', query:'Which rota software suits several locations?', url:'https://www.rotahut.example.org/pricing',
+    siteRead:{companySite:'https://www.rotahut.example.org/',assertion:plan}}
+  const search = {...observation, query:'staff rota software for multiple locations'}
+  const create = edit => {
+    const draft = authored(), sentence = 'Every location keeps its own rota.'
+    draft.brief = {...draft.brief, offer:sentence, cta:'Send request', fact:{assertion:plan,source:site.url,capturedAt:now}}
+    draft.copy = {title:'Staff rota software for multiple locations? | Rotahut', heading:'Which rota software suits several locations?',
+      answer:plan, description:sentence, indexed:true}
+    draft.support = {siteReadId:site.id, citations:{heading:plan,title:plan,offer:plan,answer:plan,description:plan,cta:null}}
+    edit?.(draft)
+    return makeRevision(draft, search, null, actor, now, site)
+  }
+  const page = create()
+  assert.equal(page.support.terms, plan)
+  assert.ok(renderPage(page,origin).includes('<strong>Every location keeps its own rota.</strong>'))
+  create(d => { d.brief.offer = 'Multi-site is for businesses with two to six locations. Every location keeps its own rota.' })
+  const refused = (value, message, name = 'offer') => assert.throws(() => create(d => { (name === 'offer' ? d.brief : d.copy)[name] = value }),
+    error => error instanceof Invalid && message.test(error.message))
+  refused('Every location keeps its rota', /start with the sentence that says “two”/)
+  refused('Multi-site costs £59 per month.', /“£” needs its complete source passage/)
+  // The next sentence takes it back.
+  refused('Every plan has phone support.', /belongs to the terms/)
+  refused('Every plan has phone support.', /belongs to the terms/, 'description')
+  refused('Staff rota software for multiple locations', /“staff rota software for multiple locations\?”/, 'heading')
+  refused('Rotahut is unlimited', /“unlimited” is not a phrase/, 'heading')
+  assert.throws(() => create(d => { d.support.topic = 'staff rota' }), /Topic “staff rota” does not fit.*Words in both: “rota”, “locations”/)
+})
+
 test('a qualified single sentence permits a shared topic only as information', () => {
   const quote = 'The team workspace costs $10 per user per month, billed annually.'
   const site = {...read,query:'What is the team workspace?',siteRead:{...read.siteRead,assertion:quote}}
