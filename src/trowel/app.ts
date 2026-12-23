@@ -1,4 +1,5 @@
 import { suppress } from './leads/reply/suppression.ts'
+import { checkOwnHeading } from './look/heading.ts'
 import { answerForm, answerPage } from './leads/reply/answer-view.ts'
 import { changeWindow } from './leads/window.ts'
 import { qualify } from './leads/qualification.ts'
@@ -55,6 +56,8 @@ async function draft(ctx:Context, data:Record<string,string>) {
   } else query=field(data,'query')
   const heading=questionTitle(query,data.framing)
   if (!observationId) {
+    // A heading that cannot stand leaves no recorded search behind.
+    if (ownHeading) checkOwnHeading(ownHeading)
     const observation = await commands['search.snapshot_import'](ctx,{
       query, url:field(data,'url',2048), source:field(data,'source'),
       start:data.start, end:data.end, capturedAt:ctx.now, coverage:field(data,'coverage'),

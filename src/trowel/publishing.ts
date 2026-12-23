@@ -42,7 +42,10 @@ export async function publish(ctx: Context, input: Input, action: Action, decisi
   const guard = action === 'publish' || decision ? evidenceGuard(page) : { sql: '1', args: [] }
   // The guard and route move run in one D1 transaction. A replay never moves traffic.
   // Neither may a page come back without a picture that was deleted. Retirement needs none.
-  if (action !== 'unpublish') await requirePictures(ctx, page)
+  // The same operation sent again gets the release it made then, whatever happened to its pictures since.
+  if (action !== 'unpublish' && !await ctx.db.prepare('SELECT 1 FROM tw_releases WHERE operation=?').bind(operation).first()) {
+    await requirePictures(ctx, page)
+  }
   const pictures = action === 'unpublish' ? { sql: '1', args: [] } : picturesGuard(page)
   const insert = ctx.db.prepare(`INSERT INTO tw_releases(id,slug,body,operation,previous,action)
     SELECT ?,?,?,?,?,? WHERE (SELECT current_id FROM tw_routes WHERE slug=?) IS ? AND ${guard.sql} AND ${pictures.sql}

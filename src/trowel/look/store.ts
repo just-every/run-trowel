@@ -165,6 +165,16 @@ export async function saveLook(ctx: Context, input: Input): Promise<CompanyLook>
   return next
 }
 
+/** Pictures that left the look and stay with page versions that show them. */
+export async function olderPictures(db: D1Database): Promise<Pick<Picture, 'id' | 'alt'>[]> {
+  const { results } = await db.prepare(`SELECT id,(SELECT l.body FROM tw_looks l WHERE instr(l.body,tw_pictures.id)>0 ORDER BY l.version DESC LIMIT 1) AS look
+    FROM tw_pictures WHERE data IS NOT NULL AND NOT coalesce(${inLook},0) ORDER BY added_at,id`).all<{ id: string, look: string | null }>()
+  return results.map(({ id, look }) => {
+    const { logo, photos = [] }: Partial<CompanyLook> = look ? JSON.parse(look) : {}
+    return { id, alt: [...(logo ? [logo] : []), ...photos].find(item => item.id === id)?.alt ?? '' }
+  })
+}
+
 /** A page whose picture was deleted cannot come back without it. */
 export function picturesGuard(page: Revision) {
   const ids = [...new Set(picturesOf(page.look).map(item => item.id))]

@@ -2,6 +2,7 @@ import { run } from '../write.ts'
 import { field, Invalid, type Command, type Context, type Input } from '../model.ts'
 import { publish, release } from '../publishing.ts'
 import { evidenceGuard, revision, staleEvidence } from '../revisions.ts'
+import { picturesGuard, requirePictures } from '../look/store.ts'
 import { experimentQualification } from './qualification.ts'
 import { commands, prepare as savePlan } from './index.ts'
 import { readConfig, receipt, requireExperiment, verifyPair, type Config } from './store.ts'
@@ -27,7 +28,8 @@ async function checkPlan(ctx: Context, config: Config) {
     const page = await revision(ctx, stored.body.revision)
     const { brief, slug } = page.body
     if (await staleEvidence(ctx, page.body)) throw new Invalid('An experiment arm uses a stale site read', 409)
-    guards.push(evidenceGuard(page.body))
+    await requirePictures(ctx, page.body)
+    guards.push(evidenceGuard(page.body), picturesGuard(page.body))
     if (leads !== (brief.href === 'lead')) throw new Invalid('Match the experiment metric to both actions', 409)
     if (leads && !await ctx.db.prepare('SELECT 1 FROM lead_forms WHERE release_id=?').bind(id).first()) {
       throw new Invalid('Lead form unavailable', 409)

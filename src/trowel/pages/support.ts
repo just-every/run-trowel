@@ -47,8 +47,9 @@ const signals = [
   /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|half)\b/i,
   /\b(?:while|after|before|per|from|could|can|must|will|typically|all|first|last|every|each)\b/i,
 ]
+export const claims = [...bound, /\p{N}+/u]
 /** The first word that states a number, price, time, offer or promise. */
-export const claimIn = (value: string) => [...bound, /\p{N}+/u].map(pattern => value.match(pattern)).filter(match => match !== null)
+export const claimIn = (value: string, patterns = claims) => patterns.map(pattern => value.match(pattern)).filter(match => match !== null)
   .sort((a, b) => a.index! - b.index!)[0]?.[0]
 const qualified = (value: string) => signals.some(pattern => pattern.test(value))
 const boundary = /(?<=[.!?])\s+/g
