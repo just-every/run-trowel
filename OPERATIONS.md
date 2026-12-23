@@ -181,6 +181,22 @@ To undo, put back the previous Worker on the same store and keep the table and l
 
 With the build in place, run `node --test tests/stops-worker.mjs`. The Worker, storage, schedule and agent door are real. The relay and the provider are simulated at the network edge.
 
+## The owner's first yes to an inquiry reply
+
+The company's policy decides whether the owner is asked before an agent answers the first inquiry:
+
+| Rule in place | What happens to `trowel.lead.reply` |
+|---|---|
+| A rule names `external` and says autonomous or review | It goes out. That rule is the owner's yes |
+| A rule names `external` and says approval, or blocks it | The rule holds |
+| Only a rule for everything (`*`) allows it | The first reply waits for the owner, who says yes to this one or to all later ones of the kind `trowel.inquiry-reply` |
+
+A company that runs on one rule for everything and wants replies to keep going out unasked adds an autonomous rule for `external`, or the owner gives the lasting yes once. The owner takes it back on `/agents`. A stop, an opt-out, erasure, Pause, Stop and every policy limit hold over a lasting yes. When the company's Run Edit Run Business supports it, a waiting reply also shows on the owner's Today there. The table holds who gave the yes, for which kind and when. It holds no contact, text or page. An archive carries it, so look at `/agents` after a restore.
+
+**Update.** Have the owner decide every waiting request first. An inquiry reply that still waits is sent once when the yes comes after the update. A request the new version words differently is refused then as `approval_evidence_changed`. Nothing runs, and the agent asks again with a new key. Apply `0045_agent_standing_approvals.sql` after 0044, before switching the Worker. It adds one empty table. The previous Worker runs unchanged on a store that has it. The new Worker reports unhealthy without it.
+
+**Undo.** Have the owner decide every waiting request, then put back the previous Worker on the same store and keep the table and ledger. A first reply that waited for lack of a rule is refused there as `approval_evidence_changed` and nothing is sent. **The previous Worker asks nobody before the first reply under a rule for everything.** To keep being asked there, add an approval rule for `external` before you go back. Lasting yeses do nothing there and count again when you go forward. Pages published on the newer version stay live, but the previous one refuses an edit that keeps wording only the newer one accepts.
+
 ## Counts by campaign
 
 Trowel keeps `utm_source`, `utm_medium`, `utm_campaign` and `utm_content` from a visitor's address with each measured visit, click and inquiry, and nothing else of it. `trowel.campaign.results` adds them up as `campaigns`. Somebody who refuses measurement leaves no label, as they leave no count.
