@@ -4,7 +4,7 @@ import { cards } from './cards'
 import { story } from './story'
 import { styles } from './styles'
 
-const line='Start from a real search and a quote from your own site. Publish the page, check what’s live and count requests.'
+const line='Take a question people type into Google, answer it with your own words and publish the page. Then see who asks for more.'
 const clipboard=`
 const copy=document.querySelector('[data-copy]')
 copy.onclick=async()=>{
@@ -17,7 +17,7 @@ export function homeHtml(run:RunData){
  <main><section class="hero"><div class="pitch">
  <h1>Give the search<br class="wide"> a better <span>answer.</span></h1>
  <p>${line}</p>
- <div class="alt">100% free, open source alternative to <b>Unbounce</b>, <b>Semrush</b> and <b>Ahrefs</b></div>
+ <div class="alt">100% free, open source alternative to <b>Unbounce</b> for simple landing pages</div>
  <div class="go">${launch}<a href="#example">See the example</a><a href="/docs">Read the docs</a></div>
  </div>${cards}</section>${story(run)}</main>${foot}`,styles,clipboard)
 }
