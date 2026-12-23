@@ -3,7 +3,9 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { autonomousPolicy } from './agent-signing.mjs'
 import { installation, installEditor, origin, code, done } from './agent-installation.mjs'
+import { camera } from './pictures.mjs'
 import { browser } from './visitor.mjs'
+import { erasePicture } from '../src/trowel/look/store.ts'
 import { nativeCommands } from '../src/trowel/agent/native.ts'
 import { digest } from '../src/trowel/experiments/receipts.ts'
 import { configuredHandoff, readHandoff } from '../src/trowel/outcomes/handoff.ts'
@@ -65,6 +67,19 @@ async function setup(t, destination = href, publicGoal = goal) {
   }
   return { a,b,plan,results,write,publish,get,post,send,env,tool,editor,sql,cookie }
 }
+
+test('a test does not start with a version whose picture was deleted', async t => {
+  const { b, plan, write, publish, env } = await setup(t)
+  const { photos: [photo] } = done(await write('page.set_look', { version: 0, photos: [{ data: camera, alt: 'The studio', standard: true }] }))
+  const shown = await publish('What should I know about a team trial?', b)
+  const live = done(await write('release.rollback', { releaseId: b.id, expected: shown.id, operation: randomUUID() }))
+  assert.equal(done(await write('release.verify', { releaseId: live.id })).outcome, 'verified')
+  done(await write('experiment.prepare', { ...plan, controlReleaseId: live.id, treatmentReleaseId: shown.id }))
+  await erasePicture({ db: env.DB, actor: 'owner', now: new Date().toISOString() }, photo.id)
+  const refused = await write('experiment.start', { id, expected: live.id })
+  assert.equal(code(refused), 'revision_conflict')
+  assert.match(JSON.stringify(refused), /picture of this page version was deleted/)
+})
 
 test('a consented experiment attributes a delayed trial to the exposed arm, including after a guarded finish', async t => {
   const { a,b,plan,results,write,publish,get,post,send,env,tool,editor } = await setup(t)

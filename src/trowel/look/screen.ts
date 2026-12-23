@@ -7,7 +7,7 @@ import { applies, chosenPhotos, newVersion, pageLimit, pagesByLook, type PageRow
 import { colourNotes, contrasts, palette } from './colour.ts'
 import { headingLimit } from './heading.ts'
 import { pictureLimit, pictureRules } from './picture.ts'
-import { altLimit, companyLook, erasePicture, libraryLimit, pageLook, photosOnPage, saveLook, type CompanyLook, type Picture } from './store.ts'
+import { altLimit, companyLook, erasePicture, libraryLimit, olderPictures, pageLook, photosOnPage, saveLook, type CompanyLook, type Picture } from './store.ts'
 
 const css = `main{max-width:940px}
 .card p{max-width:72ch}
@@ -153,9 +153,10 @@ function contrastTable(colour: string) {
 export async function lookScreen(ctx: Context, brand: string, nonce: string, said: { saved?: boolean, erased?: boolean, wrong?: string, typed?: Record<string, string> } = {}) {
   const company = await companyLook(ctx.db), { rows, more } = await pagesByLook(ctx, company)
   const { colour } = company, typed = said.typed ?? {}
-  const pictures = [...(company.logo ? [{ ...company.logo, name: 'Logo' }] : []), ...company.photos.map((photo, i) => ({ ...photo, name: 'Photo ' + (i + 1) }))]
+  const pictures = [...(company.logo ? [{ ...company.logo, name: 'Logo' }] : []), ...company.photos.map((photo, i) => ({ ...photo, name: 'Photo ' + (i + 1) })),
+    ...(await olderPictures(ctx.db)).map((picture, i) => ({ ...picture, name: 'Earlier picture ' + (i + 1) }))]
   const told = said.wrong ? `<p class="told wrong" role="alert">${e(said.wrong)} Nothing was saved.</p>` :
-    said.saved ? '<p class="told" role="status">Saved. No published page has changed. Choose a page below to show it in this look.</p>' :
+    said.saved ? '<p class="told" role="status">Saved. ' + (rows.length ? 'No published page has changed. Choose a page below to show it in this look.' : 'The first page you make takes this look.') + '</p>' :
     said.erased ? '<p class="told" role="status">The picture is deleted. A copy can remain in a visitor’s browser and in your older backups.</p>' : ''
   return `${head('The company’s look · ' + brand, css)}${nav(brand, true, 'Look')}
   <main id="main"><header><h1>The company’s look</h1></header><div class="stack">${told}
@@ -174,7 +175,7 @@ export async function lookScreen(ctx: Context, brand: string, nonce: string, sai
     ${pictures.length ? `<section class="card stack"><h2>Delete a picture for good</h2>
       <p>Taking a picture out of the look keeps it on pages that show it. Deleting removes it everywhere, for example when a person in it asks for that. Page versions that showed it can then no longer be restored.</p>
       ${pictures.map(picture => `<form class="spread item" method="post" action="/app/look" enctype="multipart/form-data">${hidden('do', 'erase')}${hidden('id', picture.id)}
-        <span>${picture.name} · ${e(picture.alt || 'decoration')}</span><button class="secondary">Delete ${picture.name.toLowerCase()} for good</button></form>`).join('')}</section>` : ''}
+        <span><a href="/app/look/picture/${picture.id}">${picture.name}</a> · ${e(picture.alt || 'decoration')}</span><button class="secondary">Delete ${picture.name.toLowerCase()} for good</button></form>`).join('')}</section>` : ''}
   </div></main><script nonce="${nonce}">${script}</script></body></html>`
 }
 

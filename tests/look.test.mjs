@@ -15,7 +15,7 @@ import { commands } from '../src/trowel/look/index.ts'
 import { colourChanges, colourNotes, contrast, contrasts, palette, readColour } from '../src/trowel/look/colour.ts'
 import { checkOwnHeading } from '../src/trowel/look/heading.ts'
 import { cleanPicture, pictureLimit } from '../src/trowel/look/picture.ts'
-import { companyLook, erasePicture, pageLook, pictureResponse, planLook, saveLook, storedPicture, withPictures } from '../src/trowel/look/store.ts'
+import { companyLook, erasePicture, olderPictures, pageLook, pictureResponse, planLook, saveLook, storedPicture, withPictures } from '../src/trowel/look/store.ts'
 import { diff, renderPage } from '../src/trowel/pages/index.ts'
 import { receivedPage } from '../src/trowel/pages/render.ts'
 import { publish, verify } from '../src/trowel/publishing.ts'
@@ -273,6 +273,12 @@ test('a deleted picture is gone from every version, and never from a page that i
   assert.equal((await verify(ctx, { releaseId: release.id })).outcome, 'verified')
   // A new installation has no journal before its first erasure.
   const epoch = () => ctx.db.sql.prepare('SELECT epoch FROM rer_portability_state').get()?.epoch ?? 0, before = epoch()
+  // Taken out of the look it stays on the page, and the owner still finds it to delete it.
+  const form = () => app(ctx, new Request(origin + '/app/look'), 'Trowel').then(answer => answer.text())
+  assert.deepEqual(await olderPictures(ctx.db), [])
+  await saveLook(ctx, { version: 1, photos: [] })
+  assert.deepEqual(await olderPictures(ctx.db), [{ id: photo.id, alt: 'Two people at the counter' }])
+  assert.match(await form(), new RegExp(`name="id" value="${photo.id}"[\\s\\S]*Earlier picture 1</a> · Two people at the counter`))
   await assert.rejects(erasePicture(ctx, photo.id), { status: 409 })
   assert.equal(epoch(), before)
   assert.equal((await read(ctx, photo.id)).status, 200)
@@ -286,6 +292,22 @@ test('a deleted picture is gone from every version, and never from a page that i
   assert.ok(epoch() > before)
   await assert.rejects(publish(ctx, { releaseId: release.id, expected: ctx.db.sql.prepare('SELECT current_id AS id FROM tw_routes').get().id, operation: 'three' }, 'rollback'), /picture of this page version was deleted/)
   await assert.rejects(erasePicture(ctx, photo.id), { status: 404 })
+  assert.doesNotMatch(await form(), /Earlier picture/)
+  // Publishing sent again answers with the release it made then.
+  assert.equal((await publish(ctx, { revisionId: page.id, expected: null, operation: 'one' }, 'publish')).id, release.id)
+})
+
+test('a new page with a heading that cannot stand stores nothing', async t => {
+  const ctx = setup(t)
+  const draft = ownHeading => app(ctx, new Request(origin + '/app/draft', { method: 'POST', headers: { origin }, body: new URLSearchParams({
+    query: 'bread for a wedding', framing: 'direct', url: 'https://bakes.example.org/', source: 'Notes', start: '2026-01-01', end: '2026-01-31', coverage: 'Calls',
+    slug: 'wedding-bread', rationale: 'First page', audience: 'Couples', channel: 'Website', goal: 'Request', href: 'lead', indexed: 'yes',
+    assertion: 'We bake bread for weddings.', factSource: 'https://bakes.example.org/', ownHeading }) }), 'Trowel')
+  const count = () => ctx.db.sql.prepare('SELECT count(*) AS n FROM tw_observations').get().n
+  await assert.rejects(draft('Bread in 3 days'), { status: 400, message: /Leave “3” out/ })
+  assert.equal(count(), 0)
+  assert.equal((await draft('Welcome to Harbour Bakes')).status, 303)
+  assert.equal(count(), 1)
 })
 
 test('the thank-you page belongs to the page the request came from', () => {

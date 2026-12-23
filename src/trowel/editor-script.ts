@@ -1,3 +1,4 @@
+import { headingClaims, headingRefusal } from './look/heading.ts'
 import { framing, titleLimit } from './pages/index.ts'
 import { searchScript } from './search-view.ts'
 
@@ -45,6 +46,12 @@ function checkQuestion() {
   target.scrollIntoView({block:'center'})
   return false
 }
+const claims=[${headingClaims.join(',')}]
+function checkHeading() {
+  const field=fields.ownHeading
+  const claim=claims.map(pattern=>field.value.match(pattern)).filter(Boolean).sort((a,b)=>a.index-b.index)[0]?.[0]
+  field.setCustomValidity(claim?${JSON.stringify(headingRefusal('{word}'))}.replace('{word}',()=>claim):'')
+}
 let current=0
 function openStep(index, focus=true) {
   current=index
@@ -83,6 +90,7 @@ function paintPreview() {
 frame.addEventListener('load',paintPreview)
 new ResizeObserver(paintPreview).observe(preview)
 function update() {
+  checkHeading()
   const {record,query,title}=composition()
   const chosen=one('#chosen')
   chosen.hidden=!current || !query
