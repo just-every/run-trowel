@@ -84,7 +84,7 @@ Refresh `tools/list` on connection and after role, credential or policy changes.
 
 ## Limit on new inquiries
 
-One network can leave 60 new inquiries in each quarter of an hour. Later ones get 429, are not stored and are not counted, so one machine cannot bury the real inquiries. A repeat of an inquiry already stored is still confirmed. An IPv6 network is its first 64 bits. The counter is a row in `oa_limits` whose key starts with `inquiry:`. It holds a digest made with `SESSION_SECRET`, never the address, and the hourly schedule removes it once its quarter of an hour has passed. The limit relies on the `CF-Connecting-IP` header that Cloudflare sets. A sender with many networks can still send more, and one IPv6 customer can hold thousands of them: add a Cloudflare rate limiting rule or challenge on `/lead/*` when that happens. The number is `perNetwork` in `src/trowel/leads/intake-limit.ts`.
+One network can leave 60 new inquiries in each quarter of an hour. Later ones get 429, are not stored and are not counted, so one machine cannot bury the real inquiries. A repeat of an inquiry already stored is still confirmed. An IPv6 network is its first 64 bits. The counter is a row in `oa_limits` whose key starts with `inquiry:`. It holds a digest made with `SESSION_SECRET`, never the address, and the hourly schedule removes it once its quarter of an hour has passed. The limit relies on the `CF-Connecting-IP` header that Cloudflare sets. It counts each network by itself, so also add a Cloudflare rate limiting rule or challenge on `/lead/*` to a public installation. The number is `perNetwork` in `src/trowel/leads/intake-limit.ts`.
 
 ## Business inquiry reports
 
@@ -178,9 +178,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.36
+   git branch before-0.1.37
    git fetch origin --tags
-   git merge v0.1.36
+   git merge v0.1.37
    rer install
    ```
 
@@ -189,9 +189,32 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.36`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`.
+* Local: `rer dev --stop`, `git switch before-0.1.37`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.37`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.37
+
+Start from signed 0.1.36 `bbf1b8e10d63fe485ed5aaf9ed539d06e2acc633`. There is no migration. `0044_lead_stops.sql` stays the last one. rer 0.2.273, the frozen lock, every tool, scope and saved policy are unchanged. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch:**
+
+1. Have the owner decide every waiting `release.publish`, `release.rollback`, `experiment.finish` and `lead.suppress`, and every `release.unpublish` of a page in a running experiment. The new version says more in those questions. A yes given later to one that already waited is refused as `approval_evidence_changed` and nothing runs. Ask again with a new key.
+2. Make a new backup and [prove it](#back-up-and-prove-the-copy). You need one at once if somebody was erased or told you to stop since the last one, if the installation is hosted and you have only `rer export` files, or if `.dev.vars`, `.rer/deploy/`, the `--env-file` or your own commits are not saved beside it. Whoever has restored an older archive without the newest one as its journal repeats [the deletions and stops since its date](#delete-a-person-and-restore-a-backup-afterwards).
+3. On a hosted installation, write `TROWEL_REQUEST_RECEIVER`, `TROWEL_GOAL_SECRET` and `TROWEL_GOAL_DESTINATION` into the `--env-file` for this deploy, each only if you use it. Later deploys keep them. 0.1.36 kept such a value only if it was stored as a secret.
+4. See that no live Worker has a setting named `RER_DEMO`. It is for demos only.
+
+After the switch, add a Cloudflare rate limiting rule or challenge on `/lead/*` if there is none.
+
+These answers are different on purpose:
+
+* An approval for a publication, a rollback or the end of an experiment shows the heading, where the button leads, where it leads now if that changes, and where to read the page. It says when a running experiment ends. An opt-out says that the mail relay is told.
+* `POST /lead/*` answers 429 after 60 new inquiries from one network in a quarter of an hour. [Limit on new inquiries](#limit-on-new-inquiries) says what counts.
+* Pages and replies with invisible characters are refused with the field named. Remove them and send again. A lead file leaves out such a row and gives its number. Saved pages stay as they are and can be restored.
+* A page and its link are served even when the visit or click cannot be stored. The log says that a count is missing.
+* `/health` names a `reason` and a `next` step with 503. With 200 it can carry `schedule` when the hourly schedule stopped. A monitor that compares the whole answer needs to allow both.
+
+To undo, put back the complete signed 0.1.36 Worker and assets on the same store. There is nothing to undo in the database. First decide the requests named in step 1 that were asked on 0.1.37, because 0.1.36 refuses a yes to them as `approval_evidence_changed`. One that nobody answers there is good again when 0.1.37 returns, until its deadline. 0.1.36 has no limit on new inquiries, so keep the Cloudflare rule. The counters of the limit stay in `oa_limits` until 0.1.37 returns and its schedule removes them.
 
 ## Updating to v0.1.36
 
