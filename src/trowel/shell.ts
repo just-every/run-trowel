@@ -7,9 +7,9 @@ export function action(tool:string,label:string,args:Record<string,unknown>,seco
  return `<form action="/app/${tool}" method="post">${Object.entries(args).map(([k,v])=>hidden(k,v)).join('')}
  <button class="${secondary?'secondary':''}">${e(label)}</button></form>`
 }
-export function nav(brand:string,owner:boolean,active:string,revision?:string|null,requests?:string){
+export function nav(brand:string,owner:boolean,active:string,revision?:string|null){
  const back=(url:string)=>e(withRevision(url,revision))
- const tabs=[['Answers',back('/app')],...(owner?[['Site checks','/app/checks'],['Requests',requests||'/app/requests']]:[]),
+ const tabs=[['Answers',back('/app')],...(owner?[['Site checks','/app/checks'],['Requests','/app/requests']]:[]),
    ['Editorial drafts',back('/app/drafts')],['Agent access',back('/agents')]]
  return `${skip}<nav class="top"><a href="${back('/app')}" class="logo"><img src="/brand/trowel-mark-32.svg" width="32" height="32" alt="">
  <span>${e(brand)}<small>Search and landing pages</small></span></a>
