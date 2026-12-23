@@ -39,8 +39,9 @@ const these = 'next_at=? AND email IS NOT NULL AND digest IN (SELECT value FROM 
 const named = (stops: Due[]) => [stops[0]!.next, JSON.stringify(stops.map(stop => stop.digest))] as const
 
 async function settle(db: D1Database, stops: Due[], state: 'given' | 'unconfirmed' | 'refused', answer: string) {
-  if (stops.length) await db.prepare(`UPDATE lead_stops SET state=?,answer=?,email=NULL,next_at=0 WHERE ${these}`)
-    .bind(state, answer, ...named(stops)).run()
+  // A refusal is news to whoever reads what people outside did, so it keeps its time. Nothing is due any more.
+  if (stops.length) await db.prepare(`UPDATE lead_stops SET state=?,answer=?,email=NULL,next_at=? WHERE ${these}`)
+    .bind(state, answer, state === 'refused' ? Date.now() : 0, ...named(stops)).run()
 }
 
 const wait = (db: D1Database, stops: Due[], { answer, delay }: Held) =>
