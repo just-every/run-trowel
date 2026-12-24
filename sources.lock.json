@@ -376,7 +376,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "16616fade05628b1795b69046505b72ac62a7cfc494d316a54340f9265fc4d23",
+      "sha256": "bc384174578920afb6c71580b9a175dc46bd2cfbdd142f99c75d47d3cd4378cf",
       "executable": false
     },
     "package.json": {
@@ -2424,7 +2424,7 @@
       "executable": false
     },
     "src/trowel/agent/README.md": {
-      "sha256": "5e9db033b4885953ea0c9edf6770adbd742678dc366aa6a65e3a8c19cbf08aa6",
+      "sha256": "a0587d0b4ca2b306a0b1b33d396e211ccaa3cdbfc3665aca545bad42fd807110",
       "executable": false
     },
     "src/trowel/agent/reply.md": {
@@ -2948,7 +2948,7 @@
       "executable": false
     },
     "src/trowel/sites/crawl.ts": {
-      "sha256": "a647e56c5c619aa05484575f3244a8de84521cf2737a10f0158057a07e8b5307",
+      "sha256": "738bbbbd3f7eae2de5b2c91ad022ae1a1b42ea2b11af8c6ebc66c28bfb51072d",
       "executable": false
     },
     "src/trowel/sites/html.ts": {
@@ -2968,11 +2968,11 @@
       "executable": false
     },
     "src/trowel/sites/network.ts": {
-      "sha256": "c4b3494317cbe85160b044a7236d76ff04c50d91acb7d938c7053169dfdb0437",
+      "sha256": "6725599a12a47b0c2f1b297bfd6f2c56d39dab928361676d84b444c36d85034d",
       "executable": false
     },
     "src/trowel/sites/pages.ts": {
-      "sha256": "e740232a4acd924cf497cafb2b084fc84efba1d745923074176905a5834702ae",
+      "sha256": "1314317e3e11267848a502a696309193ef05d7e645265b1eb59549430ab60886",
       "executable": false
     },
     "src/trowel/sites/robots.ts": {
@@ -3380,7 +3380,7 @@
       "executable": false
     },
     "tests/site-check-worker.mjs": {
-      "sha256": "6af5cee4583cba0b9f58cd1484d368c10b07e2f35d621ad91ae1ce027d55a42c",
+      "sha256": "7897e4c20ca4f29216ecb0a6f7ca3404469c54e58f951a055c1df6760728ea7a",
       "executable": false
     },
     "tests/site-claims.test.mjs": {
@@ -3388,7 +3388,7 @@
       "executable": false
     },
     "tests/site-pages.test.mjs": {
-      "sha256": "64a4e9480124773d1be79f4efd18bc43de73a646f7c22b740e45adec659f6e9d",
+      "sha256": "ea9c11856d1e57789bcaa26a36c533f487990e3bfd3aba29b47218960df28f68",
       "executable": false
     },
     "tests/sites.test.mjs": {

@@ -89,6 +89,10 @@ test('a hosted installation without the public route of Cloudflare opens nothing
   const why = pageChecks(hosted)
   assert.match(why, /without the Cloudflare setting global_fetch_strictly_public.*rer deploy/)
   assert.equal(pageChecks({ ...hosted, AUTH_LOCAL: 'true' }), false)
+  assert.equal(pageChecks({ ...hosted, RER_DEMO: '1' }), false)
+  // A runtime that says nothing of its settings opens nothing either.
+  runtime.compatibilityFlags = undefined
+  assert.equal(pageChecks(hosted), why)
   const { opened } = web(t), { ctx, screen, post, check } = owner(t, why)
   assert.equal((await post({ add: site + '/' })).status, 403)
   await assert.rejects(check(site + '/'), { status: 403, message: why })
@@ -240,17 +244,20 @@ test('a name that leads into a private network is not opened, whatever it led to
   assert.equal(opened.at(-1), site + '/old')
 })
 
-test('a name that turns private after the lookup is refused by Cloudflare, and the owner reads why', async t => {
+test('a website that Cloudflare cannot reach is told as not read, with what is known, what may be and what to do', async t => {
   const internet = web(t), company = owner(t)
   const { routes, opened, names } = internet, { check, post, screen, ctx } = company
-  // The lookup keeps answering with a public address. The network edge looks again for the request itself and answers so.
+  // The lookup keeps answering with a public address. The network edge looks again for the request itself and answers so,
+  // for a name that has turned private like for a server that is off. The status does not tell them apart.
+  const words = /answered with status 530\. .*cannot tell why\. The server may be off, or the name may lead nowhere or into a private network\. Open the website yourself/
   const refused = () => new Response('error code: 1016', { status: 530 })
   const { siteId, proof } = await prove(t, company, internet)
   const proven = routes.get(proof.file)
   const reached = async path => {
     const result = await check(site + path)
-    assert.deepEqual([result.outcome, result.status, result.title, result.issues], ['no_public_server', null, null, null], path)
-    assert.match(result.meaning, /^Not read\. Cloudflare reached no public server .* private network/)
+    assert.deepEqual([result.outcome, result.status, result.title, result.issues], ['unreachable', null, null, null], path)
+    assert.match(result.meaning, /^Not read\. /)
+    assert.match(result.meaning, words)
     await cooldown()
     return result
   }
@@ -274,14 +281,16 @@ test('a name that turns private after the lookup is refused by Cloudflare, and t
   names.A = ['93.184.216.34']
 
   const shown = await screen()
-  assert.equal(shown.match(/Cloudflare reached no public server/g).length, 3)
+  assert.equal(shown.match(/answered with status 530/g).length, 3)
   assert.doesNotMatch(shown, /No problem found/)
-  assert.equal((await commands['site.list'](ctx, { limit: 2 })).checks[1].outcome, 'no_public_server')
+  assert.equal((await commands['site.list'](ctx, { limit: 2 })).checks[1].outcome, 'unreachable')
   // While the proof is read, too.
   routes.set(proof.file, refused)
-  await assert.rejects(check(site + '/'), { status: 403, message: /Cloudflare reached no public server at www\.coffee\.example\.com/ })
+  await assert.rejects(check(site + '/'), { status: 403, message: /The request to www\.coffee\.example\.com was answered with status 530\./ })
   await cooldown()
-  assert.match(await (await post({ prove: siteId })).text(), /Not proven yet\. Cloudflare reached no public server/)
+  const unproven = await (await post({ prove: siteId })).text()
+  assert.match(unproven, /Not proven yet\. The request to www\.coffee\.example\.com/)
+  assert.match(unproven, words)
 })
 
 test('a slow server and a chain of redirects end the check', async t => {

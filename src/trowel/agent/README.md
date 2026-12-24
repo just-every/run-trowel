@@ -113,7 +113,7 @@ No page changes by this. Propose a new revision to show the look, with `ownHeadi
 
 ### Check a page of the company's website
 
-`trowel.site.check_page({url})` opens one page of a website the owner has proven under **Site checks** and records what a search engine would find. `trowel.site.list` shows which websites are proven, what the others wait for, and the last checks. `issues: null` means that the page was not read. Say so, never that it has no problems. `outcome: "private_address"` or `"no_public_server"` means that the name of the website led to no public server: give the owner `meaning`, and do not try another address. `canCheck: false` comes with `why`. Trowel's own pages are read by `trowel.release.verify`.
+`trowel.site.check_page({url})` opens one page of a website the owner has proven under **Site checks** and records what a search engine would find. `trowel.site.list` shows which websites are proven, what the others wait for, and the last checks. `issues: null` means that the page was not read. Say so, never that it has no problems. `outcome: "private_address"` means that the name of the website leads into a private network. `"unreachable"` means that the request came back with status 530, which Cloudflare gives when it cannot reach a website and which does not say why. For both give the owner `meaning`, name no cause it does not name, and do not try another address. `canCheck: false` comes with `why`. Trowel's own pages are read by `trowel.release.verify`.
 
 ## Send buyers to a form somewhere else
 

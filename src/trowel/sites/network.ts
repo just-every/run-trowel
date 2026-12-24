@@ -14,7 +14,7 @@ export const networkLimits = {
 } as const
 
 type Purpose = keyof typeof networkLimits.bodyBytes
-type Stop = 'request_limit' | 'time_limit' | 'origin_rate_limit' | 'timeout' | 'network_error' | 'private_address' | 'no_public_server'
+type Stop = 'request_limit' | 'time_limit' | 'origin_rate_limit' | 'timeout' | 'network_error' | 'private_address' | 'unreachable'
 export type Skip = Stop | 'outside_scope' | 'robots_blocked' | 'robots_unavailable' | 'invalid_redirect' |
   'redirect_loop' | 'redirect_limit'
 type BodyState = 'read' | 'omitted' | 'body_limit' | 'total_body_limit' | 'timeout' | 'network_error'
@@ -50,8 +50,9 @@ export type Permit = (url: URL, initial: boolean) => Skip | null
 const redirectStatuses = new Set([301, 302, 303, 307, 308])
 const headerLimit = 4096
 const leaseMs = 45_000
-// Cloudflare's own answer where it reached no server. A name that leads into a private range by then gets it too.
-const noPublicServer = 530
+/** Cloudflare answers so where it cannot reach a website, for more than one reason. A name that leads into a private range
+ * by then is one of them. A server can send the number itself, so it never says why. */
+export const unreachableStatus = 530
 
 export class Network {
   private deadline: number
@@ -83,7 +84,7 @@ export class Network {
       const reply = await this.get(url, purpose)
       if (typeof reply === 'string') {
         if (reply === 'network_error' || reply === 'timeout') hops.push({ url: url.href, status: null })
-        if (reply === 'no_public_server') hops.push({ url: url.href, status: noPublicServer })
+        if (reply === 'unreachable') hops.push({ url: url.href, status: unreachableStatus })
         return { url: url.href, hops, outcome: reply, skipped: url.href }
       }
 
@@ -109,8 +110,8 @@ export class Network {
     const timer = setTimeout(() => controller.abort(), Math.min(remaining, networkLimits.requestMs))
     try {
       // Every name is looked up before each request, redirects included, so most refusals come with a reason. fetch()
-      // then looks it up again by itself, and what holds there is Cloudflare's: a deployed Worker opens no name that
-      // leads into a private range at that moment, and checks the certificate against the hostname.
+      // then looks it up again by itself. What holds there is Cloudflare's to say: it documents that a deployed Worker
+      // opens no name that leads into a private range at that moment.
       // https://developers.cloudflare.com/workers/runtime-apis/fetch/#outbound-fetch-ip-protections
       // Local workerd does not hold this, so a copy on somebody's computer opens nothing at all, see pages.ts.
       if (!await publicName(url.hostname, controller.signal)) return 'network_error'
@@ -123,9 +124,9 @@ export class Network {
         signal: controller.signal,
       })
       const { status, headers } = response
-      if (status === noPublicServer) {
+      if (status === unreachableStatus) {
         void response.body?.cancel().catch(() => {})
-        return 'no_public_server'
+        return 'unreachable'
       }
       const contentType = (headers.get('content-type') ?? '').slice(0, 160)
       const robots = headers.get('x-robots-tag') ?? ''

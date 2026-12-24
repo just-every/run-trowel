@@ -142,18 +142,18 @@ An owner chooses a colour, a logo and up to 12 photos under **+ → Colour, logo
 
 ## Check a page of your own website
 
-**Site checks** opens one page at a time, on a hosted copy with a public address. An owner adds the website and proves it with the file or tag the screen shows. Trowel reads the proof again before each check, so removing it ends the checks. Before each request it asks `cloudflare-dns.com` for the name and stops when any address of it is private. The request looks the name up again, and there Cloudflare itself refuses a name that has turned private: see [where a check can lead](#where-a-check-can-lead). It respects `robots.txt`, follows no link and changes nothing. The website sees the name `TrowelAudit/1.0`. Removing a website deletes its checks. An agent needs the scopes `trowel:site:read` and `trowel:site:write`, which keys made before this version do not have. This needs no migration. An older Worker keeps the recorded checks.
+**Site checks** opens one page at a time, on a hosted copy with a public address. An owner adds the website and proves it with the file or tag the screen shows. Trowel reads the proof again before each check, so removing it ends the checks. Before each request it asks `cloudflare-dns.com` for the name and stops when any address of it is private. The request itself looks the name up again: see [where a check can lead](#where-a-check-can-lead). It respects `robots.txt`, follows no link and changes nothing. The website sees the name `TrowelAudit/1.0`. Removing a website deletes its checks. An agent needs the scopes `trowel:site:read` and `trowel:site:write`, which keys made before this version do not have. This needs no migration. An older Worker keeps the recorded checks.
 
 ### Where a check can lead
 
 | Where Trowel runs | What holds for each request, redirects included |
 |---|---|
-| Your Cloudflare account, through `rer deploy` or Run Edit Run | Trowel looks the name up first. Then [Cloudflare refuses](https://developers.cloudflare.com/workers/runtime-apis/fetch/#outbound-fetch-ip-protections) a name that leads into a private, loopback or link-local range when the request is made, and answers with status 530. The certificate must fit the hostname |
+| Your Cloudflare account, through `rer deploy` or Run Edit Run | Trowel looks the name up first and stops at a private address. For the request itself it relies on Cloudflare, which [documents](https://developers.cloudflare.com/workers/runtime-apis/fetch/#outbound-fetch-ip-protections) that it refuses a name that leads into a private range by then |
 | The same without the flag `global_fetch_strictly_public` | No check runs. Without it, a request to a name of your own Cloudflare zone goes to its server directly, past Cloudflare Access and the firewall. **Site checks** and `trowel.site.list` say so. `rer deploy` sets it |
 | `rer dev`, `rer preview` or a demo | No check runs. A local runtime opens private addresses |
 | Any other server, or a local copy given a public `AUTH_ORIGIN` through a tunnel | Not supported. Trowel cannot tell that Cloudflare's refusal is missing there, so do not use Site checks |
 
-When a check says that Cloudflare reached no public server, look at where the name leads in the DNS settings of the website. The same answer comes when the name leads nowhere or the server behind it is off. An agent reads it as `outcome: "no_public_server"`, and `private_address` when the first lookup already found a private address.
+**Status 530.** Cloudflare gives this status when it cannot reach a website. The server may be off, or the name may lead nowhere or into a private network. The status does not say which, and a server can send it itself, so Trowel says only that the page was not read. Open the website yourself. If it does not open, check its server and its DNS settings. An agent reads `outcome: "unreachable"` and `issues: null`. It reads `private_address` when the first lookup already found a private address.
 
 ## Business inquiry reports
 

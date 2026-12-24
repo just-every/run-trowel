@@ -4,7 +4,7 @@ import { crawl, type PageReceipt } from './crawl.ts'
 import { commands as adapter } from './index.ts'
 import { compare, findings } from './issues.ts'
 import { attrs, scanMarkup } from './markup.ts'
-import { type Network, networkLimits, type Trail, withEgress } from './network.ts'
+import { type Network, networkLimits, type Trail, unreachableStatus, withEgress } from './network.ts'
 import { crawlable, inScope, publicUrl, type Scope, urlLimit } from './urls.ts'
 
 // One page of the company's own website at a time. Whose website it is, its own server says before every check.
@@ -40,7 +40,7 @@ const provingOrigin = 'https://rer-hosted-check.invalid'
 
 /** Without this flag Cloudflare takes a request to a name of the installation's own zone to its server directly, past the
  * access rules the internet meets. rer sets it on every deploy, and wrangler.jsonc and deploy.json name it. */
-const publicRoute = () => typeof Cloudflare !== 'undefined' && Cloudflare.compatibilityFlags.global_fetch_strictly_public === true
+const publicRoute = () => typeof Cloudflare !== 'undefined' && Cloudflare.compatibilityFlags?.global_fetch_strictly_public === true
 const privateRoute = 'Trowel opens no page here. This installation runs without the Cloudflare setting global_fetch_strictly_public, ' +
   'so a web address of its own domain could lead past the protection that visitors meet. Put Trowel online again with rer deploy, then check the page.'
 
@@ -96,16 +96,20 @@ async function readProof(network: Network, site: Site): Promise<Proof> {
   return { proven: false, why: unproven(entry, home) }
 }
 
-const unreached = 'Cloudflare reached no public server'
-const unreachedWhy = 'The name may lead into a private network or nowhere, or its server may be off. Check where the name leads in the DNS settings of the website.'
+const unreached = `answered with status ${unreachableStatus}. Cloudflare gives this status when it cannot reach a website, and Trowel cannot tell why. ` +
+  'The server may be off, or the name may lead nowhere or into a private network. ' +
+  'Open the website yourself. If it does not open, check its server and its DNS settings. If it does, try the check again later.'
+
+const noAnswer = 'Its name could not be looked up, or its server did not answer. Open the website yourself, then try again.'
 
 function unproven(entry: URL, home: Trail): string {
   const moved = home.hops[0]?.location && publicUrl(home.hops[0].location, entry)
   if (moved && moved.origin !== entry.origin) return `${entry.origin} sends visitors on to ${moved.origin}. Add that address instead.`
   if (moved) return `The file is not there, and ${entry.href} sends visitors on to ${moved.href}, so its head was not read.`
   if (home.outcome === 'private_address') return `The name ${entry.host} leads into a private network, so nothing was opened.`
-  if (home.outcome === 'no_public_server') return `${unreached} at ${entry.host}. ${unreachedWhy}`
-  if (home.outcome === 'timeout' || home.outcome === 'network_error') return `The server of ${entry.host} gave no answer.`
+  if (home.outcome === 'unreachable') return `The request to ${entry.host} was ${unreached}`
+  if (home.outcome === 'timeout') return `The server of ${entry.host} took too long.`
+  if (home.outcome === 'network_error') return `${entry.host} gave no answer. ${noAnswer}`
   if (!home.reply) return `${entry.host} could not be read.`
   if (home.reply.status !== 200) return `The file is not there, and ${entry.href} answered with status ${home.reply.status}.`
   if (home.reply.bodyState !== 'read') return `The file is not there, and ${entry.href} could not be read as a web page.`
@@ -217,9 +221,9 @@ function outcome(page: PageReceipt | undefined, pause = 0): string {
     case 'body_limit': case 'total_body_limit': return `Not read. The page is larger than ${pageMegabytes} MB.`
     case 'unparsed': return 'Not read. This is not a web page.'
     case 'private_address': return 'Not read. The name of the website leads into a private network.'
-    case 'no_public_server': return `Not read. ${unreached} under the name of the website. ${unreachedWhy}`
+    case 'unreachable': return `Not read. The request to the website was ${unreached}`
     case 'timeout': case 'time_limit': return 'Not read. The server took too long.'
-    case 'network_error': return 'Not read. The server gave no answer.'
+    case 'network_error': return `Not read. The website gave no answer. ${noAnswer}`
     default: return 'Not read.'
   }
 }

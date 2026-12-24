@@ -1,6 +1,7 @@
 // Run after build. The owner proves a website and their agent checks its pages on the built Worker. Only the network edge is faked.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { worker } from './hosted-worker.mjs'
@@ -44,8 +45,42 @@ test('a page is read on the built Worker, and one behind a name turned private i
   routes.set(website + '/old', () => new Response(null, { status: 302, headers: { Location: '/inside' } }))
   routes.set(website + '/inside', () => new Response('error code: 1016', { status: 530 }))
   const refused = await check('/old')
-  assert.deepEqual([refused.outcome, refused.title, refused.issues], ['no_public_server', null, null])
-  assert.match(refused.meaning, /Cloudflare reached no public server/)
+  assert.deepEqual([refused.outcome, refused.finalUrl, refused.title, refused.issues], ['unreachable', website + '/inside', null, null])
+  assert.match(refused.meaning, /^Not read\. .* status 530\. .*cannot tell why/)
   assert.deepEqual(opened.slice(-2), [website + '/old', website + '/inside'])
-  assert.match((await view('/app/checks')).html, /Not read\. Cloudflare reached no public server/)
+  // A redirect that ends at a page names the page that was read.
+  routes.set(website + '/today', () => new Response(null, { status: 301, headers: { Location: '/menu' } }))
+  const moved = await check('/today')
+  assert.deepEqual([moved.outcome, moved.url, moved.finalUrl, moved.title], ['html', website + '/today', website + '/menu', 'Menu'])
+  const { html } = await view('/app/checks')
+  assert.equal(html.match(/Not read\. The request to the website was answered with status 530/g).length, 1)
+  assert.equal(html.match(/No problem found in what was read/g).length, 2)
+  assert.ok(html.includes('Visitors are sent on to ' + website + '/menu') && html.includes('Visitors are sent on to ' + website + '/inside'))
 })
+
+for (const [setting, flags] of [['without the setting', []], ['with the opposite setting', ['global_fetch_private_origin']]]) {
+  test(`the built Worker ${setting} opens no page and tells the owner and their agent why`, async t => {
+    const dir = await mkdtemp('.site-check-')
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    await cp('dist', dir, { recursive: true })
+    const file = dir + '/server/wrangler.json', config = JSON.parse(await readFile(file, 'utf8'))
+    assert.ok(config.compatibility_flags.includes('global_fetch_strictly_public'))
+    await writeFile(file, JSON.stringify({ ...config, compatibility_flags: ['nodejs_compat', ...flags] }))
+    const opened = []
+    const installed = await worker(t, undefined, undefined, { wrangler: file, localOwner: true, mail: { fetch(request) { opened.push(request.url); return new Response(null, { status: 404 }) } } })
+    const { request, origin, cookie } = installed, { view, make, connect } = ownAgents(installed)
+    const why = /without the Cloudflare setting global_fetch_strictly_public.*rer deploy/
+    const { html } = await view('/app/checks')
+    assert.match(html, why)
+    assert.doesNotMatch(html, /<form method="post" action="\/app\/checks"/)
+    const added = await request(origin + '/app/checks', { method: 'POST', headers: { origin, cookie }, body: new URLSearchParams({ add: website + '/' }) })
+    assert.equal(added.status, 403)
+    const agent = connect((await make('Checker', 'work')).key.token)
+    const { result } = await agent.call('site.list')
+    assert.equal(result.canCheck, false)
+    assert.match(result.why, why)
+    const refused = await agent.call('site.check_page', { url: website + '/', idempotency_key: randomUUID() })
+    assert.equal(refused.code, 'forbidden')
+    assert.deepEqual(opened, [])
+  })
+}
