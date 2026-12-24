@@ -155,6 +155,8 @@ An owner chooses a colour, a logo and up to 12 photos under **+ → Colour, logo
 
 **Status 530.** Cloudflare gives this status when it cannot reach a website. The server may be off, or the name may lead nowhere or into a private network. The status does not say which, and a server can send it itself, so Trowel says only that the page was not read. Open the website yourself. If it does not open, check its server and its DNS settings. An agent reads `outcome: "unreachable"` and `issues: null`. It reads `private_address` when the first lookup already found a private address.
 
+**When the whole website is down,** the proof cannot be read either. Then no page is opened and no check is recorded. **Site checks** says why, and an agent reads `forbidden` with the same words. Leave the proof where it is and check again once the website opens.
+
 ## Business inquiry reports
 
 Trowel tells the company's Run Edit Run Business about each measured, non-synthetic inquiry once. This needs `MAIL_PROVIDER=rer`, the assigned `MAIL_RELAY_URL` and its private `MAIL_API_KEY`, the same settings that send sign-in mail through the Business. Nothing else has to be switched on. With any other mail provider, a missing or invalid setting, local sign-in or demo mode, Trowel queues and sends nothing, and campaign results say `relay-not-configured`.
@@ -279,9 +281,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.42
+   git branch before-0.1.43
    git fetch origin --tags
-   git merge v0.1.42
+   git merge v0.1.43
    rer install
    ```
 
@@ -290,9 +292,32 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.42`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.42`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.43`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.43`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.43
+
+Start from signed 0.1.42 `a58534c1fc821914a7dc4d5879987544c327070c`. There is one migration, applied before the new Worker serves. `0054_request_sent_as.sql` adds the empty column `sent_as` to `lead_receipts`. It holds a digest of the form and the address it was sent with. Without it `/health` answers 503 `migrations_missing`. No published page, tool, scope or saved policy changes, and rer 0.2.282 and the frozen lock are the same. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch,** make a new backup and [prove it](#back-up-and-prove-the-copy). Nothing has to be decided first, and nothing has to be asked again: a call that waits for the owner runs once with a yes given after the update.
+
+**Site checks need the Cloudflare setting `global_fetch_strictly_public`.** `rer deploy` sets it, also before this version, so there is nothing to do by hand. If you put Trowel online in another way, take the flags from `wrangler.jsonc`. Without the setting no page is opened, and **Site checks** says so.
+
+**After the update,** open **Site checks** and check one page of a website you have proven.
+
+**Different on purpose:**
+
+* A check that meets status 530 says that the page was not read, and that Trowel cannot tell why. An agent reads `outcome: "unreachable"` and `issues: null`. 0.1.42 called it `http_error`, or `robots_unavailable` when `robots.txt` was answered so. When the proof cannot be read either, no check is recorded and the answer is `forbidden`, as before. It no longer says that the file is missing when the file could not be read. See [Status 530](#where-a-check-can-lead).
+* Somebody who corrects the address on a form that is still open is kept as a request of their own, also when the first request was erased or has expired. Nothing of the first one comes back.
+* For a request that arrived before the update and is erased or expires, nobody can tell a corrected address from the first one. The visitor then reads that the request was not sent and that they should open the page again. A newly opened page works.
+* The marketing yes of a corrected address counts only while no stop is known for it, because the form may have been open since before the stop. Requests that 0.1.42 took as corrections carry no mark, so the earlier rule holds for them until they expire.
+
+A box ticked on a page that was opened anew after a stop is still a new yes under `Marketing`, and the stop stays under `Do not contact`. Leave everybody with a `yes` there out of a mailing, whatever `Marketing` says.
+
+This release was tried with a simulated mail provider, simulated websites and invented data. No real mail was sent, no real website was read and nothing was deployed.
+
+**To undo,** export from 0.1.43 first, because `rer export` of 0.1.42 refuses this store. Then put back the 0.1.42 Worker and assets on the same store and keep the column. On a hosted installation use `npx wrangler rollback VERSION_ID --name trowel-production`, because there was a migration. Requests, answers, stops and pages stay as they are. 0.1.42 thanks somebody who corrects an address after the first request is gone, and keeps nothing. It can also show a yes from before a stop as `yes` under `Marketing`. `Do not contact` is right in both versions. Checks recorded as `unreachable` read only **Not read** there. Requests that arrive there have no mark after you go forward again.
 
 ## Updating to v0.1.42
 
