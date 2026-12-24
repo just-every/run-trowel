@@ -437,15 +437,40 @@
       ],
       "adapted": {
         "src/modules/agent-door/answers.ts": "7b5c051624c58c85f62ae015b589529afaac9a42",
-        "src/modules/agent-door/page-words.ts": "7b5c051624c58c85f62ae015b589529afaac9a42"
+        "src/modules/agent-door/page-words.ts": "7b5c051624c58c85f62ae015b589529afaac9a42",
+        "src/modules/agent-door/approval-execution.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/modules/agent-door/approvals.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/modules/agent-door/standing.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/modules/agent-door/pages.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+        "src/modules/agent-door/wire.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
       },
       "acknowledged": {
         "src/modules/agent-door/answers.ts": {
-          "sha256": "27db1a22d99a21ec4e22345c28ade972d78aae4502b4b3315a112e4a03af9f28",
+          "sha256": "f81ebba1102558a4dcb52182d5fb5973a331194cb5558b17a924320f4e025026",
           "mode": "100644"
         },
         "src/modules/agent-door/page-words.ts": {
-          "sha256": "bdc5060c21764d5a2295db0701a7c0cf464c3ff7cb2a7ee7a2bb9522304182f9",
+          "sha256": "16c6722f6c72b6033bf4f0234c61caf14a1806b1cc78a823d95f558307e023c0",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/approval-execution.ts": {
+          "sha256": "e7a8e78292d8b2ba69c6ad89d99ede9dad24504694a44320ebf48f326d65dc3d",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/approvals.ts": {
+          "sha256": "d8f9692c2d5382c0cc52c212afa8d4825afe876a551ac45eb61c1399dd116b1f",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/standing.ts": {
+          "sha256": "2601569ea4f152c345d76b4a93a060d5c4fa1f1c8da584866d0553285c6a9e52",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/pages.ts": {
+          "sha256": "a791e8da44cf628f0e9e912ea31b2bc91ba3d6d9e88e27ffe85cd489348f6b87",
+          "mode": "100644"
+        },
+        "src/modules/agent-door/wire.ts": {
+          "sha256": "fe8823acad440ca4eaa560ba377c978f90d8b3575bd9c1016284aaab1310d1b3",
           "mode": "100644"
         }
       }
