@@ -20,6 +20,9 @@ export async function submittedForm(request: Request) {
   return new URLSearchParams(text)
 }
 
+/** What is still here of an earlier send. */
+interface Kept { email: string | null; sentAs: string | null }
+
 // The split can serve a historical release. Resolve its authority at capture
 // time, in the same transaction as the lead and its optional attribution.
 export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean, labels?: Labels, asks?: RequestForm): Promise<{ id: string }> {
@@ -53,11 +56,16 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   const email = emailAddress(form.get('email'))
   const question = answered(form, asks, 'question'), telephone = answered(form, asks, 'telephone')
   const first = await receiptHash(release.id, 'lead', 'capture:' + request)
+  const sentAs = await correctedId(release.id, request, email)
+  // Once the address is erased or has expired, only this mark can tell whether another one came.
+  const another = (kept: Kept) => kept.email ? kept.email.toLowerCase() !== email.toLowerCase() : !!kept.sentAs && kept.sentAs !== sentAs
   // The same form again with another address corrects a slip. Keep both, and count the visitor once.
-  const known = await ctx.db.prepare('SELECT email FROM lead_receipts WHERE id=?').bind(first).first<string|null>('email')
-  const corrected = !!known && known.toLowerCase() !== email.toLowerCase()
+  // An older Worker left no mark on an erased request. There a correction that is kept already still finds itself.
+  const known = await ctx.db.prepare(`SELECT f.email,f.sent_as AS sentAs,EXISTS (SELECT 1 FROM lead_receipts c WHERE c.id=?) AS again
+    FROM lead_receipts f WHERE f.id=?`).bind(sentAs, first).first<Kept & { again: number }>()
+  const corrected = !!known && (another(known) || !known.email && !known.sentAs && !!known.again)
   if (corrected) measure = false
-  const id = corrected ? await correctedId(release.id, request, email) : first
+  const id = corrected ? sentAs : first
   const formHash = assigned ? await receiptHash(release.id, 'lead', request) : null
   const delivery = crypto.randomUUID()
   const now = Date.parse(ctx.now)
@@ -86,7 +94,7 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     }
   }
   const capture = ctx.db.prepare(`INSERT INTO lead_receipts
-    (id,release_id,destination_id,delivery_id,email,marketing,synthetic,captured_at,question,telephone)
+    (id,release_id,destination_id,delivery_id,email,marketing,synthetic,captured_at,question,telephone,sent_as)
     SELECT ?,f.release_id,
       CASE WHEN EXISTS (SELECT 1 FROM tw_revisions p WHERE p.id=json_extract(r.body,'$.revision')
           AND json_type(p.body,'$.requestReceiver')='text')
@@ -94,9 +102,9 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
           WHERE ?=1 AND d.release_id=f.release_id AND d.id='request-v1' AND d.enabled=1
             AND d.endpoint=? AND d.endpoint=json_extract(p.body,'$.requestReceiver'))
         ELSE f.destination_id END,
-      ?,?,?,0,?,?,? ${active} ${ctx.sender ? 'AND NOT ' + full : ''}
+      ?,?,?,0,?,?,?,? ${active} ${ctx.sender ? 'AND NOT ' + full : ''}
     ON CONFLICT (id) DO NOTHING`)
-    .bind(id, handoff.length, ctx.requestReceiver ?? null, delivery, email, Number(marketing.length > 0), ctx.now, question, telephone, ...args, ...from)
+    .bind(id, handoff.length, ctx.requestReceiver ?? null, delivery, email, Number(marketing.length > 0), ctx.now, question, telephone, sentAs, ...args, ...from)
 
   // Only the insert that won the request key has this delivery ID. A retry
   // cannot add measurement to a previously unmeasured or erased request.
@@ -136,20 +144,23 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   }
   if (ctx.sender) steps.push(ctx.db.prepare(countInquiry(fresh)).bind(...from, id, delivery))
   if (ctx.notices?.on) steps.push(queueNotices(ctx, fresh, id, delivery))
-  const accepted = ctx.db.prepare(`SELECT (SELECT email FROM lead_receipts WHERE id=?) AS email ${active}
-    AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`).bind(id, ...args, id)
-  const result = await ctx.db.batch<{ email: string | null }>([...steps, accepted])
+  const accepted = ctx.db.prepare(`SELECT (SELECT email FROM lead_receipts WHERE id=?) AS email,
+      (SELECT sent_as FROM lead_receipts WHERE id=?) AS sentAs ${active}
+    AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`).bind(id, id, ...args, id)
+  const result = await ctx.db.batch<Kept>([...steps, accepted])
   const sent = { releaseId: release.id, form: request, first, delivery }
   await takeBack(ctx.db, { ...sent, marketing: marketing.length > 0, sharing: handoff.length > 0 })
   const held = result.at(-1)?.results[0]
   // Both came at once and the other address was first. It is there to be read now, so this one is kept as the correction.
-  if (held?.email && held.email.toLowerCase() !== email.toLowerCase()) return accept(ctx, release, form, measure, labels, asks)
+  if (held && another(held)) return accept(ctx, release, form, measure, labels, asks)
   if (!held) {
     if (ctx.sender && await ctx.db.prepare(`SELECT 1 ${active} AND ${full}`).bind(...args, ...from).first()) {
       throw new Invalid('Your request was not sent. Too many came from your network. Try again in 15 minutes.', 429)
     }
     throw new Invalid('This form has changed. Open the current page.', 409)
   }
+  // Nobody can tell whose address an older Worker erased here. Nothing is stored, so never say that it was.
+  if (id === first && !held.email && !held.sentAs) throw new Invalid('Your request was not sent. Open the page again and send it from there.', 409)
   await newestAnswers(ctx.db, { ...sent, id, question, telephone })
   return { id }
 }

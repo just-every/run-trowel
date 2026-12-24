@@ -14,7 +14,9 @@ import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
 import { qualify, qualification } from '../src/trowel/leads/qualification.ts'
 import { suppress } from '../src/trowel/leads/reply/suppression.ts'
 import { expireLeads, forgetWritten } from '../src/trowel/leads/retention.ts'
+import { contactsCsv } from '../src/trowel/leads/download.ts'
 import { expireStops } from '../src/trowel/leads/stops/share.ts'
+import { learnStop, yesStands } from '../src/trowel/leads/stops/store.ts'
 
 async function setup(t) {
   const db=store()
@@ -79,6 +81,67 @@ test('an address corrected on the same form reaches the company and counts one v
   for (const {id} of db.sql.prepare('SELECT id FROM lead_receipts').all()) await eraseFromInbox(ctx,{releaseId:release.id,id})
   assert.equal((await sent('ann@exmaple.invalid')).status,200)
   assert.deepEqual(kept(),[null,null])
+})
+
+test('an address corrected after the first request was erased or expired reaches the company, and brings nothing back',async t=>{
+  for (const way of ['erased','expired']) {
+    const {ctx,db,release,submit,form}=await setup(t)
+    const sent=async (email,choices={})=>(await submit(new URLSearchParams({...Object.fromEntries(form),email,...choices}))).status
+    const kept=()=>db.sql.prepare('SELECT email,marketing,erased_at IS NOT NULL AS erased FROM lead_receipts ORDER BY rowid').all().map(row=>Object.values(row))
+    const gone=[null,null,1]
+    assert.equal(await sent('ann@exmaple.invalid',{marketing:'on'}),200)
+    const {id}=db.sql.prepare('SELECT id FROM lead_receipts').get()
+    if (way==='erased') await eraseFromInbox(ctx,{releaseId:release.id,id})
+    else {
+      ctx.now='2026-11-10T12:00:00.000Z'
+      await expireLeads(ctx)
+    }
+    assert.deepEqual(kept(),[gone],way)
+    // The corrected address is a request of its own, with its own choice. The visitor is still counted once.
+    assert.equal(await sent('ann@example.invalid'),200)
+    assert.deepEqual(kept(),[gone,['ann@example.invalid',0,0]],way)
+    assert.equal(db.sql.prepare("SELECT count(*) AS n FROM tw_outcome_receipts WHERE kind='lead'").get().n,1)
+    assert.equal(db.sql.prepare('SELECT count(*) AS n FROM lead_reply_routes WHERE lead_id IS NOT NULL').get().n,1)
+    // The address that is gone stays gone, however it is written, and nothing here names it.
+    for (const email of ['ann@exmaple.invalid','Ann@exmaple.invalid']) assert.equal(await sent(email,{marketing:'on'}),200)
+    assert.deepEqual(kept(),[gone,['ann@example.invalid',0,0]],way)
+    assert.doesNotMatch(JSON.stringify(db.sql.prepare('SELECT * FROM lead_receipts').all()),/exmaple/i)
+    // So does a correction.
+    await eraseFromInbox(ctx,{releaseId:release.id,id:db.sql.prepare('SELECT id FROM lead_receipts WHERE email IS NOT NULL').get().id})
+    assert.equal(await sent('ann@example.invalid'),200)
+    assert.deepEqual(kept(),[gone,gone],way)
+  }
+})
+
+test('a form whose request an older Worker erased says that nothing was sent, and still takes a choice back',async t=>{
+  const {ctx,db,release,submit,form}=await setup(t)
+  const sent=(email,choices={})=>submit(new URLSearchParams({...Object.fromEntries(form),email,...choices}))
+  await sent('ann@exmaple.invalid')
+  await sent('ann@example.invalid',{marketing:'on'})
+  // What the older Worker leaves: no mark on either.
+  db.sql.exec('UPDATE lead_receipts SET sent_as=NULL')
+  await eraseFromInbox(ctx,{releaseId:release.id,id:db.sql.prepare('SELECT id FROM lead_receipts ORDER BY rowid LIMIT 1').get().id})
+  await assert.rejects(sent('anne@example.invalid'),{status:409,message:/was not sent\. Open the page again/})
+  const kept=()=>db.sql.prepare('SELECT email,marketing FROM lead_receipts ORDER BY rowid').all().map(row=>Object.values(row))
+  assert.deepEqual(kept(),[[null,null],['ann@example.invalid',0]])
+  db.sql.exec("UPDATE lead_receipts SET marketing=1 WHERE email='ann@example.invalid'")
+  assert.equal((await sent('ann@example.invalid')).status,200)
+  assert.deepEqual(kept(),[[null,null],['ann@example.invalid',0]])
+})
+
+test('a yes to marketing that comes along with a corrected address never outweighs a stop',async t=>{
+  const {ctx,db,submit,form,release}=await setup(t)
+  const sent=(email,choices)=>submit(new URLSearchParams({...Object.fromEntries(form),email,...choices}))
+  const said=async()=>(await contactsCsv(ctx)).split('\r\n').filter(line=>line.startsWith('ann@example')).map(line=>line.split(',').slice(5,7))
+  const shown=async()=>(await inbox(ctx,release.id,1)).results.filter(row=>row.email==='ann@example.invalid').map(row=>!!row.marketing&&yesStands(row.stop,row.capturedAt,row.corrected))
+  await sent('ann@exmaple.invalid',{marketing:'on'})
+  ctx.now='2026-10-04T13:00:00.000Z'
+  await sent('ann@example.invalid',{marketing:'on'})
+  assert.deepEqual([await said(),await shown()],[[['yes','']],[true]])
+  // The stop is older than the correction and newer than the form. It can also be heard of later.
+  await learnStop(ctx,'ann@example.invalid',Date.parse('2026-10-04T12:00:00.000Z'),'A call')
+  assert.deepEqual([await said(),await shown()],[[['no','yes']],[false]])
+  assert.equal(db.sql.prepare('SELECT count(*) AS n FROM lead_receipts').get().n,2)
 })
 
 test('the same form sent again without a choice takes that choice back until it was acted on',async t=>{

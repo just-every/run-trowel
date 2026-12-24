@@ -59,6 +59,35 @@ test('the last question and number stand for the whole request, and an answer to
   assert.deepEqual(await row(first.id),gone)
 })
 
+test('an address corrected after the first request was erased is a request like any other, and a stop holds its answer',async t=>{
+  const site = await asked(t)
+  const {write,status,args,propose,decide,messages,call,origin,request,cookie,database} = site
+  const db = await database()
+  const lines = async () => (await (await request(origin+'/app/contacts.csv',{headers:{cookie}})).text()).split('\r\n').slice(1,-1)
+    .map(line=>line.split(',')).map(cells=>[cells[0],...cells.slice(5,7)])
+  const first = await write('ana@exmaple.invalid',{question:'Do you fit pumps?',marketing:'on'})
+  assert.equal(await checks(site).change('erase',{id:first.id,releaseId:first.releaseId}),303)
+  const second = await write('ana@example.invalid',{request:first.request})
+  assert.notEqual(second.id,first.id)
+  assert.deepEqual(await lines(),[['ana@example.invalid','no','']])
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM lead_receipts WHERE question IS NOT NULL OR marketing=1').first('n')),0)
+  // The owner is told of it, and one yes would answer it.
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM lead_notices WHERE lead_id=?').bind(second.id).first('n'),1)
+  const waiting = await propose(await args(second),'approval_required')
+  assert.equal((await status(second)).approval.outdated,false)
+  // The person tells the company to stop while the answer waits. Neither that yes nor a new form lets it out.
+  assert.equal((await call('stops.take',{stops:[{email:'ana@example.invalid',at:new Date().toISOString(),said_to:'A call'}]},undefined,{scope:'stops:write'})).taken,1)
+  await write('ana@example.invalid',{marketing:'on'})
+  assert.notEqual((await decide(waiting)).approval?.state,'executed')
+  assert.equal((await status(second)).eligibility,'suppressed')
+  assert.ok((await lines()).every(([,,stopped])=>stopped==='yes'))
+  // The erased address comes back with the same form. It stays erased.
+  const body = new URLSearchParams({release:first.releaseId,request:first.request,email:'ana@exmaple.invalid',consent:'on',marketing:'on'})
+  assert.equal((await request(origin+'/lead/'+site.live.revision,{method:'POST',headers:{origin},body})).status,200)
+  assert.ok((await lines()).every(([email])=>email==='ana@example.invalid'))
+  assert.equal(messages.length,0)
+})
+
 test('a yes to marketing from before a stop never counts again, and a newer one counts until the next stop',async t=>{
   const site = await asked(t)
   const {write,status,call,origin,request,cookie} = site

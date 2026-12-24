@@ -324,6 +324,12 @@
       "name": "0053_schedule.sql",
       "sha256": "296689aa870c73a1243638d6550c264523ca6dc31a8889a14bd812c449e4b677",
       "sql": "-- One row, written by the first run of the schedule after this update.\nCREATE TABLE tw_schedule (\n  id INTEGER PRIMARY KEY CHECK (id=1),\n  -- The run that last took the hourly work.\n  hour_at INTEGER NOT NULL DEFAULT 0,\n  -- When the mails about requests were last looked after, and the last restore they know of.\n  mail_at INTEGER NOT NULL DEFAULT 0,\n  restored TEXT\n) STRICT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0054_request_sent_as.sql",
+      "sha256": "d30d2b14a15d5045d380d45ce24d19623e0f76f3f3259482e509c4b891ede4c9",
+      "sql": "-- Which address an open request form was sent with, as a digest that only the same form can repeat. The form's own key\n-- is never stored, so this confirms nobody's address. It stays when the request is erased or expires: the same form\n-- still brings nobody back, and an address the visitor corrects on it still arrives. Where it equals the id, the\n-- request is such a correction. Null for a request that an older Worker took.\nALTER TABLE lead_receipts ADD COLUMN sent_as TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -945,7 +945,10 @@ records one request. Sent again without a choice, it takes that choice back unle
 Contact details expire after 30 days or sooner under the captured destination policy. Expired
 contacts are hidden immediately and redacted on the next scheduled sweep or inbox read. The
 hosted schedule must be verified on a real installation. Erasure retains a receipt key and
-anonymous aggregates, so the same form cannot restore a deleted contact. Historical delivery
+anonymous aggregates, so the same form cannot restore a deleted contact. Another address sent on that form is a
+correction. It arrives as a request of its own, also after the first one was erased or has expired, and takes nothing
+over from it. Its yes to marketing counts only while no stop is known for that address, because the box may have been
+ticked before the stop. Historical delivery
 routing is preserved by rollback, including revocation.
 
 A page can also ask for a question and a telephone number, both optional for the visitor. They stand in `question` and `telephone` of `lead_receipts` since `0050_request_answers.sql` and are part of the request: erasure, expiry, backup and **Download all contacts** take them with the address. When the visitor sends the same form again, the question and the number of the last send stand for the whole request, under each address it brought, and one they leave out is gone. A backup from before that is refused like one from before an erasure. They never reach the request receiver, the goal receiver, the Business or a campaign count. An older Worker on the same store keeps serving such a page, but it stores the address only and refuses a form over 4,096 bytes. What is already stored stays, and a trigger removes it when that Worker erases or expires the request.

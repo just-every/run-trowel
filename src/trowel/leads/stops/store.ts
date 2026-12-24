@@ -44,8 +44,11 @@ export function wroteAgain(stop: Stop, capturedAt: string, resent?: number | nul
   return stop.stoppedAt === null || stop.source === fromRelay || resent ? null : false
 }
 
+/** Whether the request came as a corrected address on a form that was open before. Its choices may be older than its time. */
+export const correction = 'COALESCE(r.id=r.sent_as,0) AS corrected'
 /** A yes to marketing counts only when it is surely newer than the last stop. */
-export const yesStands = (stop: Stop | null | undefined, capturedAt: string) => !stop || wroteAgain(stop, capturedAt) === true
+export const yesStands = (stop: Stop | null | undefined, capturedAt: string, corrected: number) =>
+  !stop || !corrected && wroteAgain(stop, capturedAt) === true
 
 const day = (time: number) => Math.floor(time / 86_400_000)
 export const saidAt = (stop: Stop) => Date.parse(stop.stoppedAt ?? stop.recordedAt)

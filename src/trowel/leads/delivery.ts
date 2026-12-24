@@ -1,7 +1,7 @@
 import { blockingAttempt, disclosed, optedIn } from './state.ts'
 import { withinRetention } from './retention.ts'
 import type { Context } from '../model.ts'
-import { learnStop, stopsFor, yesStands } from './stops/store.ts'
+import { correction, learnStop, stopsFor, yesStands } from './stops/store.ts'
 
 const sendTimeout = 10_000
 const leaseTime = 60_000
@@ -42,6 +42,7 @@ interface Payload {
   marketing: number
   synthetic: number
   capturedAt: string
+  corrected: number
   endpoint: string
 }
 
@@ -77,14 +78,14 @@ async function send(payload: Payload, expiresAt: number): Promise<Result> {
 }
 
 /** No tool of the company, as far as it shares a relay with this one, heard a stop after this yes. No clear answer is no yes. */
-async function stillYes(ctx: Context, { email, capturedAt }: Payload) {
+async function stillYes(ctx: Context, { email, capturedAt, corrected }: Payload) {
   const heard = await ctx.sharedOptOuts?.standing(email)
   if (heard?.standing === 'opted_out') {
     await learnStop(ctx, email, heard.optedOutAt)
-    if (!(Date.parse(capturedAt) > (heard.optedOutAt ?? Infinity))) return false
+    if (corrected || !(Date.parse(capturedAt) > (heard.optedOutAt ?? Infinity))) return false
   } else if (heard && heard.standing !== 'allowed' && heard.standing !== 'outside_mail_off') return false
   const [stop] = await stopsFor(ctx.db, [email])
-  return yesStands(stop, capturedAt)
+  return yesStands(stop, capturedAt, corrected)
 }
 
 export async function deliver(ctx: Context, releaseId: string, id: string, eventKey: string, approvedReceiver?: string): Promise<void> {
@@ -109,7 +110,7 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
       RETURNING id
     `).bind(eventKey, ctx.actor, ctx.now, expiresAt, releaseId, id, ctx.now, ...args)
   const read = ctx.db.prepare(`
-      SELECT r.delivery_id AS deliveryId, r.email, r.marketing, r.synthetic, r.captured_at AS capturedAt, d.endpoint
+      SELECT r.delivery_id AS deliveryId, r.email, r.marketing, r.synthetic, r.captured_at AS capturedAt, ${correction}, d.endpoint
       ${eligible}
     `).bind(releaseId, id, ctx.now, ...args)
   // A prior send, including an expired lease, blocks the agent. The owner
