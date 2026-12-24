@@ -258,7 +258,7 @@ The company's policy decides whether the owner is asked before an agent answers 
 
 `trowel.lead.propose_reply` answers a request nobody has assessed, and it always needs the owner. Under a rule for everything, or an approval rule for `external` that asks the owner, it waits. The yes records the fit decision in the owner's name and claims the one answer in the same transaction. Under a rule that lets `external` run without asking it is refused, and a yes from somebody who is not an active owner here is refused too. No migration belongs to it. The previous Worker does not know the tool, so an answer that still waits there cannot run: have the owner decide them before you go back.
 
-A company that runs on one rule for everything and wants replies to keep going out unasked adds an autonomous rule for `external`, or the owner gives the lasting yes once. The owner takes it back on `/agents`. A stop, an opt-out, erasure, Pause, Stop and every policy limit hold over a lasting yes. When the company's Run Edit Run Business supports it, a waiting reply also shows on the owner's Today there. The table holds who gave the yes, for which kind and when. It holds no contact, text or page. An archive carries it, so look at `/agents` after a restore.
+A company that runs on one rule for everything and wants replies to keep going out unasked adds an autonomous rule for `external`, or the owner gives the lasting yes once. The owner takes it back on `/agents`. The next reply then asks again, unless company policy or a newer lasting yes decides it. A stop, an opt-out, erasure, Pause, Stop and every policy limit hold over a lasting yes. When the company's Run Edit Run Business supports it, a waiting reply also shows on the owner's Today there. The table holds who gave the yes, for which kind and when. It holds no contact, text or page. An archive carries it, so look at `/agents` after a restore.
 
 **Update.** Have the owner decide every waiting request first. An inquiry reply that still waits is sent once when the yes comes after the update. A request the new version words differently is refused then as `approval_evidence_changed`. Nothing runs, and the agent asks again with a new key. Apply `0045_agent_standing_approvals.sql` after 0044, before switching the Worker. It adds one empty table. The previous Worker runs unchanged on a store that has it. The new Worker reports unhealthy without it.
 
@@ -281,9 +281,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.43
+   git branch before-0.1.44
    git fetch origin --tags
-   git merge v0.1.43
+   git merge v0.1.44
    rer install
    ```
 
@@ -292,9 +292,45 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.43`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.43`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.44`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.44`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.44
+
+Start from signed 0.1.43 `002d2455258353686da02b1231fd6a926a07820e`. There is no migration: `0054_request_sent_as.sql` stays the last one. No published page, tool, scope, setting, schedule or saved policy changes, and rer 0.2.282 and the frozen lock are the same. Follow [Update, and go back](#update-and-go-back).
+
+**What it repairs.** An owner pressed **Yes, to this and later ones** on two requests of the same kind and took the second back while the first was still running. The first could then allow that kind again, and the next answer went out without asking. Now a take-back also holds against every yes that was given before it. A new lasting yes that the owner gives afterwards counts. Every version since 0.1.38 has the fault. In Trowel only `trowel.lead.reply` can run on a lasting yes. `trowel.lead.propose_reply` asks every time and was never affected.
+
+**Before the switch,** give no new lasting yes and answer with **Yes to this one only**. Wait until no request under `/agents` reads **Approved. The action is running**. Requests that still wait need no decision first: each runs once with a yes given after the update. Make a new backup and [prove it](#back-up-and-prove-the-copy).
+
+**After the update:**
+
+1. Each owner opens `/agents` and reads **Goes out without asking you**. Only the person who gave a lasting yes sees it there and can take it back. The update ends none of them. One that the owner took back earlier can stand there again because of the fault. Take back whatever should not stand.
+2. Look once more when no request reads **Approved. The action is running**. The earlier version may have finished one during the switch.
+3. If you set **Sending outside the company** to **Ask first** because of the warning, keep it until both steps are done. You can stay on it. To be asked only for the first answer again, remove the `external` rule in **Edit policy document** or, with a Business, in **Manage policy in Business**. This works only where a rule for everything allows the work: without one, answers are refused. Do not choose **Allow** instead, because then nobody is asked.
+
+**What decides the next `trowel.lead.reply` after a take-back:**
+
+| Company policy | The next answer |
+|---|---|
+| Only a rule for everything (`*`) allows it | Waits for the owner, unless they have given a newer lasting yes |
+| A rule names `external` and says **Allow** or **Allow, then review** | Goes out without asking. No lasting yes is needed or used |
+| A rule names `external` and says **Ask first** | Asks whoever the rule names, also while a lasting yes stands |
+| A rule names `external` and says **Block** | Is refused, and nobody is asked |
+
+An answer also counts as `sensitive`, and the stricter of the two rules holds. A rule for one agent, tool or specialist wins over a general one. So a rule that lets one agent write outside the company sends that agent's answers unasked, also under a general **Ask first**. Read every rule before you rely on being asked. A lasting yes that a stricter rule holds back is not gone: it counts again when that rule goes. Take it back if it should end.
+
+**Different on purpose:**
+
+* `/agents` and the answers to an agent say that company policy or a lasting yes can decide the next one. They no longer promise that it always asks.
+* When a lasting yes is taken back before the answer it was given for has started, that one answer still goes out and nothing stands. Its receipt says `once`.
+
+**What a take-back does not do.** An answer the owner has approved can still go out once, and mail that was handed over cannot be recalled. If a request reads **Approved. Tool outcome unknown**, do not approve or send it again under any key. Check **Requests** and your mail service first. Trowel schedules no answers: each is sent when an agent calls or the owner approves, so there are none to hold. If your Business policy also covers other tools, a changed rule there decides about their mail too and can hold mail that agents have already scheduled. Look at it before you change the rule.
+
+This release was tried with a simulated mail provider and invented data. No real mail was sent and nothing was deployed.
+
+**To undo,** set **Sending outside the company** to **Ask first** and keep it so, because 0.1.43 has the fault. Check that no narrower rule lets an agent send. Then put back the 0.1.43 Worker and assets on the same store, on a hosted installation with `rer deploy --put-back VERSION_ID`. Take-backs, lasting yeses, requests, answers, stops and pages stay as they are, and `rer export` of both versions reads this store. On 0.1.43 the pages promise again that the next one asks. When you go forward again, repeat the steps above.
 
 ## Updating to v0.1.43
 
