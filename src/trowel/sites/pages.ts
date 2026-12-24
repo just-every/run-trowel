@@ -220,7 +220,7 @@ function outcome(page: PageReceipt | undefined, pause = 0): string {
     case 'http_error': return `Not read. The server answered with status ${page.status}.`
     case 'body_limit': case 'total_body_limit': return `Not read. The page is larger than ${pageMegabytes} MB.`
     case 'unparsed': return 'Not read. This is not a web page.'
-    case 'private_address': return 'Not read. The name of the website leads into a private network.'
+    case 'private_address': return 'Not read. The name of the website leads into a private network, so it was not opened. Check its DNS settings.'
     case 'unreachable': return `Not read. The request to the website was ${unreached}`
     case 'timeout': case 'time_limit': return 'Not read. The server took too long.'
     case 'network_error': return `Not read. The website gave no answer. ${noAnswer}`

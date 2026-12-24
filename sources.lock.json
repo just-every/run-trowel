@@ -2976,7 +2976,7 @@
       "executable": false
     },
     "src/trowel/sites/pages.ts": {
-      "sha256": "1314317e3e11267848a502a696309193ef05d7e645265b1eb59549430ab60886",
+      "sha256": "e6893a1429493ba2c8d6fb56380b5353489fd0f089f98aefbdea452a65a18d18",
       "executable": false
     },
     "src/trowel/sites/robots.ts": {
@@ -3081,6 +3081,10 @@
     },
     "tests/copy-worker.mjs": {
       "sha256": "373a69cff1cd9c6904a4c165339feabe6cb0f9c2373bc317740d35c3f58fd04e",
+      "executable": false
+    },
+    "tests/corrected-return.mjs": {
+      "sha256": "a5def81b9eae1ded588b625131912ff047256d0a4d677dff46e132086f9b07ab",
       "executable": false
     },
     "tests/cta.test.mjs": {
