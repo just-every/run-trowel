@@ -14,6 +14,7 @@ import { inbox, eraseFromInbox } from '../src/trowel/leads/inbox.ts'
 import { qualify, qualification } from '../src/trowel/leads/qualification.ts'
 import { suppress } from '../src/trowel/leads/reply/suppression.ts'
 import { expireLeads, forgetWritten } from '../src/trowel/leads/retention.ts'
+import { deliver } from '../src/trowel/leads/delivery.ts'
 import { contactsCsv } from '../src/trowel/leads/download.ts'
 import { expireStops } from '../src/trowel/leads/stops/share.ts'
 import { learnStop, yesStands } from '../src/trowel/leads/stops/store.ts'
@@ -113,7 +114,7 @@ test('an address corrected after the first request was erased or expired reaches
   }
 })
 
-test('a form whose request an older Worker erased says that nothing was sent, and still takes a choice back',async t=>{
+test('a form whose request an older Worker took says once it is erased that nothing was sent, and still takes a choice back',async t=>{
   const {ctx,db,release,submit,form}=await setup(t)
   const sent=(email,choices={})=>submit(new URLSearchParams({...Object.fromEntries(form),email,...choices}))
   await sent('ann@exmaple.invalid')
@@ -142,6 +143,13 @@ test('a yes to marketing that comes along with a corrected address never outweig
   await learnStop(ctx,'ann@example.invalid',Date.parse('2026-10-04T12:00:00.000Z'),'A call')
   assert.deepEqual([await said(),await shown()],[[['no','yes']],[false]])
   assert.equal(db.sql.prepare('SELECT count(*) AS n FROM lead_receipts').get().n,2)
+  // Nor does it go along when the request is passed on.
+  db.sql.prepare('INSERT INTO lead_destinations VALUES (?,?,?,?,?)').run(release.id,'request-v1','https://crm.example.com/requests',30,1)
+  db.sql.exec("UPDATE lead_receipts SET destination_id='request-v1'")
+  const passed=[]
+  t.mock.method(globalThis,'fetch',async (url,{body})=>{passed.push(JSON.parse(body));return new Response(null,{status:204})})
+  await deliver(ctx,release.id,db.sql.prepare("SELECT id FROM lead_receipts WHERE email='ann@example.invalid'").get().id,'pass-on')
+  assert.deepEqual(passed.map(({email,marketing})=>[email,marketing]),[['ann@example.invalid',false]])
 })
 
 test('the same form sent again without a choice takes that choice back until it was acted on',async t=>{

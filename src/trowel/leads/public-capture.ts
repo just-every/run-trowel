@@ -159,7 +159,8 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
     }
     throw new Invalid('This form has changed. Open the current page.', 409)
   }
-  // Nobody can tell whose address an older Worker erased here. Nothing is stored, so never say that it was.
+  // An older Worker took this request and its address is gone, so nobody can tell whether this is another one.
+  // Nothing is stored, so never say that it was.
   if (id === first && !held.email && !held.sentAs) throw new Invalid('Your request was not sent. Open the page again and send it from there.', 409)
   await newestAnswers(ctx.db, { ...sent, id, question, telephone })
   return { id }

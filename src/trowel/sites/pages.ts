@@ -93,7 +93,7 @@ async function readProof(network: Network, site: Site): Promise<Proof> {
   const entry = new URL(site.entry_url)
   const home = await network.walk(entry, 'page', exactly(entry), 0)
   if (home.reply?.status === 200 && home.reply.bodyState === 'read' && tagged(home.reply.body, site.token)) return { proven: true }
-  return { proven: false, why: unproven(entry, home) }
+  return { proven: false, why: unproven(entry, kept, home) }
 }
 
 const unreached = `answered with status ${unreachableStatus}. Cloudflare gives this status when it cannot reach a website, and Trowel cannot tell why. ` +
@@ -102,18 +102,23 @@ const unreached = `answered with status ${unreachableStatus}. Cloudflare gives t
 
 const noAnswer = 'Its name could not be looked up, or its server did not answer. Open the website yourself, then try again.'
 
-function unproven(entry: URL, home: Trail): string {
+const lookYourself = 'Open it yourself to see what visitors get, then try again.'
+
+function unproven(entry: URL, kept: Trail, home: Trail): string {
+  const absent = kept.reply?.status === 404 || kept.reply?.status === 410
+  // Only a server that says so tells that the file is missing. One that is off for a while may still have it.
+  const file = absent ? 'The file is not there' : kept.reply?.bodyState === 'read' ? 'The file holds something else' : 'The file could not be read'
   const moved = home.hops[0]?.location && publicUrl(home.hops[0].location, entry)
   if (moved && moved.origin !== entry.origin) return `${entry.origin} sends visitors on to ${moved.origin}. Add that address instead.`
-  if (moved) return `The file is not there, and ${entry.href} sends visitors on to ${moved.href}, so its head was not read.`
+  if (moved) return `${file}, and ${entry.href} sends visitors on to ${moved.href}, so its head was not read.`
   if (home.outcome === 'private_address') return `The name ${entry.host} leads into a private network, so nothing was opened.`
   if (home.outcome === 'unreachable') return `The request to ${entry.host} was ${unreached}`
   if (home.outcome === 'timeout') return `The server of ${entry.host} took too long.`
   if (home.outcome === 'network_error') return `${entry.host} gave no answer. ${noAnswer}`
   if (!home.reply) return `${entry.host} could not be read.`
-  if (home.reply.status !== 200) return `The file is not there, and ${entry.href} answered with status ${home.reply.status}.`
-  if (home.reply.bodyState !== 'read') return `The file is not there, and ${entry.href} could not be read as a web page.`
-  return `Neither the file nor the tag was found at ${entry.origin}.`
+  if (home.reply.status !== 200) return `${file}, and ${entry.href} was answered with status ${home.reply.status}. ${lookYourself}`
+  if (home.reply.bodyState !== 'read') return `${file}, and ${entry.href} could not be read as a web page.`
+  return absent ? `Neither the file nor the tag was found at ${entry.origin}.` : `${file}, and the tag is not in the head of ${entry.href}.`
 }
 
 async function siteById(ctx: Context, input: Input): Promise<Site> {
@@ -210,20 +215,22 @@ function outcome(page: PageReceipt | undefined, pause = 0): string {
     case 'html': return 'Read.'
     case 'missing': return `The server says there is no such page (status ${page.status}).`
     case 'redirect_loop': return 'The address leads back to itself.'
-    case 'robots_blocked': return 'Not read. The robots.txt of the website asks programs not to open this page.'
+    case 'robots_blocked': return page.hops.length ? `Not read. The page sends visitors on to an address that the robots.txt of the website asks programs not to open:${to}`
+      : 'Not read. The robots.txt of the website asks programs not to open this page.'
     case 'robots_unavailable': return 'Not read. The robots.txt of the website could not be read, so the page was left alone.'
     case 'protected': return `Not read. The server refused with status ${page.status}. It may ask for a sign-in or turn programs away.`
     case 'outside_scope': return `Not read. The page sends visitors on to an address outside the website you proved:${to}`
     case 'invalid_redirect': return 'Not read. The page sends visitors on to an address that cannot be opened from the internet.'
     case 'redirect_limit': return 'Not read. The page sends visitors on too many times.'
     case 'origin_rate_limit': return 'Not read. The server asked for a pause. Try again later.'
-    case 'http_error': return `Not read. The server answered with status ${page.status}.`
+    case 'http_error': return `Not read. The page was answered with status ${page.status}. ${lookYourself}`
     case 'body_limit': case 'total_body_limit': return `Not read. The page is larger than ${pageMegabytes} MB.`
     case 'unparsed': return 'Not read. This is not a web page.'
     case 'private_address': return 'Not read. The name of the website leads into a private network, so it was not opened. Check its DNS settings.'
     case 'unreachable': return `Not read. The request to the website was ${unreached}`
     case 'timeout': case 'time_limit': return 'Not read. The server took too long.'
-    case 'network_error': return `Not read. The website gave no answer. ${noAnswer}`
+    case 'network_error': return page.status === null ? `Not read. The website gave no answer. ${noAnswer}`
+      : 'Not read. The answer broke off before the page was complete. Try again later.'
     default: return 'Not read.'
   }
 }
