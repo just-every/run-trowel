@@ -306,17 +306,24 @@ test('a website that is down is not told that its proof is gone, and what was se
   await refused(/The file could not be read, and the tag is not in the head of/)
   routes.set(proof.file, () => new Response('other words'))
   await refused(/The file holds something else, and the tag is not in the head of/)
+  routes.set(proof.file, () => html('<title>Coffee</title>' + ' '.repeat(2000)))
+  await refused(/The file holds something else, and the tag is not in the head of/)
   routes.set(proof.file, proven)
 
   const told = async path => { const { outcome, issues, meaning } = await check(site + path); await cooldown(); return [outcome, issues, meaning] }
   routes.set(site + '/busy', down)
   assert.deepEqual(await told('/busy'), ['http_error', null, 'Not read. The page was answered with status 522. Open it yourself to see what visitors get, then try again.'])
+  routes.set(site + '/later', () => new Response('<title>One moment</title>', { status: 202, headers: { 'Content-Type': 'text/html' } }))
+  assert.match((await told('/later'))[2], /^Not read\. The page was answered with status 202\. Open it yourself/)
   routes.set(site + '/half', () => html(new ReadableStream({ start: body => body.enqueue(new TextEncoder().encode('<title>Half')), pull: body => body.error(new Error('reset')) }, { highWaterMark: 0 })))
   assert.deepEqual(await told('/half'), ['network_error', null, 'Not read. The answer broke off before the page was complete. Try again later.'])
   routes.set(site + '/robots.txt', () => new Response('User-agent: *\nDisallow: /private'))
   routes.set(site + '/open', () => to('/private'))
   assert.deepEqual(await told('/open'), ['robots_blocked', null, `Not read. The page sends visitors on to an address that the robots.txt of the website asks programs not to open: ${site}/private`])
   assert.match((await told('/private'))[2], /asks programs not to open this page\.$/)
+  // A pause the server asks for is kept, so this comes last.
+  routes.set(proof.file, () => new Response(null, { status: 503, headers: { 'Retry-After': '60' } }))
+  await refused(/The server of www\.coffee\.example\.com asked for a pause\. Try again later\./)
 })
 
 test('a slow server and a chain of redirects end the check', async t => {
@@ -331,7 +338,7 @@ test('a slow server and a chain of redirects end the check', async t => {
   routes.set(site + '/slow', () => html(new ReadableStream({ start: body => body.enqueue(new TextEncoder().encode('<title>Slow')) })))
   const slow = await company.check(site + '/slow')
   assert.deepEqual([slow.outcome, slow.title, slow.issues], ['timeout', null, null])
-  assert.match(slow.meaning, /took too long/)
+  assert.match(slow.meaning, /took too long\. Open the website yourself, then try again\.$/)
   await cooldown()
   // A pause the website asks for is kept, and is not called a slow server.
   routes.set(site + '/robots.txt', () => new Response('User-agent: *\nCrawl-delay: 20'))

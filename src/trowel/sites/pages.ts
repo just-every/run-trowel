@@ -102,18 +102,23 @@ const unreached = `answered with status ${unreachableStatus}. Cloudflare gives t
 
 const noAnswer = 'Its name could not be looked up, or its server did not answer. Open the website yourself, then try again.'
 
+const tooLong = 'took too long. Open the website yourself, then try again.'
+
 const lookYourself = 'Open it yourself to see what visitors get, then try again.'
 
 function unproven(entry: URL, kept: Trail, home: Trail): string {
   const absent = kept.reply?.status === 404 || kept.reply?.status === 410
   // Only a server that says so tells that the file is missing. One that is off for a while may still have it.
-  const file = absent ? 'The file is not there' : kept.reply?.bodyState === 'read' ? 'The file holds something else' : 'The file could not be read'
+  // An answer over the limit was read far enough: it is longer than any proof.
+  const other = kept.reply?.bodyState === 'read' || kept.reply?.bodyState === 'body_limit'
+  const file = absent ? 'The file is not there' : other ? 'The file holds something else' : 'The file could not be read'
   const moved = home.hops[0]?.location && publicUrl(home.hops[0].location, entry)
   if (moved && moved.origin !== entry.origin) return `${entry.origin} sends visitors on to ${moved.origin}. Add that address instead.`
   if (moved) return `${file}, and ${entry.href} sends visitors on to ${moved.href}, so its head was not read.`
   if (home.outcome === 'private_address') return `The name ${entry.host} leads into a private network, so nothing was opened.`
   if (home.outcome === 'unreachable') return `The request to ${entry.host} was ${unreached}`
-  if (home.outcome === 'timeout') return `The server of ${entry.host} took too long.`
+  if (home.outcome === 'timeout' || home.outcome === 'time_limit') return `Reading ${entry.host} ${tooLong}`
+  if (home.outcome === 'origin_rate_limit') return `The server of ${entry.host} asked for a pause. Try again later.`
   if (home.outcome === 'network_error') return `${entry.host} gave no answer. ${noAnswer}`
   if (!home.reply) return `${entry.host} could not be read.`
   if (home.reply.status !== 200) return `${file}, and ${entry.href} was answered with status ${home.reply.status}. ${lookYourself}`
@@ -225,10 +230,10 @@ function outcome(page: PageReceipt | undefined, pause = 0): string {
     case 'origin_rate_limit': return 'Not read. The server asked for a pause. Try again later.'
     case 'http_error': return `Not read. The page was answered with status ${page.status}. ${lookYourself}`
     case 'body_limit': case 'total_body_limit': return `Not read. The page is larger than ${pageMegabytes} MB.`
-    case 'unparsed': return 'Not read. This is not a web page.'
+    case 'unparsed': return page.status === 200 ? 'Not read. This is not a web page.' : `Not read. The page was answered with status ${page.status}. ${lookYourself}`
     case 'private_address': return 'Not read. The name of the website leads into a private network, so it was not opened. Check its DNS settings.'
     case 'unreachable': return `Not read. The request to the website was ${unreached}`
-    case 'timeout': case 'time_limit': return 'Not read. The server took too long.'
+    case 'timeout': case 'time_limit': return `Not read. Reading the website ${tooLong}`
     case 'network_error': return page.status === null ? `Not read. The website gave no answer. ${noAnswer}`
       : 'Not read. The answer broke off before the page was complete. Try again later.'
     default: return 'Not read.'

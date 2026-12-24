@@ -19,7 +19,7 @@ export async function changeSites(ctx: Context, data: Record<string, string>): P
     return null
   } catch (error) {
     if (!(error instanceof Invalid)) throw error
-    return error.status === 429 ? { text: 'This website is being read already, or its server asked for a pause. Try again in a minute.', status: 429 }
+    return error.status === 429 ? { text: 'This website is being read already, or its server asked for a pause. Try again later.', status: 429 }
       : { text: error.message, status: error.status }
   }
 }

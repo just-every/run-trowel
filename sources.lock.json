@@ -2976,7 +2976,7 @@
       "executable": false
     },
     "src/trowel/sites/pages.ts": {
-      "sha256": "2a33ab25a90c67326ac90f43ce2e5a4347b84b01b4af373f585d0e7a480ad9d0",
+      "sha256": "109eb55884be659ae5d4272c00768ef269342a4dde718ecd6a3b9f26339a58c3",
       "executable": false
     },
     "src/trowel/sites/robots.ts": {
@@ -2984,7 +2984,7 @@
       "executable": false
     },
     "src/trowel/sites/screen.ts": {
-      "sha256": "4f1225630a384ac928ad886f488a45e82577923a0592fe406cf75f3c35b3a949",
+      "sha256": "3edeb9bea21a62da525909f7f562a8794595b7e8632440a9aa5373cdab1eef4d",
       "executable": false
     },
     "src/trowel/sites/sitemap.ts": {
@@ -3396,7 +3396,7 @@
       "executable": false
     },
     "tests/site-pages.test.mjs": {
-      "sha256": "fe4b9a9404802b2dc526ce89d0d4e4673703ee56de66ced6e9db23b3626188e1",
+      "sha256": "c6123d8eaf4d3405c7419413181fb7d23a9728f1652ea3fbd059a114a6b3a0b4",
       "executable": false
     },
     "tests/sites.test.mjs": {
