@@ -50,3 +50,5 @@ await import('./long-approval.mjs')
 await import('./copy-worker.mjs')
 // An owner without a Business and without mail: keys for their own agents, and what people outside did.
 await import('./own-keys-worker.mjs')
+// The website check, from the owner's proof to what their agent is told.
+await import('./site-check-worker.mjs')

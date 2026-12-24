@@ -1,5 +1,6 @@
 // One page of the company's own website at a time: whose it is, what may be opened, and what is told about it.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { installation, installEditor, origin as trowel } from './agent-installation.mjs'
@@ -10,6 +11,9 @@ import { nativeCommands } from '../src/trowel/agent/native.ts'
 import { agentRegistry } from '../src/trowel/agent/tools.ts'
 import { observeSite } from '../src/trowel/observations/site.ts'
 import { commands, pageChecks, proofTag, siteLimit, tagged, websites } from '../src/trowel/sites/pages.ts'
+
+// What a Worker knows of its own settings, as rer deploys it.
+const runtime = globalThis.Cloudflare = { compatibilityFlags: { global_fetch_strictly_public: true } }
 
 const site = 'https://www.coffee.example.com'
 const cooldown = () => delay(225)
@@ -72,6 +76,27 @@ test('pages are opened by a hosted installation only', async t => {
   assert.doesNotMatch(screen, /<form method="post" action="\/app\/checks"/)
   assert.match(screen, /<h2>Site changes<\/h2>/)
   assert.equal((await commands['site.list'](local.ctx, {})).canCheck, false)
+  assert.deepEqual(opened, [])
+})
+
+test('a hosted installation without the public route of Cloudflare opens nothing and says why', async t => {
+  for (const file of ['../wrangler.jsonc', '../deploy.json']) {
+    assert.match(readFileSync(new URL(file, import.meta.url), 'utf8'), /"global_fetch_strictly_public"/, file)
+  }
+  t.after(() => { runtime.compatibilityFlags = { global_fetch_strictly_public: true } })
+  runtime.compatibilityFlags = { global_fetch_private_origin: true, global_fetch_strictly_public: false }
+  const hosted = { AUTH_ORIGIN: 'https://go.coffee.example.com', AUTH_LOCAL: 'false' }
+  const why = pageChecks(hosted)
+  assert.match(why, /without the Cloudflare setting global_fetch_strictly_public.*rer deploy/)
+  assert.equal(pageChecks({ ...hosted, AUTH_LOCAL: 'true' }), false)
+  const { opened } = web(t), { ctx, screen, post, check } = owner(t, why)
+  assert.equal((await post({ add: site + '/' })).status, 403)
+  await assert.rejects(check(site + '/'), { status: 403, message: why })
+  const shown = await screen()
+  assert.ok(shown.includes(why))
+  assert.doesNotMatch(shown, /trial copy|<form method="post" action="\/app\/checks"/)
+  const listed = await commands['site.list'](ctx, {})
+  assert.deepEqual([listed.canCheck, listed.why], [false, why])
   assert.deepEqual(opened, [])
 })
 
@@ -213,6 +238,50 @@ test('a name that leads into a private network is not opened, whatever it led to
   assert.deepEqual([turned.outcome, turned.title, turned.issues], ['private_address', null, null])
   assert.match(turned.meaning, /private network/)
   assert.equal(opened.at(-1), site + '/old')
+})
+
+test('a name that turns private after the lookup is refused by Cloudflare, and the owner reads why', async t => {
+  const internet = web(t), company = owner(t)
+  const { routes, opened, names } = internet, { check, post, screen, ctx } = company
+  // The lookup keeps answering with a public address. The network edge looks again for the request itself and answers so.
+  const refused = () => new Response('error code: 1016', { status: 530 })
+  const { siteId, proof } = await prove(t, company, internet)
+  const proven = routes.get(proof.file)
+  const reached = async path => {
+    const result = await check(site + path)
+    assert.deepEqual([result.outcome, result.status, result.title, result.issues], ['no_public_server', null, null, null], path)
+    assert.match(result.meaning, /^Not read\. Cloudflare reached no public server .* private network/)
+    await cooldown()
+    return result
+  }
+  routes.set(site + '/', refused)
+  await reached('/')
+  // On a redirect the next name is judged again, and nothing behind it is asked for.
+  routes.set(site + '/old', () => to('/new'))
+  routes.set(site + '/new', refused)
+  opened.length = 0
+  assert.equal((await reached('/old')).finalUrl, site + '/new')
+  assert.deepEqual(opened.slice(-2), [site + '/old', site + '/new'])
+  // The same while robots.txt is read: the reason is told, and the page is left alone.
+  routes.set(site + '/robots.txt', refused)
+  routes.set(site + '/menu', () => html('<title>Menu</title>'))
+  await reached('/menu')
+  assert.ok(!opened.includes(site + '/menu'))
+  // Where the lookup itself turns private there, that is the reason told.
+  routes.set(proof.file, () => { names.A = ['10.0.0.4']; return proven() })
+  assert.equal((await check(site + '/menu')).outcome, 'private_address')
+  await cooldown()
+  names.A = ['93.184.216.34']
+
+  const shown = await screen()
+  assert.equal(shown.match(/Cloudflare reached no public server/g).length, 3)
+  assert.doesNotMatch(shown, /No problem found/)
+  assert.equal((await commands['site.list'](ctx, { limit: 2 })).checks[1].outcome, 'no_public_server')
+  // While the proof is read, too.
+  routes.set(proof.file, refused)
+  await assert.rejects(check(site + '/'), { status: 403, message: /Cloudflare reached no public server at www\.coffee\.example\.com/ })
+  await cooldown()
+  assert.match(await (await post({ prove: siteId })).text(), /Not proven yet\. Cloudflare reached no public server/)
 })
 
 test('a slow server and a chain of redirects end the check', async t => {

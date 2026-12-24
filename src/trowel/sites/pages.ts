@@ -38,13 +38,24 @@ export const notMeasured = 'One page, read as its server sends it. Its scripts w
 // rer proves a finished build under this reserved name, cut off from every network.
 const provingOrigin = 'https://rer-hosted-check.invalid'
 
-/** Only a hosted installation opens pages. A copy on somebody's computer stands in a private network itself. */
-export function pageChecks({ AUTH_ORIGIN = '', AUTH_LOCAL, RER_DEMO }: { AUTH_ORIGIN?: string; AUTH_LOCAL?: string; RER_DEMO?: string }): boolean {
-  return AUTH_LOCAL !== 'true' && RER_DEMO !== '1' && (AUTH_ORIGIN === provingOrigin || !!publicUrl(AUTH_ORIGIN))
+/** Without this flag Cloudflare takes a request to a name of the installation's own zone to its server directly, past the
+ * access rules the internet meets. rer sets it on every deploy, and wrangler.jsonc and deploy.json name it. */
+const publicRoute = () => typeof Cloudflare !== 'undefined' && Cloudflare.compatibilityFlags.global_fetch_strictly_public === true
+const privateRoute = 'Trowel opens no page here. This installation runs without the Cloudflare setting global_fetch_strictly_public, ' +
+  'so a web address of its own domain could lead past the protection that visitors meet. Put Trowel online again with rer deploy, then check the page.'
+
+/** Only a hosted installation opens pages. A copy on somebody's computer stands in a private network itself. A text says why else not. */
+export function pageChecks({ AUTH_ORIGIN = '', AUTH_LOCAL, RER_DEMO }: { AUTH_ORIGIN?: string; AUTH_LOCAL?: string; RER_DEMO?: string }): boolean | string {
+  if (AUTH_LOCAL === 'true' || RER_DEMO === '1' || (AUTH_ORIGIN !== provingOrigin && !publicUrl(AUTH_ORIGIN))) return false
+  return publicRoute() || privateRoute
 }
 
+/** Why no page can be opened from here, or null. */
+export const closed = ({ pageChecks }: Pick<Context, 'pageChecks'>) => pageChecks === true ? null : pageChecks || localCopy
+
 function requireChecks(ctx: Context) {
-  if (!ctx.pageChecks) throw new Invalid(localCopy, 403)
+  const why = closed(ctx)
+  if (why) throw new Invalid(why, 403)
 }
 
 function website(ctx: Context, input: Input): URL {
@@ -85,11 +96,15 @@ async function readProof(network: Network, site: Site): Promise<Proof> {
   return { proven: false, why: unproven(entry, home) }
 }
 
+const unreached = 'Cloudflare reached no public server'
+const unreachedWhy = 'The name may lead into a private network or nowhere, or its server may be off. Check where the name leads in the DNS settings of the website.'
+
 function unproven(entry: URL, home: Trail): string {
   const moved = home.hops[0]?.location && publicUrl(home.hops[0].location, entry)
   if (moved && moved.origin !== entry.origin) return `${entry.origin} sends visitors on to ${moved.origin}. Add that address instead.`
   if (moved) return `The file is not there, and ${entry.href} sends visitors on to ${moved.href}, so its head was not read.`
   if (home.outcome === 'private_address') return `The name ${entry.host} leads into a private network, so nothing was opened.`
+  if (home.outcome === 'no_public_server') return `${unreached} at ${entry.host}. ${unreachedWhy}`
   if (home.outcome === 'timeout' || home.outcome === 'network_error') return `The server of ${entry.host} gave no answer.`
   if (!home.reply) return `${entry.host} could not be read.`
   if (home.reply.status !== 200) return `The file is not there, and ${entry.href} answered with status ${home.reply.status}.`
@@ -202,6 +217,7 @@ function outcome(page: PageReceipt | undefined, pause = 0): string {
     case 'body_limit': case 'total_body_limit': return `Not read. The page is larger than ${pageMegabytes} MB.`
     case 'unparsed': return 'Not read. This is not a web page.'
     case 'private_address': return 'Not read. The name of the website leads into a private network.'
+    case 'no_public_server': return `Not read. ${unreached} under the name of the website. ${unreachedWhy}`
     case 'timeout': case 'time_limit': return 'Not read. The server took too long.'
     case 'network_error': return 'Not read. The server gave no answer.'
     default: return 'Not read.'
@@ -248,8 +264,9 @@ export async function websites(ctx: Pick<Context, 'db'>) {
 const listSites: Command = async (ctx, input) => {
   const url = input.url === undefined ? undefined : publicUrl(field(input, 'url', urlLimit))
   if (url === null) throw new Invalid('Use the https address of the page that was checked.')
+  const why = closed(ctx)
   return {
-    canCheck: !!ctx.pageChecks, ...(!ctx.pageChecks && { why: localCopy }),
+    canCheck: !why, ...(why && { why }),
     websites: await websites(ctx), checks: await recorded(ctx, Number(input.limit ?? 20), url?.href), note: notMeasured,
   }
 }

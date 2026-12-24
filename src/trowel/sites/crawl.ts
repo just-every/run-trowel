@@ -74,7 +74,8 @@ export async function crawl(
   const permit: Permit = url => {
     if (!crawlable(site, url)) return 'outside_scope'
     if (absent) return null
-    if (!rules) return 'robots_unavailable'
+    // Where the name of the website leads explains more than the file that could not be read there.
+    if (!rules) return robotsFetch.outcome === 'private_address' || robotsFetch.outcome === 'no_public_server' ? robotsFetch.outcome : 'robots_unavailable'
     return rules.allows(url) ? null : 'robots_blocked'
   }
 

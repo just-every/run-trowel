@@ -83,8 +83,8 @@ export interface Context {
   goalDestination?: string
   /** Another server can confirm goals here. Without it a goal nobody confirmed is unknown, not zero. */
   goalReceiver?: boolean
-  /** Pages of the company's own website can be opened from here. Never from a copy on somebody's computer. */
-  pageChecks?: boolean
+  /** true where pages of the company's own website can be opened. Never from a copy on somebody's computer. A text says why else not. */
+  pageChecks?: boolean | string
   requestReceiver?: string
   /** This installation has a Business relay, so measured inquiries are queued for it. */
   inquiryRelay?: boolean

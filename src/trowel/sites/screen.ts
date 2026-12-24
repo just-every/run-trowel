@@ -1,7 +1,7 @@
 import { e, hidden } from '../fields.ts'
 import { Invalid, type Context } from '../model.ts'
 import { date } from '../shell.ts'
-import { addSite, commands, localCopy, notMeasured, proveSite, recorded, removeSite, type Told, websites } from './pages.ts'
+import { addSite, closed, commands, notMeasured, proveSite, recorded, removeSite, type Told, websites } from './pages.ts'
 
 type Website = Awaited<ReturnType<typeof websites>>[number]
 export interface Notice { text: string; status: number }
@@ -60,10 +60,10 @@ function check(item: Told) {
 }
 
 export async function siteChecks(ctx: Context, notice: Notice | null = null) {
-  const active = !!ctx.pageChecks, sites = await websites(ctx), checks = await recorded(ctx, 30)
+  const why = closed(ctx), active = !why, sites = await websites(ctx), checks = await recorded(ctx, 30)
   const own = sites.filter(site => site.provenAt), open = sites.filter(site => !site.provenAt)
   return `${notice ? `<p role="alert" class="pill amber">${e(notice.text)}</p>` : ''}
-  ${active ? '' : `<p>${e(localCopy)}</p>`}
+  ${why ? `<p>${e(why)}</p>` : ''}
   ${active && own.length ? `<h2>Check a page</h2>${address('check', 'Page of your website', 'Check page')}` : ''}
   ${active || sites.length ? `<h2>Your website</h2>${own.map(proven).join('')}${open.map(site => waiting(site, active)).join('')}` : ''}
   ${active ? own.length || open.length ? `<details><summary>Add another address</summary>${address('add', 'Home page of the other address', 'Add')}</details>`
