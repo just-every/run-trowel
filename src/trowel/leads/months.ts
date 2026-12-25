@@ -49,7 +49,7 @@ export async function monthTable(ctx: Context) {
   const { since, items } = await months(ctx, shown)
   if (!since) return '<h2 id="months">What came of them</h2><p>Counting by month starts with the next request. Earlier requests are not counted.</p>'
   const heads = ['Month', 'Asked', 'Answered here', 'Dealt with elsewhere', 'Ruled out', 'Uncertain', 'Open']
-  return `<h2 id="months">What came of them</h2><div class="table" style="overflow-x:auto"><table><thead><tr>${heads.map(head => `<th scope="col">${head}</th>`).join('')}</tr></thead>
+  return `<h2 id="months">What came of them</h2><div tabindex="0" role="region" aria-labelledby="months" style="overflow-x:auto"><table style="margin:0 -16px;border-spacing:16px 6px;text-align:left;white-space:nowrap"><thead><tr>${heads.map(head => `<th scope="col">${head}</th>`).join('')}</tr></thead>
     <tbody>${items.map(row => `<tr><th scope="row">${e(row.month)}</th>${[row.asked, row.answered, row.dealtElsewhere, row.ruledOut, row.uncertain, row.open].map(count => `<td>${count}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p>Counted since ${e(since)}, by the month in which a request came (UTC). Requests that came before counting began are not counted, also on that day. The numbers stay when a contact expires or is erased, and hold nothing about a person. One person can ask twice.
       <b>Dealt with elsewhere</b> also counts what another company confirmed it has. <b>Uncertain</b> means that an answer may have gone out. <b>Open</b> includes people who told you to stop.</p>`
