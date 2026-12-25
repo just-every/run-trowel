@@ -54,7 +54,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const {gone} = snapshot[3]!.results[0] as {gone:number}
   const visible = results.slice(0,50)
   const stops = await stopsFor(ctx.db,visible.map(row=>row.email ?? ''))
-  const stand = await standings(ctx.db,visible.map(row=>row.id),now,ctx.decides)
+  const stand = await standings(ctx,visible.map(row=>row.id),now)
   const erased = receipt!==null && !visible.length && !!await ctx.db.prepare('SELECT 1 FROM lead_receipts WHERE release_id=? AND id=? AND erased_at IS NOT NULL')
     .bind(releaseId,receipt).first()
   return { counts, gone, window, now, publication: publication.body, more: results.length > 50, erased,
@@ -71,7 +71,7 @@ export async function latestInquiries(ctx: Context) {
     ORDER BY r.captured_at DESC,r.id LIMIT ${latestLimit}`).bind(ctx.now)
     .all<{ id: string, email: string, question: string | null, telephone: string | null, capturedAt: string, releaseId: string, slug: string }>()
   const stops = await stopsFor(ctx.db, results.map(row => row.email))
-  const stand = await standings(ctx.db, results.map(row => row.id), Date.parse(ctx.now), ctx.decides)
+  const stand = await standings(ctx, results.map(row => row.id), Date.parse(ctx.now))
   return results.map((row, i) => ({ ...row, standing: stand[i]!, stopped: !!stops[i] }))
 }
 

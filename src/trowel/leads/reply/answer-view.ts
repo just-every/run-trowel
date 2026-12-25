@@ -3,6 +3,7 @@ import { e, hidden } from '../../fields.ts'
 import { wrote } from '../../lead-view.ts'
 import { Invalid, type Context } from '../../model.ts'
 import { requestTime } from './mail.ts'
+import type { Standing } from './standing.ts'
 import { answerByOwner, longest, openRequest, proposedText, readText, type OpenRequest } from './by-owner.ts'
 
 const link = (path: string, releaseId: string, id: string) =>
@@ -10,11 +11,9 @@ const link = (path: string, releaseId: string, id: string) =>
 export const answerLink = (releaseId: string, id: string) => link('/app/answer', releaseId, id)
 const requestLink = (releaseId: string, id: string) => link('/app/leads', releaseId, id)
 
-/** Where the owner can still write, the link to it. An answer that went out or a stop closes it. */
-export function answerAction(row: { id: string; standing: { words: string }; stop?: unknown; stopped?: boolean }, releaseId: string) {
-  const open = !row.stop && !row.stopped && /^(Open|An answer waits|An answer went to this address|The mail service (refused|took no more))/.test(row.standing.words)
-  return open ? `<a class="button" href="${e(answerLink(releaseId, row.id))}">Answer</a>` : ''
-}
+/** Where the owner can still write, the link to it. */
+export const answerAction = (row: { id: string; standing: Standing }, releaseId: string) =>
+  row.standing.writable ? `<a class="button" href="${e(answerLink(releaseId, row.id))}">Answer</a>` : ''
 
 const fields = (open: OpenRequest, text?: string) => hidden('releaseId', open.publication.id) + hidden('id', open.row.id) +
   (text === undefined ? '' : hidden('text', text))

@@ -9,6 +9,8 @@ type Env = Bindings & { TROWEL_REPLY_DOMAIN_ID?: string }
 /** How an answer the owner writes here leaves, or the settings that keep it here, by name. */
 export interface OwnerMail {
   mail?: ReplyMail
+  /** What an agent's answer leaves by, where that is set up. */
+  forAgents?: ReplyMail
   /** The sender people see and write back to. The relay sets its own, so there is none to name here. */
   from?: string
   missing: string[]
@@ -40,9 +42,9 @@ export const asksAboutMail = (env: Env) => env.MAIL_PROVIDER === 'resend' ? repl
 
 export function ownerMail(env: Env): OwnerMail {
   const relay = relayMail(env)
-  if (relay) return { mail: relay, missing: [] }
-  const mail = replyMail(env) ?? ownSender(env)
-  if (mail) return { mail, from: env.MAIL_FROM, missing: [] }
+  if (relay) return { mail: relay, forAgents: relay, missing: [] }
+  const forAgents = replyMail(env), mail = forAgents ?? ownSender(env)
+  if (mail) return { mail, forAgents, from: env.MAIL_FROM, missing: [] }
   const { on, missing } = noticeSetup(env)
   if (env.MAIL_PROVIDER === 'rer' && on) return { missing: replyGaps(env) }
   return { missing: missing.length ? missing : ['MAIL_FROM: one bare address with its domain in lower case'] }

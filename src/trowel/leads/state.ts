@@ -20,6 +20,9 @@ export const status = `CASE
   ELSE COALESCE(a.outcome,'captured')
 END`
 
+/** The company that handles requests for this one has confirmed that it got request `r`. */
+export const passedOn = "EXISTS (SELECT 1 FROM lead_attempts WHERE lead_id=r.id AND outcome='delivered')"
+
 export const disclosed = `EXISTS (
   SELECT 1 FROM tw_releases l JOIN tw_revisions p ON p.id=json_extract(l.body,'$.revision')
   WHERE l.id=r.release_id AND json_extract(p.body,'$.requestReceiver')=d.endpoint

@@ -120,6 +120,14 @@ test('a refused answer can be corrected, and an uncertain one is never repeated'
   assert.match((await send(await read(item, 'Shorter.'))).html, /takes this answer again from|takes no more mail/)
   assert.equal(edge.mails.length, 2)
   assert.match(await view(path(item)), /takes this answer again from/)
+  // Without a time to try again it stays open, and nobody is led to an answer that cannot leave.
+  const requestPage = item => view(path(item).replace('/answer', '/leads'))
+  assert.match(await requestPage(item), />Answer<\/a>/)
+  const [{ retry_at: retryAt }] = await sql('SELECT retry_at FROM lead_replies')
+  await sql('UPDATE lead_replies SET retry_at=NULL')
+  assert.match(await requestPage(item), /took no more mail just then[^<]*It cannot be sent again from here\./)
+  assert.doesNotMatch(await requestPage(item), />Answer<\/a>/)
+  await sql('UPDATE lead_replies SET retry_at=' + retryAt)
   const other = await capture('other@example.invalid', false)
   edge.next = () => new Response(null, { status: 503 })
   const form = await read(other)
@@ -205,6 +213,9 @@ test('a stop heard by any tool holds the owner’s answer, said again too, and a
   assert.equal(mails.length, 1)
   edge.event = 'complained'
   await scheduled()
+  // That person has the answer. Nobody is told to write to them once more from their own mailbox.
+  assert.match(await view(path(other)), /This request has its answer\.[^<]*an answer reported as spam\) to stop\./)
+  assert.doesNotMatch(await view(path(other)), /your own mailbox/)
   const next = await capture('other@example.invalid', false)
   assert.match(await view(path(next)), /an answer reported as spam\) to stop/)
 })

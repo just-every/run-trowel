@@ -144,8 +144,13 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
     assert.match(line('out@example.invalid')[0],/^Ruled out\./)
     assert.match(line('stop@example.invalid')[0],/does not want to be written to/)
   }
+  assert.doesNotMatch(await (await open(old)).text(),/A yes sends nothing/)
   await publish(live,{})
   assert.equal((await status(moved)).approval.outdated,true)
+  // The owner reads the same in Requests and on the approval page, before they say a yes that sends nothing.
+  assert.match(await (await site.request(site.origin+'/app/requests',{headers:{cookie:site.cookie}})).text(),
+    /Open\. An answer waits for your decision, but what it rests on has changed since, so a yes sends nothing\. Decline it/)
+  assert.match(await (await open(old)).text(),/What this answer rests on has changed since it was written\. A yes sends nothing\./)
   assert.notEqual((await decide(old)).approval?.state,'executed')
   assert.deepEqual(await decisions(moved),[])
   assert.equal(messages.length,0)
@@ -154,7 +159,7 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
 
 test('an owner who may not decide about an answer, or who answered by hand, reads where it stands',async t=>{
   const site = await asked(t)
-  const {write,args,propose,open,adopt,messages,origin,cookie,request} = site
+  const {write,args,propose,open,adopt,messages,origin,cookie,request,database,edge,call,decide} = site
   const list = async () => (await request(origin+'/app/requests',{headers:{cookie}})).text()
   // A policy can name somebody else, so that not every owner decides.
   await adopt(byApproval('role:editor'))
@@ -177,8 +182,25 @@ test('an owner who may not decide about an answer, or who answered by hand, read
   assert.equal((await form({...hidden,text:'By hand.',step:'send'})).status,303)
   assert.match(await list(),/Answered from here\. (?!The agent)[^<]+ wrote it, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\. The mail service took the answer\./)
   assert.match(await (await open(waiting)).text(),/This request already has an answer\. A yes sends nothing\./)
-  assert.notEqual((await site.decide(waiting)).approval?.state,'executed')
+  assert.notEqual((await decide(waiting)).approval?.state,'executed')
   assert.equal(messages.length,1)
+
+  // One person asks twice. The answer to the first may not be about the second, which stays open and says so everywhere.
+  const first = await write('twice@example.invalid'), second = await write('twice@example.invalid')
+  const other = await propose(await args(second),'approval_required')
+  edge.post = () => new Response(null,{status:503})
+  await decide(await propose(await args(first),'approval_required'))
+  assert.match(await (await open(other)).text(),/One other request came from this address\.<\/b> An answer may have gone out to one of them\./)
+  await decide(other,'reject')
+  const line = item => call('lead.requests',{view:'notices'}).then(({items})=>items.find(({id})=>id===item.id))
+  const own = async item => (await (await request(origin+'/app/leads?release='+item.releaseId+'&receipt='+item.id,{headers:{cookie}})).text())
+  assert.match(await own(second),/<b>Open\. An answer may have gone to this address after this request, for another request of theirs\.<\/b>[^]*>Answer<\/a>/)
+  assert.deepEqual([(await line(second)).otherAnswer,(await line(first)).answer],['uncertain','uncertain'])
+  await (await database()).prepare("UPDATE lead_replies SET disposition='accepted' WHERE lead_id=?").bind(first.id).run()
+  assert.match(await own(second),/<b>Open\. An answer went to this address after this request, for another request of theirs\.<\/b>/)
+  assert.equal((await line(second)).otherAnswer,'accepted')
+  await site.suppress(second)
+  assert.deepEqual([(await line(second)).stopped,(await line(second)).wroteAgain],[true,false])
 })
 
 test('a rule that lets answers go unasked, or a lasting yes to answers, never decides that a request fits',async t=>{

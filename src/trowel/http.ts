@@ -90,7 +90,7 @@ export async function trowel(request:Request,env:Bindings,waitUntil?:(work:Promi
     if (approval && request.method==='GET' && response?.ok && response.headers.get('Content-Type')?.startsWith('text/html')) {
       const session = await operatorAuth(env).getSession(request)
       const owner = session && workspaceRole({role:session.operator.role,active:session.operator.status==='active'})==='owner'
-      return owner ? await showPeople(env.DB,response,approval,base.now) : response
+      return owner ? await showPeople(env.DB,response,approval,base.now,ownerMail(env).forAgents) : response
     }
     const id = new URL(request.url).searchParams.get('revision')
     if (pathname==='/agents' && id && response?.headers.get('Content-Type')?.startsWith('text/html')) {
