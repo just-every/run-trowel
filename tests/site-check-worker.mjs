@@ -25,8 +25,13 @@ test('a page is read on the built Worker, and one behind a name turned private i
   const { request, origin, cookie } = installed, { view, make, connect } = ownAgents(installed)
   const post = fields => request(origin + '/app/checks', { method: 'POST', redirect: 'manual', headers: { origin, cookie }, body: new URLSearchParams(fields) })
 
-  assert.equal((await post({ add: website + '/' })).status, 303)
   const agent = connect((await make('Checker', 'work')).key.token)
+  // Before the owner has added a website, the agent learns the owner's first step.
+  assert.match((await agent.call('site.list')).result.next, /Ask the owner to add it under Site checks, \/app\/checks\./)
+  const early = await agent.call('site.check_page', { url: website + '/menu', idempotency_key: randomUUID() })
+  assert.equal(early.code, 'forbidden')
+  assert.match(early.problem.next, /^Tell the owner what this names\./)
+  assert.equal((await post({ add: website + '/' })).status, 303)
   const { canCheck, websites: [{ siteId, proof }] } = (await agent.call('site.list')).result
   assert.equal(canCheck, true)
   routes.set(proof.file, () => new Response(proof.text))

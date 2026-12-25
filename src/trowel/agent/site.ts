@@ -1,19 +1,19 @@
 import { ToolRefusal } from '../../modules/agent-door/index.ts'
 import type { JsonSchema, JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command } from '../model.ts'
-import { commands, pageMegabytes } from '../sites/pages.ts'
-import { urlLimit } from '../sites/urls.ts'
+import { commands, ownSite, pageMegabytes } from '../sites/pages.ts'
+import { publicUrl, urlLimit } from '../sites/urls.ts'
 import type { AgentAccess } from './tools.ts'
 
 const object = (properties: Record<string, JsonSchema>, required: string[]): JsonSchemaObject => ({ type: 'object', properties, required, additionalProperties: false })
 const page = (description: string) => ({ type: 'string', minLength: 1, maxLength: urlLimit, description })
+const unproven = 'Tell the owner what this names. trowel.site.list shows each website and the proof it waits for.'
 
 export const siteCommands: Record<string, Command> = {
   ...commands,
   async 'site.check_page'(ctx, input) {
     try { return await commands['site.check_page']!(ctx, input) } catch (error) {
-      if (error instanceof Invalid && error.status === 403) throw new ToolRefusal('forbidden', error.message,
-        { next: 'Tell the owner what this names. trowel.site.list shows each website and the proof it waits for.' })
+      if (error instanceof Invalid && error.status === 403) throw new ToolRefusal('forbidden', error.message, { next: unproven })
       if (error instanceof Invalid && error.status === 429) throw new ToolRefusal('conflict', 'This website is being read already, or its server asked for a pause. No page was opened.',
         { next: 'Wait a minute, then call again with a new idempotency_key.' })
       throw error
@@ -28,7 +28,14 @@ export const siteTools: NonNullable<AgentAccess['optionalTools']> = {
     outputSchema: { type: 'object' },
     classes: ['standard', 'external'],
     classify: () => [{ class: 'standard', facts: { measure: 1 } }, { class: 'external', facts: { measure: 1, counterparty: 'public' } }],
-    summary: input => ({ target: { id: String(input.url) }, items: ['Read ' + input.url + ' and record what is found. Nothing on the website changes.'] }),
+    // Nobody is asked for a yes to a check that could not run.
+    async summary(input, ctx) {
+      const url = publicUrl(String(input.url))
+      if (url) try { await ownSite(ctx, url) } catch (error) {
+        throw error instanceof Invalid ? new ToolRefusal('forbidden', error.message, { next: unproven }) : error
+      }
+      return { target: { id: String(input.url) }, items: ['Read ' + input.url + ' and record what is found. Nothing on the website changes.'] }
+    },
   },
   'site.list': {
     description: 'List the company\'s own websites, which of them the owner has proven, and the pages checked last. canCheck false says why no page can be opened from here. A website with provenAt null waits for its proof: publish the file with its text, or put the tag in the head of proof.page, then ask the owner to press Look for the proof under Site checks. Only the owner adds, proves and removes a website.',

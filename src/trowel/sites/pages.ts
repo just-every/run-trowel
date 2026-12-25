@@ -65,6 +65,7 @@ function website(ctx: Context, input: Input): URL {
   return url
 }
 
+const checksPath = '/app/checks'
 const proofFile = (site: Site) => new URL('/.well-known/trowel-verification/' + site.id + '.txt', site.origin)
 export const proofTag = (site: Pick<Site, 'token'>) => `<meta name="${proofName}" content="${site.token}">`
 
@@ -133,7 +134,7 @@ async function siteById(ctx: Context, input: Input): Promise<Site> {
 }
 
 /** The proven address that covers a page. Without one, whatever address waits for its proof. */
-async function covering(ctx: Context, url: URL): Promise<Site | undefined> {
+async function covering(ctx: Pick<Context, 'db'>, url: URL): Promise<Site | undefined> {
   const sites = await ctx.db.prepare('SELECT * FROM trowel_sites WHERE origin=? ORDER BY verified_at IS NULL,length(scope) DESC').bind(url.origin).all<Site>()
   return sites.results.find(site => inScope(site, url))
 }
@@ -169,13 +170,20 @@ const readPrior = `SELECT receipt_json FROM trowel_site_audits WHERE site_id=? A
   AND json_extract(receipt_json,'$.pages[0].outcome') IN ('html','missing','redirect_loop')
   ORDER BY json_extract(receipt_json,'$.capturedAt') DESC,rowid DESC LIMIT 1`
 
+/** The proven website a page belongs to. Asked before anybody is asked for a yes, and again before the page is opened. */
+export async function ownSite(ctx: Pick<Context, 'db'>, url: URL): Promise<Site> {
+  const site = await covering(ctx, url)
+  if (!site) throw new Invalid(`${url.origin} is not listed as the company’s own website yet. The owner adds it once under Site checks, ${checksPath}, and the screen then shows the proof to publish.`, 403)
+  if (!site.verified_at || !crawlable(site, url)) {
+    throw new Invalid(`Nobody has shown yet that ${url.origin} is the company’s own website. The owner does that once under Site checks, ${checksPath}.`, 403)
+  }
+  return site
+}
+
 const checkPage: Command = async (ctx, input) => {
   requireChecks(ctx)
   const url = website(ctx, input)
-  const site = await covering(ctx, url)
-  if (!site?.verified_at || !crawlable(site, url)) {
-    throw new Invalid(`Nobody has shown yet that ${url.origin} is the company’s own website. The owner does that once under Site checks, /app/checks.`, 403)
-  }
+  const site = await ownSite(ctx, url)
   return withEgress(ctx, site.origin, async network => {
     const proof = await readProof(network, site)
     if (!proof.proven) throw new Invalid(`The page was not opened, because its website does not show the company’s proof now. ${proof.why}`, 403)
@@ -280,10 +288,11 @@ export async function websites(ctx: Pick<Context, 'db'>) {
 const listSites: Command = async (ctx, input) => {
   const url = input.url === undefined ? undefined : publicUrl(field(input, 'url', urlLimit))
   if (url === null) throw new Invalid('Use the https address of the page that was checked.')
-  const why = closed(ctx)
+  const why = closed(ctx), sites = await websites(ctx)
   return {
     canCheck: !why, ...(why && { why }),
-    websites: await websites(ctx), checks: await recorded(ctx, Number(input.limit ?? 20), url?.href), note: notMeasured,
+    ...(!why && !sites.length && { next: `No website is listed yet. Ask the owner to add it under Site checks, ${checksPath}. This list then shows the proof to publish.` }),
+    websites: sites, checks: await recorded(ctx, Number(input.limit ?? 20), url?.href), note: notMeasured,
   }
 }
 
