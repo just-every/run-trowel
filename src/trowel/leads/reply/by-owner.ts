@@ -6,7 +6,7 @@ import { paused, stopped } from '../../outcomes/business-relay.ts'
 import { digest } from '../../revisions.ts'
 import { requestKey } from '../form.ts'
 import { inbox } from '../inbox.ts'
-import { toldWhom } from '../stops/store.ts'
+import { inAgain, toldWhom, wroteAgain } from '../stops/store.ts'
 import { replyTools } from './asked.ts'
 import { subject } from './mail.ts'
 import { sendOnce } from './send.ts'
@@ -26,7 +26,8 @@ export async function openRequest(ctx: Context, releaseId: string, id: string) {
   const hold = (await ctx.db.prepare(`SELECT ${stopped} AS stopped, ${paused} AS paused`).first<{ stopped: number; paused: number }>())!
   // One yes decides both only before the first attempt. After it the assessment comes from the request itself.
   const undecided = result.eligibility === 'not_qualified' && result.decision === 'unknown' && result.disposition === 'none'
-  return { row, publication, result, undecided, blocked: blocked(result, undecided, hold), mail: { subject, closing: closing(publication.url) } }
+  const why = blocked(result, undecided, hold), again = row.stop && wroteAgain(row.stop, row.capturedAt, row.resent)
+  return { row, publication, result, undecided, blocked: why && again ? why + ' ' + inAgain : why, mail: { subject, closing: closing(publication.url) } }
 }
 export type OpenRequest = Awaited<ReturnType<typeof openRequest>>
 

@@ -92,6 +92,8 @@ export interface Context {
   notices?: import('./leads/notices/mail.ts').NoticeSetup
   /** How an answer the owner writes here leaves. */
   answers?: import('./leads/reply/owner-mail.ts').OwnerMail
+  /** Whether an approval waits for the signed-in person, or only may be read by them. */
+  decides?: import('./leads/reply/decider.ts').Decider
   /** The company sends through a relay that keeps one opt-out list for all its tools. */
   sharedOptOuts?: import('./leads/stops/relay.ts').OptOutRelay
   /** The company's name from its Business settings, where it has one. */

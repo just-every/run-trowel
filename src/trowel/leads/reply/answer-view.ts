@@ -20,7 +20,7 @@ const fields = (open: OpenRequest, text?: string) => hidden('releaseId', open.pu
   (text === undefined ? '' : hidden('text', text))
 
 function write(ctx: Context, open: OpenRequest, text: string) {
-  return `<p>One request gets one answer from here. If they write back, their mail goes to ${ctx.answers?.from ? e(ctx.answers.from) : 'your company’s support address in Run Edit Run, or to its owner'}.</p>
+  return `<p>One request gets one answer from here. If they write back, their mail goes to ${ctx.answers?.from ? e(ctx.answers.from) : 'your company’s support address in Run Edit Run, the service that sends this mail. If none is saved there, it goes to the owner of the company’s account'}. It does not show in Trowel.</p>
     <form action="/app/answer" method="post" class="stack">${fields(open)}
     <label>Your answer<textarea name="text" required maxlength="${longest}" rows="9" autofocus>${e(text)}</textarea></label>
     <small>Up to ${longest} characters, plain text. Nothing is sent yet. You read the whole mail first.</small>
