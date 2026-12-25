@@ -8,8 +8,8 @@ import { step } from './hosted-worker.mjs'
 export const words = 'Yes, trials are available.\nWhich week suits you?'
 export const form = {question:'What would you like to know?',telephone:'We call only about this request.'}
 
-export async function asked(t, policy=autonomousPolicy()) {
-  const site = await fixture(t,undefined,undefined,policy)
+export async function asked(t, policy=autonomousPolicy(), wrangler) {
+  const site = await fixture(t,wrangler,undefined,policy)
   const {call,request,origin,cookie,post,page,database,adopt} = site
   /** A new version of the page, with what its form asks. */
   const publish = async (previous,asks) => {
