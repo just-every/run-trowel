@@ -198,6 +198,9 @@ export function lookPreview(look?: Look) {
   </main></body></html>`
 }
 
+/** A slip in the address can still be corrected while the form is open. The address itself is not repeated here. */
+export const correctable = 'If you mistyped your address, go back, correct it and send the form again.'
+
 /** What a visitor reads after sending a request, in the look of the page they came from. */
 export function receivedPage(look: Look, next?: string, company = 'The company') {
   return `<!doctype html>
@@ -214,6 +217,7 @@ export function receivedPage(look: Look, next?: string, company = 'The company')
       ${logoMark(look)}<h1>Request received</h1>
       <p class="answer">Thank you. ${escape(company)} received your request.</p>${next ? `
       <p class="answer">${escape(next)}</p>` : ''}
+      <p>${correctable}</p>
     </div>
   </main>
 </body>

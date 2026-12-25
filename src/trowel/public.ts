@@ -8,7 +8,7 @@ import { record } from './outcomes/index.ts'
 import { uncounted } from './outcomes/receipts.ts'
 import { fromMachine } from './outcomes/machines.ts'
 import { labelQuestions } from './pages/questions.ts'
-import { actionLink, receivedPage } from './pages/render.ts'
+import { actionLink, correctable, receivedPage } from './pages/render.ts'
 import { hasLook } from './look/render.ts'
 import type { Look } from './look/store.ts'
 import { loopbackOrigin } from './publishing.ts'
@@ -59,7 +59,7 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     const known = (await ctx.companyName?.().catch(() => undefined))?.trim()
     const company = known && known !== branding.name ? known : 'The company'
     if (hasLook(look)) return new Response(receivedPage(look, asks?.next, company), { headers })
-    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. ${e(company)} received your request.</p>${next}</main></html>`, { headers })
+    return new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Request received</title><main style="margin:10vh auto;padding:0 1rem;max-width:36rem;font:1.25rem system-ui;color:${branding.primaryColor}"><h1>Request received</h1><p>Thank you. ${e(company)} received your request.</p>${next}<p>${correctable}</p></main></html>`, { headers })
   }
   const row = await ctx.db.prepare(`SELECT r.body, r.action, p.body AS revision, p.html, f.release_id AS leadForm
     FROM tw_routes t JOIN tw_releases r ON t.current_id=r.id

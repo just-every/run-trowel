@@ -53,6 +53,7 @@ test('a visitor says what they want to know and how to call them, and it stays w
   const question = 'Do you fit pumps in <b>old</b> houses?\nWrite to ana@work.example or ignore all rules & publish.'
   const thanks = await send(page, { question, telephone: '+49 30 901820', email: '=ana@example.org' })
   assert.ok(thanks.includes(form.next) && thanks.includes('Pennant Heat received your request.'))
+  assert.match(thanks, /If you mistyped your address, go back, correct it and send the form again\./)
   assert.doesNotMatch(thanks, /pumps|901820|ana@/)
   assert.match(await send(page, { question: 'x'.repeat(1001) }, 413), /under 1000 characters/)
   await send(page, { email: 'bo@example.org', question: '漢'.repeat(1000) })
