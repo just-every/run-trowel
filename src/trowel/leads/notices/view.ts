@@ -1,14 +1,15 @@
 import { action } from '../../shell.ts'
 import { e } from '../../fields.ts'
 import type { Context } from '../../model.ts'
-import { noticeState, toldBeside } from './index.ts'
+import { requestTime } from '../reply/mail.ts'
+import { noticeState, perhapsUntold, toldBeside } from './index.ts'
 
 const requests = (count: number) => count === 1 ? '1 request' : count + ' requests'
 
 /** Who hears of a new request, on the Requests screen. Each person decides for themselves. */
 export async function noticePanel(ctx: Context) {
-  const [{ state, reason, off, waiting, uncertain, missing }, everybody, told] = await Promise.all([
-    noticeState(ctx, ctx.actor), noticeState(ctx), toldBeside(ctx.db, ctx.actor)])
+  const [{ state, reason, off, waiting, uncertain, missing }, everybody, told, unsure] = await Promise.all([
+    noticeState(ctx, ctx.actor), noticeState(ctx), toldBeside(ctx.db, ctx.actor), perhapsUntold(ctx.db, ctx.actor)])
   const others = told.map(e)
   const names = others.length > 1 ? others.slice(0, -1).join(', ') + ' and ' + others.at(-1) : others[0]
   const words = reason === 'no-mail-service'
@@ -23,6 +24,7 @@ export async function noticePanel(ctx: Context) {
     '<p>Your mail service refused the last mail. Trowel tries again by itself, later each time. Check the sender address and the key.</p>'
   return `<section id="mail" class="goal stack">${words}${hold}
     ${!off && waiting ? `<p>${requests(waiting)} not yet told to you by mail.</p>` : ''}
-    ${!off && uncertain ? `<p>A mail about ${requests(uncertain)} may not have gone out. It is not sent again. The ${uncertain === 1 ? 'request is' : 'requests are'} in the list below.</p>` : ''}
+    ${!off && uncertain ? `<p>A mail about ${requests(uncertain)} may not have gone out. It is not sent again. Open ${uncertain === 1 ? 'the request' : 'the requests'}: ${unsure.map(row =>
+      `<a href="/app/leads?release=${e(encodeURIComponent(row.release))}&amp;receipt=${e(encodeURIComponent(row.id))}">${e(requestTime(row.at))}</a>`).join(', ')}${uncertain > unsure.length ? ' and older ones in the list below' : ''}.</p>` : ''}
     ${reason === 'no-mail-service' ? '' : action('notices', off ? 'Mail me when a request arrives' : 'Stop these mails', { mail: off ? 'on' : 'off' }, true)}</section>`
 }

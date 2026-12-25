@@ -165,7 +165,7 @@ export function leadView({ counts, gone, window, now, publication, results, more
     <small>This rule is called ${criterion}. All requests for this release. Erasure and expiry remove decisions and leave the inquiry unknown.
     Qualification sends nothing and is independent of delivery and sales.</small>` : ''}
     ${windowForm(window,publication.id)}
-    <p>Contact details expire after 30 days or sooner if the destination requires it. Erasure clears the address, the telephone number and the question of one request and keeps the anonymous count.
+    <p>Contact details go 30 days after the request, or sooner if the company you pass them on to asks for that, and with them the yes to marketing.Erasure clears the address, the telephone number and the question of one request and keeps the anonymous count.
     When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.
     Mails about them in your own mailboxes and at your mail service stay there until you delete them yourself.</p>`
   return `${head('Requests · '+brand)}${nav(brand,true,'Requests',publication.revision)}

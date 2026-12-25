@@ -193,7 +193,8 @@ test('a refused mail goes again with what came since, and an uncertain one never
   await send()
   assert.equal(sent.length, 3)
   assert.equal((await noticeState(ctx(), 'mara')).uncertain, 1)
-  assert.match(await noticePanel(ctx()), /may not have gone out\. It is not sent again/)
+  const { lead_id: unsure } = sql.prepare("SELECT lead_id FROM lead_notices WHERE state='uncertain'").get()
+  assert.match(await noticePanel(ctx()), new RegExp('A mail about 1 request may not have gone out\\. It is not sent again\\. Open the request: <a href="/app/leads\\?release=[^"]+&amp;receipt=' + unsure + '">[^<]+</a>\\.'))
   // A Worker that went away in the middle leaves the same doubt.
   await ask()
   sql.exec("UPDATE lead_notices SET state='sending',mail_id='gone',sent_at=1 WHERE state='waiting'")

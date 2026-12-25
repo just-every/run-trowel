@@ -15,7 +15,7 @@ function screen(brand:string,title:string,content:string,owner=true){
  return `${head(title+' · '+brand,'main{max-width:900px}.card p{max-width:70ch}')} ${nav(brand,owner,title)}
  <main id="main"><header><h1>${title}</h1></header><article class="stack">${content}</article></main></body></html>`
 }
-const download=`<p><a href="/app/contacts.csv">Download all contacts (CSV)</a> · Requests from here and imported leads. Contacts from here expire after 30 days or sooner.
+const download=`<p><a href="/app/contacts.csv">Download all contacts (CSV)</a> · Requests from here and imported leads. Contacts from here go 30 days after the request, and with them the yes to marketing.
  Keep a copy only as long as you told people you would, and delete anyone you erase here from it too.</p>
  <p><b>Before a mailing</b> leave out everybody with yes under Do not contact or without yes under Marketing. Whoever pressed the link to stop under one of your mails is known to your mail service first and can be missing here, so leave out whom it lists as opted out as well.</p>`
 export async function checks(ctx:Context,brand:string,pages:string){
@@ -29,7 +29,7 @@ export async function checks(ctx:Context,brand:string,pages:string){
 async function newest(ctx:Context){
  const list=await latestInquiries(ctx),open=list.filter(row=>row.standing.open).length,unsure=list.filter(row=>row.standing.unsure).length
  return `<h2>Newest requests</h2>${list.length?`<p><b>${open===1?'1 of these is open.':open?open+' of these are open.':'None of these is open.'}</b>${unsure?` ${unsure===1?'One answer':unsure+' answers'} may not have gone out. The request below says so.`:''}</p>`:''}${list.map(row=>`<div class="spread item"><div><b>${e(row.email)}</b>${row.stopped?' <span class="pill amber">Do not contact</span>':''}<p>/p/${e(row.slug)} · ${e(requestTime(row.capturedAt))}</p>${wrote(row)}${standingLine(row.standing)}</div>
- <p class="actions">${answerAction(row,row.releaseId)}<a href="/app/leads?release=${e(encodeURIComponent(row.releaseId))}&amp;receipt=${e(encodeURIComponent(row.id))}">Open</a></p></div>`).join('')||'<p>No requests here. Contacts expire after 30 days or sooner.</p>'}
+ <p class="actions">${answerAction(row,row.releaseId)}<a href="/app/leads?release=${e(encodeURIComponent(row.releaseId))}&amp;receipt=${e(encodeURIComponent(row.id))}">Open</a></p></div>`).join('')||'<p>No requests here. Contacts go 30 days after the request, and with them the yes to marketing.</p>'}
  ${list.length===latestLimit?`<p>These are the newest ${latestLimit}. The download has all of them.</p>`:''}`
 }
 export async function releases(ctx:Context,brand:string,requests:boolean,restore:boolean,params:URLSearchParams){

@@ -145,6 +145,17 @@ export async function toldBeside(db: D1Database, person: string) {
   return results.map(({ name }) => name)
 }
 
+/** A mail that may not have gone out: by its own answer, or because its Worker went away in the middle. */
+const lost = (now: string) => `(state='uncertain' OR state='sending' AND sent_at<${now}) AND ${open}`
+
+/** The newest open requests that this person may not have been told of. */
+export async function perhapsUntold(db: D1Database, person: string) {
+  const { results } = await db.prepare(`SELECT id,release_id AS release,captured_at AS at FROM lead_receipts WHERE id IN
+      (SELECT lead_id FROM lead_notices WHERE operator_id=? AND ${lost('?')}) ORDER BY captured_at DESC,id LIMIT 5`)
+    .bind(person, Date.now() - lease).all<{ id: string; release: string; at: string }>()
+  return results
+}
+
 /** Who hears of a new request. With `person`, what waits and what went for that one. */
 export async function noticeState(ctx: Context, person?: string) {
   const row = await ctx.db.prepare(`SELECT ${stopped} AS stopped,${paused} AS paused,
@@ -152,8 +163,7 @@ export async function noticeState(ctx: Context, person?: string) {
         WHERE o.role='owner' AND o.status='active' AND COALESCE(p.off,0)=0) AS people,
       COALESCE((SELECT off FROM lead_notice_people WHERE operator_id=?1),0) AS off,
       (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE state='waiting' AND ${wantsNotices} AND (?1 IS NULL OR operator_id=?1)) AS waiting,
-      (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE (state='uncertain' OR state='sending' AND sent_at<?2)
-        AND ${open} AND (?1 IS NULL OR operator_id=?1)) AS uncertain,
+      (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE ${lost('?2')} AND (?1 IS NULL OR operator_id=?1)) AS uncertain,
       (SELECT COUNT(*) FROM lead_notice_people WHERE answer IN ('rejected','rate_limited') AND ${wantsNotices}
         AND (?1 IS NULL OR operator_id=?1)) AS refused`)
     .bind(person ?? null, Date.now() - lease).first<Counts>()
