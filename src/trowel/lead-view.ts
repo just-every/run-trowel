@@ -1,6 +1,7 @@
 import { action,head,nav } from './shell.ts'
 import { e,hidden } from './fields.ts'
 
+import { elsewhereForm } from './leads/elsewhere-view.ts'
 import { mailbox, requestTime } from './leads/reply/mail.ts'
 import { standingLine } from './leads/reply/standing.ts'
 import { answerAction } from './leads/reply/answer-view.ts'
@@ -151,13 +152,13 @@ function nextOpen(newest: Awaited<ReturnType<typeof latestInquiries>>, receipt: 
 }
 
 /** With `one`, this is the page of one request, which comes before everything about the release. */
-export function leadView({ counts, gone, window, now, publication, results, more, erased }: Awaited<ReturnType<typeof inbox>>, brand: string, page: number, one?: { receipt: string, newest: Awaited<ReturnType<typeof latestInquiries>> }) {
+export function leadView({ counts, gone, window, now, people, publication, results, more, erased }: Awaited<ReturnType<typeof inbox>>, brand: string, page: number, one?: { receipt: string, newest: Awaited<ReturnType<typeof latestInquiries>> }) {
   const link = '/app/leads?release=' + encodeURIComponent(publication.id)
   const requests = `${one ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>${nextOpen(one.newest,one.receipt)}` : ''}
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
       <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing && yesStands(row.stop,row.capturedAt,row.corrected)?'allowed on the form, unless your mail service knows a stop':'off'}</p>${wrote(row)}${standingLine(row.standing)}
       <p class="actions" style="margin:12px 0">${answerAction(row,publication.id)}</p>
-      ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
+      ${qualificationForm(row,publication.id)}${elsewhereForm(row,publication.id,people,now)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || (erased ? '<p><b>The address, the telephone number and the question of this request are erased.</b> Only the anonymous count keeps it.</p>' :
       '<p>No current contact details for this release.</p>')}`
   const about = `${counts ? `<h2>Which requests fit your offer</h2>${qualificationSummary(counts)}
@@ -166,7 +167,7 @@ export function leadView({ counts, gone, window, now, publication, results, more
     <small>This rule is called ${criterion}. All requests for this release. Erasure and expiry remove decisions and leave the inquiry unknown.
     Qualification sends nothing and is independent of delivery and sales.</small>` : ''}
     ${windowForm(window,publication.id)}
-    <p>Contact details go 30 days after the request, or sooner if the company you pass them on to asks for that, and with them the yes to marketing.Erasure clears the address, the telephone number and the question of one request and keeps the anonymous count.
+    <p>Contact details go 30 days after the request, or sooner if the company you pass them on to asks for that, and with them the yes to marketing. Erasure clears the address, the telephone number and the question of one request and keeps the anonymous count.
     When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.
     Mails about them in your own mailboxes and at your mail service stay there until you delete them yourself.</p>`
   return `${head('Requests · '+brand)}${nav(brand,true,'Requests',publication.revision)}

@@ -5,6 +5,7 @@ import { Invalid, type Command, type Context, type Input } from '../model.ts'
 import type { ReplyMail } from '../leads/reply/mail.ts'
 import { proposalStanding, proposalSummary, replyContext, replyPermission, replyStanding, replySummary, replyTarget } from './reply.ts'
 import { STOP_CALLS, STOP_SCOPES } from '../leads/stops/company-stops.ts'
+import { elsewhereSummary } from '../leads/elsewhere.ts'
 import { assessmentHead } from '../leads/qualification.ts'
 import { readReport } from '../observations/store.ts'
 import { outsideList } from '../leads/outside.ts'
@@ -15,7 +16,7 @@ import { planLook } from '../look/store.ts'
 import { agentWriter } from './write.ts'
 import { nativeNext } from './answers.ts'
 import { essentials, optional, roles, titles, type Role } from './catalogue.ts'
-import { campaignOutput, recordStopOutput, stopsOutput, suppressionOutput, historyOutput, replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, schemas, validateInput } from './input.ts'
+import { campaignOutput, recordStopOutput, stopsOutput, suppressionOutput, historyOutput, replyOutput, replyStatusOutput, experimentQualityOutput, assessmentOutput, qualifyOutput, qualificationOutput, recordElsewhereOutput, schemas, validateInput } from './input.ts'
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
@@ -168,7 +169,7 @@ export function agentRegistry(
         stopCall ? STOP_SCOPES[stopCall] :
         name === 'lead.stops' || name === 'lead.record_stop' ? stopsScope :
         name === 'lead.confirm' ? confirmationScope :
-        name === 'lead.assessment' || name === 'lead.qualify' ? qualificationScope :
+        name === 'lead.assessment' || name === 'lead.qualify' || name === 'lead.record_elsewhere' ? qualificationScope :
         name === 'lead.qualification' || name === splitQuality ? 'trowel:lead:quality' : 'trowel:' + area + ':' + scope),
       clauses: ['PAGE-AGENT-001', ...definition.clauses],
       untrusted: true,
@@ -242,7 +243,8 @@ export function agentRegistry(
         name==='lead.suppress' ? suppressionOutput : name==='lead.reply_history' ? historyOutput :
         name === 'lead.reply' || name === 'lead.propose_reply' ? replyOutput : name === 'lead.reply_status' ? replyStatusOutput :
         name === splitQuality ? experimentQualityOutput : name === 'lead.qualification' ? qualificationOutput :
-        name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput : { type: 'object' },
+        name === 'lead.assessment' ? assessmentOutput : name === 'lead.qualify' ? qualifyOutput :
+        name === 'lead.record_elsewhere' ? recordElsewhereOutput : { type: 'object' },
       classes: facts.map(item => item.class), classify: input => {
         const classes = structuredClone(facts)
         if (name === 'lead.reply_status' && !input.checkDelivery) return classes.filter(item=>item.class!=='external')
@@ -308,6 +310,7 @@ export function agentRegistry(
                 'Record this assessment only. No contact, delivery or sale.'],
             }
           }
+          if (name === 'lead.record_elsewhere') return elsewhereSummary(input, ctx.db, new Date(ctx.now()).toISOString(), ctx.person)
           if (name === 'lead.confirm') return {
             target: { id: String(input.attemptRef) },
             items: ['Record the verified processor outcome for this attempt only. No dispatch or sale.'],

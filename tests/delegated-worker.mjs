@@ -8,7 +8,7 @@ import { assessment, checks, requestFixture } from './hosted-worker.mjs'
 import { manager, grant, yes, no, clear } from './delegated-qualification.mjs'
 import { maxBodyBytes } from '../src/trowel/agent/qualification-wire.ts'
 
-const names = ['trowel.lead.assessment','trowel.lead.qualify']
+const names = ['trowel.lead.assessment','trowel.lead.qualify','trowel.lead.record_elsewhere']
 const policy = () => {
   const document = autonomousPolicy()
   document.rules.push({id:'hold',class:'sensitive',do:'approval',approver:['person:owner'],wait:'PT1H'})

@@ -5,6 +5,7 @@ import { ToolRefusal } from '../../../modules/agent-door/index.ts'
 import { concealed, Invalid, type Context } from '../../model.ts'
 import { paused, stopped } from '../../outcomes/business-relay.ts'
 import { digest } from '../../revisions.ts'
+import { markWords } from '../elsewhere.ts'
 import { requestKey } from '../form.ts'
 import { inbox } from '../inbox.ts'
 import { inAgain, toldWhom } from '../stops/store.ts'
@@ -27,17 +28,18 @@ export async function openRequest(ctx: Context, releaseId: string, id: string) {
   const hold = (await ctx.db.prepare(`SELECT ${stopped} AS stopped, ${paused} AS paused`).first<{ stopped: number; paused: number }>())!
   // One yes decides both only before the first attempt. After it the assessment comes from the request itself.
   const undecided = result.eligibility === 'not_qualified' && result.decision === 'unknown' && result.disposition === 'none'
-  return { row, publication, result, undecided, blocked: blocked(result, undecided, hold), mail: { subject, closing: closing(publication.url) } }
+  return { row, publication, result, undecided, blocked: blocked(result, undecided, hold, row.dealt ? markWords(row) : null), mail: { subject, closing: closing(publication.url) } }
 }
 export type OpenRequest = Awaited<ReturnType<typeof openRequest>>
 
 type Result = Awaited<ReturnType<typeof selection>>['result']
-function blocked({ eligibility, disposition, decision, stop, retryAfter }: Result, undecided: boolean, hold: { stopped: number; paused: number }) {
+function blocked({ eligibility, disposition, decision, stop, retryAfter }: Result, undecided: boolean, hold: { stopped: number; paused: number }, dealt: string | null) {
   // What already went out comes before a stop, so that nobody writes a second mail to somebody who has the first.
   const gone = disposition === 'accepted' ? 'This request has its answer. One request gets one answer from here.' :
     disposition === 'sending' ? 'An answer is being sent now.' :
     disposition === 'uncertain' ? 'An answer may have gone out. It is not sent again from here. Check with your mail service.' : null
   if (gone) return stop ? `${gone} This person told ${toldWhom(stop)} to stop.` : gone
+  if (dealt) return `Dealt with elsewhere. ${dealt} No answer goes out from here.${stop ? ` This person told ${toldWhom(stop)} to stop.` : ''}`
   if (stop) return `This person told ${toldWhom(stop)} to stop, so no answer goes out from here.${stop.wroteAgain ? ' ' + inAgain : ''}`
   if (eligibility === 'already_attempted') return 'The mail service refused an answer to this request, and it cannot be tried again from here.'
   if (eligibility === 'address_unavailable') return 'The address of this request cannot be used for an answer from here.'

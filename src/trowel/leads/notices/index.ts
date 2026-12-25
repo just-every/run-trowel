@@ -1,6 +1,7 @@
 import type { MailSendResult } from '../../../modules/mail/index.mjs'
 import { Invalid, type Context } from '../../model.ts'
 import { paused, stopped } from '../../outcomes/business-relay.ts'
+import { dealtWith } from '../elsewhere.ts'
 import { latestQualification } from '../qualification.ts'
 import { requestTime } from '../reply/mail.ts'
 import { retainedNow } from '../retention.ts'
@@ -25,9 +26,9 @@ export function queueNotices(ctx: Context, fresh: string, id: string, delivery: 
     ON CONFLICT DO NOTHING`).bind(id, Date.parse(ctx.now), id, delivery)
 }
 
-// One that was answered, ruled out or has expired since needs no mail any more.
+// One that was answered, dealt with elsewhere, ruled out or has expired since needs no mail any more.
 const open = `EXISTS (SELECT 1 FROM lead_receipts r ${latestQualification}
-  WHERE r.id=lead_notices.lead_id AND r.erased_at IS NULL AND ${retainedNow} AND q.decision IS NOT 'ruled_out'
+  WHERE r.id=lead_notices.lead_id AND r.erased_at IS NULL AND ${retainedNow} AND q.decision IS NOT 'ruled_out' AND NOT ${dealtWith}
     AND NOT EXISTS (SELECT 1 FROM lead_replies answer WHERE answer.lead_id=r.id AND answer.disposition='accepted'))`
 const due = `EXISTS (SELECT 1 FROM oa_operators WHERE id=lead_notices.operator_id AND ${answers})
   AND NOT EXISTS (SELECT 1 FROM lead_notice_people p WHERE p.operator_id=lead_notices.operator_id AND (p.off=1 OR p.next_at>?))

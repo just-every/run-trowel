@@ -1,18 +1,19 @@
 import { outsideTool, type OutsideEvent, type OutsideRead } from '../../modules/agent-door/index.ts'
 import { digest } from '../revisions.ts'
+import { dealtWith } from './elsewhere.ts'
 import { latestQualification } from './qualification.ts'
 import { withinRetention } from './retention.ts'
 import { proposedFor } from './reply/asked.ts'
 import { currentAttempt } from './state.ts'
 import { fromRelay, own, stopsFor, wroteAgain } from './stops/store.ts'
 
-/** Requests that still stand. One that was answered, handed over or ruled out is dealt with. An owner
+/** Requests that still stand. One that was answered here or elsewhere, handed over or ruled out is dealt with. An owner
  * who tries their own form is no outsider. Imported leads live in tw_move_leads and never come here. */
 async function requests(db: D1Database, since: string, now: string, limit: number): Promise<OutsideEvent[]> {
   const { results } = await db.prepare(`SELECT r.id,r.email,r.captured_at AS at,r.release_id AS releaseId,t.reference
     FROM lead_receipts r ${latestQualification} ${currentAttempt} LEFT JOIN lead_reply_routes t ON t.lead_id=r.id
     WHERE r.captured_at>=? AND r.synthetic=0 AND r.erased_at IS NULL AND r.email IS NOT NULL AND ${withinRetention}
-      AND q.decision IS NOT 'ruled_out' AND a.outcome IS NOT 'delivered'
+      AND q.decision IS NOT 'ruled_out' AND a.outcome IS NOT 'delivered' AND NOT ${dealtWith}
       AND NOT EXISTS (SELECT 1 FROM lead_replies answer WHERE answer.lead_id=r.id AND answer.disposition='accepted')
       AND lower(r.email) NOT IN (SELECT lower(email) FROM oa_operators UNION SELECT lower(email) FROM bs_team)
     ORDER BY r.captured_at,r.id LIMIT ?`).bind(since, now, limit)

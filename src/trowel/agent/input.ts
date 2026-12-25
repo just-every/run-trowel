@@ -2,6 +2,7 @@ import { validateSchema } from '../../modules/agent-door/json-schema.ts'
 import { ToolRefusal, type JsonSchema, type JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import type { Brief, Copy, Fact, Input, Observation } from '../model.ts'
 import { bases, criterion, decisions, definition, coverage, findings, supportsDecision } from '../leads/qualification.ts'
+import { ways } from '../leads/elsewhere.ts'
 import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qualification.ts'
 import { inquiryCoverage } from '../outcomes/receipts.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
@@ -166,6 +167,8 @@ export const assessmentOutput = closed({
   version, decision, recordedBy:{enum:['none','owner','agent']},
 })
 export const qualifyOutput = closed({ status:{const:'recorded'}, version:{type:'integer',minimum:1} })
+const elsewhereState = { type:'string', pattern:'^(0|[1-9][0-9]{0,14})-(0|[1-9][0-9]{0,14})$' }
+export const recordElsewhereOutput = closed({ status:{const:'recorded'}, state:elsewhereState })
 
 const replyTarget = {releaseId:releaseKey,replyRef:{type:'string',pattern:'^reply-[a-f0-9]{32}$'}}
 const precondition = {type:'string',pattern:'^[a-f0-9]{64}$'}
@@ -205,7 +208,7 @@ export const historyOutput = closed({record:{anyOf:[{type:'null'},closed({
 export const replyStatusOutput = closed({
   attempt:{anyOf:[attempt,{type:'null'}]},retryAfter:{anyOf:[datetime,{type:'null'}]},
   eligibility:{enum:['correction_required','backoff','eligible','not_qualified','sender_unavailable','already_attempted',
-    'suppressed','address_unavailable','retired','expired','erased']},
+    'suppressed','dealt_elsewhere','address_unavailable','retired','expired','erased']},
   mayPropose:{type:'boolean',description:'True when nobody has decided whether the request fits, no answer you or another agent proposed still waits for the owner, and nothing else stands against one. trowel.lead.propose_reply then asks the owner for both decisions in one step.'},
   precondition, version, decision, disposition:{enum:[...outcomes,'none','sending','unavailable']},
   attemptedVersion:{anyOf:[version,{type:'null'}]}, startedAt:{anyOf:[datetime,{type:'null'}]},
@@ -214,6 +217,8 @@ export const replyStatusOutput = closed({
     description:'handed_on: the relay passed it to the mail network, which is not proof of arrival.'},
   stop:{anyOf:[{type:'null'},closed({...stop,wroteAgain:{type:['boolean','null'],
     description:'True when this inquiry came in after the stop. A person at the company decides whether to answer. Null when the order is unknown.'}})]},
+  elsewhere:{anyOf:[{type:'null'},closed({how:{enum:[...ways]},by:{type:['string','null']},day:calendar,recordedBy:{enum:['owner','agent']}})],
+    description:'Who dealt with the request outside Trowel, how and on which day. While it stands no answer goes out from here.'},
   approval:{anyOf:[{type:'null'},closed({
     state:{enum:[...askedStates],
       description:'waiting: a person has not decided, so do not ask again under another key. declined: they said no, and nothing goes out unless they ask for other words. running: they said yes and the answer is on its way. approved: they said yes and the call ran; disposition says what became of the mail. refused: it could not run, see code. expired: nobody decided in time. uncertain: check disposition, never send again.'},
@@ -270,11 +275,18 @@ export const schemas = {
     ...selection, version, criterion:{const:criterion}, decision,
     evidence:closed({ fit:finding, followUp:finding, basis:{enum:bases} }),
   }),
+  'lead.record_elsewhere': closed({
+    ...selection, state:{...elsewhereState,description:'elsewhereState of this request in lead.requests.'},
+    dealt:{anyOf:[closed({
+      how:{enum:[...ways],description:'mail: the person you act for wrote from their own mailbox.'},
+      day:{...calendar,description:'The day on which it happened, as they told you.'},
+    }),{type:'null'}],description:'null takes the last record back.'},
+  }),
   'page.list_drafts': list,
   'experiment.list': list,
   'lead.qualification': closed({releaseId:releaseKey, compareReleaseId:releaseKey}, ['compareReleaseId']),
   'lead.requests': closed({ releaseId:token, ...paging,
-    view: { enum:['searches','notices'], description:'searches: every search with its request pages and inquiry counts. notices: every request nobody has answered yet, across all pages, and whether a person got a mail about it. Without releaseId.' },
+    view: { enum:['searches','notices','months'], description:'searches: every search with its request pages and inquiry counts. notices: every request nobody has answered yet, across all pages, and whether a person got a mail about it. months: what came of the requests of each month. Without releaseId.' },
     deals: { type:'array', maxItems:200, description:'With view searches: your CRM’s current deal counts by original release, one deal per inquiry. Leave out releases you have no counts for. Not saved.',
       items: closed({ releaseId:releaseKey, won:inquiries, lost:inquiries, open:inquiries }) },
   }, ['releaseId', 'view', 'deals', ...Object.keys(paging)]),

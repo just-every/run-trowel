@@ -1,5 +1,6 @@
 import { e } from '../../fields.ts'
 import { wrote } from '../../lead-view.ts'
+import { dealtWith } from '../elsewhere.ts'
 import { latestQualification } from '../qualification.ts'
 import { stopsFor, toldWhom, type Stop } from '../stops/store.ts'
 import { withinRetention } from '../retention.ts'
@@ -10,6 +11,7 @@ import { stale } from './stale.ts'
 interface Row {
   approval:string, state:string, saved:string, release:string, url:string|null, lead:string|null, email:string|null, capturedAt:string, decision:string|null,
   question:string|null, telephone:string|null, others:number, answered:number, unsure:number, also:string, went:'accepted'|'uncertain'|'sending'|null
+  dealt:number, elsewhere:number
 }
 interface Other { at:string, question:string|null, telephone:string|null }
 
@@ -19,9 +21,10 @@ const answersOf = (states:string) => `(SELECT count(*) FROM held o JOIN lead_rep
 /** Who sent a request and what they wrote, for the approval page of an answer to it. The approval itself is readable
  * outside this installation, so it holds none of this. It is read here, when the signed-in owner opens the page. */
 async function people(db:D1Database, approval:string, now:string, mail?:ReplyMail) {
-  const {results} = await db.prepare(`WITH held AS (SELECT r.id,r.release_id,r.email,r.captured_at,r.question,r.telephone,q.decision
+  const {results} = await db.prepare(`WITH held AS (SELECT r.id,r.release_id,r.email,r.captured_at,r.question,r.telephone,q.decision,${dealtWith} AS dealt
       FROM lead_receipts r ${latestQualification} WHERE r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention})
-    SELECT p.id AS approval,p.state,p.saved,t.release_id AS release,r.id AS lead,r.email,r.captured_at AS capturedAt,r.decision,own.disposition AS went,
+    SELECT p.id AS approval,p.state,p.saved,t.release_id AS release,r.id AS lead,r.email,r.captured_at AS capturedAt,r.decision,r.dealt,own.disposition AS went,
+      (SELECT count(*) FROM held o WHERE lower(o.email)=lower(r.email) AND o.id<>r.id AND o.dealt) AS elsewhere,
       r.question,r.telephone,json_extract(page.body,'$.url') AS url,
       (SELECT count(*) FROM held o WHERE lower(o.email)=lower(r.email) AND o.id<>r.id) AS others,
       ${answersOf("'accepted'")} AS answered,${answersOf("'uncertain','sending'")} AS unsure,
@@ -42,17 +45,18 @@ async function people(db:D1Database, approval:string, now:string, mail?:ReplyMai
 type Asked = Row & {stop:Stop|null,ended:boolean}
 
 /** Why a yes to an answer that still waits would send nothing. */
-function noUse({state,went,stop,decision,ended}:Asked) {
+function noUse({state,went,stop,decision,dealt,ended}:Asked) {
   if (state!=='pending') return ''
   return went==='accepted' ? 'This request already has an answer.' : went ? 'An answer to this request may have gone out already.' :
-    stop ? `They told ${toldWhom(stop)} to stop.` : decision==='ruled_out' ? 'This request was ruled out.' :
+    dealt ? 'Somebody has dealt with this request elsewhere.' : stop ? `They told ${toldWhom(stop)} to stop.` : decision==='ruled_out' ? 'This request was ruled out.' :
     ended ? 'What this answer rests on has changed since it was written.' : ''
 }
 
 /** What became of the other requests from this address. */
-function beside({others,answered,unsure}:Asked) {
+function beside({others,answered,unsure,elsewhere}:Asked) {
   const of = (count:number) => count===1 ? 'one of them' : count+' of them'
-  return [answered && `An answer already went to ${of(answered)}.`,unsure && `An answer may have gone out to ${of(unsure)}.`].filter(Boolean).join(' ') ||
+  return [answered && `An answer already went to ${of(answered)}.`,unsure && `An answer may have gone out to ${of(unsure)}.`,
+    elsewhere && `Somebody dealt with ${of(elsewhere)} elsewhere.`].filter(Boolean).join(' ') ||
     (others===1 ? 'It was not answered from here.' : 'None of them was answered from here.')
 }
 

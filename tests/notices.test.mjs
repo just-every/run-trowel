@@ -204,12 +204,13 @@ test('a refused mail goes again with what came since, and an uncertain one never
   assert.equal(sent.length, 3)
 })
 
-test('an erased, answered or ruled out request is not told any more', async t => {
+test('an erased, answered, ruled out request or one dealt with elsewhere is not told any more', async t => {
   const { sql, release, sent, ask, send, ctx } = setup(t)
   sql.exec('INSERT INTO agent_door_state(id,local_paused) VALUES(1,1)')
-  const [erased, ruledOut, answered, old] = [await ask(), await ask(), await ask(), await ask(undefined, { age: 31 * 86_400_000 })]
+  const [erased, ruledOut, answered, called, old] = [await ask(), await ask(), await ask(), await ask(), await ask(undefined, { age: 31 * 86_400_000 })]
   await eraseLead(ctx(), release.id, erased.id)
-  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lead_notices').get().n, 3)
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM lead_notices').get().n, 4)
+  sql.prepare("INSERT INTO lead_elsewhere(lead_id,version,how,who,day,resent,recorded_at,sponsor) VALUES(?,1,'telephone','mara','2026-12-01',0,0,'mara')").run(called.id)
   sql.prepare("INSERT INTO lead_qualifications(lead_id,version,criterion,decision,recorded_at,sponsor) VALUES(?,1,'fit-v1','ruled_out',0,'mara')").run(ruledOut.id)
   sql.prepare(`INSERT INTO lead_replies(lead_id,version,operation_id,sponsor,agent_id,call_hash,started_at,delivery_id,sender_ref,disposition)
     VALUES(?,1,'o','mara','a','h',0,'d','s','accepted')`).run(answered.id)

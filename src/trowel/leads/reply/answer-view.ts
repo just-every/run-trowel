@@ -41,7 +41,7 @@ function withoutMail(ctx: Context, open: OpenRequest) {
   const missing = ctx.answers?.missing ?? []
   return `<p><b>No answer can leave from here yet.</b> Trowel sends through your company’s mail service, and this copy has none that it can use.</p>
     ${missing.length ? `<p>Still to set: ${missing.map(name => `<code>${e(name)}</code>`).join(', ')}. The <a href="https://github.com/just-every/run-trowel/blob/main/OPERATIONS.md#answer-a-request-yourself">operations guide</a> says how.</p>` : ''}
-    <p>Until then, <a href="mailto:${e(encodeURIComponent(open.row.email).replace('%40', '@'))}?subject=${encodeURIComponent(open.mail.subject)}">write from your own mailbox</a>. Trowel does not learn of that answer.</p>`
+    <p>Until then, <a href="mailto:${e(encodeURIComponent(open.row.email).replace('%40', '@'))}?subject=${encodeURIComponent(open.mail.subject)}">write from your own mailbox</a>. Trowel does not learn of that answer, so record it <a href="${e(requestLink(open.publication.id, open.row.id))}">on the request</a> under Dealt with elsewhere.</p>`
 }
 
 function screen(ctx: Context, open: OpenRequest, brand: string, text: string, step: 'write' | 'read', message?: string, prepared = false) {

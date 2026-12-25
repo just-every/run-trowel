@@ -3,6 +3,7 @@ import { e,hidden,input } from './fields.ts'
 import type { Context, Release } from './model.ts'
 import { latestInquiries, latestLimit } from './leads/inbox.ts'
 import { noticePanel } from './leads/notices/view.ts'
+import { monthTable } from './leads/months.ts'
 import { requestTime } from './leads/reply/mail.ts'
 import { wrote } from './lead-view.ts'
 import { standingLine } from './leads/reply/standing.ts'
@@ -38,7 +39,7 @@ export async function releases(ctx:Context,brand:string,requests:boolean,restore
  WHERE coalesce((${at},r.rowid)<(SELECT ${at},r.rowid FROM tw_releases r WHERE r.rowid=?),1) AND r.action!='unpublish' AND (${requests?'1':restore?"json_extract(r.body,'$.verifiedAt') IS NOT NULL AND t.current_id!=r.id":'t.current_id=r.id'})
  ORDER BY ${at} DESC,r.rowid DESC LIMIT 26`).bind(Number(params.get('before'))||null).all<{seq:number,body:string,action:string,active:number}>()
  const title=requests?'Requests':restore?'Restore a release':'Retire a page'
- return screen(brand,title,(requests?(params.has('before')?'':await noticePanel(ctx)+await newest(ctx))+download+'<h2>By page and release</h2>':'')+(list.results.slice(0,25).map(row=>{
+ return screen(brand,title,(requests?(params.has('before')?'':await noticePanel(ctx)+await newest(ctx)+await monthTable(ctx))+download+'<h2>By page and release</h2>':'')+(list.results.slice(0,25).map(row=>{
  const r=JSON.parse(row.body) as Release
  return `<div class="spread item"><div><b>${e(new URL(r.url).pathname)}</b> · Release ${e(r.id.slice(0,8))} · Revision ${e(r.revision.slice(0,8))}${row.active?' · Current':''}<p>${date(r.publishedAt)}</p></div>
  <a href="${requests?'/app/leads?release='+e(r.id):'/app?revision='+e(r.revision)+'&amp;tab=checks#history'}">${requests?'Open requests':'Review release history'}</a></div>`

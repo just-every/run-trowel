@@ -3,6 +3,7 @@ import { checkOwnHeading } from './look/heading.ts'
 import { answerForm, answerPage } from './leads/reply/answer-view.ts'
 import { changeWindow } from './leads/window.ts'
 import { qualify } from './leads/qualification.ts'
+import { recordElsewhere } from './leads/elsewhere.ts'
 import { chooseNotices } from './leads/notices/index.ts'
 import { contactsCsv } from './leads/download.ts'
 import { inbox, latestInquiries, eraseFromInbox, reconcile } from './leads/inbox.ts'
@@ -166,11 +167,12 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       await chooseNotices(ctx,form)
       return new Response(null,{status:303,headers:{...privateHeaders,Location:'/app/requests#mail'}})
     }
-    if (['/app/leads/suppress','/app/leads/window','/app/leads/qualify','/app/leads/erase','/app/leads/reconcile','/app/leads/delegate','/app/leads/withdraw'].includes(pathname)) {
+    if (['/app/leads/elsewhere','/app/leads/suppress','/app/leads/window','/app/leads/qualify','/app/leads/erase','/app/leads/reconcile','/app/leads/delegate','/app/leads/withdraw'].includes(pathname)) {
       const targeted=pathname!=='/app/leads/erase' && pathname!=='/app/leads/window'
       const current={...ctx,now:new Date().toISOString()}
       const action=pathname.endsWith('/delegate')?'delegate':pathname.endsWith('/withdraw')?'withdraw':'record'
       const releaseId=pathname==='/app/leads/suppress' ? await suppress(current,form) :
+        pathname==='/app/leads/elsewhere' ? await recordElsewhere(current,form) :
         pathname==='/app/leads/window' ? await changeWindow(current,form) :
         pathname==='/app/leads/qualify' ? await qualify(current,form) :
         targeted ? await reconcile(current,form,action) : await eraseFromInbox(current,args)

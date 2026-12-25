@@ -54,6 +54,8 @@ export async function afterStep({step,args,request,origin,result:answer,fixtures
     assert.equal(result.decision,'unknown')
     assert.equal(result.version,0)
   }
+  if (step.tool==='trowel.lead.record_elsewhere') assert.deepEqual(result,{status:'recorded',state:step.id==='lead.taken_back' ? '2-0' : '1-0'})
+  if (step.id==='lead.months') assert.ok(result.items[0].asked>=1 && result.items[0].month===result.since.slice(0,7))
   if (step.tool==='trowel.lead.qualify') assert.deepEqual(result,{status:'recorded',version:1})
   if (step.tool==='trowel.lead.qualification') {
     const qualified = Number(step.id==='lead.verified')

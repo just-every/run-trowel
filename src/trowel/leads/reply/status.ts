@@ -1,6 +1,7 @@
 import type { StandingGuard } from '../../../modules/agent-door/index.ts'
 import { concealed, Invalid, type Context, type Input } from '../../model.ts'
 import { digest } from '../../revisions.ts'
+import { latestMark, markColumns, markFor, type Mark } from '../elsewhere.ts'
 import { latestQualification } from '../qualification.ts'
 import { withinRetention } from '../retention.ts'
 import { activeOwner } from '../window.ts'
@@ -38,7 +39,7 @@ export const source = `FROM lead_reply_routes t
   ${latestQualification}
   JOIN lead_reply_namespace n ON n.id=1`
 
-interface Row extends Evidence {
+interface Row extends Evidence, Mark {
   email:string|null, capturedAt:string|null, resent:number|null, salt:string, invalid:number, erased:number, retained:number,
   currentId:string|null, live:number, native:number, version:number, decision:string,
   started:number|null, attemptedVersion:number|null,
@@ -64,8 +65,8 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
       COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
       a.disposition,a.started_at AS started,a.version AS attemptedVersion,a.call_hash AS callHash,
       a.delivery_id AS deliveryId,a.answer_hash AS answerHash,a.attempt,
-      a.refused_status AS refusedStatus,a.retry_at AS retryAt,a.provider_id AS providerId,a.sender_ref AS senderRef
-    ${source} LEFT JOIN lead_replies a ON a.lead_id=r.id
+      a.refused_status AS refusedStatus,a.retry_at AS retryAt,a.provider_id AS providerId,a.sender_ref AS senderRef,${markColumns}
+    ${source} LEFT JOIN lead_replies a ON a.lead_id=r.id ${latestMark}
     WHERE t.release_id=? AND t.reference=? AND ${activeOwner}`)
     .bind(new Date(now).toISOString(),notice,input.releaseId,input.replyRef,sponsor).first<Row>()
   if (!row) throw new Invalid('Reply selection unavailable. Check the original release and request.',404)
@@ -76,14 +77,15 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
   const retry = recover && row.retained && refused(row)
   const waiting = retry && row.retryAt! > now
   const eligibility = row.erased ? 'erased' : !row.retained ? 'expired' : !email ? 'address_unavailable' :
-    stop ? 'suppressed' : state!=='none' && !retry ? 'already_attempted' : !row.live ? 'retired' :
+    stop ? 'suppressed' : state!=='none' && !retry ? 'already_attempted' : row.dealt ? 'dealt_elsewhere' : !row.live ? 'retired' :
     row.decision!=='qualified' ? 'not_qualified' : waiting ? 'backoff' : !mail ? 'sender_unavailable' :
     retry && state==='rejected' ? 'correction_required' : 'eligible'
   const sender = await mail?.fingerprint
   // An answer rests on its inquiry as last sent, the assessment and the sender. Once the inquiry is qualified a newer
-  // version of the page does not end it, a page that was taken down does (retired).
+  // version of the page does not end it, a page that was taken down does (retired). A record that the request was dealt
+  // with elsewhere ends it while it stands.
   const resting = (...page:unknown[]) => digest(JSON.stringify([input.releaseId,input.replyRef,...page,row.version,sender,
-    ...(row.resent ? [{resent:row.resent}] : []),
+    ...(row.resent ? [{resent:row.resent}] : []),...(row.dealt ? [{elsewhere:row.markVersion}] : []),
     ...(row.deliveryId ? [row.salt,row.deliveryId,state,row.retryAt,eligibility] : [])]))
   // Whether a request fits is asked about the page as it stands. Up to v0.1.39 every status named the live release.
   // One an agent still holds counts while that release is live.
@@ -100,6 +102,7 @@ export async function selection(db:D1Database, input:Input, sponsor:string, mail
     startedAt:row.retained && row.started!==null ? new Date(row.started).toISOString() : null,
     callHash:row.retained ? row.callHash : null, delivery:'unconfirmed',
     stop:stop && {...stop,wroteAgain:wroteAgain(stop,row.capturedAt!,row.resent)},
+    elsewhere:row.retained && row.dealt ? markFor(row) : null,
   }
   return {row,email,block,sender,accepted,result}
 }
@@ -128,6 +131,9 @@ export async function prepared(db:D1Database, input:Input, sponsor:string, mail?
     throw new Invalid('This person told '+toldWhom(result.stop)+' to stop'+
       (result.stop.stoppedAt ? ' on '+result.stop.stoppedAt.slice(0,10) : '')+', so nothing goes to them from here.'+
       (result.stop.wroteAgain ? ' They wrote in again since. Tell the owner, who decides whether to answer from their own mailbox.' : ''),409)
+  }
+  if (result.eligibility==='dealt_elsewhere') {
+    throw new Invalid('Somebody at the company dealt with this request elsewhere, so nothing goes to this person from here. If that is wrong, an owner takes it back in Requests.',409)
   }
   if (concealed(String(input.text))) throw new Invalid('Remove the invisible characters from the answer')
   const answer = await digest(JSON.stringify([row.salt,input.replyRef,String(input.text).trim().replace(/\s+/g,' ')]))

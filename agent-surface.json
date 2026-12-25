@@ -452,6 +452,72 @@
       ]
     },
     {
+      "id": "lead.months",
+      "tool": "trowel.lead.requests",
+      "args": {
+        "view": "months"
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.record_elsewhere",
+      "tool": "trowel.lead.record_elsewhere",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "assessmentRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/assessmentRef"
+        },
+        "state": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/elsewhereState"
+        },
+        "dealt": {
+          "how": "telephone",
+          "day": {
+            "$from": "lead.months",
+            "pointer": "/since"
+          }
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
+      "id": "lead.taken_back",
+      "tool": "trowel.lead.record_elsewhere",
+      "args": {
+        "releaseId": {
+          "$from": "release.publish",
+          "pointer": "/id"
+        },
+        "assessmentRef": {
+          "$from": "lead.requests",
+          "pointer": "/items/0/assessmentRef"
+        },
+        "state": {
+          "$from": "lead.record_elsewhere",
+          "pointer": "/state"
+        },
+        "dealt": null
+      },
+      "expect": [
+        {
+          "class": "sensitive"
+        }
+      ]
+    },
+    {
       "id": "lead.assessment",
       "tool": "trowel.lead.assessment",
       "args": {
@@ -3274,6 +3340,93 @@
       }
     },
     {
+      "name": "trowel.lead.record_elsewhere",
+      "scope": "trowel:lead:qualify",
+      "readOnly": false,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "PAGE-AGENT-001",
+        "PAGE-006"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+          },
+          "assessmentRef": {
+            "type": "string",
+            "pattern": "^fit-[0-9a-f]{32}$"
+          },
+          "state": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,14})-(0|[1-9][0-9]{0,14})$",
+            "description": "elsewhereState of this request in lead.requests."
+          },
+          "dealt": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "how": {
+                    "enum": [
+                      "telephone",
+                      "mail",
+                      "in_person",
+                      "other"
+                    ],
+                    "description": "mail: the person you act for wrote from their own mailbox."
+                  },
+                  "day": {
+                    "type": "string",
+                    "format": "date",
+                    "maxLength": 10,
+                    "description": "The day on which it happened, as they told you."
+                  }
+                },
+                "required": [
+                  "how",
+                  "day"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null takes the last record back."
+          }
+        },
+        "required": [
+          "releaseId",
+          "assessmentRef",
+          "state",
+          "dealt"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "const": "recorded"
+          },
+          "state": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,14})-(0|[1-9][0-9]{0,14})$"
+          }
+        },
+        "required": [
+          "status",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "trowel.lead.record_stop",
       "scope": "trowel:lead:stops",
       "readOnly": false,
@@ -3615,6 +3768,7 @@
               "sender_unavailable",
               "already_attempted",
               "suppressed",
+              "dealt_elsewhere",
               "address_unavailable",
               "retired",
               "expired",
@@ -3759,6 +3913,51 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "elsewhere": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "how": {
+                    "enum": [
+                      "telephone",
+                      "mail",
+                      "in_person",
+                      "other"
+                    ]
+                  },
+                  "by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "day": {
+                    "type": "string",
+                    "format": "date",
+                    "maxLength": 10
+                  },
+                  "recordedBy": {
+                    "enum": [
+                      "owner",
+                      "agent"
+                    ]
+                  }
+                },
+                "required": [
+                  "how",
+                  "by",
+                  "day",
+                  "recordedBy"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "Who dealt with the request outside Trowel, how and on which day. While it stands no answer goes out from here."
           },
           "approval": {
             "anyOf": [
@@ -3907,6 +4106,7 @@
           "callHash",
           "delivery",
           "stop",
+          "elsewhere",
           "approval",
           "sender",
           "mail"
@@ -3945,9 +4145,10 @@
           "view": {
             "enum": [
               "searches",
-              "notices"
+              "notices",
+              "months"
             ],
-            "description": "searches: every search with its request pages and inquiry counts. notices: every request nobody has answered yet, across all pages, and whether a person got a mail about it. Without releaseId."
+            "description": "searches: every search with its request pages and inquiry counts. notices: every request nobody has answered yet, across all pages, and whether a person got a mail about it. months: what came of the requests of each month. Without releaseId."
           },
           "deals": {
             "type": "array",

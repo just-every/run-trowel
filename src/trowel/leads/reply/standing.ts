@@ -1,6 +1,7 @@
 import { e } from '../../fields.ts'
 import type { Context } from '../../model.ts'
 import { approvalState, type ApprovalMark, type SavedApproval } from '../../../modules/agent-door/approvals.ts'
+import { latestMark, markColumns, markWords, type Mark } from '../elsewhere.ts'
 import { latestQualification } from '../qualification.ts'
 import { passedOn } from '../state.ts'
 import { inAgain, stopsFor, wroteAgain, type Stop } from '../stops/store.ts'
@@ -11,7 +12,7 @@ import { refused, type Evidence } from './refusal.ts'
 import { stale } from './stale.ts'
 import { disposition } from './status.ts'
 
-interface Row extends Evidence {
+interface Row extends Evidence, Mark {
   id:string, email:string|null, captured_at:string, resent:number, reference:string|null, started:number|null, operation:string|null, agent:string|null, writer:string|null, by_hand:number|null, decision:string|null, other:'accepted'|'uncertain'|null, passed:number
 }
 interface Ask { id:string, reference:string, state:string, expires:string, withdrawn:string|null, saved:string, approvals:string }
@@ -34,8 +35,8 @@ export async function standings({db,decides,answers}:Pick<Context,'db'|'decides'
   const {results} = await db.prepare(`SELECT r.id,r.email,r.captured_at,r.resent,t.reference,answer.disposition,answer.started_at AS started,answer.operation_id AS operation,q.decision,
       answer.provider_id AS providerId,answer.refused_status AS refusedStatus,answer.retry_at AS retryAt,answer.answer_hash AS answerHash,answer.delivery_id AS deliveryId,answer.attempt,
       o.display_name AS writer,(SELECT name FROM agent_door_agents WHERE id=answer.agent_id) AS agent,answer.agent_id='' AS by_hand,
-      ${otherAnswer} AS other,${passedOn} AS passed
-    FROM lead_receipts r ${latestQualification}
+      ${otherAnswer} AS other,${passedOn} AS passed,${markColumns}
+    FROM lead_receipts r ${latestQualification} ${latestMark}
     LEFT JOIN lead_reply_routes t ON t.lead_id=r.id
     LEFT JOIN lead_replies answer ON answer.lead_id=r.id
     LEFT JOIN oa_operators o ON o.id=answer.sponsor
@@ -67,7 +68,11 @@ function author(row:Row, asks:Ask[]) {
 const still = {open:true,writable:true} as const
 
 async function stand(row:Row, stop:Stop|null, asks:Ask[], ended:Set<string>, now:number, mine:(ask:Ask)=>ReturnType<Decider>): Promise<Standing> {
-  const sent = mail[disposition(row.disposition,row.started,now)]
+  const state = disposition(row.disposition,row.started,now), sent = mail[state]
+  // Not an answer that went out from here, and never shown as one.
+  if (row.dealt && state!=='accepted' && state!=='sending') return {words:`Dealt with elsewhere. ${markWords(row)}`+
+    (state==='uncertain' ? ' An answer from here may have gone out as well.' : '')+
+    (stop ? ' This person does not want to be written to.' : '')}
   // Two owners read the same list, so each sees who has dealt with a person.
   if (sent?.then) {
     const by = `${author(row,asks)}, ${requestTime(new Date(row.started!).toISOString())}`
@@ -89,7 +94,8 @@ async function stand(row:Row, stop:Stop|null, asks:Ask[], ended:Set<string>, now
   if (sent) return refused(row) ? {...sent,...still} : {...sent,words:sent.words+' It cannot be sent again from here.'}
   if (row.passed) return {words:'Passed on to another company, which confirmed receipt. No answer has gone out from here.',writable:true}
   // The other answer may not have been about this request, so it stays open until somebody says so.
-  if (row.other) return {words:`Open. An answer ${row.other==='accepted' ? 'went' : 'may have gone'} to this address after this request, for another request of theirs.`,...still}
+  if (row.other) return {words:`Open. An answer ${row.other==='accepted' ? 'went' : 'may have gone'} to this address after this request, for another request of theirs. If that settled this one too, open the request and record it as dealt with elsewhere.`,...still}
+  if (row.how) return {words:`Open. ${markWords(row)} The form came again since with something else, and no answer to that has gone out from here.`,...still}
   if (asks[0] && at(asks[0],now)==='rejected') return {words:'Open. An answer was declined, and none has gone out from here.',...await link(asks[0]),...still}
   return {words:'Open. No answer has gone out from here.',...still}
 }
