@@ -27,7 +27,7 @@ function qualificationForm(row: RequestRow, releaseId: string) {
   return `<p>Request <code>${e(row.id)}</code></p>
     <p>Qualification · <b>${e(labels[current])}</b>
       ${row.recordedAt ? ' · Decision '+row.version+' · '+new Date(row.recordedAt).toISOString() : ''}</p>
-    ${row.assessmentRef ? `<details><summary>Compare with an agent’s assessment that waits for your yes</summary>
+    ${row.assessmentRef ? `<details><summary>For an agent’s assessment that waits for your yes: the reference to compare</summary>
       <p>Current reference <code>${e(row.assessmentRef)}</code> · Version ${row.version ?? 0}</p>
       <p>Check both against the approval and verify the evidence privately. Editing invalidates this reference.</p></details>` : ''}
     ${row.agentId ? `<p>Agent ${e(row.agentId)} for ${e(row.sponsor)} · ${e(row.basis?.replace('_',' '))}<br>
@@ -161,7 +161,7 @@ export function leadView({ counts, gone, window, now, publication, results, more
       '<p>No current contact details for this release.</p>')}`
   const about = `${counts ? `<h2>Which requests fit your offer</h2>${qualificationSummary(counts)}
     ${gone ? `<p>${gone===1 ? 'One of the unknown was erased or has expired. Whether it' : gone+' of the unknown were erased or have expired. Whether they'} had an answer no longer shows here.</p>` : ''}
-    <p>${definition}</p>
+    <p><b>Qualified</b> means: ${definition}</p>
     <small>This rule is called ${criterion}. All requests for this release. Erasure and expiry remove decisions and leave the inquiry unknown.
     Qualification sends nothing and is independent of delivery and sales.</small>` : ''}
     ${windowForm(window,publication.id)}

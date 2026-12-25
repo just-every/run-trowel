@@ -74,7 +74,7 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  <details><summary>How to read these counts</summary><p>${e(quality.report.coverage)}</p>
  <p>${e(quality.report.interpretation)}</p></details></section>` : ''}
  ${owner && d.qualifications.length===2 ? `<section><h4>Release qualification · ${criterion}</h4>
- <p>${definition}</p>
+ <p><b>Qualified</b> means: ${definition}</p>
  ${d.qualifications.map((counts,i)=>`<a href="/app/leads?release=${e(counts.releaseId)}">${i?'Treatment':'Control'} · release ${e(counts.releaseId.slice(0,8))}</a>
  ${qualificationSummary(counts)}`).join('')}
  <small>All inquiries on each release, including outside this test and without measurement.
