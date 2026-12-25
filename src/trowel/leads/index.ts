@@ -1,6 +1,6 @@
 import { readCompanyStops, recordStops, stops, takeCompanyStops } from './stops/index.ts'
 import { suppressInquiry } from './reply/suppression.ts'
-import { otherAnswer } from './reply/asked.ts'
+import { otherAnswer, type OtherAnswer } from './reply/asked.ts'
 import { replyHistory } from './reply/history.ts'
 import { proposeReply, reply } from './reply/send.ts'
 import { replyStatus } from './reply/status.ts'
@@ -163,7 +163,7 @@ async function requests(ctx: Context, input: Input) {
         AND coalesce((r.captured_at,r.rowid)<(c.captured_at,c.rowid),r.rowid<c.rowid)))
     ORDER BY r.captured_at DESC,r.rowid DESC LIMIT ?`)
     .bind(now, ctx.replyAgent?.sponsor ?? null, ctx.qualificationAgent?.sponsor ?? null, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<Mark & {id:string,capturedAt:string,resent:number,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,question:string|null,telephone:number,other:'accepted'|'uncertain'|null,deadline:number|null,first:string}>()
+    .all<Mark & {id:string,capturedAt:string,resent:number,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,question:string|null,telephone:number,other:OtherAnswer|null,deadline:number|null,first:string}>()
   // Only an agent that may answer or assess people reads what they wrote.
   const reads = !!ctx.replyAgent?.reads || !!ctx.qualificationAgent
   const items = results.slice(0,limit).map(({id,question,telephone,other,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline,first,...mark}) => ({

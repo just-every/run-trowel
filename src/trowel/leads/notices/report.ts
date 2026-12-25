@@ -1,7 +1,7 @@
 import { Invalid, type Context, type Input } from '../../model.ts'
 import { dealtWith } from '../elsewhere.ts'
 import { latestQualification } from '../qualification.ts'
-import { otherAnswer } from '../reply/asked.ts'
+import { otherAnswer, type OtherAnswer } from '../reply/asked.ts'
 import { withinRetention } from '../retention.ts'
 import { stopsFor, wroteAgain } from '../stops/store.ts'
 import { currentAttempt } from '../state.ts'
@@ -31,7 +31,7 @@ export async function noticeReport(ctx: Context, input: Input) {
         AND q.decision IS NOT 'ruled_out' AND a.outcome IS NOT 'delivered' AND NOT ${dealtWith}
         AND NOT EXISTS (SELECT 1 FROM lead_replies answer WHERE answer.lead_id=r.id AND answer.disposition='accepted')
       ORDER BY r.captured_at DESC,r.id LIMIT ?`).bind(ctx.now, limit + 1)
-      .all<{ id: string; releaseId: string; slug: string; capturedAt: string; resent: number; email: string; other: 'accepted' | 'uncertain' | null
+      .all<{ id: string; releaseId: string; slug: string; capturedAt: string; resent: number; email: string; other: OtherAnswer | null
         told: 'told' | 'uncertain' | 'waiting' | 'nobody'; begun: number }>(),
   ])
   const stops = await stopsFor(ctx.db, results.map(row => row.email))

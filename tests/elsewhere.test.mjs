@@ -8,7 +8,8 @@ import test from 'node:test'
 import { createPortability } from '@runeditrun/rer/modules/portability'
 import { exportArchive, importArchive } from '@runeditrun/rer/modules/portability/files'
 import { portabilityPolicy } from '../scripts/installer/portability.mjs'
-import { elsewhereSummary, recordElsewhere } from '../src/trowel/leads/elsewhere.ts'
+import { elsewhereSummary, latestMark, markColumns, recordElsewhere } from '../src/trowel/leads/elsewhere.ts'
+import { colleagues, elsewhereForm } from '../src/trowel/leads/elsewhere-view.ts'
 import { commands } from '../src/trowel/leads/index.ts'
 import { monthTable } from '../src/trowel/leads/months.ts'
 import { outsideList } from '../src/trowel/leads/outside.ts'
@@ -127,7 +128,7 @@ test('the record stands for what was asked then, and goes with the contact', asy
 })
 
 test('an agent records what the person it acts for told it, and only that', async t => {
-  const { db, release, ctx, ask, row, state, agent, line, requests } = setup(t)
+  const { db, release, ctx, ask, row, state, mark, takeBack, agent, line, requests } = setup(t)
   const { id } = await ask('cleo')
   const call = (input, as = agent) => commands['lead.record_elsewhere']({ ...ctx('agent'), ...as }, { releaseId: release.id, assessmentRef: row(id).assessmentRef, state: state(id), ...input })
   const dealt = { how: 'mail', day: today() }
@@ -140,8 +141,76 @@ test('an agent records what the person it acts for told it, and only that', asyn
   assert.match((await line(id)).words, /Marta Quill wrote from their own mailbox/)
   await assert.rejects(elsewhereSummary({ releaseId: release.id, assessmentRef: row(id).assessmentRef, state: '0-0', dealt }, db, new Date().toISOString(), { id: 'marta', name: 'M' }), { status: 409 })
   assert.deepEqual(await call({ dealt: null }), { status: 'recorded', state: '2-0' })
+  // What somebody else did stays as an owner recorded it.
+  await mark(id, { who: 'noor' })
+  for (const change of [dealt, null]) await assert.rejects(call({ dealt: change }), { status: 409, message: /Somebody else at the company/ })
+  assert.match((await line(id)).words, /noor@company\.invalid telephoned/)
+  await takeBack(id)
   db.sql.exec("UPDATE oa_operators SET role='member' WHERE id='marta'")
   await assert.rejects(call({ dealt }), { status: 409 })
+})
+
+test('a second request of somebody the company dealt with says so, and stays open', async t => {
+  const { release, ask, mark, takeBack, line, requests } = setup(t)
+  const first = (await ask('dora')).id, second = (await ask('dora')).id, other = (await ask('emil')).id
+  await mark(first)
+  const shown = await line(second)
+  assert.match(shown.words, /^Open\. Somebody dealt with another request from this address elsewhere\./)
+  assert.deepEqual([shown.open, shown.writable], [true, true])
+  assert.equal((await line(other)).words, 'Open. No answer has gone out from here.')
+  const seen = async input => Object.fromEntries((await requests(input)).items.map(item => [item.id, item.otherAnswer]))
+  assert.deepEqual(await seen({ view: 'notices' }), { [second]: 'dealt_elsewhere', [other]: undefined })
+  assert.equal((await seen({ releaseId: release.id }))[second], 'dealt_elsewhere')
+  await takeBack(first)
+  assert.equal((await seen({ view: 'notices' }))[second], undefined)
+})
+
+test('a corrected form that arrives twice does not reopen what was dealt with, and something new does', async t => {
+  const { ask, mark, line, months } = setup(t), request = crypto.randomUUID()
+  const slip = (await ask('fay-slip', undefined, request)).id
+  await mark(slip)
+  const right = (await ask('fay', undefined, request)).id
+  assert.match((await line(slip)).words, /^Open\. Marta Quill telephoned/)
+  await mark(slip)
+  await mark(right)
+  assert.equal((await ask('fay', undefined, request)).id, right)
+  for (const id of [slip, right]) assert.match((await line(id)).words, /^Dealt with elsewhere\./)
+  assert.deepEqual((await months()).items.map(({ dealtElsewhere, open }) => [dealtElsewhere, open]), [[2, 0]])
+})
+
+test('no other company gets a request that was dealt with elsewhere', async t => {
+  const { sql, release, ctx, ask, mark, takeBack, requests } = setup(t), receiver = 'https://crm.example.com/requests'
+  sql.prepare('INSERT INTO lead_destinations VALUES (?,?,?,?,?)').run(release.id, 'request-v1', receiver, 30, 1)
+  sql.prepare(`UPDATE tw_revisions SET body=json_set(body,'$.requestReceiver',?)`).run(receiver)
+  const { id } = await ask('gil')
+  sql.prepare("UPDATE lead_receipts SET destination_id='request-v1' WHERE id=?").run(id)
+  const as = { ...ctx('agent'), requestReceiver: receiver }
+  const offered = async () => (await commands['lead.requests'](as, { releaseId: release.id })).items[0].receiver
+  const sent = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 202 }))
+  const handoff = () => commands['lead.handoff'](as, { releaseId: release.id, id, receiver, key: crypto.randomUUID() })
+  assert.equal(await offered(), receiver)
+  await mark(id)
+  assert.equal(await offered(), null)
+  assert.equal((await handoff()).status, 'not_authorized')
+  assert.equal(sent.mock.callCount(), 0)
+  assert.deepEqual((await requests({ view: 'notices' })).items, [])
+  await takeBack(id)
+  assert.equal((await handoff()).status, 'delivered')
+  assert.equal(sent.mock.callCount(), 1)
+})
+
+test('the form names nobody else when the one who dealt with it has left', async t => {
+  const { person, sql, ctx, ask, mark, release } = setup(t)
+  person('lee', 'Lee Ving')
+  const { id } = await ask('hal')
+  await mark(id, { who: 'lee' })
+  const form = async () => {
+    const row = sql.prepare(`SELECT r.id,r.resent,NULL AS reply,${markColumns} FROM lead_receipts r ${latestMark} WHERE r.id=?`).get(id)
+    return elsewhereForm(row, release.id, await colleagues(ctx()), Date.now())
+  }
+  assert.match(await form(), /<option value="lee" selected>/)
+  sql.exec("UPDATE oa_operators SET status='inactive' WHERE id='lee'")
+  assert.match(await form(), /name="who" required><option value="">Choose<\/option><option value="marta">/)
 })
 
 test('the numbers of a month follow each request, stay when contacts go, and move with an archive', async t => {
@@ -201,8 +270,11 @@ test('the numbers of a month follow each request, stay when contacts go, and mov
 })
 
 test('an update invents no earlier month, and counts from the first request after it', async t => {
-  const { sql, ctx, ask, months } = setup(t, '0055')
-  const earlier = await ask('earlier', new Date(Date.now() - 5 * 86_400_000).toISOString())
+  const { sql, release, ctx, ask, months } = setup(t, '0055')
+  // What the older version left, because this one never writes to a store without the migration.
+  const earlier = { id: 'e'.repeat(64) }
+  sql.prepare('INSERT INTO lead_receipts(id,release_id,delivery_id,email,marketing,synthetic,captured_at) VALUES(?,?,?,?,0,0,?)').run(
+    earlier.id, release.id, crypto.randomUUID(), 'earlier@example.invalid', new Date(Date.now() - 5 * 86_400_000).toISOString())
   sql.exec(readFileSync(new URL('../migrations/core/0055_dealt_elsewhere.sql', import.meta.url), 'utf8'))
   assert.deepEqual((await months()).items, [])
   await ask('later')
@@ -211,5 +283,5 @@ test('an update invents no earlier month, and counts from the first request afte
   // What happens to the earlier one since counts nowhere.
   sql.prepare("INSERT INTO lead_elsewhere(lead_id,version,how,who,day,resent,recorded_at,sponsor) VALUES(?,1,'telephone','marta','2026-01-01',0,0,'marta')").run(earlier.id)
   assert.equal((await months()).items[0].asked, 1)
-  assert.match(await monthTable(ctx()), /Requests from before that day are not counted/)
+  assert.match(await monthTable(ctx()), /Requests that came before counting began are not counted, also on that day/)
 })

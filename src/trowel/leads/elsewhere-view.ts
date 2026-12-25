@@ -24,7 +24,7 @@ export function elsewhereForm(row: Row, releaseId: string, people: Awaited<Retur
       row.how && row.recordedBy !== row.whoName ? `<p>${e(row.recordedBy)} recorded the last entry.</p>` : ''}
     <form action="/app/leads/elsewhere" method="post" class="actions">
       ${Object.entries(fields).map(([name, value]) => hidden(name, value)).join('')}
-      <label>Who<select name="who" required>${options(people.map(({ id, name }) => [id, name]), row.dealt ? row.who : people[0]?.id ?? null)}</select></label>
+      <label>Who<select name="who" required>${row.dealt && !people.some(({ id }) => id === row.who) ? '<option value="">Choose</option>' : ''}${options(people.map(({ id, name }) => [id, name]), row.dealt ? row.who : people[0]?.id ?? null)}</select></label>
       <label>How<select name="how" required>${row.dealt ? '' : '<option value="">Choose</option>'}${options(ways.map(way => [way, labels[way]]), row.dealt ? row.how : null)}</select></label>
       <label>Day<input type="date" name="day" required value="${e(row.dealt ? row.day : today)}"></label>
       <button>${row.dealt ? 'Correct it' : 'Record it'}</button>

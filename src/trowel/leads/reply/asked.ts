@@ -1,4 +1,5 @@
 import { approvalState } from '../../../modules/agent-door/approvals.ts'
+import { otherDealtWith } from '../elsewhere.ts'
 
 /** Lets an agent try again after the mail service refused an answer. */
 export const recoveryScope = 'trowel:lead:recover'
@@ -11,8 +12,10 @@ const states: Record<string, typeof askedStates[number]> = {
 }
 /** The tools whose approval page holds an answer to one inquiry. */
 export const replyTools = "('trowel.lead.reply','trowel.lead.propose_reply')"
-/** What went to the address of request `r` after it came, for another request of the same person. Null when nothing did. */
-export const otherAnswer = `(SELECT CASE WHEN MAX(a.disposition='accepted') THEN 'accepted' WHEN MAX(a.disposition IN ('sending','uncertain')) THEN 'uncertain' END
+export type OtherAnswer = 'accepted' | 'uncertain' | 'dealt_elsewhere'
+/** What the person behind request `r` got since it came, for another request of theirs. Null when that is nothing known here. */
+export const otherAnswer = `(SELECT CASE WHEN MAX(a.disposition='accepted') THEN 'accepted' WHEN MAX(a.disposition IN ('sending','uncertain')) THEN 'uncertain'
+    WHEN ${otherDealtWith} THEN 'dealt_elsewhere' END
   FROM lead_receipts o JOIN lead_replies a ON a.lead_id=o.id WHERE lower(o.email)=lower(r.email) AND o.id<>r.id AND o.erased_at IS NULL
     AND a.started_at>=CAST((julianday(r.captured_at)-2440587.5)*86400000 AS INTEGER))`
 const iso = (value:string|null) => value===null || Number.isNaN(Date.parse(value)) ? null : new Date(value).toISOString()

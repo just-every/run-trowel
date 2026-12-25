@@ -39,7 +39,7 @@ async function months({ db }: Context, limit: number) {
 export async function monthReport(ctx: Context, input: Input) {
   if (input.releaseId !== undefined || input.after !== undefined || input.deals !== undefined) throw new Invalid('Use view months with limit only')
   const { since, items } = await months(ctx, Number(input.limit ?? 24))
-  return { since, note: since ? `Requests from before ${since} are not counted, so that month can be incomplete.` :
+  return { since, note: since ? `Counted since ${since}. Requests that came before counting began are not counted, also on that day, so that month can be incomplete.` :
     'Nothing is counted yet. Counting starts with the next request. Earlier ones are not counted.', meaning, items }
 }
 
@@ -51,6 +51,6 @@ export async function monthTable(ctx: Context) {
   const heads = ['Month', 'Asked', 'Answered here', 'Dealt with elsewhere', 'Ruled out', 'Uncertain', 'Open']
   return `<h2 id="months">What came of them</h2><div class="table" style="overflow-x:auto"><table><thead><tr>${heads.map(head => `<th scope="col">${head}</th>`).join('')}</tr></thead>
     <tbody>${items.map(row => `<tr><th scope="row">${e(row.month)}</th>${[row.asked, row.answered, row.dealtElsewhere, row.ruledOut, row.uncertain, row.open].map(count => `<td>${count}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p>Counted since ${e(since)}, by the month in which a request came (UTC). Requests from before that day are not counted. The numbers stay when a contact expires or is erased, and hold nothing about a person. One person can ask twice.
+    <p>Counted since ${e(since)}, by the month in which a request came (UTC). Requests that came before counting began are not counted, also on that day. The numbers stay when a contact expires or is erased, and hold nothing about a person. One person can ask twice.
       <b>Dealt with elsewhere</b> also counts what another company confirmed it has. <b>Uncertain</b> means that an answer may have gone out. <b>Open</b> includes people who told you to stop.</p>`
 }

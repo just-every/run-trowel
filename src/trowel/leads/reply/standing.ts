@@ -5,7 +5,7 @@ import { latestMark, markColumns, markWords, type Mark } from '../elsewhere.ts'
 import { latestQualification } from '../qualification.ts'
 import { passedOn } from '../state.ts'
 import { inAgain, stopsFor, wroteAgain, type Stop } from '../stops/store.ts'
-import { otherAnswer, replyTools } from './asked.ts'
+import { otherAnswer, replyTools, type OtherAnswer } from './asked.ts'
 import { nobody, type Decider } from './decider.ts'
 import { requestTime } from './mail.ts'
 import { refused, type Evidence } from './refusal.ts'
@@ -13,7 +13,7 @@ import { stale } from './stale.ts'
 import { disposition } from './status.ts'
 
 interface Row extends Evidence, Mark {
-  id:string, email:string|null, captured_at:string, resent:number, reference:string|null, started:number|null, operation:string|null, agent:string|null, writer:string|null, by_hand:number|null, decision:string|null, other:'accepted'|'uncertain'|null, passed:number
+  id:string, email:string|null, captured_at:string, resent:number, reference:string|null, started:number|null, operation:string|null, agent:string|null, writer:string|null, by_hand:number|null, decision:string|null, other:OtherAnswer|null, passed:number
 }
 interface Ask { id:string, reference:string, state:string, expires:string, withdrawn:string|null, saved:string, approvals:string }
 /** `open` marks a request that still waits for an answer, `writable` one that the owner can answer from here, `unsure` one
@@ -93,6 +93,7 @@ async function stand(row:Row, stop:Stop|null, asks:Ask[], ended:Set<string>, now
   }
   if (sent) return refused(row) ? {...sent,...still} : {...sent,words:sent.words+' It cannot be sent again from here.'}
   if (row.passed) return {words:'Passed on to another company, which confirmed receipt. No answer has gone out from here.',writable:true}
+  if (row.other==='dealt_elsewhere') return {words:'Open. Somebody dealt with another request from this address elsewhere. If that settled this one too, open the request and record it there as well.',...still}
   // The other answer may not have been about this request, so it stays open until somebody says so.
   if (row.other) return {words:`Open. An answer ${row.other==='accepted' ? 'went' : 'may have gone'} to this address after this request, for another request of theirs. If that settled this one too, open the request and record it as dealt with elsewhere.`,...still}
   if (row.how) return {words:`Open. ${markWords(row)} The form came again since with something else, and no answer to that has gone out from here.`,...still}
