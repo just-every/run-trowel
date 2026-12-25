@@ -44,18 +44,20 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
       generation:number,currentCheck:number|null,reference:string|null,checked:string|null,expires:number|null,verifier:string|null,checkedAt:string|null,
       endpoint:string|null,deliveryId:string|null,available:number|null}
   // A correction must appear in the current row and release totals together.
-  const snapshot = await ctx.db.batch<Row | QualificationCounts | CheckWindow>([
-    pageQuery,qualificationQuery(ctx,releaseId),ctx.db.prepare(currentWindow)
+  const snapshot = await ctx.db.batch<Row | QualificationCounts | CheckWindow | {gone:number}>([
+    pageQuery,qualificationQuery(ctx,releaseId),ctx.db.prepare(currentWindow),
+    ctx.db.prepare('SELECT COUNT(*) AS gone FROM lead_receipts WHERE release_id=? AND synthetic=0 AND erased_at IS NOT NULL').bind(releaseId)
   ])
   const results = snapshot[0]!.results as Row[]
   const counts = snapshot[1]!.results[0] as QualificationCounts | undefined
   const window = snapshot[2]!.results[0] as CheckWindow
+  const {gone} = snapshot[3]!.results[0] as {gone:number}
   const visible = results.slice(0,50)
   const stops = await stopsFor(ctx.db,visible.map(row=>row.email ?? ''))
   const stand = await standings(ctx.db,visible.map(row=>row.id),now,ctx.decides)
   const erased = receipt!==null && !visible.length && !!await ctx.db.prepare('SELECT 1 FROM lead_receipts WHERE release_id=? AND id=? AND erased_at IS NOT NULL')
     .bind(releaseId,receipt).first()
-  return { counts, window, now, publication: publication.body, more: results.length > 50, erased,
+  return { counts, gone, window, now, publication: publication.body, more: results.length > 50, erased,
     results:visible.map((row,i)=>({...row,standing:stand[i]!,stop:stops[i] ?? null,suppressed:!!stops[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
 }
 
