@@ -12,14 +12,14 @@ interface Row {
 }
 interface Ask { id:string, reference:string, state:string, expires:string, withdrawn:string|null, saved:string }
 interface Asked extends Ask { mine:Decision }
-/** `open` marks a request that still waits for an answer from here. */
-export interface Standing { words:string, approval?:string, open?:true }
+/** `open` marks a request that still waits for an answer from here, `unsure` one whose answer may not have gone out. */
+export interface Standing { words:string, approval?:string, open?:true, unsure?:true }
 
 /** What became of an answer. `then` follows the sentence that says who wrote it and when. */
 const mail: Record<string,Standing & {then?:string}> = {
   sending:{words:'An answer is being sent.'},
   accepted:{words:'Answered from here.',then:'The mail service took the answer. Whether it arrived is not known here.'},
-  uncertain:{words:'An answer may have gone out.',then:'Do not send it again before you have checked with your mail service.'},
+  uncertain:{words:'An answer may have gone out.',then:'Do not send it again before you have checked with your mail service.',unsure:true},
   rejected:{words:'The mail service refused the answer, so it did not go out.',open:true},
   rate_limited:{words:'The mail service took no more mail just then, so the answer did not go out.',open:true},
 }
@@ -51,7 +51,7 @@ export async function standings(db:D1Database, ids:string[], now:number, decides
 function stand(row:Row, stop:Stop|null, asks:Asked[], now:number): Standing {
   const sent = mail[disposition(row.disposition,row.started,now)]
   // Two owners read the same list, so each sees who has dealt with a person.
-  if (sent?.then) return {words:`${sent.words} ${row.by_hand ? row.writer ?? 'Somebody' : 'An agent'} wrote it, ${requestTime(new Date(row.started!).toISOString())}. ${sent.then}`}
+  if (sent?.then) return {...sent.unsure && {unsure:true},words:`${sent.words} ${row.by_hand ? row.writer ?? 'Somebody' : 'An agent'} wrote it, ${requestTime(new Date(row.started!).toISOString())}. ${sent.then}`}
   if (sent && !sent.open) return sent
   if (stop) return {words:'This person does not want to be written to. No answer goes out from here.'+
     (wroteAgain(stop,row.captured_at,row.resent) ? ' '+inAgain : '')}

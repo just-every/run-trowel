@@ -141,10 +141,12 @@ function delivery(row: RequestRow, releaseId: string, window: CheckWindow, now: 
 /** What else still waits for an answer, on the page of one request. The oldest comes first. */
 function nextOpen(newest: Awaited<ReturnType<typeof latestInquiries>>, receipt: string) {
   const open = newest.filter(row=>row.standing.open && row.id!==receipt), next = open.at(-1)
+  const unsure = newest.filter(row=>row.standing.unsure && row.id!==receipt).length
+  const check = unsure ? ` <a href="/app/requests">${unsure===1 ? 'One answer' : unsure+' answers'} may not have gone out</a>.` : ''
   const among = newest.length===latestLimit ? ` among the newest ${latestLimit}` : ''
   return next ? `<p><b>${open.length===1 ? 'One more request is' : open.length+' more requests are'} open${among}.</b>
-    <a href="/app/leads?release=${e(encodeURIComponent(next.releaseId))}&amp;receipt=${e(encodeURIComponent(next.id))}">Open the ${open.length===1 ? 'request' : 'oldest'}</a></p>` :
-    `<p>No other request is open${among}.</p>`
+    <a href="/app/leads?release=${e(encodeURIComponent(next.releaseId))}&amp;receipt=${e(encodeURIComponent(next.id))}">Open the ${open.length===1 ? 'request' : 'oldest'}</a>${check}</p>` :
+    `<p>No other request is open${among}.${check}</p>`
 }
 
 /** With `one`, this is the page of one request, which comes before everything about the release. */
