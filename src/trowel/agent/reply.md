@@ -152,7 +152,7 @@ Through the relay, Trowel asks about the person right before a reply leaves, als
 
 `rate_limited` comes with `limit` and `retryAfter`. `person` concerns this recipient alone, so go on with the others. With `tool`, `company`, `owner` or `platform` hold every reply until then. This inquiry needs a [new attempt](#recover-a-refused-attempt).
 
-`checkDelivery: true` reports `handed_on` when the relay passed the mail on, `suppressed` when the person opted out while it was queued, and `refused` for another refusal there. None of them is proof that it arrived. `unconfirmed` means they may have it: never send the answer again, by any key or tool. If `stop.wroteAgain` is true, the person came back after stopping. Tell the owner, who decides.
+`checkDelivery: true` asks the relay, so the company’s rule for what leaves the company applies. Where that rule asks first, each check waits for the owner’s yes, so leave it out unless the owner wants to know. It reports `handed_on` when the relay passed the mail on, `suppressed` when the person opted out while it was queued, and `refused` for another refusal there. None of them is proof that it arrived. `unconfirmed` means they may have it: never send the answer again, by any key or tool. If `stop.wroteAgain` is true, the person came back after stopping. Tell the owner, who decides.
 
 ## Recover a refused attempt
 

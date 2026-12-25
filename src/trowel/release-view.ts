@@ -15,7 +15,7 @@ export function receipt(w:Workspace,d:Detail,owner:boolean){
    check?.status===null?'Read unavailable':check?'HTTP '+check.status+' · release or digest mismatch':'Awaiting read-back'
  return `<div class="receipt" data-outcome="${e(active.outcome)}" data-leads="${e(w.totals?.leads)}">
  <b>${off?'Unpublished':same?'Published':'Another revision published'} · ${e(live.revision.slice(0,8))}</b> · ${date(live.publishedAt)}
- <div>${verified?off?'Removal verified':`<b>Verified live</b> · live page read back · digest matches`:
+ <div>${verified?off?'Removal verified':`<b>Verified live</b> · live page read back, exactly the version you published`:
  `<span class="pill amber">Unverified</span> ${reason}`}</div>
  ${check?`<small>Checked ${date(check.checked_at)}</small>`:''}
  ${off?'':`<a href="${e(live.url)}" rel="noreferrer">Live address ↗</a>`}

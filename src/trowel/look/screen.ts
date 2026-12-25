@@ -135,7 +135,7 @@ function photoFields({ photos }: CompanyLook, typed: Record<string, string>) {
 function pageForm(company: CompanyLook, { page, slug, revisionId, live, newer, current }: PageRow) {
   // A page keeps photos chosen for it. Any other gets those of every new page.
   const shown = pageLook(company, undefined, page)?.photos.map(photo => photo.id) ?? []
-  return `<details class="item"><summary>/p/${e(slug)} · ${live ? 'live' : 'private'} · ${current ? 'has this look' : page.look ? 'has an earlier look' : 'has no look yet'}</summary>
+  return `<details class="item"><summary>/p/${e(slug)} · ${live ? 'live' : 'private'} · ${current ? page.look ? 'has this look' : 'plain, no look chosen yet' : page.look ? 'has an earlier look' : 'has no look yet'}</summary>
     <form class="stack" method="post" action="/app/look" enctype="multipart/form-data">${hidden('do', 'page')}${hidden('revision', revisionId)}
       ${newer ? `<p>This page also has a <a href="/app?revision=${e(newer)}">newer private version</a>. The one below starts from what visitors see now.</p>` : ''}
       <label>Heading in your own words<input name="ownHeading" maxlength="${headingLimit}" value="${e(page.ownHeading)}" placeholder="${e(page.copy.heading)}" aria-describedby="own-heading"></label>
