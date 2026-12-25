@@ -57,9 +57,15 @@ test('a page is read on the built Worker, and one behind a name turned private i
   routes.set(website + '/today', () => new Response(null, { status: 301, headers: { Location: '/menu' } }))
   const moved = await check('/today')
   assert.deepEqual([moved.outcome, moved.url, moved.finalUrl, moved.title], ['html', website + '/today', website + '/menu', 'Menu'])
+  // Pages approved together are read one after another. None is refused because another is being read.
+  const together = await Promise.all(['/a', '/b', '/c', '/d'].map(path => {
+    routes.set(website + path, page(path))
+    return agent.call('site.check_page', { url: website + path, idempotency_key: randomUUID() })
+  }))
+  assert.deepEqual(together.map(answer => answer.result?.title), ['/a', '/b', '/c', '/d'])
   const { html } = await view('/app/checks')
   assert.equal(html.match(/Not read\. The request to the website was answered with status 530/g).length, 1)
-  assert.equal(html.match(/No problem found in what was read/g).length, 2)
+  assert.equal(html.match(/No problem found in what was read/g).length, 6)
   assert.ok(html.includes('Visitors are sent on to ' + website + '/menu') && html.includes('Visitors are sent on to ' + website + '/inside'))
 })
 

@@ -180,6 +180,9 @@ export async function ownSite(ctx: Pick<Context, 'db'>, url: URL): Promise<Site>
   return site
 }
 
+/** An owner can approve several pages of one website together. Each waits for the one before it, as long as one read may take. */
+const turn = networkLimits.runMs + 2000
+
 const checkPage: Command = async (ctx, input) => {
   requireChecks(ctx)
   const url = website(ctx, input)
@@ -202,7 +205,7 @@ const checkPage: Command = async (ctx, input) => {
       .bind(receipt.auditId, site.id, JSON.stringify([url.href, prior?.auditId ?? null]), JSON.stringify(receipt)),
     [ctx.db.prepare('UPDATE trowel_sites SET verified_at=?,verified_by=? WHERE id=?').bind(ctx.now, ctx.actor, site.id)])
     return told(receipt, prior)
-  })
+  }, turn)
 }
 
 const problems: Record<Issue['code'], string> = {

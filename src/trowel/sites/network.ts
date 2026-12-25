@@ -198,15 +198,20 @@ function retryDelay(header: string | null): number {
   return Math.min(86_400_000, Math.max(1000, value || 60_000))
 }
 
-export async function withEgress<T>(ctx: Context, origin: string, operation: (network: Network) => Promise<T>): Promise<T> {
-  const lease = crypto.randomUUID()
-  const now = Date.now()
-  const claim = await ctx.db.prepare(
+/** One read of a website at a time. `patience` is how long this one waits for its turn, for example when several pages are approved together. */
+export async function withEgress<T>(ctx: Context, origin: string, operation: (network: Network) => Promise<T>, patience = 0): Promise<T> {
+  const lease = crypto.randomUUID(), asked = Date.now()
+  let now = asked
+  const claim = () => ctx.db.prepare(
     'INSERT INTO trowel_site_egress (origin, lease, available_at) VALUES (?, ?, ?) ' +
     'ON CONFLICT (origin) DO UPDATE SET lease = excluded.lease, available_at = excluded.available_at ' +
     'WHERE trowel_site_egress.available_at <= ? RETURNING lease',
   ).bind(origin, lease, now + leaseMs, now).first<{ lease: string }>()
-  if (!claim) throw new Invalid('An audit or origin cooldown is already active', 429)
+  while (!await claim()) {
+    if (now + networkLimits.intervalMs > asked + patience) throw new Invalid('An audit or origin cooldown is already active', 429)
+    await new Promise(done => setTimeout(done, networkLimits.intervalMs))
+    now = Date.now()
+  }
 
   const network = new Network(now)
   try {
