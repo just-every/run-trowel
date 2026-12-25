@@ -27,7 +27,7 @@ function qualificationForm(row: RequestRow, releaseId: string) {
   return `<p>Request <code>${e(row.id)}</code></p>
     <p>Qualification · <b>${e(labels[current])}</b>
       ${row.recordedAt ? ' · Decision '+row.version+' · '+new Date(row.recordedAt).toISOString() : ''}</p>
-    ${row.assessmentRef ? `<details><summary>Match a pending qualification approval</summary>
+    ${row.assessmentRef ? `<details><summary>Compare with an agent’s assessment that waits for your yes</summary>
       <p>Current reference <code>${e(row.assessmentRef)}</code> · Version ${row.version ?? 0}</p>
       <p>Check both against the approval and verify the evidence privately. Editing invalidates this reference.</p></details>` : ''}
     ${row.agentId ? `<p>Agent ${e(row.agentId)} for ${e(row.sponsor)} · ${e(row.basis?.replace('_',' '))}<br>
@@ -54,8 +54,7 @@ function stopDetails(stop:Stop,{capturedAt,resent}:RequestRow) {
   const again = wroteAgain(stop,capturedAt,resent)
   return `<p>Replies suppressed for this address. They told <b>${e(toldWhom(stop))}</b> to stop ${stop.stoppedAt ? 'at '+e(stop.stoppedAt) : '· time unknown'}.
       ${told[stop.relay]}</p>
-    ${again ? '<p><b>They wrote in again after they stopped.</b> No answer goes out from here. You decide whether to write to them yourself from your own mailbox.</p>' :
-      again===null ? '<p>This request may have come in before or after they stopped. No answer goes out from here.</p>' : ''}`
+    ${again===null ? '<p>This request may have come in before or after they stopped. No answer goes out from here.</p>' : ''}`
 }
 
 function replyDetails(row:RequestRow,releaseId:string) {
@@ -69,10 +68,11 @@ function replyDetails(row:RequestRow,releaseId:string) {
     '<p>Stop future inquiry replies to this address across all releases, even after erasure. This cannot recall mail or cancel an active send.</p>'+
     action('leads/suppress',stop ? 'They told us again to stop' : 'Permanently suppress replies',{releaseId,id,replyRef},true))
   return `<details><summary>Inquiry reply · ${e(label)}${stop?' · suppressed':''}${stop && wroteAgain(stop,row.capturedAt)?' · wrote in again':''}</summary>
-    <p>Match the approval to <code>${e(replyRef)}</code> and the current decision.</p>
+    <p>An agent and its approval call this request <code>${e(replyRef)}</code>.</p>
     ${row.replyStarted ? `<p>Attempt ${row.replyAttempt} · Decision ${row.replyVersion} · ${new Date(row.replyStarted).toISOString()}<br>
       Dispatch <code>${e(row.replyId)}</code> · ${row.providerId ? via : 'Mail'} <code>${e(row.providerId ?? 'no receipt')}</code></p>
-      <p>Check with ${row.providerId ? via : 'your mail provider'} privately. Keep uncertain results on hold. Never repeat a send to check.</p>` : ''}
+      ${row.reply==='uncertain' ? '<p>Nobody knows yet whether this answer went out. Look for it in your mail service by the time above. Do not send it again to find out.</p>' :
+        row.reply==='accepted' ? `<p>Only ${via} can tell whether it arrived. Look there for this address.</p>` : ''}` : ''}
     ${control}</details>`
 }
 
@@ -138,24 +138,36 @@ function delivery(row: RequestRow, releaseId: string, window: CheckWindow, now: 
     </form>`
 }
 
-export function leadView({ counts, window, now, publication, results, more }: Awaited<ReturnType<typeof inbox>>, brand: string, page: number, single: boolean) {
+/** What else still waits for an answer, on the page of one request. The oldest comes first. */
+function nextOpen(open: { id: string, releaseId: string }[]) {
+  const next = open.at(-1)
+  return next ? `<p><b>${open.length===1 ? 'One more request is open.' : open.length+' more requests are open.'}</b>
+    <a href="/app/leads?release=${e(encodeURIComponent(next.releaseId))}&amp;receipt=${e(encodeURIComponent(next.id))}">Open the ${open.length===1 ? 'request' : 'oldest'}</a></p>` :
+    '<p>No other request is open.</p>'
+}
+
+/** With `others`, the open requests beside it, this is the page of one request, which comes before everything about the release. */
+export function leadView({ counts, window, now, publication, results, more, erased }: Awaited<ReturnType<typeof inbox>>, brand: string, page: number, others?: { id: string, releaseId: string }[]) {
   const link = '/app/leads?release=' + encodeURIComponent(publication.id)
-  return `${head('Requests · '+brand)}${nav(brand,true,'Requests',publication.revision)}
-    <main id="main"><header><div><a href="/app?revision=${e(publication.revision)}">Back to revision</a> · <a href="${e(link)}">All requests for this release</a> · <a href="/app/requests">All releases</a><h1>Requests</h1><p>${e(new URL(publication.url).pathname)} · release ${e(publication.id.slice(0,8))}</p></div></header>
-    <article class="stack">
-    ${counts ? `<h2>Which requests fit your offer</h2>${qualificationSummary(counts)}
+  const requests = `${others ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>` : ''}
+    ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
+      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing && yesStands(row.stop,row.capturedAt,row.corrected)?'allowed':'off'}</p>${wrote(row)}${standingLine(row.standing)}
+      <p class="actions" style="margin:12px 0">${answerAction(row,publication.id)}</p>
+      ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
+      ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || (erased ? '<p><b>The address, the telephone number and the question of this request are erased.</b> Only the anonymous count keeps it.</p>' :
+      '<p>No current contact details for this release.</p>')}
+    ${others ? nextOpen(others) : ''}`
+  const about = `${counts ? `<h2>Which requests fit your offer</h2>${qualificationSummary(counts)}
     <p>${definition}</p>
     <small>This rule is called ${criterion}. All requests for this release. Erasure and expiry remove decisions and leave the inquiry unknown.
     Qualification sends nothing and is independent of delivery and sales.</small>` : ''}
     ${windowForm(window,publication.id)}
     <p>Contact details expire after 30 days or sooner if the destination requires it. Erasure clears the address, the telephone number and the question of one request and keeps the anonymous count.
-    When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.</p>
-    ${single ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>` : ''}
-    ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
-      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing && yesStands(row.stop,row.capturedAt,row.corrected)?'allowed':'off'}</p>${wrote(row)}${standingLine(row.standing)}
-      <p class="actions" style="margin:12px 0">${answerAction(row,publication.id)}</p>
-      ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
-      ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || '<p>No current contact details for this release.</p>'}
+    When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.</p>`
+  return `${head('Requests · '+brand)}${nav(brand,true,'Requests',publication.revision)}
+    <main id="main"><header><div><a href="/app?revision=${e(publication.revision)}">Back to revision</a> · <a href="${e(link)}">All requests for this release</a> · <a href="/app/requests">All releases</a><h1>Requests</h1><p>${e(new URL(publication.url).pathname)} · release ${e(publication.id.slice(0,8))}</p></div></header>
+    <article class="stack">
+    ${others ? requests + about : about + requests}
     <p class="actions">${page>1?`<a href="${e(link)}&amp;page=${page-1}">Previous</a>`:''}
     ${more?`<a href="${e(link)}&amp;page=${page+1}">Next</a>`:''}</p>
     </article></main></body></html>`

@@ -64,13 +64,20 @@ test('one yes records that a request fits and sends the answer, and the owner se
   assert.match(await (await open(id)).text(),/ana@example\.invalid[^]+after your decision, until you erase it there or it expires/)
   // The page its link opens says that it shows one request of several.
   const all = '/app/leads?release='+ana.releaseId
-  assert.match(await read(all+'&receipt='+ana.id),/This page shows one request/)
+  const one = await read(all+'&receipt='+ana.id)
+  assert.match(one,/This page shows one request/)
+  // The person and their words come before everything about the release, and the page says that nothing else is open.
+  assert.ok(one.indexOf('<b>ana@example.invalid</b>')<one.indexOf('Which requests fit your offer'))
+  assert.match(one,/No other request is open\./)
+  assert.match(await read('/app/requests'),/None of these is open\./)
   const every = await read(all)
   assert.doesNotMatch(every,/This page shows one request/)
   assert.match(every,/<h2>Which requests fit your offer<\/h2>[^]*Not passed on to another company\./)
   assert.doesNotMatch(every,/Release qualification|Processor handoff/)
   // The next one asks again, and says that the same person was answered before.
   const again = await write('ana@example.invalid')
+  assert.match(await read(all+'&receipt='+ana.id),new RegExp('One more request is open\\.[^]+receipt='+again.id+'">Open the request'))
+  assert.match(await read('/app/requests'),/1 of these is open\./)
   const second = await propose(await args(again),'approval_required')
   const page = await (await open(second)).text()
   assert.match(page,/One other request came from this address/)
@@ -116,6 +123,8 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
   const erased = await write('gone@example.invalid',{question:'Is this private?'})
   const closing = await propose(await args(erased),'approval_required')
   assert.equal(await checks(site).change('erase',{id:erased.id,releaseId:erased.releaseId}),303)
+  assert.match(await (await site.request(site.origin+'/app/leads?release='+erased.releaseId+'&receipt='+erased.id,{headers:{cookie:site.cookie}})).text(),
+    /The address, the telephone number and the question of this request are erased\./)
   assert.doesNotMatch(await (await open(closing)).text(),/gone@|private\?/)
   assert.notEqual((await decide(closing)).approval?.state,'executed')
 
@@ -139,6 +148,32 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
   assert.deepEqual(await decisions(moved),[])
   assert.equal(messages.length,0)
   assert.equal(await (await database()).prepare('SELECT count(*) AS n FROM lead_replies').first('n'),0)
+})
+
+test('an owner who may not decide about an answer, or who answered by hand, reads where it stands',async t=>{
+  const site = await asked(t)
+  const {write,args,propose,open,adopt,messages,origin,cookie,request} = site
+  const list = async () => (await request(origin+'/app/requests',{headers:{cookie}})).text()
+  // A policy can name somebody else, so that not every owner decides.
+  await adopt(byApproval('role:editor'))
+  const theirs = await write('theirs@example.invalid')
+  await propose(await args(theirs),'approval_required')
+  const shown = await list()
+  assert.match(shown,/An answer waits for the decision of the person your company policy names\. You can still answer yourself\./)
+  assert.doesNotMatch(shown,/An answer waits for your decision\./)
+
+  // The answer an owner writes by hand leaves the agent's proposal waiting. Its page says what already went out.
+  await adopt(byApproval())
+  const item = await write('both@example.invalid')
+  const waiting = await propose(await args(item),'approval_required')
+  assert.match(await list(),new RegExp('An answer waits for your decision\\.</b> <a href="/agents/approvals/'+waiting))
+  const form = fields => request(origin+'/app/answer',{method:'POST',redirect:'manual',headers:{origin,cookie},body:new URLSearchParams(fields)})
+  const html = await (await form({releaseId:item.releaseId,id:item.id,text:'By hand.',step:'read'})).text()
+  const hidden = Object.fromEntries([...html.matchAll(/type="hidden" name="(\w+)" value="([^"]*)"/g)].map(m=>[m[1],m[2]]))
+  assert.equal((await form({...hidden,text:'By hand.',step:'send'})).status,303)
+  assert.match(await (await open(waiting)).text(),/This request already has an answer, sent from Requests\. A yes sends nothing\./)
+  assert.notEqual((await site.decide(waiting)).approval?.state,'executed')
+  assert.equal(messages.length,1)
 })
 
 test('a rule that lets answers go unasked, or a lasting yes to answers, never decides that a request fits',async t=>{

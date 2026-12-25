@@ -5,7 +5,7 @@ import { changeWindow } from './leads/window.ts'
 import { qualify } from './leads/qualification.ts'
 import { chooseNotices } from './leads/notices/index.ts'
 import { contactsCsv } from './leads/download.ts'
-import { inbox, eraseFromInbox, reconcile } from './leads/inbox.ts'
+import { inbox, latestInquiries, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
 import { addressForm, readFormFields } from './editor.ts'
 import { editorialView } from './editorial-view.ts'
@@ -122,7 +122,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       if (!/^\d{1,6}$/.test(rawPage) || Number(rawPage)<1) throw new Invalid('Invalid page')
       const page = Number(rawPage)
       const receipt = searchParams.get('receipt')
-      return new Response(leadView(await inbox(ctx, releaseId, page, receipt), brand, page, receipt!==null), {headers:privateHeaders})
+      const others = receipt===null ? undefined : (await latestInquiries(ctx)).filter(row=>row.standing.open && row.id!==receipt)
+      return screen(leadView(await inbox(ctx, releaseId, page, receipt), brand, page, others))
     }
     if (pathname==='/app/answer') return answered(await answerPage(ctx,brand,searchParams.get('release') ?? '',searchParams.get('receipt') ?? ''))
     if (pathname.startsWith('/app/preview/')) {
@@ -173,7 +174,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
         pathname==='/app/leads/window' ? await changeWindow(current,form) :
         pathname==='/app/leads/qualify' ? await qualify(current,form) :
         targeted ? await reconcile(current,form,action) : await eraseFromInbox(current,args)
-      const receipt=targeted ? '&receipt='+encodeURIComponent(args.id) : ''
+      // An erased request is opened again too, so that its page says that it is erased.
+      const receipt=args.id ? '&receipt='+encodeURIComponent(args.id) : ''
       return new Response(null,{status:303,headers:{...privateHeaders, Location:'/app/leads?release='+encodeURIComponent(releaseId)+receipt}})
     }
     if (pathname==='/app/verify') return openRevision((await verify(ctx,args)).release.revision)

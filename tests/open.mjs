@@ -67,7 +67,7 @@ try {
     assert.equal((await visitor.goto(receipt)).status(),200)
     assert.equal(await visitor.getByText('sample@example.invalid',{exact:true}).count(),0)
     await page.getByRole('button',{name:'Erase contact',exact:true}).click()
-    await page.getByText('No current contact details for this release.').waitFor()
+    await page.getByText('The address, the telephone number and the question of this request are erased.').waitFor()
     await page.getByRole('link',{name:'Back to revision'}).click()
     assert.equal(await page.locator('[data-leads]').getAttribute('data-leads'),'1')
     await page.locator('form[action="/app/unpublish"] button').click()
