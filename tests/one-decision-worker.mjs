@@ -125,6 +125,8 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
   assert.equal(await checks(site).change('erase',{id:erased.id,releaseId:erased.releaseId}),303)
   assert.match(await (await site.request(site.origin+'/app/leads?release='+erased.releaseId+'&receipt='+erased.id,{headers:{cookie:site.cookie}})).text(),
     /The address, the telephone number and the question of this request are erased\./)
+  assert.match(await (await site.request(site.origin+'/app/leads?release='+erased.releaseId,{headers:{cookie:site.cookie}})).text(),
+    /One of the unknown was erased or has expired\. Whether it had an answer no longer shows here\./)
   assert.doesNotMatch(await (await open(closing)).text(),/gone@|private\?/)
   assert.notEqual((await decide(closing)).approval?.state,'executed')
 
@@ -159,7 +161,7 @@ test('an owner who may not decide about an answer, or who answered by hand, read
   const theirs = await write('theirs@example.invalid')
   await propose(await args(theirs),'approval_required')
   const shown = await list()
-  assert.match(shown,/An answer waits for the decision of an editor of the company\. You can still answer yourself\./)
+  assert.match(shown,/An answer waits for the decision of an editor of the company\./)
   assert.doesNotMatch(shown,/An answer waits for your decision\./)
 
   // The answer an owner writes by hand leaves the agent's proposal waiting. Its page says what already went out.
@@ -174,7 +176,7 @@ test('an owner who may not decide about an answer, or who answered by hand, read
   const hidden = Object.fromEntries([...html.matchAll(/type="hidden" name="(\w+)" value="([^"]*)"/g)].map(m=>[m[1],m[2]]))
   assert.equal((await form({...hidden,text:'By hand.',step:'send'})).status,303)
   assert.match(await list(),/Answered from here\. (?!The agent)[^<]+ wrote it, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\. The mail service took the answer\./)
-  assert.match(await (await open(waiting)).text(),/This request already has an answer, sent from Requests\. A yes sends nothing\./)
+  assert.match(await (await open(waiting)).text(),/This request already has an answer\. A yes sends nothing\./)
   assert.notEqual((await site.decide(waiting)).approval?.state,'executed')
   assert.equal(messages.length,1)
 })

@@ -126,7 +126,7 @@ test('a refused answer can be corrected, and an uncertain one is never repeated'
   assert.equal((await send(form)).status, 303)
   assert.match(await view(path(other)), /may have gone out/)
   edge.next = null
-  assert.match((await send({ ...form, key: randomUUID(), text: 'Again' })).html, /may have gone out[^]*wrote it, \d{4}-[^]*What you wrote was not sent\./)
+  assert.match((await send({ ...form, key: randomUUID(), text: 'Again' })).html, /may have gone out[^]*wrote it, \d{4}-[^]*Nothing was sent just now\./)
   assert.equal(edge.mails.length, 3)
   assert.deepEqual((await sql('SELECT disposition FROM lead_replies ORDER BY started_at')).map(row => row.disposition), ['rate_limited', 'uncertain'])
   // Setting the assessment back to unknown after a refusal closes nothing for good.

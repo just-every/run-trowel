@@ -1,17 +1,16 @@
 import { e } from '../../fields.ts'
-import { approvalState, type SavedApproval } from '../../../modules/agent-door/approvals.ts'
+import { approvalState, type ApprovalMark, type SavedApproval } from '../../../modules/agent-door/approvals.ts'
 import { latestQualification } from '../qualification.ts'
 import { inAgain, stopsFor, wroteAgain, type Stop } from '../stops/store.ts'
 import { replyTools } from './asked.ts'
-import { somebody, type Decider, type Decision } from './decider.ts'
+import { nobody, type Decider } from './decider.ts'
 import { requestTime } from './mail.ts'
 import { disposition } from './status.ts'
 
 interface Row {
-  id:string, email:string|null, captured_at:string, resent:number, reference:string|null, disposition:string|null, started:number|null, writer:string|null, by_hand:number|null, decision:string|null, elsewhere:number
+  id:string, email:string|null, captured_at:string, resent:number, reference:string|null, disposition:string|null, started:number|null, operation:string|null, agent:string|null, writer:string|null, by_hand:number|null, decision:string|null, elsewhere:number
 }
 interface Ask { id:string, reference:string, state:string, expires:string, withdrawn:string|null, saved:string, approvals:string }
-interface Asked extends Ask { mine:Decision }
 /** `open` marks a request that still waits for an answer from here, `unsure` one whose answer may not have gone out. `by` is who wrote an answer, and when. */
 export interface Standing { words:string, approval?:string, open?:true, unsure?:true, by?:string }
 
@@ -27,8 +26,8 @@ const mail: Record<string,Standing & {then?:string}> = {
 /** Where each request stands for the owner, in one sentence: what went out, what waits for them and what is still open. */
 export async function standings(db:D1Database, ids:string[], now:number, decides?:Decider): Promise<Standing[]> {
   if (!ids.length) return []
-  const {results} = await db.prepare(`SELECT r.id,r.email,r.captured_at,r.resent,t.reference,answer.disposition,answer.started_at AS started,q.decision,
-      o.display_name AS writer,answer.agent_id='' AS by_hand,
+  const {results} = await db.prepare(`SELECT r.id,r.email,r.captured_at,r.resent,t.reference,answer.disposition,answer.started_at AS started,answer.operation_id AS operation,q.decision,
+      o.display_name AS writer,(SELECT name FROM agent_door_agents WHERE id=answer.agent_id) AS agent,answer.agent_id='' AS by_hand,
       EXISTS(SELECT 1 FROM lead_receipts o JOIN lead_replies a ON a.lead_id=o.id AND a.disposition='accepted'
         WHERE lower(o.email)=lower(r.email) AND o.id<>r.id AND o.erased_at IS NULL
           AND a.started_at>=CAST((julianday(r.captured_at)-2440587.5)*86400000 AS INTEGER)) AS elsewhere
@@ -42,22 +41,23 @@ export async function standings(db:D1Database, ids:string[], now:number, decides
     FROM agent_door_approvals p WHERE json_extract(p.saved,'$.tool') IN ${replyTools}
       AND json_extract(p.saved,'$.summary.target.id') IN (SELECT value FROM json_each(?)) ORDER BY p.rowid DESC`)
     .bind(JSON.stringify(results.map(row=>row.reference).filter(Boolean))).all<Ask>()
-  const asks:Asked[] = await Promise.all(held.map(async ask=>({...ask,mine:await decides?.(JSON.parse(ask.saved)) ?? {decides:false,reads:false,who:somebody}})))
   const stops = await stopsFor(db,results.map(row=>row.email ?? ''))
-  const found = new Map(results.map((row,i)=>[row.id,stand(row,stops[i] ?? null,asks.filter(ask=>ask.reference===row.reference),now)]))
+  const mine = async (ask:Ask) => await decides?.(JSON.parse(ask.saved),JSON.parse(ask.approvals)) ?? nobody
+  const found = new Map(await Promise.all(results.map(async (row,i)=>
+    [row.id,await stand(row,stops[i] ?? null,held.filter(ask=>ask.reference===row.reference),now,mine)] as const)))
   return ids.map(id=>found.get(id) ?? {words:''})
 }
 
 /** Who wrote the answer that went out: an owner by hand, or an agent and whoever gave the yes. */
 function author(row:Row, asks:Ask[]) {
   if (row.by_hand) return `${row.writer ?? 'Somebody'} wrote it`
-  const ask = asks.find(({state})=>state==='executed')
-  if (!ask) return 'An agent wrote it'
-  const {principal:{agent}}:SavedApproval = JSON.parse(ask.saved), people = (JSON.parse(ask.approvals) as {name:string}[]).map(({name})=>name)
-  return `The agent ${agent.name} wrote it${people.length ? ` and ${people.join(' and ')} approved it` : ''}`
+  // Only the approval this very answer went out on. Another one can have failed before, or a rule needed none.
+  const yes = asks.find(({saved})=>{ const {principal,decision_id}:SavedApproval = JSON.parse(saved); return (principal.operationId ?? decision_id)===row.operation })
+  const people = new Map((JSON.parse(yes?.approvals ?? '[]') as ApprovalMark[]).map(mark=>[mark.person,mark.name]))
+  return `${row.agent ? 'The agent '+row.agent : 'An agent'} wrote it${people.size ? ` and ${[...people.values()].join(' and ')} approved it` : ''}`
 }
 
-function stand(row:Row, stop:Stop|null, asks:Asked[], now:number): Standing {
+async function stand(row:Row, stop:Stop|null, asks:Ask[], now:number, mine:(ask:Ask)=>ReturnType<Decider>): Promise<Standing> {
   const sent = mail[disposition(row.disposition,row.started,now)]
   // Two owners read the same list, so each sees who has dealt with a person.
   if (sent?.then) {
@@ -71,12 +71,14 @@ function stand(row:Row, stop:Stop|null, asks:Asked[], now:number): Standing {
   if (sent) return sent
   const at = (ask:Ask) => ask.withdrawn ? 'refused' : approvalState(ask.state,ask.expires,now)
   // Only somebody who may read the approval gets the link. For anybody else its page says that it does not exist.
-  const link = (ask:Asked) => ask.mine.reads ? {approval:ask.id} : {}
+  const link = async (ask:Ask) => (await mine(ask)).reads ? {approval:ask.id} : {}
   const waiting = asks.find(ask=>at(ask)==='pending')
-  if (waiting) return {words:waiting.mine.decides ? 'An answer waits for your decision.' :
-    `An answer waits for the decision of ${waiting.mine.who}. You can still answer yourself.`,...link(waiting),open:true}
+  if (waiting) {
+    const {decides,who} = await mine(waiting)
+    return {words:decides ? 'An answer waits for your decision.' : `An answer waits for the decision of ${who}.`,...await link(waiting),open:true}
+  }
   if (row.elsewhere) return {words:'An answer went to this address after this request, for another request of theirs.'}
-  if (asks[0] && at(asks[0])==='rejected') return {words:'Open. An answer was declined, and none has gone out from here.',...link(asks[0]),open:true}
+  if (asks[0] && at(asks[0])==='rejected') return {words:'Open. An answer was declined, and none has gone out from here.',...await link(asks[0]),open:true}
   return {words:'Open. No answer has gone out from here.',open:true}
 }
 
