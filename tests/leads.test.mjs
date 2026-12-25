@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { commands, formNotice } from '../src/trowel/leads/index.ts'
 import { accept } from '../src/trowel/leads/public-capture.ts'
+import { proposedText } from '../src/trowel/leads/reply/by-owner.ts'
 import { storageProblem } from '../src/trowel/readiness.ts'
 import { store } from './store.mjs'
 
@@ -62,6 +63,21 @@ test('validates native consent and scopes configuration to approved receivers', 
   await assert.rejects(call('delivery_status', { releaseId: 'other-release', id }), { status: 404 })
   assert.equal((await call('delivery_status')).counts.captured, 1)
   assert.equal(network.mock.callCount(), 0)
+})
+
+test('the words of a waiting answer start the owner’s own only where they may read it, and while it waits', async t => {
+  const { sqlite, ctx } = setup(t)
+  const wait = (expires, state = 'pending') => {
+    const id = crypto.randomUUID(), saved = { tool: 'trowel.lead.propose_reply', summary: { target: { id: 'reply-' + id } }, args: { text: 'Yes, we do.' }, expires_at: expires }
+    sqlite.prepare('INSERT INTO agent_door_approvals(id,state,saved) VALUES(?,?,?)').run(id, state, JSON.stringify(saved))
+    return 'reply-' + id
+  }
+  const as = reads => ({ ...ctx, decides: async () => ({ reads, decides: false, who: 'an editor of the company' }) })
+  const waiting = wait('2999-01-01T00:00:00.000Z')
+  assert.equal(await proposedText(as(true), waiting), 'Yes, we do.')
+  assert.equal(await proposedText(as(false), waiting), '')
+  assert.equal(await proposedText(as(true), wait('2020-01-01T00:00:00.000Z')), '')
+  assert.equal(await proposedText(as(true), wait('2999-01-01T00:00:00.000Z', 'rejected')), '')
 })
 
 test('rejected delivery is recoverable and replay retains one idempotency key', async t => {

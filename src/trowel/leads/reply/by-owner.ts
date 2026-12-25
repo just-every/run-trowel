@@ -1,12 +1,13 @@
 // The owner's own answer to one request, written and sent on the request's page.
 // It goes through the same claim as an agent's answer. The form has the owner's yes, so nobody is asked again.
+import { approvalState, type SavedApproval } from '../../../modules/agent-door/approvals.ts'
 import { ToolRefusal } from '../../../modules/agent-door/index.ts'
 import { concealed, Invalid, type Context } from '../../model.ts'
 import { paused, stopped } from '../../outcomes/business-relay.ts'
 import { digest } from '../../revisions.ts'
 import { requestKey } from '../form.ts'
 import { inbox } from '../inbox.ts'
-import { inAgain, toldWhom, wroteAgain } from '../stops/store.ts'
+import { inAgain, toldWhom } from '../stops/store.ts'
 import { replyTools } from './asked.ts'
 import { subject } from './mail.ts'
 import { sendOnce } from './send.ts'
@@ -26,20 +27,19 @@ export async function openRequest(ctx: Context, releaseId: string, id: string) {
   const hold = (await ctx.db.prepare(`SELECT ${stopped} AS stopped, ${paused} AS paused`).first<{ stopped: number; paused: number }>())!
   // One yes decides both only before the first attempt. After it the assessment comes from the request itself.
   const undecided = result.eligibility === 'not_qualified' && result.decision === 'unknown' && result.disposition === 'none'
-  const why = blocked(result, undecided, hold), again = row.stop && wroteAgain(row.stop, row.capturedAt, row.resent)
-  return { row, publication, result, undecided, blocked: why && again ? why + ' ' + inAgain : why, mail: { subject, closing: closing(publication.url) } }
+  return { row, publication, result, undecided, blocked: blocked(result, undecided, hold), mail: { subject, closing: closing(publication.url) } }
 }
 export type OpenRequest = Awaited<ReturnType<typeof openRequest>>
 
 type Result = Awaited<ReturnType<typeof selection>>['result']
 function blocked({ eligibility, disposition, decision, stop, retryAfter }: Result, undecided: boolean, hold: { stopped: number; paused: number }) {
-  if (stop) return `This person told ${toldWhom(stop)} to stop, so no answer goes out from here.`
-  if (eligibility === 'already_attempted') {
-    return disposition === 'accepted' ? 'This request has its answer. One request gets one answer from here.' :
-      disposition === 'sending' ? 'An answer is being sent now.' :
-      disposition === 'uncertain' ? 'An answer may have gone out. It is not sent again from here. Check with your mail service.' :
-      'The mail service refused an answer to this request, and it cannot be tried again from here.'
-  }
+  // What already went out comes before a stop, so that nobody writes a second mail to somebody who has the first.
+  const gone = disposition === 'accepted' ? 'This request has its answer. One request gets one answer from here.' :
+    disposition === 'sending' ? 'An answer is being sent now.' :
+    disposition === 'uncertain' ? 'An answer may have gone out. It is not sent again from here. Check with your mail service.' : null
+  if (gone) return stop ? `${gone} This person told ${toldWhom(stop)} to stop.` : gone
+  if (stop) return `This person told ${toldWhom(stop)} to stop, so no answer goes out from here.${stop.wroteAgain ? ' ' + inAgain : ''}`
+  if (eligibility === 'already_attempted') return 'The mail service refused an answer to this request, and it cannot be tried again from here.'
   if (eligibility === 'address_unavailable') return 'The address of this request cannot be used for an answer from here.'
   if (eligibility === 'retired') return 'The page of this request is no longer published, so no answer goes out from here.'
   if (eligibility === 'erased' || eligibility === 'expired') return 'This request was erased or has expired, so nobody can be answered.'
@@ -51,11 +51,16 @@ function blocked({ eligibility, disposition, decision, stop, retryAfter }: Resul
   return null
 }
 
-/** The words an agent has put before the owner for this request, as a start for the owner's own. */
+/** The words an agent has put before somebody for this request, as a start for the owner's own. Only for an owner who
+ * may read that approval, and only while it waits. */
 export async function proposedText(ctx: Context, replyRef: string) {
-  return await ctx.db.prepare(`SELECT json_extract(saved,'$.args.text') AS text FROM agent_door_approvals
+  const row = await ctx.db.prepare(`SELECT saved,approvals FROM agent_door_approvals
     WHERE state='pending' AND json_extract(saved,'$.tool') IN ${replyTools} AND json_extract(saved,'$.summary.target.id')=?
-      AND json_extract(saved,'$.withdrawn') IS NULL ORDER BY rowid DESC LIMIT 1`).bind(replyRef).first<string>('text') ?? ''
+      AND json_extract(saved,'$.withdrawn') IS NULL ORDER BY rowid DESC LIMIT 1`).bind(replyRef).first<{ saved: string; approvals: string }>()
+  if (!row) return ''
+  const saved: SavedApproval = JSON.parse(row.saved)
+  if (approvalState('pending', saved.expires_at, Date.now()) !== 'pending' || !(await ctx.decides?.(saved, JSON.parse(row.approvals)))?.reads) return ''
+  return String(saved.args?.text ?? '')
 }
 
 export function readText(value: unknown) {
