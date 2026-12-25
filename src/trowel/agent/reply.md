@@ -23,6 +23,7 @@ Send one call for each request that should get an answer. They wait side by side
 
 - **The same person wrote twice.** `sameSenderAs` names their first request. Write one answer that covers everything they asked and propose it for that first request. The owner's page shows what else came from the same address and says when an answer already went there.
 - **The owner can answer without you.** Under **Requests** they write an answer themselves, or start from the one you proposed, and send it. `reply_status` then shows `already_attempted` with its `disposition`, and your own question sends nothing any more. Read the status before you ask again.
+- **The owner has telephoned or written themselves.** Propose nothing. Record it with `trowel.lead.record_elsewhere`, as [the manager guide](README.md) shows. An item with `dealtElsewhere` takes no answer from here.
 - **Only the owner knows the answer.** One request gets one answer from here, so do not spend it on “we will get back to you”. Ask the owner first, then propose the real answer.
 - **Before you invite a reply** to the mail, ask the owner once whether anybody reads the mailbox it comes from. When nobody reads it, write in the answer that replies to the mail are not read, and where to ask instead: the form, or the telephone number on the company's page.
 - **No question.** An item with neither `visitorWrote` nor `hasQuestion` left the address only.

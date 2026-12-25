@@ -130,6 +130,20 @@ An owner opens **Requests**, chooses **Answer**, writes, reads the whole mail an
 
 **What is kept.** The time, the result and digests, not the words. Sending an answer to a request that nobody had assessed also records it as qualified. Correct that on the request afterwards if it is wrong.
 
+## Requests dealt with elsewhere, and what came of them
+
+Trowel learns nothing of a telephone call or of a mail from somebody's own mailbox. Record it, or the request stays open and somebody writes to that person again.
+
+**Record it.** An owner opens the request under **Requests**, expands **Dealt with elsewhere** and chooses who, how and on which day. Anybody who can sign in here can be chosen. The request then no longer counts as open, no further mail tells an owner about it, and nothing goes to that person about it: no answer by an owner or an agent, and no handoff to another company by an agent. An answer that waits for a yes no longer goes out. **Correct it** or **Take it back** in the same place. An answer that went out from here cannot be recorded over, and while one is being sent nothing is recorded.
+
+**What it is not.** It says nothing about whether the request fits, is no yes to marketing and no stop, and is never shown as an answer from Trowel. It stands for one request. Another request from the same address stays open and says that somebody dealt with the other one. When the form comes again with another question, number or address, the request is open again and the earlier record stays in sight.
+
+**By an agent.** With `trowel:lead:qualify` and an owner sponsor an agent can record what the person it acts for told it, with `trowel.lead.record_elsewhere`. It is sensitive work, so your company policy lets it run, asks you first or shows it to you afterwards. It cannot change or take back what somebody else did.
+
+**What came of them.** **Requests** shows a line for each month: asked, answered here, dealt with elsewhere, ruled out, uncertain and open. A request counts in the month it came (UTC), also when the answer goes out later. The numbers stay when a contact expires or is erased, because then only the number is kept. They hold no address, page or request. Counting starts with the first request after the update to 0.1.45 and names that day. Earlier months are not shown, because nobody can tell any more what came of requests that have expired. An agent reads the same numbers with `trowel.lead.requests({view: 'months'})` under `trowel:lead:read`.
+
+An export holds the records and the numbers. After a restore the numbers stand as they were on the day of the backup.
+
 ## The company's look
 
 An owner chooses a colour, a logo and up to 12 photos under **+ → Colour, logo and photos**, or lets an agent do it. Page versions made from then on take the look. Pages published before stay exactly as they are.
@@ -1003,7 +1017,7 @@ An older backup brings back whoever was erased after it was taken and forgets ev
 Only published revisions are served at `/p/{slug}`. A request to `/go/{revision}` counts a link activation and redirects to the revision’s HTTPS destination. `/lead/{revision}` accepts same-origin form submissions. Processing consent and optional marketing consent are separate. Reusing the same submitted form
 records one request. Sent again without a choice, it takes that choice back unless the receiver may already have the request. Replaced and retired forms cannot accept new submissions. Owners open
 **Requests** in release history to view and erase contact details. The form sends no email.
-Contact details expire after 30 days or sooner under the captured destination policy. Expired
+Contact details go 30 days after the request, and with them the yes to marketing. They go sooner where the captured destination policy says so. Expired
 contacts are hidden immediately and redacted on the next scheduled sweep or inbox read. The
 hosted schedule must be verified on a real installation. Erasure retains a receipt key and
 anonymous aggregates, so the same form cannot restore a deleted contact. Another address sent on that form is a

@@ -4,7 +4,13 @@ Trace a visitor’s question to a published answer. Inspect the exact revision a
 
 ## Run a private copy
 
-With Node 22.20.0 and pnpm 10.12.4, run these commands in a fresh checkout.
+```sh
+curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-trowel
+```
+
+This needs Git and brings its own Node and pnpm. It puts Trowel into the folder `run-trowel` and starts it. Run it again from the same place to start it again.
+
+In a checkout you already have, with Node 22.20.0 and pnpm 10.12.4, run these commands instead.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -28,8 +34,8 @@ For a second key on the same computer, change the name `trowel` in the command o
 
 | Key | What the agent can do |
 |---|---|
-| **Look only** | Read pages, searches, results, how many people wrote and when, and who asked to stop. It changes nothing. |
-| **Look and work** | Also record searches, write, publish and take down pages, run comparisons, assess requests and record who asked to stop. |
+| **Look only** | Read pages, searches, results, how many people wrote and when, what came of the requests of each month, who here dealt with one, and who asked to stop. It changes nothing. |
+| **Look and work** | Also record searches, write, publish and take down pages, run comparisons, assess requests, record that you dealt with one elsewhere and record who asked to stop. |
 
 Neither key shows who wrote, answers anybody or says yes for you. The one thing both can read about people is the address of each person who asked to stop, so that your other tools leave them alone. A key made before version 0.1.41 cannot use the two calls for that, so make a new one. Without a Business it publishes without asking. To be asked before anything goes live or is taken down, open `/agents`, set **Running services** to **Ask first** and save. The choices then show as text. Where the keys page says **Ask first or Allow**, the stricter one counts and the agent waits for you. A waiting request shows on the start page and at `/agents`. To change a choice later, open **Edit policy document** there.
 
@@ -67,7 +73,7 @@ For a quotation page in the signed-in composer, follow these steps.
 2. Paste the complete offer as the answer, describe the change and cite its source. Choose a unique page address, a goal and either an HTTPS link or a first-party request form. Save and preview the revision.
 3. Check the full preview. **Publish and check** changes the installation’s public `/p/` route. Trowel reads that address back, compares the release identity and HTML digest, and records the result. A stale or unreachable response stays unverified. Check again after the host serves the new version.
 4. Visit the public address as a separate visitor. Follow the link or submit the form with permission. Reopen the revision. A click measures intent, a form receipt measures a request, and a signed downstream receipt can confirm completion. Compare like time windows and account for reporting delays.
-5. An owner opens **Requests** to read, answer or erase contacts. **Answer** shows the whole mail before it goes, once, through your company's mail service. No Business is needed. See [Answer a request yourself](OPERATIONS.md#answer-a-request-yourself). The form is first-party and sends the visitor no mail. On a hosted copy with a mail service, each owner gets a mail with a link when a request arrives, and turns it off under **Requests**. Without one nobody is told: open **Requests** every working day, or let your agent look. It asks for an email address and, when you tick them in the editor, for a question and a telephone number that visitors may leave out. You can also say what happens next, above the button and on the thank-you page. Contact details expire after 30 days or sooner under the configured destination policy. The anonymous count remains after erasure. For uncertain handoffs, [check with the original processor](OPERATIONS.md#reconcile-an-uncertain-delivery). Record the answer directly or delegate recording for that attempt.
+5. An owner opens **Requests** to read, answer or erase contacts. **Answer** shows the whole mail before it goes, once, through your company's mail service. No Business is needed. See [Answer a request yourself](OPERATIONS.md#answer-a-request-yourself). The form is first-party and sends the visitor no mail. On a hosted copy with a mail service, each owner gets a mail with a link when a request arrives, and turns it off under **Requests**. Without one nobody is told: open **Requests** every working day, or let your agent look. It asks for an email address and, when you tick them in the editor, for a question and a telephone number that visitors may leave out. You can also say what happens next, above the button and on the thank-you page. Contact details go 30 days after the request, and with them the yes to marketing. They go sooner where the policy of a connected receiver says so. The anonymous count remains after erasure. If somebody telephoned or wrote from their own mailbox, open the request and record it under **Dealt with elsewhere**. **What came of them** counts the requests of each month. See [Requests dealt with elsewhere, and what came of them](OPERATIONS.md#requests-dealt-with-elsewhere-and-what-came-of-them). For uncertain handoffs, [check with the original processor](OPERATIONS.md#reconcile-an-uncertain-delivery). Record the answer directly or delegate recording for that attempt.
 6. Open **+ → Colour, logo and photos** to make the pages look like your company. Choose a colour, a logo and photos, then make a private version of a page to see them on it. In the editor you can also give one page a heading in your own words, which the browser tab shows too. Published pages stay as they are until you publish a new version. See [The company's look](OPERATIONS.md#the-companys-look).
 7. Edit a copy to preserve the previous version. Restore a verified revision from its release history or unpublish the route. Each change keeps its own measurements.
 
@@ -89,7 +95,7 @@ Use **Record qualification**, then reopen the request to check the decision. Use
 
 To keep decisions owner-only, leave `trowel:lead:qualify` ungranted. To delegate, give an owner-sponsored manager this explicit scope and separate intake read access. Decide whether sensitive work runs autonomously, needs prior approval or gets reviewed afterwards. The manager must already have authorised evidence for the exact request. Trowel checks consistency with the decision and cannot establish the truth of the evidence.
 
-In **Requests**, check the latest agent, sponsor and findings. For a pending approval, expand **Compare with an agent’s assessment that waits for your yes**. Compare the reference, original release and version against the proposal in `/agents`. Check both facts privately before approving. Reject doubtful proposals. Each edit invalidates the prior reference. See the [manager workflow](src/trowel/agent/README.md#qualify-a-request-or-correct-a-decision).
+In **Requests**, check the latest agent, sponsor and findings. For a pending approval, expand **For an agent’s assessment that waits for your yes: the reference to compare**. Compare the reference, original release and version against the proposal in `/agents`. Check both facts privately before approving. Reject doubtful proposals. Each edit invalidates the prior reference. See the [manager workflow](src/trowel/agent/README.md#qualify-a-request-or-correct-a-decision).
 
 Choose **Results** in the menu and open the page. There owners can compare **Split qualification** with **Release qualification**. Use the share of mature assignments with at least one qualified inquiry. Check unresolved windows and unattributed intake alongside the rate. Repeat submissions can raise the submission count without changing that share. One qualified request before a test can raise a release total while leaving the split unchanged. For a particular test, an owner-sponsored manager with both experiment read and quality access can use [this worked example](src/trowel/agent/README.md#compare-one-experiment). See the [upgrade and reversal steps](OPERATIONS.md#updating-to-v0127).
 
