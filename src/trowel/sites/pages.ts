@@ -180,7 +180,7 @@ export async function ownSite(ctx: Pick<Context, 'db'>, url: URL): Promise<Site>
   return site
 }
 
-/** An owner can approve several pages of one website together. Each waits for the one before it, as long as one read may take. */
+/** An owner can approve several pages of one website together. Each waits for its turn, but no longer than one read may take. */
 const turn = networkLimits.runMs + 2000
 
 const checkPage: Command = async (ctx, input) => {

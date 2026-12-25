@@ -10,6 +10,7 @@ import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople } from '../src/m
 import { nativeCommands } from '../src/trowel/agent/native.ts'
 import { agentRegistry } from '../src/trowel/agent/tools.ts'
 import { observeSite } from '../src/trowel/observations/site.ts'
+import { siteTools } from '../src/trowel/agent/site.ts'
 import { commands, pageChecks, proofTag, siteLimit, tagged, websites } from '../src/trowel/sites/pages.ts'
 
 // What a Worker knows of its own settings, as rer deploys it.
@@ -405,6 +406,8 @@ test('an agent checks a page of a website the owner has proven, and cannot prove
   const call = async (name, args = {}) => (await rpc('tools/call', { name, arguments: args })).result
   const names = (await rpc('tools/list')).result.tools.map(tool => tool.name)
   assert.deepEqual(names, ['trowel.site.check_page', 'trowel.site.list'])
+  // Where no page can be opened, that is the reason, and not the missing proof.
+  await assert.rejects(siteTools['site.check_page'].summary({ url: site + '/' }, { db, pageChecks: false }), /trial copy/)
 
   const ask = (url, key = crypto.randomUUID()) => call('trowel.site.check_page', { url, idempotency_key: key })
   const refused = await ask(site + '/')

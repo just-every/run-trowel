@@ -1,7 +1,7 @@
 import { ToolRefusal } from '../../modules/agent-door/index.ts'
 import type { JsonSchema, JsonSchemaObject } from '../../modules/agent-door/index.ts'
 import { Invalid, type Command } from '../model.ts'
-import { commands, ownSite, pageMegabytes } from '../sites/pages.ts'
+import { closed, commands, ownSite, pageMegabytes } from '../sites/pages.ts'
 import { publicUrl, urlLimit } from '../sites/urls.ts'
 import type { AgentAccess } from './tools.ts'
 
@@ -31,6 +31,8 @@ export const siteTools: NonNullable<AgentAccess['optionalTools']> = {
     // Nobody is asked for a yes to a check that could not run.
     async summary(input, ctx) {
       const url = publicUrl(String(input.url))
+      const why = closed(ctx)
+      if (why) throw new ToolRefusal('forbidden', why, { next: unproven })
       if (url) try { await ownSite(ctx, url) } catch (error) {
         throw error instanceof Invalid ? new ToolRefusal('forbidden', error.message, { next: unproven }) : error
       }

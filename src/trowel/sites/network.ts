@@ -198,6 +198,9 @@ function retryDelay(header: string | null): number {
   return Math.min(86_400_000, Math.max(1000, value || 60_000))
 }
 
+/** How often a read asks whether the one before it has ended. */
+const pollMs = 1000
+
 /** One read of a website at a time. `patience` is how long this one waits for its turn, for example when several pages are approved together. */
 export async function withEgress<T>(ctx: Context, origin: string, operation: (network: Network) => Promise<T>, patience = 0): Promise<T> {
   const lease = crypto.randomUUID(), asked = Date.now()
@@ -208,8 +211,11 @@ export async function withEgress<T>(ctx: Context, origin: string, operation: (ne
     'WHERE trowel_site_egress.available_at <= ? RETURNING lease',
   ).bind(origin, lease, now + leaseMs, now).first<{ lease: string }>()
   while (!await claim()) {
-    if (now + networkLimits.intervalMs > asked + patience) throw new Invalid('An audit or origin cooldown is already active', 429)
-    await new Promise(done => setTimeout(done, networkLimits.intervalMs))
+    // A read that has ended leaves its pause behind without a lease, so how long that takes is known.
+    const held = patience ? await ctx.db.prepare('SELECT lease,available_at AS free FROM trowel_site_egress WHERE origin=?').bind(origin).first<{ lease: string; free: number }>() : null
+    const wait = held?.lease ? pollMs : Math.max(networkLimits.intervalMs, (held?.free ?? 0) - now)
+    if (now + wait > asked + patience) throw new Invalid('An audit or origin cooldown is already active', 429)
+    await new Promise(done => setTimeout(done, wait))
     now = Date.now()
   }
 
@@ -217,7 +223,7 @@ export async function withEgress<T>(ctx: Context, origin: string, operation: (ne
   try {
     return await operation(network)
   } finally {
-    await ctx.db.prepare('UPDATE trowel_site_egress SET available_at = ? WHERE origin = ? AND lease = ?')
+    await ctx.db.prepare("UPDATE trowel_site_egress SET lease = '', available_at = ? WHERE origin = ? AND lease = ?")
       .bind(Date.now() + network.cooldownMs, origin, lease).run()
   }
 }

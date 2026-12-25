@@ -19,7 +19,10 @@ import { campaignOutput, recordStopOutput, stopsOutput, suppressionOutput, histo
 
 type ReleaseAction = 'experiment.start' | 'experiment.finish' | 'release.publish' | 'release.rollback' | 'release.unpublish'
 type ReleaseTarget = { id: string; revisionId: string; url: string; details?: string[] }
-type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'outputSchema' | 'classes' | 'classify' | 'authority' | 'summary' | 'target' | 'imports'>
+type OptionalTool = Pick<ToolDefinition, 'description' | 'inputSchema' | 'outputSchema' | 'classes' | 'classify' | 'authority' | 'target' | 'imports'> & {
+  /** Also learns what this installation can do, so that nobody is asked for a yes to something it cannot. */
+  summary?(input: Input, ctx: ToolContext & Pick<Context, 'pageChecks'>): ReturnType<NonNullable<ToolDefinition['summary']>>
+}
 type NativeAdapters = Pick<AgentDoorOptions, 'nativeProof' | 'companyPolicy' | 'currentScopes' | 'localCredentials'>
 
 export interface AgentAccess extends NativeAdapters {
@@ -126,14 +129,14 @@ export function agentRegistry(
   const access = agentAccess(commands)
   const requiredRoles = new Map<string, Role>()
 
-  function tool(name: string, role: Role, definition: Omit<ToolDefinition, 'name' | 'title' | 'scope' | 'run'>): ToolDefinition {
+  function tool(name: string, role: Role, { summary, ...definition }: Omit<ToolDefinition, 'name' | 'title' | 'scope' | 'run' | 'summary'> & Pick<OptionalTool, 'summary'>): ToolDefinition {
     const command = commands[name]!
     const requireRole = definition.classes.some(risk => ownerEffects.has(risk)) ? 'owner' : role
     const fullName = 'trowel.' + name
     requiredRoles.set(fullName, requireRole)
     const [area] = name.split('.')
     const scope = definition.readOnly ? 'read' : requireRole === 'owner' ? 'manage' : 'write'
-    const { classify, target, summary, authority } = definition, stopCall = companyStops(name)
+    const { classify, target, authority } = definition, stopCall = companyStops(name)
     async function guard(input: Input, ctx: ToolContext): Promise<AgentInvocation> {
       // The door enforces quality as the primary scope. Require experiment
       // access again at classification and execution, including held reads.
@@ -177,7 +180,7 @@ export function agentRegistry(
       ...(target ? { async target(input, ctx) { return target(input, await guard(input, ctx)) } } : {}),
       ...(summary ? { async summary(input, ctx) {
         const current = await guard(input, ctx)
-        try { return await summary(input, current) } catch (error) { refusal(error) }
+        try { return await summary(input, { ...connected, ...current }) } catch (error) { refusal(error) }
       } } : {}),
       ...(typeof authority === 'function' ? {
         async authority(input, ctx) {
