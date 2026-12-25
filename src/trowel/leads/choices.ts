@@ -1,5 +1,6 @@
 import { redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { digest } from '../revisions.ts'
+import { dealtWith } from './elsewhere.ts'
 import { blockingAttempt } from './state.ts'
 
 /** What every correction sent from one form starts with. The form's own key is never stored, so only a later
@@ -22,10 +23,12 @@ async function earlierSends({ releaseId, form, first, delivery }: Sent) {
 
 /** The question and the number of the last send stand for the whole request, also when it leaves one out.
  * An answer that waits for a yes ends when they change or when the form came back with another address (`resent`).
+ * A send that brings nothing new does not reopen a request that was dealt with elsewhere.
  * An older backup must not bring back what the visitor changed. */
 export async function newestAnswers(db: D1Database, { id, question, telephone, ...sent }: Sent & { id: string; question: string | null; telephone: string | null }) {
-  const changed = `${earlier} AND (r.id<>? OR r.question IS NOT ? OR r.telephone IS NOT ?)`
-  const values = [...await earlierSends(sent), id, question, telephone]
+  const fresh = 'EXISTS (SELECT 1 FROM lead_receipts n WHERE n.id=? AND n.delivery_id=?)'
+  const changed = `${earlier} AND (r.id<>? AND (${fresh} OR NOT ${dealtWith}) OR r.question IS NOT ? OR r.telephone IS NOT ?)`
+  const values = [...await earlierSends(sent), id, id, sent.delivery, question, telephone]
   const replaced = await db.prepare(`SELECT MAX(r.question IS NOT NULL AND r.question IS NOT ? OR r.telephone IS NOT NULL AND r.telephone IS NOT ?)
     AS replaced FROM lead_receipts r WHERE ${changed}`).bind(question, telephone, ...values).first<number | null>('replaced')
   if (replaced === null) return
