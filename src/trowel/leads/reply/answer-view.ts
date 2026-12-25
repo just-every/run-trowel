@@ -47,7 +47,7 @@ function withoutMail(ctx: Context, open: OpenRequest) {
 
 function screen(ctx: Context, open: OpenRequest, brand: string, text: string, step: 'write' | 'read', message?: string, prepared = false) {
   const { row, publication, blocked } = open
-  const body = blocked ? `<p><b>${e(blocked)}</b></p>${text ? `<details><summary>Your text</summary><blockquote class="mail">${e(text)}</blockquote></details>` : ''}` :
+  const body = blocked ? `<p><b>${e(blocked)}</b></p>${row.standing.by ? `<p>${e(row.standing.by)}.</p>` : ''}${text ? `<p>What you wrote was not sent.</p><details><summary>Your text</summary><blockquote class="mail">${e(text)}</blockquote></details>` : ''}` :
     !ctx.answers?.mail ? withoutMail(ctx, open) : step === 'read' ? review(ctx, open, text) : write(ctx, open, text, prepared)
   return `${head('Answer · ' + brand, 'main{max-width:900px}.mail{white-space:pre-line;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:16px;background:#f8fcfa}')}${nav(brand, true, 'Requests', publication.revision)}
     <main id="main"><header><div><a href="${e(requestLink(publication.id, row.id))}">Back to the request</a><h1>Answer</h1></div></header>

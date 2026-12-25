@@ -1,5 +1,5 @@
 import { e } from '../../fields.ts'
-import { approvalState } from '../../../modules/agent-door/approvals.ts'
+import { approvalState, type SavedApproval } from '../../../modules/agent-door/approvals.ts'
 import { latestQualification } from '../qualification.ts'
 import { inAgain, stopsFor, wroteAgain, type Stop } from '../stops/store.ts'
 import { replyTools } from './asked.ts'
@@ -10,10 +10,10 @@ import { disposition } from './status.ts'
 interface Row {
   id:string, email:string|null, captured_at:string, resent:number, reference:string|null, disposition:string|null, started:number|null, writer:string|null, by_hand:number|null, decision:string|null, elsewhere:number
 }
-interface Ask { id:string, reference:string, state:string, expires:string, withdrawn:string|null, saved:string }
+interface Ask { id:string, reference:string, state:string, expires:string, withdrawn:string|null, saved:string, approvals:string }
 interface Asked extends Ask { mine:Decision }
-/** `open` marks a request that still waits for an answer from here, `unsure` one whose answer may not have gone out. */
-export interface Standing { words:string, approval?:string, open?:true, unsure?:true }
+/** `open` marks a request that still waits for an answer from here, `unsure` one whose answer may not have gone out. `by` is who wrote an answer, and when. */
+export interface Standing { words:string, approval?:string, open?:true, unsure?:true, by?:string }
 
 /** What became of an answer. `then` follows the sentence that says who wrote it and when. */
 const mail: Record<string,Standing & {then?:string}> = {
@@ -37,7 +37,7 @@ export async function standings(db:D1Database, ids:string[], now:number, decides
     LEFT JOIN lead_replies answer ON answer.lead_id=r.id
     LEFT JOIN oa_operators o ON o.id=answer.sponsor
     WHERE r.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all<Row>()
-  const {results:held} = await db.prepare(`SELECT p.id,json_extract(p.saved,'$.summary.target.id') AS reference,p.state,p.saved,
+  const {results:held} = await db.prepare(`SELECT p.id,json_extract(p.saved,'$.summary.target.id') AS reference,p.state,p.saved,p.approvals,
       json_extract(p.saved,'$.expires_at') AS expires,json_extract(p.saved,'$.withdrawn') AS withdrawn
     FROM agent_door_approvals p WHERE json_extract(p.saved,'$.tool') IN ${replyTools}
       AND json_extract(p.saved,'$.summary.target.id') IN (SELECT value FROM json_each(?)) ORDER BY p.rowid DESC`)
@@ -48,10 +48,22 @@ export async function standings(db:D1Database, ids:string[], now:number, decides
   return ids.map(id=>found.get(id) ?? {words:''})
 }
 
+/** Who wrote the answer that went out: an owner by hand, or an agent and whoever gave the yes. */
+function author(row:Row, asks:Ask[]) {
+  if (row.by_hand) return `${row.writer ?? 'Somebody'} wrote it`
+  const ask = asks.find(({state})=>state==='executed')
+  if (!ask) return 'An agent wrote it'
+  const {principal:{agent}}:SavedApproval = JSON.parse(ask.saved), people = (JSON.parse(ask.approvals) as {name:string}[]).map(({name})=>name)
+  return `The agent ${agent.name} wrote it${people.length ? ` and ${people.join(' and ')} approved it` : ''}`
+}
+
 function stand(row:Row, stop:Stop|null, asks:Asked[], now:number): Standing {
   const sent = mail[disposition(row.disposition,row.started,now)]
   // Two owners read the same list, so each sees who has dealt with a person.
-  if (sent?.then) return {...sent.unsure && {unsure:true},words:`${sent.words} ${row.by_hand ? row.writer ?? 'Somebody' : 'An agent'} wrote it, ${requestTime(new Date(row.started!).toISOString())}. ${sent.then}`}
+  if (sent?.then) {
+    const by = `${author(row,asks)}, ${requestTime(new Date(row.started!).toISOString())}`
+    return {...sent.unsure && {unsure:true},by,words:`${sent.words} ${by}. ${sent.then}`}
+  }
   if (sent && !sent.open) return sent
   if (stop) return {words:'This person does not want to be written to. No answer goes out from here.'+
     (wroteAgain(stop,row.captured_at,row.resent) ? ' '+inAgain : '')}

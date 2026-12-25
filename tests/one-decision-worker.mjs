@@ -59,7 +59,7 @@ test('one yes records that a request fits and sends the answer, and the owner se
   await propose(await args(ana),'revision_conflict')
 
   const read = async path => (await request(origin+path,{headers:{cookie:site.cookie}})).text()
-  assert.match(await read('/app/requests'),/<b>Answered from here\./)
+  assert.match(await read('/app/requests'),/<b>Answered from here\. The agent [^<]+ wrote it and [^<]+ approved it, /)
   // The decided page still names the person, and says where that stays and for how long.
   assert.match(await (await open(id)).text(),/ana@example\.invalid[^]+after your decision, until you erase it there or it expires/)
   // The page its link opens says that it shows one request of several.
@@ -173,7 +173,7 @@ test('an owner who may not decide about an answer, or who answered by hand, read
   const html = await (await form({releaseId:item.releaseId,id:item.id,text:'By hand.',step:'read'})).text()
   const hidden = Object.fromEntries([...html.matchAll(/type="hidden" name="(\w+)" value="([^"]*)"/g)].map(m=>[m[1],m[2]]))
   assert.equal((await form({...hidden,text:'By hand.',step:'send'})).status,303)
-  assert.match(await list(),/Answered from here\. (?!An agent)[^<]+ wrote it, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\. The mail service took the answer\./)
+  assert.match(await list(),/Answered from here\. (?!The agent)[^<]+ wrote it, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\. The mail service took the answer\./)
   assert.match(await (await open(waiting)).text(),/This request already has an answer, sent from Requests\. A yes sends nothing\./)
   assert.notEqual((await site.decide(waiting)).approval?.state,'executed')
   assert.equal(messages.length,1)
