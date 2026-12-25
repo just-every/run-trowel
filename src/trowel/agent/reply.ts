@@ -1,10 +1,11 @@
 import { ToolRefusal, type ToolContext } from '../../modules/agent-door/index.ts'
 import { prepared } from '../leads/reply/status.ts'
 import { footer, requestTime, subject, type ReplyMail } from '../leads/reply/mail.ts'
+import { recoveryScope } from '../leads/reply/asked.ts'
 import type { Input } from '../model.ts'
 
 export const replyScope = 'trowel:lead:reply'
-export const recoveryScope = 'trowel:lead:recover'
+export { recoveryScope }
 export const suppressionScope = 'trowel:lead:suppress'
 export function replyPermission(name:string) {
   if (name==='lead.reply' || name==='lead.propose_reply' || name==='lead.reply_status') return replyScope

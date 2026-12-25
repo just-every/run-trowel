@@ -1,6 +1,8 @@
 import { Invalid, type Context, type Input } from '../../model.ts'
 import { latestQualification } from '../qualification.ts'
+import { otherAnswer } from '../reply/asked.ts'
 import { withinRetention } from '../retention.ts'
+import { stopsFor, wroteAgain } from '../stops/store.ts'
 import { currentAttempt } from '../state.ts'
 import { noticeState, wantsNotices } from './index.ts'
 
@@ -18,7 +20,7 @@ export async function noticeReport(ctx: Context, input: Input) {
   }
   const limit = Number(input.limit ?? 50)
   const [{ state, reason, people, waiting, uncertain, missing }, { results }] = await Promise.all([noticeState(ctx),
-    ctx.db.prepare(`SELECT r.id,r.release_id AS releaseId,l.slug,r.captured_at AS capturedAt,
+    ctx.db.prepare(`SELECT r.id,r.release_id AS releaseId,l.slug,r.captured_at AS capturedAt,r.resent,r.email,${otherAnswer} AS other,
         CASE WHEN n.told THEN 'told' WHEN n.uncertain THEN 'uncertain' WHEN n.waiting THEN 'waiting' ELSE 'nobody' END AS told,
         EXISTS (SELECT 1 FROM lead_replies answer WHERE answer.lead_id=r.id AND answer.disposition IN ('uncertain','sending')) AS begun
       FROM lead_receipts r JOIN tw_releases l ON l.id=r.release_id ${latestQualification} ${currentAttempt}
@@ -28,14 +30,18 @@ export async function noticeReport(ctx: Context, input: Input) {
         AND q.decision IS NOT 'ruled_out' AND a.outcome IS NOT 'delivered'
         AND NOT EXISTS (SELECT 1 FROM lead_replies answer WHERE answer.lead_id=r.id AND answer.disposition='accepted')
       ORDER BY r.captured_at DESC,r.id LIMIT ?`).bind(ctx.now, limit + 1)
-      .all<{ id: string; releaseId: string; slug: string; capturedAt: string; told: 'told' | 'uncertain' | 'waiting' | 'nobody'; begun: number }>(),
+      .all<{ id: string; releaseId: string; slug: string; capturedAt: string; resent: number; email: string; other: 'accepted' | 'uncertain' | null
+        told: 'told' | 'uncertain' | 'waiting' | 'nobody'; begun: number }>(),
   ])
+  const stops = await stopsFor(ctx.db, results.map(row => row.email))
   return {
     mail: { state, reason, meaning: words[state], people: state === 'nobody' ? 0 : people, waiting, uncertain, missing },
     ownerPath: '/app/requests',
-    items: results.slice(0, limit).map(({ slug, begun, ...item }) => ({ ...item, page: '/p/' + slug,
+    items: results.slice(0, limit).map(({ slug, begun, resent, email: _email, other, ...item }, i) => ({ ...item, page: '/p/' + slug,
       // Nobody knows whether that answer went out, so the owner checks with the mail service and no second one is sent.
-      ...begun && { answer: 'uncertain' as const } })),
+      ...begun && { answer: 'uncertain' as const },
+      ...other && { otherAnswer: other },
+      ...stops[i] && { stopped: true as const, wroteAgain: wroteAgain(stops[i], item.capturedAt, resent) } })),
     more: results.length > limit,
   }
 }

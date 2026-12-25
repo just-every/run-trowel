@@ -1,5 +1,8 @@
 import { approvalState } from '../../../modules/agent-door/approvals.ts'
 
+/** Lets an agent try again after the mail service refused an answer. */
+export const recoveryScope = 'trowel:lead:recover'
+
 export const askedStates = ['waiting', 'declined', 'running', 'approved', 'refused', 'expired', 'uncertain'] as const
 
 const states: Record<string, typeof askedStates[number]> = {
@@ -8,6 +11,10 @@ const states: Record<string, typeof askedStates[number]> = {
 }
 /** The tools whose approval page holds an answer to one inquiry. */
 export const replyTools = "('trowel.lead.reply','trowel.lead.propose_reply')"
+/** What went to the address of request `r` after it came, for another request of the same person. Null when nothing did. */
+export const otherAnswer = `(SELECT CASE WHEN MAX(a.disposition='accepted') THEN 'accepted' WHEN MAX(a.disposition IN ('sending','uncertain')) THEN 'uncertain' END
+  FROM lead_receipts o JOIN lead_replies a ON a.lead_id=o.id WHERE lower(o.email)=lower(r.email) AND o.id<>r.id AND o.erased_at IS NULL
+    AND a.started_at>=CAST((julianday(r.captured_at)-2440587.5)*86400000 AS INTEGER))`
 const iso = (value:string|null) => value===null || Number.isNaN(Date.parse(value)) ? null : new Date(value).toISOString()
 
 interface Row {

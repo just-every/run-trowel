@@ -1,5 +1,6 @@
 import { readCompanyStops, recordStops, stops, takeCompanyStops } from './stops/index.ts'
 import { suppressInquiry } from './reply/suppression.ts'
+import { otherAnswer } from './reply/asked.ts'
 import { replyHistory } from './reply/history.ts'
 import { proposeReply, reply } from './reply/send.ts'
 import { replyStatus } from './reply/status.ts'
@@ -147,7 +148,7 @@ async function requests(ctx: Context, input: Input) {
       CASE WHEN ${activeOwner} THEN t.reference END AS replyRef,
       CASE WHEN ${activeOwner} THEN r.assessment_ref END AS assessmentRef,
       CASE WHEN ${usableCheck} THEN c.reference END AS attemptRef,
-      r.question, r.telephone IS NOT NULL AS telephone, ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.captured_at,r.rowid) AS first,
+      r.question, r.telephone IS NOT NULL AS telephone, ${otherAnswer} AS other, ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.captured_at,r.rowid) AS first,
       CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
     FROM lead_receipts r ${currentAttempt}
     LEFT JOIN lead_reply_routes t ON t.lead_id=r.id AND t.release_id=r.release_id
@@ -159,11 +160,11 @@ async function requests(ctx: Context, input: Input) {
         AND coalesce((r.captured_at,r.rowid)<(c.captured_at,c.rowid),r.rowid<c.rowid)))
     ORDER BY r.captured_at DESC,r.rowid DESC LIMIT ?`)
     .bind(now, ctx.replyAgent?.sponsor ?? null, ctx.qualificationAgent?.sponsor ?? null, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,question:string|null,telephone:number,deadline:number|null,first:string}>()
+    .all<{id:string,capturedAt:string,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,question:string|null,telephone:number,other:'accepted'|'uncertain'|null,deadline:number|null,first:string}>()
   // Only an agent that may answer or assess people reads what they wrote.
   const reads = !!ctx.replyAgent?.reads || !!ctx.qualificationAgent
-  const items = results.slice(0,limit).map(({id,question,telephone,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline,first}) => ({
-    id, capturedAt, ...(first !== id && { sameSenderAs: first }), status, confirmation, ...recovery(status, releaseId, id),
+  const items = results.slice(0,limit).map(({id,question,telephone,other,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline,first}) => ({
+    id, capturedAt, ...(first !== id && { sameSenderAs: first }), ...(other && { otherAnswer: other }), status, confirmation, ...recovery(status, releaseId, id),
     ...(question && (reads ? { visitorWrote: withoutContacts(question) } : { hasQuestion: true })),
     ...(telephone && { leftTelephone: true }),
     ...(replyRef ? { replyRef } : {}),
