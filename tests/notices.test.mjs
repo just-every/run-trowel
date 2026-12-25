@@ -111,8 +111,12 @@ test('many requests in a short time become one mail', async t => {
 })
 
 test('no mail goes during Pause or Stop, and what waited is told once afterwards', async t => {
-  const { sql, sent, ask, send, ctx } = setup(t)
+  const { sql, person, sent, ask, send, ctx } = setup(t)
   sql.exec('INSERT INTO agent_door_state(id,local_paused) VALUES(1,1)')
+  // Somebody who turned the mails off relies on the one who gets them, and reads that they wait.
+  person('noor')
+  await chooseNotices(ctx('noor'), new URLSearchParams({ mail: 'off' }))
+  assert.match(await noticePanel(ctx('noor')), /mara gets one\.[^]*Agents are paused, so no mail goes now/)
   await ask(); await ask()
   await send()
   assert.equal(sent.length, 0)
