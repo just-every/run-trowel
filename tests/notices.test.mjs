@@ -300,6 +300,11 @@ test('without a mail service the tool says that nobody is told, and an agent rea
   const read = await commands['lead.requests'](none, { view: 'notices' })
   assert.deepEqual([read.mail.state, read.mail.reason, read.mail.people, read.mail.missing], ['nobody', 'no-mail-service', 0, ['MAIL_PROVIDER']])
   assert.deepEqual(read.items, [{ id, releaseId: release.id, page: '/p/pumps', capturedAt: read.items[0].capturedAt, told: 'nobody' }])
+  // An answer that may have gone out leaves the request in the list, and the list says so.
+  ctx().db.sql.prepare(`INSERT INTO lead_replies(lead_id,version,operation_id,sponsor,agent_id,call_hash,started_at,delivery_id,sender_ref,disposition)
+    VALUES(?,1,'o','mara','a','h',0,'d','s','uncertain')`).run(id)
+  assert.equal((await commands['lead.requests'](none, { view: 'notices' })).items[0].answer, 'uncertain')
+  ctx().db.sql.exec('DELETE FROM lead_replies')
   assert.doesNotMatch(JSON.stringify(read), /visitor@/)
   // Once a mail service is there, only new requests are told.
   const next = await ask()

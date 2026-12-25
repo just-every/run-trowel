@@ -19,7 +19,8 @@ export async function noticeReport(ctx: Context, input: Input) {
   const limit = Number(input.limit ?? 50)
   const [{ state, reason, people, waiting, uncertain, missing }, { results }] = await Promise.all([noticeState(ctx),
     ctx.db.prepare(`SELECT r.id,r.release_id AS releaseId,l.slug,r.captured_at AS capturedAt,
-        CASE WHEN n.told THEN 'told' WHEN n.uncertain THEN 'uncertain' WHEN n.waiting THEN 'waiting' ELSE 'nobody' END AS told
+        CASE WHEN n.told THEN 'told' WHEN n.uncertain THEN 'uncertain' WHEN n.waiting THEN 'waiting' ELSE 'nobody' END AS told,
+        EXISTS (SELECT 1 FROM lead_replies answer WHERE answer.lead_id=r.id AND answer.disposition IN ('uncertain','sending')) AS begun
       FROM lead_receipts r JOIN tw_releases l ON l.id=r.release_id ${latestQualification} ${currentAttempt}
       LEFT JOIN (SELECT lead_id,MAX(state='told') AS told,MAX(state='uncertain') AS uncertain,MAX(state='sending' OR state='waiting' AND ${wantsNotices}) AS waiting
         FROM lead_notices GROUP BY lead_id) n ON n.lead_id=r.id
@@ -27,12 +28,14 @@ export async function noticeReport(ctx: Context, input: Input) {
         AND q.decision IS NOT 'ruled_out' AND a.outcome IS NOT 'delivered'
         AND NOT EXISTS (SELECT 1 FROM lead_replies answer WHERE answer.lead_id=r.id AND answer.disposition='accepted')
       ORDER BY r.captured_at DESC,r.id LIMIT ?`).bind(ctx.now, limit + 1)
-      .all<{ id: string; releaseId: string; slug: string; capturedAt: string; told: 'told' | 'uncertain' | 'waiting' | 'nobody' }>(),
+      .all<{ id: string; releaseId: string; slug: string; capturedAt: string; told: 'told' | 'uncertain' | 'waiting' | 'nobody'; begun: number }>(),
   ])
   return {
     mail: { state, reason, meaning: words[state], people: state === 'nobody' ? 0 : people, waiting, uncertain, missing },
     ownerPath: '/app/requests',
-    items: results.slice(0, limit).map(({ slug, ...item }) => ({ ...item, page: '/p/' + slug })),
+    items: results.slice(0, limit).map(({ slug, begun, ...item }) => ({ ...item, page: '/p/' + slug,
+      // Nobody knows whether that answer went out, so the owner checks with the mail service and no second one is sent.
+      ...begun && { answer: 'uncertain' as const } })),
     more: results.length > limit,
   }
 }
