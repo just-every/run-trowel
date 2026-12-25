@@ -33,7 +33,7 @@ function review(ctx: Context, open: OpenRequest, text: string) {
     <dl class="rows"><dt>From</dt><dd>${ctx.answers?.from ? e(ctx.answers.from) : 'Your company’s domain, as set in Run Edit Run'}</dd><dt>To</dt><dd>${e(row.email)}</dd><dt>Subject</dt><dd>${e(mail.subject)}</dd></dl>
     <blockquote class="mail">${e(text)}\n\n${e(mail.closing)}</blockquote>
     ${ctx.answers?.from ? '' : '<p>Run Edit Run adds its own footer below, with a link to unsubscribe.</p>'}
-    <p>One request gets one answer from here, so read it to the end. Trowel keeps no copy of it. ${undecided ? 'Sending it also records that this request fits what you offer. You can correct that afterwards.' : ''}</p>
+    <p>One request gets one answer from here, so read it to the end. Trowel keeps no copy of it. ${undecided ? 'Sending it also records this request as Qualified, whatever you answer. If it does not fit what you offer, correct that on the request afterwards.' : ''}</p>
     <form action="/app/answer" method="post" class="actions">${fields(open, text)}${hidden('version', result.version)}${hidden('precondition', result.precondition)}${hidden('key', crypto.randomUUID())}
       <button name="step" value="send">Send this answer</button><button name="step" value="write" class="secondary">Change it</button></form>`
 }

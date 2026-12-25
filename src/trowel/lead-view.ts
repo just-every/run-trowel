@@ -166,7 +166,8 @@ export function leadView({ counts, gone, window, now, publication, results, more
     Qualification sends nothing and is independent of delivery and sales.</small>` : ''}
     ${windowForm(window,publication.id)}
     <p>Contact details expire after 30 days or sooner if the destination requires it. Erasure clears the address, the telephone number and the question of one request and keeps the anonymous count.
-    When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.</p>`
+    When a person asks to be forgotten, erase each of their requests here and look for them under <a href="/app/move?leads">Import exports</a> too.
+    Mails about them in your own mailboxes and at your mail service stay there until you delete them yourself.</p>`
   return `${head('Requests · '+brand)}${nav(brand,true,'Requests',publication.revision)}
     <main id="main"><header><div><a href="/app?revision=${e(publication.revision)}">Back to revision</a> · <a href="${e(link)}">All requests for this release</a> · <a href="/app/requests">All releases</a><h1>Requests</h1><p>${e(new URL(publication.url).pathname)} · release ${e(publication.id.slice(0,8))}</p></div></header>
     <article class="stack">

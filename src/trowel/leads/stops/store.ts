@@ -45,7 +45,7 @@ export function wroteAgain(stop: Stop, capturedAt: string, resent?: number | nul
 }
 
 /** What the owner reads about somebody who stopped and then asked something new. */
-export const inAgain = 'They wrote in again after they stopped. You decide whether to write to them yourself from your own mailbox.'
+export const inAgain = 'They wrote in again after they stopped. You decide whether to write to them yourself from your own mailbox. Trowel does not learn of that mail, so agree first on who writes it.'
 
 /** Whether the request came as a corrected address on a form that was open before. Its choices may be older than its time. */
 export const correction = 'COALESCE(r.id=r.sent_as,0) AS corrected'
