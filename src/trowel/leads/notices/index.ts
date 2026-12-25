@@ -138,6 +138,13 @@ interface Counts { stopped: number; paused: number; people: number; off: number;
 export const wantsNotices = `operator_id IN (SELECT o.id FROM oa_operators o LEFT JOIN lead_notice_people p ON p.operator_id=o.id
   WHERE o.role='owner' AND o.status='active' AND COALESCE(p.off,0)=0)`
 
+/** The names of the others who get the mails, for somebody who decides about their own. */
+export async function toldBeside(db: D1Database, person: string) {
+  const { results } = await db.prepare(`SELECT COALESCE(NULLIF(o.display_name,''),o.email) AS name FROM oa_operators o LEFT JOIN lead_notice_people p ON p.operator_id=o.id
+    WHERE o.role='owner' AND o.status='active' AND COALESCE(p.off,0)=0 AND o.id<>? ORDER BY o.created_at,o.id`).bind(person).all<{ name: string }>()
+  return results.map(({ name }) => name)
+}
+
 /** Who hears of a new request. With `person`, what waits and what went for that one. */
 export async function noticeState(ctx: Context, person?: string) {
   const row = await ctx.db.prepare(`SELECT ${stopped} AS stopped,${paused} AS paused,
@@ -146,7 +153,7 @@ export async function noticeState(ctx: Context, person?: string) {
       COALESCE((SELECT off FROM lead_notice_people WHERE operator_id=?1),0) AS off,
       (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE state='waiting' AND ${wantsNotices} AND (?1 IS NULL OR operator_id=?1)) AS waiting,
       (SELECT COUNT(DISTINCT lead_id) FROM lead_notices WHERE (state='uncertain' OR state='sending' AND sent_at<?2)
-        AND (?1 IS NULL OR operator_id=?1)) AS uncertain,
+        AND ${open} AND (?1 IS NULL OR operator_id=?1)) AS uncertain,
       (SELECT COUNT(*) FROM lead_notice_people WHERE answer IN ('rejected','rate_limited') AND ${wantsNotices}
         AND (?1 IS NULL OR operator_id=?1)) AS refused`)
     .bind(person ?? null, Date.now() - lease).first<Counts>()

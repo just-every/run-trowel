@@ -151,6 +151,9 @@ test('each person turns the mails off and on for themselves', async t => {
   await choose('off', 'mara'); await choose('off', 'noor')
   assert.equal((await noticeState(ctx())).state, 'nobody')
   assert.match(await noticePanel(ctx()), /You get no mail[\s\S]*Nobody else is told/)
+  await choose('on', 'noor')
+  assert.match(await noticePanel(ctx()), /You get no mail[^]*noor gets one\./, 'who is told stands there by name')
+  assert.match(await noticePanel(ctx('noor')), /You get a mail[^]*Nobody else gets one\./)
   await assert.rejects(chooseNotices(ctx(), new URLSearchParams({ mail: 'on', person: 'noor' })), { status: 400 })
 })
 
