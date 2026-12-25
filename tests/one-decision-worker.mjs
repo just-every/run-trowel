@@ -159,7 +159,7 @@ test('an owner who may not decide about an answer, or who answered by hand, read
   const theirs = await write('theirs@example.invalid')
   await propose(await args(theirs),'approval_required')
   const shown = await list()
-  assert.match(shown,/An answer waits for the decision of the person your company policy names\. You can still answer yourself\./)
+  assert.match(shown,/An answer waits for the decision of an editor of the company\. You can still answer yourself\./)
   assert.doesNotMatch(shown,/An answer waits for your decision\./)
 
   // The answer an owner writes by hand leaves the agent's proposal waiting. Its page says what already went out.
@@ -167,10 +167,13 @@ test('an owner who may not decide about an answer, or who answered by hand, read
   const item = await write('both@example.invalid')
   const waiting = await propose(await args(item),'approval_required')
   assert.match(await list(),new RegExp('An answer waits for your decision\\.</b> <a href="/agents/approvals/'+waiting))
+  const answer = '/app/answer?release='+item.releaseId+'&receipt='+item.id
+  assert.match(await (await request(origin+answer,{headers:{cookie}})).text(),/An agent has prepared the words below\.[^]+Which week suits you\?/)
   const form = fields => request(origin+'/app/answer',{method:'POST',redirect:'manual',headers:{origin,cookie},body:new URLSearchParams(fields)})
   const html = await (await form({releaseId:item.releaseId,id:item.id,text:'By hand.',step:'read'})).text()
   const hidden = Object.fromEntries([...html.matchAll(/type="hidden" name="(\w+)" value="([^"]*)"/g)].map(m=>[m[1],m[2]]))
   assert.equal((await form({...hidden,text:'By hand.',step:'send'})).status,303)
+  assert.match(await list(),/Answered from here\. (?!An agent)[^<]+ wrote it, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC\. The mail service took the answer\./)
   assert.match(await (await open(waiting)).text(),/This request already has an answer, sent from Requests\. A yes sends nothing\./)
   assert.notEqual((await site.decide(waiting)).approval?.state,'executed')
   assert.equal(messages.length,1)

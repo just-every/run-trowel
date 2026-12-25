@@ -19,8 +19,8 @@ export function answerAction(row: { id: string; standing: { words: string }; sto
 const fields = (open: OpenRequest, text?: string) => hidden('releaseId', open.publication.id) + hidden('id', open.row.id) +
   (text === undefined ? '' : hidden('text', text))
 
-function write(ctx: Context, open: OpenRequest, text: string) {
-  return `<p>One request gets one answer from here. If they write back, their mail goes to ${ctx.answers?.from ? e(ctx.answers.from) : 'your company’s support address in Run Edit Run, the service that sends this mail. If none is saved there, it goes to the owner of the company’s account'}. It does not show in Trowel.</p>
+function write(ctx: Context, open: OpenRequest, text: string, prepared: boolean) {
+  return `${prepared ? '<p><b>An agent has prepared the words below.</b> Change them as you like. What you send goes out as your answer.</p>' : ''}<p>One request gets one answer from here. If they write back, their mail goes to ${ctx.answers?.from ? e(ctx.answers.from) : 'your company’s support address in Run Edit Run, the service that sends this mail. If none is saved there, it goes to the owner of the company’s account'}. It does not show in Trowel.</p>
     <form action="/app/answer" method="post" class="stack">${fields(open)}
     <label>Your answer<textarea name="text" required maxlength="${longest}" rows="9" autofocus>${e(text)}</textarea></label>
     <small>Up to ${longest} characters, plain text. Nothing is sent yet. You read the whole mail first.</small>
@@ -45,10 +45,10 @@ function withoutMail(ctx: Context, open: OpenRequest) {
     <p>Until then, <a href="mailto:${e(encodeURIComponent(open.row.email).replace('%40', '@'))}?subject=${encodeURIComponent(open.mail.subject)}">write from your own mailbox</a>. Trowel does not learn of that answer.</p>`
 }
 
-function screen(ctx: Context, open: OpenRequest, brand: string, text: string, step: 'write' | 'read', message?: string) {
+function screen(ctx: Context, open: OpenRequest, brand: string, text: string, step: 'write' | 'read', message?: string, prepared = false) {
   const { row, publication, blocked } = open
   const body = blocked ? `<p><b>${e(blocked)}</b></p>${text ? `<details><summary>Your text</summary><blockquote class="mail">${e(text)}</blockquote></details>` : ''}` :
-    !ctx.answers?.mail ? withoutMail(ctx, open) : step === 'read' ? review(ctx, open, text) : write(ctx, open, text)
+    !ctx.answers?.mail ? withoutMail(ctx, open) : step === 'read' ? review(ctx, open, text) : write(ctx, open, text, prepared)
   return `${head('Answer · ' + brand, 'main{max-width:900px}.mail{white-space:pre-line;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;padding:16px;background:#f8fcfa}')}${nav(brand, true, 'Requests', publication.revision)}
     <main id="main"><header><div><a href="${e(requestLink(publication.id, row.id))}">Back to the request</a><h1>Answer</h1></div></header>
     <article class="stack">${message && message !== blocked ? `<p class="goal" role="alert"><b>${e(message)}</b></p>` : ''}
@@ -61,7 +61,8 @@ type Screen = { html: string; status: number } | { location: string }
 
 export async function answerPage(ctx: Context, brand: string, releaseId: string, id: string): Promise<Screen> {
   const open = await openRequest(ctx, releaseId, id)
-  return { html: screen(ctx, open, brand, open.blocked ? '' : await proposedText(ctx, open.row.replyRef!), 'write'), status: 200 }
+  const prepared = open.blocked ? '' : await proposedText(ctx, open.row.replyRef!)
+  return { html: screen(ctx, open, brand, prepared, 'write', undefined, !!prepared), status: 200 }
 }
 
 /** Write, read, send. The text travels in the form, so nothing about it is stored before it goes out. */
