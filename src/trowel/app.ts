@@ -122,8 +122,8 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       if (!/^\d{1,6}$/.test(rawPage) || Number(rawPage)<1) throw new Invalid('Invalid page')
       const page = Number(rawPage)
       const receipt = searchParams.get('receipt')
-      const others = receipt===null ? undefined : (await latestInquiries(ctx)).filter(row=>row.standing.open && row.id!==receipt)
-      return screen(leadView(await inbox(ctx, releaseId, page, receipt), brand, page, others))
+      const one = receipt===null ? undefined : { receipt, newest: await latestInquiries(ctx) }
+      return screen(leadView(await inbox(ctx, releaseId, page, receipt), brand, page, one))
     }
     if (pathname==='/app/answer') return answered(await answerPage(ctx,brand,searchParams.get('release') ?? '',searchParams.get('receipt') ?? ''))
     if (pathname.startsWith('/app/preview/')) {

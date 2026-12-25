@@ -8,7 +8,7 @@ import { answerAction } from './leads/reply/answer-view.ts'
 import { canRenew, toldWhom, wroteAgain, yesStands, type Stop } from './leads/stops/store.ts'
 import { criterion, definition, type QualificationCounts } from './leads/qualification.ts'
 import { windowHours, type CheckWindow } from './leads/window.ts'
-import type { inbox } from './leads/inbox.ts'
+import { latestLimit, type inbox, type latestInquiries } from './leads/inbox.ts'
 
 type RequestRow = Awaited<ReturnType<typeof inbox>>['results'][number]
 
@@ -139,24 +139,24 @@ function delivery(row: RequestRow, releaseId: string, window: CheckWindow, now: 
 }
 
 /** What else still waits for an answer, on the page of one request. The oldest comes first. */
-function nextOpen(open: { id: string, releaseId: string }[]) {
-  const next = open.at(-1)
-  return next ? `<p><b>${open.length===1 ? 'One more request is open.' : open.length+' more requests are open.'}</b>
+function nextOpen(newest: Awaited<ReturnType<typeof latestInquiries>>, receipt: string) {
+  const open = newest.filter(row=>row.standing.open && row.id!==receipt), next = open.at(-1)
+  const among = newest.length===latestLimit ? ` among the newest ${latestLimit}` : ''
+  return next ? `<p><b>${open.length===1 ? 'One more request is' : open.length+' more requests are'} open${among}.</b>
     <a href="/app/leads?release=${e(encodeURIComponent(next.releaseId))}&amp;receipt=${e(encodeURIComponent(next.id))}">Open the ${open.length===1 ? 'request' : 'oldest'}</a></p>` :
-    '<p>No other request is open.</p>'
+    `<p>No other request is open${among}.</p>`
 }
 
-/** With `others`, the open requests beside it, this is the page of one request, which comes before everything about the release. */
-export function leadView({ counts, window, now, publication, results, more, erased }: Awaited<ReturnType<typeof inbox>>, brand: string, page: number, others?: { id: string, releaseId: string }[]) {
+/** With `one`, this is the page of one request, which comes before everything about the release. */
+export function leadView({ counts, window, now, publication, results, more, erased }: Awaited<ReturnType<typeof inbox>>, brand: string, page: number, one?: { receipt: string, newest: Awaited<ReturnType<typeof latestInquiries>> }) {
   const link = '/app/leads?release=' + encodeURIComponent(publication.id)
-  const requests = `${others ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>` : ''}
+  const requests = `${one ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>${nextOpen(one.newest,one.receipt)}` : ''}
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
       <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing && yesStands(row.stop,row.capturedAt,row.corrected)?'allowed':'off'}</p>${wrote(row)}${standingLine(row.standing)}
       <p class="actions" style="margin:12px 0">${answerAction(row,publication.id)}</p>
       ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || (erased ? '<p><b>The address, the telephone number and the question of this request are erased.</b> Only the anonymous count keeps it.</p>' :
-      '<p>No current contact details for this release.</p>')}
-    ${others ? nextOpen(others) : ''}`
+      '<p>No current contact details for this release.</p>')}`
   const about = `${counts ? `<h2>Which requests fit your offer</h2>${qualificationSummary(counts)}
     <p>${definition}</p>
     <small>This rule is called ${criterion}. All requests for this release. Erasure and expiry remove decisions and leave the inquiry unknown.
@@ -167,7 +167,7 @@ export function leadView({ counts, window, now, publication, results, more, eras
   return `${head('Requests · '+brand)}${nav(brand,true,'Requests',publication.revision)}
     <main id="main"><header><div><a href="/app?revision=${e(publication.revision)}">Back to revision</a> · <a href="${e(link)}">All requests for this release</a> · <a href="/app/requests">All releases</a><h1>Requests</h1><p>${e(new URL(publication.url).pathname)} · release ${e(publication.id.slice(0,8))}</p></div></header>
     <article class="stack">
-    ${others ? requests + about : about + requests}
+    ${one ? requests + about : about + requests}
     <p class="actions">${page>1?`<a href="${e(link)}&amp;page=${page-1}">Previous</a>`:''}
     ${more?`<a href="${e(link)}&amp;page=${page+1}">Next</a>`:''}</p>
     </article></main></body></html>`
