@@ -16,7 +16,8 @@ function screen(brand:string,title:string,content:string,owner=true){
  <main id="main"><header><h1>${title}</h1></header><article class="stack">${content}</article></main></body></html>`
 }
 const download=`<p><a href="/app/contacts.csv">Download all contacts (CSV)</a> · Requests from here and imported leads. Contacts from here expire after 30 days or sooner.
- Keep a copy only as long as you told people you would, and delete anyone you erase here from it too.</p>`
+ Keep a copy only as long as you told people you would, and delete anyone you erase here from it too.</p>
+ <p><b>Before a mailing</b> leave out everybody with yes under Do not contact or without yes under Marketing. Whoever pressed the link to stop under one of your mails is known to your mail service first and can be missing here, so leave out whom it lists as opted out as well.</p>`
 export async function checks(ctx:Context,brand:string,pages:string){
  const changes=await ctx.db.prepare(`SELECT c.public_url url,c.staged_at at,json_extract(c.plan,'$.after.revision') revision,
  json_extract(x.state,'$.phase') phase FROM tw_changes c LEFT JOIN tw_change_events x ON c.id=x.change_id AND c.seq=x.seq ORDER BY c.staged_at DESC,c.rowid DESC LIMIT 30`)

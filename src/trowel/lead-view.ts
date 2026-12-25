@@ -154,7 +154,7 @@ export function leadView({ counts, window, now, publication, results, more, eras
   const link = '/app/leads?release=' + encodeURIComponent(publication.id)
   const requests = `${one ? `<p><b>This page shows one request.</b> <a href="${e(link)}">Show all requests for this release</a></p>${nextOpen(one.newest,one.receipt)}` : ''}
     ${results.map(row=>`<section class="spread item"><div style="min-width:0;overflow-wrap:anywhere">
-      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing && yesStands(row.stop,row.capturedAt,row.corrected)?'allowed':'off'}</p>${wrote(row)}${standingLine(row.standing)}
+      <b>${e(row.email)}</b><p>${e(requestTime(row.capturedAt))} · Marketing ${row.marketing && yesStands(row.stop,row.capturedAt,row.corrected)?'allowed on the form, unless your mail service knows a stop':'off'}</p>${wrote(row)}${standingLine(row.standing)}
       <p class="actions" style="margin:12px 0">${answerAction(row,publication.id)}</p>
       ${qualificationForm(row,publication.id)}${replyDetails(row,publication.id)}${delivery(row,publication.id,window,now)}</div>
       ${action('leads/erase','Erase contact',{ releaseId:publication.id,id:row.id },true)}</section>`).join('') || (erased ? '<p><b>The address, the telephone number and the question of this request are erased.</b> Only the anonymous count keeps it.</p>' :
