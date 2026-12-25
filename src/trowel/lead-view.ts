@@ -1,7 +1,6 @@
 import { action,head,nav } from './shell.ts'
 import { e,hidden } from './fields.ts'
 
-import { requestKey } from './leads/form.ts'
 import { mailbox, requestTime } from './leads/reply/mail.ts'
 import { standingLine } from './leads/reply/standing.ts'
 import { answerAction } from './leads/reply/answer-view.ts'
@@ -42,6 +41,9 @@ function qualificationForm(row: RequestRow, releaseId: string) {
     </form>${row.standing.open ? '<p>If this request does not fit what you offer, or the person wants no answer, record <b>Ruled out</b>. Then it no longer counts as open and no answer goes out from here.</p>' : ''}`
 }
 
+/** Where to look for one answer: the service that took it, with the list of what it sent. */
+const lookUp = (service: RequestRow['service']) => service ? `<a href="${e(service.list)}">${e(service.name)}</a>` : 'the mail service you used then'
+
 const told: Record<Stop['relay'],string> = {
   not_given:'This has not been passed on to your other mail tools.',
   waiting:'Waiting for your mail relay to take it. The address is kept until then, for 30 days at most, even after erasure.',
@@ -60,8 +62,7 @@ function stopDetails(stop:Stop,{capturedAt,resent}:RequestRow) {
 function replyDetails(row:RequestRow,releaseId:string) {
   if (!row.replyRef) return ''
   const {id,replyRef,stop}=row
-  // The relay's receipts are Message-IDs. Resend's are UUIDs.
-  const via = row.providerId?.startsWith('<') ? 'mail relay' : requestKey.test(row.providerId ?? '') ? 'Resend' : 'your mail service'
+  const via = row.service?.name ?? 'your mail service', where = lookUp(row.service)
   const label = row.reply==='accepted' ? 'Accepted by '+via+' · delivery unconfirmed' : row.reply.replace('_',' ')
   const control = row.invalid || !mailbox(row.email) ? 'Address unavailable' :
     (stop ? stopDetails(stop,row) : '')+(stop && !canRenew(stop,row.capturedAt) ? '' :
@@ -70,9 +71,9 @@ function replyDetails(row:RequestRow,releaseId:string) {
   return `<details><summary>Inquiry reply · ${e(label)}${stop?' · suppressed':''}${stop && wroteAgain(stop,row.capturedAt)?' · wrote in again':''}</summary>
     <p>An agent and its approval call this request <code>${e(replyRef)}</code>.</p>
     ${row.replyStarted ? `<p>Attempt ${row.replyAttempt} · Decision ${row.replyVersion} · ${new Date(row.replyStarted).toISOString()}<br>
-      Dispatch <code>${e(row.replyId)}</code> · ${row.providerId ? via : 'Mail'} <code>${e(row.providerId ?? 'no receipt')}</code></p>
-      ${row.reply==='uncertain' ? '<p>Nobody knows yet whether this answer went out. Look for it in your mail service by the time above. Do not send it again to find out.</p>' :
-        row.reply==='accepted' ? `<p>Only ${via} can tell whether it arrived. Look there for this address.</p>` : ''}` : ''}
+      Dispatch <code>${e(row.replyId)}</code> · ${row.providerId ? e(via) : 'Mail'} <code>${e(row.providerId ?? 'no receipt')}</code></p>
+      ${row.reply==='uncertain' ? `<p>Nobody knows yet whether this answer went out. Look in the list of sent mails at ${where} for ${e(row.email)} at the time above. Do not send it again to find out.</p>` :
+        row.reply==='accepted' ? `<p>Only ${e(via)} can tell whether it arrived. Look in the list of sent mails at ${where} for ${e(row.email)}.</p>` : ''}` : ''}
     ${control}</details>`
 }
 

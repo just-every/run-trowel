@@ -1,6 +1,7 @@
 import { correction, stopsFor } from './stops/store.ts'
 import { disposition } from './reply/status.ts'
 import { standings } from './reply/standing.ts'
+import { sentWith } from './reply/service.ts'
 import { latestQualification, qualificationQuery, type QualificationCounts } from './qualification.ts'
 import { field, Invalid, type Context } from '../model.ts'
 import { release } from '../publishing.ts'
@@ -16,7 +17,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const now = Date.parse(ctx.now)
   const pageQuery = ctx.db.prepare(`SELECT r.id,r.email,r.captured_at AS capturedAt,r.resent,${correction},r.marketing,r.question,r.telephone,
       t.reference AS replyRef,t.invalid,answer.disposition,answer.started_at AS replyStarted,
-      answer.attempt AS replyAttempt,answer.version AS replyVersion,answer.delivery_id AS replyId,answer.provider_id AS providerId,
+      answer.attempt AS replyAttempt,answer.version AS replyVersion,answer.delivery_id AS replyId,answer.provider_id AS providerId,answer.sender_ref AS senderRef,
       q.version,q.decision,q.recorded_at AS recordedAt,
       r.assessment_ref AS assessmentRef,q.agent_id AS agentId,q.sponsor,q.fit,q.follow_up AS followUp,q.basis,
       ${status} AS delivery, ${confirmation} AS confirmation, CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
@@ -37,7 +38,7 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
     .bind(now, now, ctx.requestReceiver ?? null, releaseId, ctx.now, receipt, receipt, (page-1)*50)
   type Row = {id:string,email:string,capturedAt:string,resent:number,corrected:number,marketing:number,question:string|null,telephone:string|null,delivery:string,
       replyRef:string|null,invalid:number,disposition:string|null,replyStarted:number|null,
-      replyAttempt:number|null,replyVersion:number|null,replyId:string|null,providerId:string|null,
+      replyAttempt:number|null,replyVersion:number|null,replyId:string|null,providerId:string|null,senderRef:string|null,
       assessmentRef:string|null,agentId:string|null,sponsor:string|null,fit:string|null,followUp:string|null,basis:string|null,
       version:number|null,decision:'qualified'|'ruled_out'|'unknown'|null,recordedAt:number|null,
       confirmation:string|null,attempt:number|string|null,latest:number|null,started:string|null,actor:string|null,
@@ -55,10 +56,11 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
   const visible = results.slice(0,50)
   const stops = await stopsFor(ctx.db,visible.map(row=>row.email ?? ''))
   const stand = await standings(ctx,visible.map(row=>row.id),now)
+  const services = await Promise.all(visible.map(row=>sentWith(row,ctx.answers?.mail)))
   const erased = receipt!==null && !visible.length && !!await ctx.db.prepare('SELECT 1 FROM lead_receipts WHERE release_id=? AND id=? AND erased_at IS NOT NULL')
     .bind(releaseId,receipt).first()
   return { counts, gone, window, now, publication: publication.body, more: results.length > 50, erased,
-    results:visible.map((row,i)=>({...row,standing:stand[i]!,stop:stops[i] ?? null,suppressed:!!stops[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
+    results:visible.map((row,i)=>({...row,standing:stand[i]!,service:services[i]!,stop:stops[i] ?? null,suppressed:!!stops[i],reply:disposition(row.disposition,row.replyStarted,now)})) }
 }
 
 /** The newest inquiries of every page and release in one list. Each opens in its own release. */

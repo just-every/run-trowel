@@ -70,7 +70,7 @@ test('a stop told to Trowel reaches the relay once, across a lost answer and a r
   assert.deepEqual(mail,{to:'other@example.invalid',subject:'Re: Your request',text:answer+footer})
   assert.match(messageKey,/^reply:[0-9a-f-]{36}$/)
   assert.match(listUnsubscribe,/^<https:/)
-  assert.match(await view(assessment({view,call}).path(other.item)),/Accepted by mail relay · delivery unconfirmed/)
+  assert.match(await view(assessment({view,call}).path(other.item)),/Accepted by Run Edit Run · delivery unconfirmed[^]+Look in the list of sent mails at <a href="[^"]+">Run Edit Run<\/a> for other@example\.invalid/)
   // A sign-in link says the person asked for it, so their own opt-out does not lock them out.
   relay.stop('owner@example.invalid')
   assert.equal((await post('/auth/magic-link',{email:'owner@example.invalid'})).status,202)
