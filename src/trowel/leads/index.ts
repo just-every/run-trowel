@@ -175,7 +175,7 @@ async function requests(ctx: Context, input: Input) {
     ...(assessmentRef ? { assessmentRef, elsewhereState: markState(mark) } : {}),
     ...(consented && attemptRef && deadline
       ? {attemptRef,confirmBefore:new Date(deadline).toISOString(),next:'record_confirmation'} : {}),
-    receiver: consented ? form.receiver : null,
+    receiver: consented && !mark.dealt ? form.receiver : null,
   }))
   // Tell people from requests without naming anyone. An erased or expired address can no longer be told apart.
   const senders = await ctx.db.prepare(`SELECT COUNT(DISTINCT lower(r.email)) AS addresses, COUNT(*) AS requests FROM lead_receipts r

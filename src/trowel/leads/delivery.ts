@@ -1,4 +1,5 @@
 import { blockingAttempt, disclosed, optedIn } from './state.ts'
+import { dealtWith } from './elsewhere.ts'
 import { withinRetention } from './retention.ts'
 import type { Context } from '../model.ts'
 import { correction, learnStop, stopsFor, yesStands } from './stops/store.ts'
@@ -93,7 +94,8 @@ export async function deliver(ctx: Context, releaseId: string, id: string, event
   const expiresAt = now + leaseTime
   // Only an explicit opt-in on this exact revision can authorize the MCP path.
   // Check the captured destination, current binding and retention in the claim.
-  const consent = approvedReceiver === undefined ? `AND NOT ${disclosed}` : `AND ${optedIn}`
+  // Nobody else needs to write to somebody the company has dealt with already.
+  const consent = approvedReceiver === undefined ? `AND NOT ${disclosed}` : `AND ${optedIn} AND NOT ${dealtWith}`
   const args = approvedReceiver === undefined ? [] : [approvedReceiver]
   const eligible = `FROM lead_receipts r JOIN lead_destinations d
     ON d.release_id = r.release_id AND d.id = r.destination_id
