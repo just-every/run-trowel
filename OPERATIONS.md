@@ -295,9 +295,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.44
+   git branch before-0.1.45
    git fetch origin --tags
-   git merge v0.1.44
+   git merge v0.1.45
    rer install
    ```
 
@@ -306,9 +306,34 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.44`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.44`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.45`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.45`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.45
+
+Start from signed 0.1.44 `9366b2861a7f164000df3f6d07ed8cd602b4f364`. There is one migration, applied before the new Worker serves. `0055_dealt_elsewhere.sql` only adds: four empty tables, a view and triggers. Without it `/health` answers 503 `migrations_missing`. No existing scope, setting, schedule or saved policy changes, and rer 0.2.282 and the frozen lock are the same. Follow [Update, and go back](#update-and-go-back).
+
+**Before the switch,** make a new backup and [prove it](#back-up-and-prove-the-copy). Nothing has to be decided first, and nothing has to be asked again: an answer that waits for the owner goes out once with a yes given after the update.
+
+**After the update:**
+
+1. An owner opens **Requests** and records under **Dealt with elsewhere** whom somebody telephoned or wrote to from their own mailbox. Trowel does not know of these.
+2. Decide who may record it. An agent that already has `trowel:lead:qualify` and an owner sponsor can now do so with `trowel.lead.record_elsewhere`, for that owner's own calls only. It is sensitive work under the rules you have. With a rule for everything that says **Allow** nobody is asked. To be asked, set `sensitive` to **Ask first** or name this tool in a rule.
+3. The count under **What came of them** starts with the first request after the update. Earlier requests are in no month, also not those of the same day.
+
+**Different on purpose:**
+
+* A request stays open when only another request from the same address was answered. It says so. 0.1.44 left that to the reader.
+* The start of **Requests** counts what is open and, apart from that, the answers that may have gone out. Never repeat one of those: the line names your mail service, with a link to its list of sent mails where there is one.
+* An answer that waits for a yes, but whose request changed since, says that a yes sends nothing.
+* `trowel.lead.requests` gives each request `elsewhereState`, `dealtElsewhere` or `dealtBefore`, and `otherAnswer`, and takes `view: "months"`. An agent cannot hand a request to another company once it was dealt with elsewhere.
+
+**Before a mailing** leave out everybody your mail service lists as opted out, besides those Trowel marks. Somebody who pressed the link to stop under one of your mails can be missing in Trowel.
+
+**What was not tried.** All of this ran with invented data, on local copies and with a simulated mail service. It was never tried with a real mail service or a real deployment.
+
+**To undo,** export from 0.1.45 first, because `rer export` of 0.1.44 refuses this store. Then put back the 0.1.44 Worker and assets on the same store. On a hosted installation use `npx wrangler rollback VERSION_ID --name trowel-production`. Keep the tables. 0.1.44 does not show who dealt with a request: it lists it as open again and offers an answer. The store still refuses that answer, so none goes out from there. But 0.1.44 can tell owners about such a request by mail, and an agent there can hand it to another company, so keep your own list until you go forward. The count goes on meanwhile. An approval for `trowel.lead.record_elsewhere` that waits cannot run on 0.1.44, so decide it before you go back. When you go forward again, everything that was recorded shows again.
 
 ## Updating to v0.1.44
 
