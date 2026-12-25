@@ -39,7 +39,7 @@ function qualificationForm(row: RequestRow, releaseId: string) {
         ${Object.entries(labels).filter(([value])=>value!==current)
           .map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}
       </select></label><button>${row.version ? 'Correct' : 'Record'} qualification</button>
-    </form>`
+    </form>${row.standing.open ? '<p>If this request does not fit what you offer, or the person wants no answer, record <b>Ruled out</b>. Then it no longer counts as open and no answer goes out from here.</p>' : ''}`
 }
 
 const told: Record<Stop['relay'],string> = {
