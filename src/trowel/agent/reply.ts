@@ -49,13 +49,14 @@ export async function replyTarget(input:Input,ctx:ToolContext) {
 }
 
 /** One question for two decisions. The words stand as the whole mail. Who asked and what they wrote is not kept here:
- * the owner's page reads it from Requests (leads/reply/person.ts). */
+ * the owner's page reads it from Requests (leads/reply/person.ts). Other words here end every answer that waits for a
+ * yes when an installation updates, so advice belongs on that page. */
 export async function proposalSummary(input:Input,ctx:ToolContext,mail?:ReplyMail) {
   const {row} = await prepared(ctx.db,input,ctx.person.id,mail,false,true)
   return {target:{id:String(input.replyRef)}, text:[subject,String(input.text),footer].join('\n\n'), items:[
     'A yes says two things: this request fits what we offer and the person wants an answer, and this mail may go to them',
     'If the words are wrong, decline and write what to change. The agent can then ask you again with another answer',
-    'If the request does not fit, or no answer is wanted, decline too. Nothing is sent, and the request stays open in Requests until you record it there as ruled out',
+    'If the request does not fit, or no answer is wanted, decline too. Nothing is sent, and the request stays open in Requests',
     'Answers the request of '+requestTime(row.capturedAt!)+' · Requests shows who sent it',
     'One email to that person, sent with '+(mail?.via ?? 'Resend')+'. Once sent, it cannot be taken back',
   ]}

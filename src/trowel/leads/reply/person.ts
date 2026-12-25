@@ -69,7 +69,8 @@ function said(row:Asked) {
   return `<div class="notice" data-request-person><h2>Who asked</h2><p class="target">${e(email)}</p>
     <p>Sent ${e(requestTime(capturedAt))}${url ? ' on '+e(url) : ''}</p>
     ${question || telephone ? wrote({question,telephone},'class="words"') : '<p>They left their email address only.</p>'}
-    ${why && `<p><b>${e(why)} A yes sends nothing.</b> Decline this one, so that it no longer waits.</p>`}
+    ${why ? `<p><b>${e(why)} A yes sends nothing.</b> Decline this one, so that it no longer waits.</p>` :
+      state==='pending' ? '<p>If you decline because it does not fit or needs no answer, record it in Requests as ruled out too. Until then it stays open there.</p>' : ''}
     ${more}${stopped && stopped!==why ? `<p><b>${e(stopped)}</b></p>` : ''}
     <p class="meta">Only you see this. It is not part of the approval. It stays in <a href="/app/leads?release=${e(encodeURIComponent(release))}&amp;receipt=${e(lead)}">Requests</a> after your decision, until you erase it there or it expires.</p></div>`
 }

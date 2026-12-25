@@ -144,6 +144,7 @@ test('a no, a change, an erasure or a stop sends nothing and records nothing',as
     assert.match(line('out@example.invalid')[0],/^Ruled out\./)
     assert.match(line('stop@example.invalid')[0],/does not want to be written to/)
   }
+  assert.match(await (await open(old)).text(),/<p>If you decline because it does not fit or needs no answer, record it in Requests as ruled out too\./)
   assert.doesNotMatch(await (await open(old)).text(),/A yes sends nothing/)
   await publish(live,{})
   assert.equal((await status(moved)).approval.outdated,true)
