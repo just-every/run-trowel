@@ -54,7 +54,7 @@ export async function proposalSummary(input:Input,ctx:ToolContext,mail?:ReplyMai
   return {target:{id:String(input.replyRef)}, text:[subject,String(input.text),footer].join('\n\n'), items:[
     'A yes says two things: this request fits what we offer and the person wants an answer, and this mail may go to them',
     'If the words are wrong, decline and write what to change. The agent can then ask you again with another answer',
-    'If the request does not fit, or no answer is wanted, decline too. Nothing is sent, and the request stays open in Requests',
+    'If the request does not fit, or no answer is wanted, decline too. Nothing is sent, and the request stays in Requests',
     'Answers the request of '+requestTime(row.capturedAt!)+' · Requests shows who sent it',
     'One email to that person, sent with '+(mail?.via ?? 'Resend')+'. Once sent, it cannot be taken back',
   ]}

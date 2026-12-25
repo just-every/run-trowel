@@ -130,6 +130,10 @@ export const titles: Partial<Record<string, string>> = {
   'lead.requests': 'Read requests from your pages',
   // The owner reads it above the question it asks.
   'lead.propose_reply': 'Answer a new request',
+  'lead.reply': 'Answer a request that fits your offer',
+  'lead.reply_status': 'Read where an answer stands',
+  'lead.reply_history': 'Read earlier tries to send an answer',
+  'lead.suppress': 'Never answer a person again',
   'lead.assessment': 'Read whether a request is a good fit',
   'lead.qualify': 'Mark whether a request is a good fit',
   'lead.qualification': 'Count good and poor fits',
