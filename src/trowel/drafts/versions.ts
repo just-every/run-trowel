@@ -1,10 +1,10 @@
-import { appendDraft, draftPath } from '../editorial.ts'
+import { appendDraft, briefAncestor, draftPath, readDraft } from '../editorial.ts'
 import { field, Invalid, type Context } from '../model.ts'
 import { briefPrefix, mobile, sections, values, type Brief, type Words } from './copy.ts'
 
 type Row = { id:string, previous:string|null, actor:string, createdAt:string, notes:string|null, body:string }
 export type Version = Omit<Row,'body'> & { copy:Brief }
-type Related = { id:string, audience:string, offerId:string, reviewFrom:string|null }
+type Related = { id:string, pending:number, audience:string, offerId:string, reviewFrom:string|null }
 const unpack = ({body,...row}:Row):Version => ({...row,copy:JSON.parse(body)})
 const columns = 'd.id,d.previous,d.actor,d.created_at AS createdAt,d.notes,d.body'
 
@@ -18,33 +18,41 @@ async function version(ctx:Context, id:string) {
 // Walk the unique successor chain. Neither insert order nor clocks determine
 // the current offer, including after an archive has been restored.
 async function latest(ctx:Context, start:Version) {
-  const row=await ctx.db.prepare(`WITH RECURSIVE newer(id) AS (
-    SELECT id FROM tw_editorial_drafts WHERE previous=?
-    UNION ALL SELECT d.id FROM tw_editorial_drafts d JOIN newer n ON d.previous=n.id
-  ) SELECT ${columns} FROM tw_editorial_drafts d JOIN newer n ON d.id=n.id
-    WHERE NOT EXISTS (SELECT 1 FROM tw_editorial_drafts WHERE previous=d.id)`)
-    .bind(start.id).first<Row>()
-  return row?unpack(row):start
+  const row=await ctx.db.prepare(`WITH RECURSIVE newer(id,brief) AS (
+    SELECT ?1,?1 UNION ALL SELECT d.id,CASE WHEN d.id GLOB ?2 THEN d.id ELSE n.brief END
+    FROM tw_editorial_drafts d JOIN newer n ON d.previous=n.id
+  ) SELECT ${columns},n.id AS tip FROM newer n JOIN tw_editorial_drafts d ON d.id=n.brief
+    WHERE NOT EXISTS (SELECT 1 FROM tw_editorial_drafts WHERE previous=n.id)`)
+    .bind(start.id,briefPrefix+'*').first<Row & {tip:string}>()
+  if (!row) throw new Invalid('Draft unavailable',404)
+  const {tip,...saved}=row
+  return { ...unpack(saved), pending:tip===saved.id?null:await readDraft(ctx,{draftId:tip}) }
 }
 
+// Count structured changes only. A run of plain edits must not push the
+// prior claim out of the ten comparisons used by restore and review.
 async function history(ctx:Context, start:Version) {
   const {results}=await ctx.db.prepare(`WITH RECURSIVE older(id,depth) AS (
-    SELECT ?,0 UNION ALL SELECT d.previous,o.depth+1 FROM tw_editorial_drafts d
+    SELECT ?1,0 UNION ALL SELECT d.previous,o.depth+(d.previous GLOB ?2) FROM tw_editorial_drafts d
       JOIN older o ON d.id=o.id WHERE d.previous IS NOT NULL AND o.depth<10
-  ) SELECT ${columns} FROM tw_editorial_drafts d JOIN older o ON d.id=o.id ORDER BY o.depth`)
-    .bind(start.id).all<Row>()
+  ) SELECT ${columns} FROM tw_editorial_drafts d JOIN older o ON d.id=o.id WHERE d.id GLOB ?2 ORDER BY o.depth`)
+    .bind(start.id,briefPrefix+'*').all<Row>()
   return results.map(unpack)
 }
 
 const group = (item:Version) => item.copy.root ?? item.id
 
 async function related(ctx:Context, root:string) {
-  const {results}=await ctx.db.prepare(`SELECT id,json_extract(body,'$.values.audience') AS audience,
+  const {results}=await ctx.db.prepare(`WITH RECURSIVE pages(id,tip) AS (
+    SELECT id,id FROM tw_editorial_drafts WHERE CASE WHEN id GLOB ?1 THEN
+      json_extract(body,'$.root')=?2 AND json_extract(body,'$.kind')='page' END
+    UNION ALL SELECT p.id,d.id FROM pages p JOIN tw_editorial_drafts d ON d.previous=p.tip
+      WHERE d.id NOT GLOB ?1
+  ) SELECT d.id,p.tip<>d.id AS pending,json_extract(body,'$.values.audience') AS audience,
     json_extract(body,'$.offerId') AS offerId,json_extract(body,'$.reviewFrom') AS reviewFrom
-    FROM tw_editorial_drafts d WHERE id GLOB ? AND json_extract(body,'$.root')=?
-    AND json_extract(body,'$.kind')='page'
-    AND NOT EXISTS (SELECT 1 FROM tw_editorial_drafts WHERE previous=d.id)
-    ORDER BY created_at DESC,rowid DESC LIMIT 21`).bind(briefPrefix+'*',root).all<Related>()
+    FROM pages p JOIN tw_editorial_drafts d ON d.id=p.id
+    WHERE NOT EXISTS (SELECT 1 FROM tw_editorial_drafts WHERE previous=p.tip)
+    ORDER BY created_at DESC,d.rowid DESC LIMIT 21`).bind(briefPrefix+'*',root).all<Related>()
   return results
 }
 
@@ -61,6 +69,7 @@ export async function openBrief(ctx:Context, params:URLSearchParams) {
     base?.previous?history(ctx,base):[],
     source?related(ctx,group(source)):[],
   ])
+  if (create && current?.pending) throw new Invalid('Resolve the plain offer edit first',409)
   const head=activePage??current
   const comparison=selected?.copy.kind==='page' && selected.copy.reviewFrom && source?.id===current?.id?
     await version(ctx,selected.copy.reviewFrom):source
@@ -105,6 +114,12 @@ export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
   if (kind!=='offer' && kind!=='page') throw new Invalid('Choose an offer or audience draft')
   const base=data.previous?await version(ctx,data.previous):null
   if (base && base.copy.kind!==kind) throw new Invalid('Choose a version of this draft')
+  // The checkbox names the exact plain edit displayed. The unique previous
+  // constraint still arbitrates a later save or a replay of this recovery.
+  const recover=data.recover
+  if (recover && (!base || recover.startsWith(briefPrefix) || await briefAncestor(ctx,recover)!==base.id)) {
+    throw new Invalid('Reopen the draft to compare the latest edit',409)
+  }
   const words=values(data,kind)
   const note=data.note?.trim()?field(data,'note',160):null
   let copy:Brief, title:string
@@ -115,6 +130,9 @@ export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
     const page=base?.copy.kind==='page'?base.copy:null
     const used=await version(ctx,page?.offerId??data.offerId)
     if (used.copy.kind!=='offer') throw new Invalid('Choose an offer')
+    if ((!page || data.review) && (await latest(ctx,used)).pending) {
+      throw new Invalid('Resolve the plain offer edit first',409)
+    }
     // Bind only the version actually shown for review. A later source
     // arriving while the editor is typing stays outstanding.
     const target=data.review?await version(ctx,data.review):used
@@ -134,14 +152,17 @@ export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
   }
   // Reopening and saving untouched copy must not create a new source
   // version and make every audience review it again.
-  if (base && (!note || note===base.notes) && Object.keys(words).every(k=>words[k]===base.copy.values[k]) &&
+  if (!recover && base && (!note || note===base.notes) && Object.keys(words).every(k=>words[k]===base.copy.values[k]) &&
       (copy.kind==='offer' || (base.copy.kind==='page' && copy.offerId===base.copy.offerId && copy.reviewFrom===base.copy.reviewFrom))) {
+    if ((await latest(ctx,base)).pending) throw new Invalid('Compare the latest plain edit before saving',409)
     return {id:base.id,path:draftPath(base.id),unchanged:true}
   }
   try {
-    return await appendDraft(ctx,base?.id??null,{title,body:JSON.stringify(copy),notes:note},briefPrefix)
+    return await appendDraft(ctx,recover || base?.id || null,{title,body:JSON.stringify(copy),notes:note},briefPrefix)
   } catch (error) {
     if (!base || !(error instanceof Invalid) || error.status!==409) throw error
-    return {base,head:await latest(ctx,base),mine:words,note}
+    const head=await latest(ctx,base)
+    if (recover || head.pending) throw new Invalid('A newer edit exists. Reopen the draft and compare the plain text before saving.',409)
+    return {base,head,mine:words,note}
   }
 }

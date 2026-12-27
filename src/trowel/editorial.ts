@@ -51,6 +51,15 @@ export async function readDraft(ctx:Context, input:Input) {
   return { ...entry, kind:'editorial', path:draftPath(id), draft:{title,body:text,...(notes === null ? {} : {notes})} }
 }
 
+// Older writers could append any number of plain edits to a brief. Only
+// the ID namespace identifies a structured version, even for JSON prose.
+export async function briefAncestor(ctx:Context, id:string) {
+  return ctx.db.prepare(`WITH RECURSIVE chain(id) AS (
+    SELECT ?1 UNION ALL SELECT d.previous FROM tw_editorial_drafts d
+    JOIN chain c ON d.id=c.id WHERE d.id NOT GLOB ?2 AND d.previous IS NOT NULL
+  ) SELECT id FROM chain WHERE id GLOB ?2`).bind(id,briefPrefix+'*').first<string>('id')
+}
+
 export async function draftPage(ctx:Context, params:URLSearchParams) {
   const before = params.get('before')
   // Structured drafts expose their history in the editor. Show each once
@@ -66,6 +75,9 @@ export async function draftPage(ctx:Context, params:URLSearchParams) {
     ORDER BY d.created_at DESC,d.rowid DESC LIMIT 21`)
     .bind(briefPrefix+'*',before).all<Listing>()
   const draftId = params.get('id') ?? results[0]?.id
-  return { selected:draftId === undefined ? null : await readDraft(ctx,{draftId}),
+  const selected=draftId === undefined ? null : await readDraft(ctx,{draftId})
+  const recover=selected && !selected.next && !selected.id.startsWith(briefPrefix) && selected.previous
+    ? await briefAncestor(ctx,selected.previous) : null
+  return { selected,recover,
     entries:results.slice(0,20), more:results.length>20, before }
 }

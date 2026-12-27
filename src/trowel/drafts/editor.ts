@@ -82,6 +82,7 @@ function changes(earlier:Version[], link:Link, archived:boolean) {
     }).join('')
     return `<details class="item" ${i===0?'open':''}><summary>${versionName(next)} · ${stamp(next)}</summary>
       ${source}${edits || (source?'':'<p>Copy unchanged.</p>')}
+      ${next.previous && next.previous!==old.id?`<p><a href="${link(next.previous)}">Read intervening plain edit</a></p>`:''}
       <a href="${link(old.id)}">Open previous version</a></details>`
   }).join('')
   if (!rows) return ''
@@ -108,6 +109,10 @@ function compareField(key:string, earlier:Words|null, latest:Words, words:Words,
 function reference(editor:Editor, link:Link, archived:boolean) {
   const {source,current,comparison,words}=editor
   if (!source || !current || !comparison) return ''
+  if (current.pending) return `<section class="review" id="offer-review">
+    <h2>Shared offer has a plain edit</h2>
+    <p><a href="${link(current.id)}">Compare and save the shared offer</a> before reviewing either layout.
+    ${archived?'':'You can still save work in progress.'}</p></section>`
   const a=comparison.copy.values, b=current.copy.values
   const changed=comparison.id!==current.id
   const fields=offerFields.filter(k=>a[k]!==b[k])
@@ -137,9 +142,11 @@ function linked(editor:Editor, link:Link) {
   if (!current) return ''
   return `<section class="audiences"><div class="spread"><h2>Drafts for ${e(current.copy.values.name)}</h2>
     <div class="actions">${editor.kind==='page'?`<a href="${link(current.id)}">Edit shared offer</a>`:''}
-      ${base && base.id===editor.head?.id?`<a class="button secondary" href="${link(current.id,'&audience')}">Create audience draft</a>`:''}</div></div>
+      ${!current.pending && base && base.id===editor.head?.id?`<a class="button secondary" href="${link(current.id,'&audience')}">Create audience draft</a>`:''}</div></div>
     <div class="actions">${siblings.slice(0,20).map(s=>`<a href="${link(s.id)}" ${s.id===base?.id?'aria-current="page"':''}>
-      ${e(s.audience)} ${s.offerId!==current.id || s.reviewFrom?'<span class="pill amber">Review offer</span>':'<span class="pill">Latest offer</span>'}</a>`).join('')}
+      ${e(s.audience)} ${s.pending?'<span class="pill amber">Compare plain edit</span>':
+        current.pending || s.offerId!==current.id || s.reviewFrom?'<span class="pill amber">Review offer</span>':
+        '<span class="pill">Latest offer</span>'}</a>`).join('')}
       ${siblings.length>20?'<small>Showing the 20 most recent. See Editorial drafts for older pages.</small>':''}</div>
     </section>`
 }
@@ -148,7 +155,8 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
   const {kind,base,head,current,source,earlier,words}=editor
   const page=kind==='page'
   const archived=!!base && base.id!==head?.id
-  const review=page && editor.comparison?.id!==current?.id
+  const pending=archived?null:head?.pending
+  const review=page && (!!current?.pending || editor.comparison?.id!==current?.id)
   const revision=params.get('revision')
   const phone=params.get('size')==='mobile'
   const link:Link=(id,extra='')=>e(withRevision(draftPath(id)+extra+(phone?'&size=mobile':''),revision))
@@ -170,6 +178,14 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
       ${hidden('size',phone?'mobile':'desktop')}${page?hidden('offerId',source!.id):''}
       <div class="stack">
         <div class="card stack">
+          ${pending?`<section class="review stack">
+            <h2>Compare the latest plain edit</h2>
+            <a href="${link(pending.id)}">${e(pending.draft.title)} · ${date(pending.createdAt)} · ${e(pending.actor)}</a>
+            <p class="words">${e(pending.draft.body)}</p>
+            ${pending.draft.notes?`<p class="words">Notes · ${e(pending.draft.notes)}</p>`:''}
+            <p>The fields and preview show the last structured version. Enter the changes you want to keep.
+            Saving adds a version after the plain edit and keeps its text in history.</p>
+          </section>`:''}
           ${page?reference(editor,link,archived):`<div><h2>Shared offer</h2>
             <p>Paste the exact wording from your brief. Save it once, then make a draft for each audience. Later changes leave their copy for review.</p></div>`}
           <fieldset class="stack" ${archived?'disabled':''}>
@@ -180,7 +196,9 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
           ${page?copyFields(words,false,archived)+copyFields(words,true,archived):''}
           ${archived?'':`<div class="stack save">
             <label>Version name · optional<input id="draft-save" name="note" maxlength="160"></label>
-            ${review?'<a href="#offer-review" id="review-link">Review the offer before linking this draft</a>':''}
+            ${pending?`<label class="tick"><input required type="checkbox" name="recover" value="${e(pending.id)}">
+              I compared the plain edit with ${page?'both layouts':'the offer fields'} and checked the wording to keep.</label>`:''}
+            ${review && !current?.pending?'<a href="#offer-review" id="review-link">Review the offer before linking this draft</a>':''}
             <div class="actions"><button type="submit">${page?'Save draft':'Save offer'}</button>
             <a href="#draft-preview">See preview</a></div></div>`}
         </div>

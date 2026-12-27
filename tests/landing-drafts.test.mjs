@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { app } from '../src/trowel/app.ts'
-import { readDraft, saveDraft } from '../src/trowel/editorial.ts'
+import { appendDraft, readDraft, saveDraft } from '../src/trowel/editorial.ts'
 import { store } from './store.mjs'
 
 const offer = { editorial:'offer', name:'Paper theatre', reference:'Kit card', claim:'Each box contains 12 scenes.',
@@ -118,4 +118,83 @@ test('a competing save keeps independent edits and offers a choice for each coll
   assert.match(draft.body,/Stage crew[\s\S]*Choose the harbour scene\.[\s\S]*Open kit/)
   assert.match((await read(combined)).draft.body,/Club night/)
   assert.equal(count(),5)
+})
+
+// The .46 writer accepted structured predecessors. Reproduce its immutable
+// plain row with the same append primitive, without relaxing today's API.
+test('a plain audience edit stays visible until compared, including after a competing edit',async t=>{
+  const {ctx,open,save,post,read,count}=desk(t)
+  const source=await save(offer)
+  const club=await save({...page,offerId:source.id})
+  const solo=await save({...page,audience:'Solo',offerId:source.id})
+  const peer=await read(solo)
+  const draft={title:'Club <edit>',body:'<script>Club night</script>',notes:'Check <time>'}
+  await assert.rejects(saveDraft(ctx,{previous:club.id,draft}),{status:409})
+  const first=await appendDraft(ctx,club.id,draft)
+  assert.match(await open(first.path),/Compare this edit with the saved fields/)
+  const html=await open(club.path)
+  assert.match(html,/&lt;script&gt;Club night&lt;\/script&gt;/)
+  assert.match(html,/Check &lt;time&gt;/)
+  assert.ok(html.includes(`name="recover" value="${first.id}"`))
+  assert.match(await open(source.path),/Clubs .*Compare plain edit/)
+  assert.doesNotMatch(await open(solo.path),/Club night/)
+  const edit={...page,previous:club.id,heading:'Club night'}
+  await assert.rejects(post(edit),{status:409})
+  await assert.rejects(post({...page,previous:club.id}),{status:409})
+  const second=await saveDraft(ctx,{previous:first.id,draft:{...draft,body:'{"kind":"offer","values":{}}'}})
+  await assert.rejects(post({...edit,recover:first.id}),{status:409})
+  await assert.rejects(post({...edit,previous:solo.id,recover:second.id}),{status:409})
+  assert.equal(count(),5)
+  ctx.actor='New desk'
+  const correction={...edit,recover:second.id}
+  const fixed=await save(correction)
+  assert.deepEqual(await save(correction),fixed)
+  assert.equal(count(),6)
+  assert.equal((await read(fixed)).previous,second.id)
+  assert.deepEqual((await read(first)).draft,draft)
+  assert.match(await open(fixed.path),/Read intervening plain edit/)
+  assert.match(await open(fixed.path),/Restore previous heading/)
+  assert.match(await open(club.path),/Earlier version/)
+  assert.match(await open(source.path),/Clubs .*Latest offer/)
+  assert.deepEqual(await read(solo),peer)
+  const later=await save({...edit,previous:fixed.id,heading:'Club weekend'})
+  await assert.rejects(post({...correction,heading:'Too late'}),{status:409})
+  assert.match((await read(later)).draft.body,/Club weekend/)
+})
+
+test('a plain offer edit holds every audience for separate review and keeps earlier comparisons',async t=>{
+  const {ctx,open,save,post,read,count}=desk(t)
+  const source=await save(offer)
+  const club=await save({...page,offerId:source.id})
+  const solo=await save({...page,audience:'Solo',offerId:source.id})
+  const peer=await read(solo)
+  const claim='Each box contains 8 scenes.'
+  const draft={title:'New box',body:claim,notes:'Check both audiences'}
+  let tip=await appendDraft(ctx,source.id,draft)
+  for (let i=0;i<11;i++) tip=await saveDraft(ctx,{previous:tip.id,draft})
+  for (const audience of [club,solo]) {
+    const html=await open(audience.path)
+    assert.match(html,/Shared offer has a plain edit/)
+    assert.doesNotMatch(html,/name="review"|Latest offer|Create audience draft/)
+  }
+  await assert.rejects(post({...page,offerId:source.id}),{status:409})
+  await assert.rejects(post({...page,previous:club.id,review:source.id}),{status:409})
+  assert.equal(count(),15)
+  const next=await save({...offer,previous:source.id,recover:tip.id,claim})
+  assert.equal((await read(next)).previous,tip.id)
+  assert.equal((await open(next.path)).match(/>Review offer</g).length,2)
+  const changed={...page,previous:club.id,claim,mobileClaim:'8 scenes per kit.'}
+  const partial=await save(changed)
+  assert.match(await open(partial.path),/Offer changed/)
+  const fixed=await save({...changed,previous:partial.id,review:next.id})
+  assert.equal((await open(next.path)).match(/>Review offer</g).length,1)
+  const undone=await save({...changed,previous:fixed.id,mobileClaim:page.mobileClaim})
+  assert.match(await open(undone.path),/Earlier wording returned/)
+  const plain=await appendDraft(ctx,undone.id,draft)
+  const restored=await save({...changed,previous:undone.id,recover:plain.id})
+  assert.match(await open(restored.path),/Earlier wording returned/)
+  assert.equal((await open(next.path)).match(/>Review offer</g).length,2)
+  assert.deepEqual(await read(solo),peer)
+  assert.deepEqual((await read(tip)).draft,draft)
+  assert.match(await open(fixed.path),/Reviewed version/)
 })

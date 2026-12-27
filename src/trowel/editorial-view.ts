@@ -6,7 +6,7 @@ import { briefPrefix } from './drafts/copy.ts'
 
 const time = (date:string) => e(date.slice(0,16).replace('T',' ')) + ' UTC'
 
-export function editorialView({selected,entries,more,before}:Awaited<ReturnType<typeof draftPage>>, brand:string, revision:string|null,owner:boolean) {
+export function editorialView({selected,recover,entries,more,before}:Awaited<ReturnType<typeof draftPage>>, brand:string, revision:string|null,owner:boolean) {
   const back = (path:string)=>e(withRevision(path,revision))
   const link = (id:string)=>back(draftPath(id))
   const page = '/app/drafts'
@@ -28,6 +28,7 @@ export function editorialView({selected,entries,more,before}:Awaited<ReturnType<
     ${selected ? `<div class="drafts"><article class="stack"><b>Unverified copy</b><small>This draft has no observation or measurements. It cannot be published.</small>
       <h2>${e(selected.draft.title)}</h2>
       ${structured?`<div><a class="button" href="${link(selected.id)}">Open in the draft editor</a></div>`:''}
+      ${recover?`<a class="button" href="${link(recover)}">Compare this edit with the saved fields</a>`:''}
       <small>${time(selected.createdAt)}${selected.actor.includes(' for ')?' · '+e(selected.actor):''}</small>
       <div class="actions">${selected.previous ? `<a href="${link(selected.previous)}">Previous version</a>` : ''}
         ${selected.next ? `<a href="${link(selected.next)}">Newer version</a>` : ''}</div>
