@@ -49,6 +49,10 @@ Where Trowel's mail reaches you, `/agents/keys` first asks you to confirm that i
 
 Give your agent the files of your old account and your spreadsheet. The [guide for owners](docs/move-in.md) says which files, what comes across, what stays behind, when you can cancel and how to [leave with everything](docs/move-in.md#leave-with-everything). Agents follow [Move from another product](src/trowel/agent/README.md#move-from-another-product).
 
+## Draft from an offer
+
+Choose **New page** → **Draft from a brief without a search report**. Save the exact offer and its conditions once. Choose **Create audience draft** for each audience. In [Editorial drafts](docs/drafts.md), compare the desktop and mobile copy, review changed claims and restore an individual edit. These private previews use a placeholder button.
+
 ## Save copy before you have a source
 
 Ask your agent to save the proposed title, text and any open questions as an editorial draft. Sign in and open **Editorial drafts** in the workspace. Select a saved version to see its copy, notes, author and time. The agent can use the latest ID to save an edit and send back a private link. Earlier versions remain available.

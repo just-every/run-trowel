@@ -8,6 +8,11 @@ import { chooseNotices } from './leads/notices/index.ts'
 import { contactsCsv } from './leads/download.ts'
 import { inbox, latestInquiries, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
+import { saveBrief } from './drafts/versions.ts'
+import { reconcileDraft } from './drafts/editor.ts'
+import { briefStyle } from './drafts/script.ts'
+import { editorStyle } from './editor-style.ts'
+import { withRevision } from './links.ts'
 import { addressForm, readFormFields } from './editor.ts'
 import { editorialView } from './editorial-view.ts'
 import { leadView } from './lead-view.ts'
@@ -37,6 +42,13 @@ const answered=(screen:Awaited<ReturnType<typeof answerPage>>)=>'location' in sc
   new Response(screen.html,{status:screen.status,headers:privateHeaders})
 
 async function draft(ctx:Context, data:Record<string,string>, brand:string, owner:boolean) {
+  if (data.editorial) {
+    const saved=await saveBrief(ctx,data)
+    if ('mine' in saved) return new Response(`${head('Review edits · '+brand,editorStyle+briefStyle)}
+      ${nav(brand,owner,'Editorial drafts',data.revision)}${reconcileDraft(saved,data)}</body></html>`,{status:409,headers:privateHeaders})
+    const path=saved.path+(saved.unchanged?'&unchanged':'&saved')+(data.size==='mobile'?'&size=mobile':'')
+    return new Response(null,{status:303,headers:{...privateHeaders,Location:withRevision(path,data.revision)}})
+  }
   const originalPage=data.previous ? (await revision(ctx,data.previous)).body : null
   // An emptied field brings the question back as the heading. A form without the field changes nothing.
   const ownHeading=data.ownHeading===undefined ? undefined : data.ownHeading.trim() || null

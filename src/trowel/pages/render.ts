@@ -188,6 +188,32 @@ export function visitorPreview(look?: Look) {
   ${visitorAction('','Send request',true,undefined,suggested)}${visitorAction('','Learn more',false)}${seen ? photoRow(seen, privatePictures) : ''}</main></body></html>`
 }
 
+// Both layouts travel with the private preview. CSS chooses the visible
+// copy and each layout keeps its own reading order, even without a script.
+export function draftPreview(desktop:Record<string,string>, phone:Record<string,string>) {
+  const layout=(size:string,copy:Record<string,string>)=>{
+    const text=(key:string)=>escape(copy[key] || '')
+    const offer=`<div class="offer"><p class="answer" data-copy="claim">${text('claim')}</p>
+      <p class="terms" data-copy="terms" ${copy.terms?'':'hidden'}>${text('terms')}</p></div>`
+    const section=`<section ${copy.sectionTitle || copy.section?'':'hidden'}>
+      <h2 data-copy="sectionTitle" ${copy.sectionTitle?'':'hidden'}>${text('sectionTitle')}</h2>
+      <p data-copy="section" ${copy.section?'':'hidden'}>${text('section')}</p></section>`
+    return `<div class="message ${size}"><h1 data-copy="heading">${text('heading')}</h1>
+      ${copy.position==='before'?section+offer:offer+section}</div>
+      <div class="action action--link ${size}"><button class="cta" type="button" disabled>
+        <span data-copy="cta">${text('cta')}</span> <span aria-hidden="true">→</span></button></div>`
+  }
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  <title>Draft preview</title><style>${styles}
+  body{min-height:0} [hidden]{display:none!important}
+  h2{margin:0;font-size:1.35rem;line-height:1.25;overflow-wrap:anywhere}
+  section{margin-top:1.75rem} section p,.terms{margin:.5rem 0 0;white-space:pre-line;max-width:48ch}
+  .cta{cursor:default;opacity:1} .cta span{min-width:0}
+  @media (width > 48rem){.phone{display:none}}
+  @media (width <= 48rem){.desktop{display:none}}
+  </style></head><body><main>${layout('desktop',desktop)}${layout('phone',phone)}</main></body></html>`
+}
+
 /** How the company's look appears, on the screen where it is chosen. The words are examples. */
 export function lookPreview(look?: Look) {
   const seen = hasLook(look) ? look : null
