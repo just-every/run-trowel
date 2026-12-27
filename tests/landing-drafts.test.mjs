@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { app } from '../src/trowel/app.ts'
+import { briefPrefix, values } from '../src/trowel/drafts/copy.ts'
 import { appendDraft, readDraft, saveDraft } from '../src/trowel/editorial.ts'
 import { store } from './store.mjs'
 
@@ -197,4 +198,253 @@ test('a plain offer edit holds every audience for separate review and keeps earl
   assert.deepEqual(await read(solo),peer)
   assert.deepEqual((await read(tip)).draft,draft)
   assert.match(await open(fixed.path),/Reviewed version/)
+})
+
+test('two recoveries of the same plain offer let the second editor compare even an unchanged winner',async t=>{
+  const {ctx,open,post,save,read,count}=desk(t)
+  const first=await save(offer)
+  const plain={title:'The <card>',body:'Button <script>new</script>',notes:'Keep & compare'}
+  const tip=await appendDraft(ctx,first.id,plain)
+  const correction={...offer,previous:first.id,recover:tip.id}
+  const winner=await save(correction)
+  const before=await read(winner)
+  assert.equal(before.previous,tip.id)
+  assert.equal(before.draft.body,(await read(first)).draft.body)
+  ctx.actor='Second desk'
+  const mine={...correction,cta:'Pick "my" kit & see <inside>',size:'mobile',revision:'from-pages',note:'Second <pass>'}
+  const clash=await post(mine)
+  assert.equal(clash.status,409)
+  assert.match(clash.headers.get('content-type'),/text\/html/)
+  assert.match(clash.headers.get('cache-control'),/no-store/)
+  assert.match(clash.headers.get('x-robots-tag'),/noindex/)
+  const html=await clash.text()
+  assert.match(html,/Plain edit you compared/)
+  assert.match(html,/Button &lt;script&gt;new&lt;\/script&gt;/)
+  assert.match(html,/Keep &amp; compare/)
+  assert.match(html,/Your edit · Pick &quot;my&quot; kit &amp; see &lt;inside&gt;/)
+  assert.match(html,/Saved edit · See the kit/)
+  assert.ok(html.includes(`name="previous" value="${winner.id}"`))
+  assert.match(html,/name="note"[^>]*value="Second &lt;pass&gt;"/)
+  assert.match(html,/Save combined version/)
+  assert.doesNotMatch(html,/name="recover"|<script>|href="[^"]*Pick/)
+  assert.equal(count(),3)
+  assert.deepEqual(await read(winner),before)
+  const keep=await save({...offer,previous:winner.id})
+  assert.equal(keep.id,winner.id)
+  assert.match(keep.path,/unchanged/)
+  assert.equal(count(),3)
+  const combined=await save({...mine,previous:winner.id,recover:''})
+  assert.match(combined.path,/size=mobile&revision=from-pages/)
+  assert.equal((await read(combined)).previous,winner.id)
+  assert.equal((await read(combined)).actor,ctx.actor)
+  assert.ok((await read(combined)).draft.body.includes(mine.cta))
+  assert.deepEqual((await read(winner)).draft,before.draft)
+  assert.deepEqual((await read(tip)).draft,plain)
+  assert.match(await open(combined.path),/Read intervening plain edit/)
+  assert.equal(count(),4)
+})
+
+test('a later plain edit must be compared afresh and cannot be acknowledged for another audience',async t=>{
+  const {ctx,save,read,count}=desk(t)
+  const source=await save(offer)
+  const a=await save({...page,offerId:source.id})
+  const b=await save({...page,audience:'Solo',offerId:source.id})
+  const first=await appendDraft(ctx,a.id,{title:'Plain',body:'Original correction',notes:null})
+  const last=await saveDraft(ctx,{previous:first.id,draft:{title:'Correction',body:'Changed correction'}})
+  const submit=data=>app(ctx,new Request(ctx.origin+'/app/draft',{method:'POST',headers:{origin:ctx.origin,accept:'text/html'},
+    body:new URLSearchParams(data)}),'Studio','editor')
+  const mine={...page,previous:a.id,recover:first.id,mobileCta:'Show my choices'}
+  const conflict=await submit(mine)
+  assert.equal(conflict.status,409)
+  const html=await conflict.text()
+  assert.match(html,/Original correction[\s\S]*New plain edit to compare[\s\S]*Changed correction/)
+  assert.ok(html.includes(`required type="checkbox" name="recover" value="${last.id}"`))
+  assert.match(html,/name="mobileCta" value="Show my choices"/)
+  assert.doesNotMatch(html,/name="review"|\/app\/requests/)
+  assert.equal((await submit({...mine,recover:''})).status,409)
+  await assert.rejects(submit({...mine,previous:b.id,recover:last.id}),{status:409})
+  assert.equal(count(),5)
+  const fixed=await save({...mine,recover:last.id})
+  const later=await save({...mine,previous:fixed.id,recover:'',heading:'New show'})
+  const again=await submit({...mine,mobileCta:'My other choice'})
+  assert.equal(again.status,409)
+  const another=await again.text()
+  assert.ok(another.includes(`name="previous" value="${later.id}"`))
+  assert.match(another,/Your edit · My other choice/)
+  assert.match(another,/Saved edit · Show my choices/)
+  assert.doesNotMatch(another,/name="recover"/)
+  assert.equal((await read(later)).previous,fixed.id)
+  assert.equal((await read(b)).next,null)
+  assert.equal(count(),7)
+})
+
+test('a review identifies the exact layouts, survives a rename and reopens on a paraphrased merge or restore',async t=>{
+  const {ctx,open,post,save,read,count}=desk(t)
+  const prints={...offer,claim:'12 prints for $36',terms:'Delivery included.',cta:'Choose prints'}
+  const source=await save(prints)
+  const draft={...page,offerId:source.id,claim:prints.claim,terms:prints.terms,cta:prints.cta,mobileClaim:''}
+  const a=await save(draft)
+  const b=await save({...draft,audience:'Solo'})
+  const latest={...prints,claim:'8 prints for £28',terms:'Saturday pickup only. No shipping.'}
+  const next=await save({...latest,previous:source.id})
+  const checked={...draft,claim:latest.claim,terms:latest.terms,review:next.id}
+  const reviewed=await save({...checked,previous:a.id,note:'Desk and phone'})
+  const peer=await save({...checked,previous:b.id,audience:'Solo'})
+  const other=await read(peer), reference=await read(next)
+  const stale='Choose a dozen for thirty-six dollars'
+  ctx.actor='Next shift'
+  const collision=await post({...draft,previous:a.id,mobileCta:stale,size:'mobile'})
+  assert.equal(collision.status,409)
+  const html=await collision.text()
+  assert.ok(html.includes(stale) && html.includes(latest.claim) && html.includes(latest.terms))
+  assert.ok(html.includes(`name="previous" value="${reviewed.id}"`))
+  assert.doesNotMatch(html,/name="review"/)
+  const combined={...checked,review:'',previous:reviewed.id,mobileCta:stale,size:'mobile'}
+  const merged=await save(combined)
+  assert.equal((await read(merged)).previous,reviewed.id)
+  assert.deepEqual(await save(combined),merged)
+  const screen=await open(merged.path)
+  assert.match(screen,/Changed since that check<\/b> · Mobile button text/)
+  assert.ok(screen.includes(`href="/app?brief=${reviewed.id}&amp;size=mobile">Desk and phone`))
+  assert.ok(screen.includes(`name="review" value="${next.id}"`))
+  assert.match(screen,/Studio desk/)
+  assert.match(screen,/Clubs .*Review offer/)
+  assert.match(screen,/Solo .*layouts checked/)
+  assert.match(await open('/app/drafts'),/Clubs · Paper theatre .*Review offer/)
+  assert.equal((await read(merged)).draft.body.split(stale).length,2)
+  assert.doesNotMatch((await read(reviewed)).draft.body,/dozen/)
+  // Neither a note nor a work-in-progress correction can sign off the layout.
+  let tip=merged
+  for (let i=0;i<11;i++) tip=await save({...combined,previous:tip.id,note:'Pass '+i})
+  assert.match(await open(tip.path),/Changed since that check/)
+  assert.ok((await open(tip.path)).includes(reviewed.id))
+  const fixed=await save({...combined,previous:tip.id,mobileCta:'Pick a collection time'})
+  assert.match(await open(fixed.path),/Clubs .*Review offer/)
+  const decision={...combined,previous:fixed.id,review:next.id,mobileCta:'Pick a collection time'}
+  const confirmed=await save(decision)
+  assert.notEqual(confirmed.id,fixed.id)
+  assert.match(await open(confirmed.path),/Both layouts checked against/)
+  assert.doesNotMatch(await open(next.path),/>Review offer</)
+  ctx.actor='Evening desk'
+  const renamed=await save({...decision,previous:confirmed.id,review:'',note:'New version name'})
+  const same=await open(renamed.path)
+  assert.match(same,/Clubs .*layouts checked/)
+  const reviewer=same.match(/Both layouts last checked.*?<small>(.*?)<\/small>/s)
+  assert.match(reviewer[1],/Next shift/)
+  assert.doesNotMatch(reviewer[1],/Evening desk/)
+  assert.ok(same.includes(`href="/app?brief=${confirmed.id}&amp;size=mobile"`))
+  const restored=await save({...combined,previous:renamed.id})
+  const pending=await open(restored.path)
+  assert.match(pending,/Clubs .*Review offer/)
+  assert.ok(pending.includes(confirmed.id))
+  assert.match(pending,/Changed since that check<\/b> · Mobile button text/)
+  assert.deepEqual(await read(peer),other)
+  assert.deepEqual(await read(next),reference)
+  assert.equal(count(),22)
+})
+
+// .48 stored the offer link and warnings but no explicit record of the
+// checked layouts. Reading a mixed history must leave every row alone.
+test('an older merge with the same offer link cannot inherit a check from the preceding version',async t=>{
+  const {ctx,open,save,read,count}=desk(t)
+  const first=await save(offer)
+  const next=await save({...offer,previous:first.id,claim:'A smaller set of scenes.'})
+  const legacy=(previous,offerId,fields)=>appendDraft(ctx,previous,{
+    title:fields.audience+' · '+offer.name,notes:null,
+    body:JSON.stringify({kind:'page',root:first.id,offerId,values:values(fields,'page')}),
+  },briefPrefix)
+  const checked=async audience=>{
+    const original=await legacy(null,first.id,{...page,audience})
+    return legacy(original.id,next.id,{...page,audience,mobileClaim:'',claim:'New set'})
+  }
+  const one=await checked('Clubs'), two=await checked('Solo')
+  const old={...page,mobileClaim:'',claim:'New set',mobileCta:'Take home the larger collection'}
+  const merged=await legacy(one.id,next.id,old)
+  const snapshot=()=>ctx.db.sql.prepare('SELECT * FROM tw_editorial_drafts ORDER BY rowid').all()
+  const before=snapshot()
+  for (const path of [merged.path,next.path,'/app/drafts']) {
+    const html=await open(path)
+    assert.match(html,/Clubs .*Review offer/)
+    assert.match(html,/Solo .*layouts checked/)
+  }
+  const html=await open(merged.path)
+  assert.ok(html.includes(`href="${one.path}">Clubs`))
+  assert.match(html,/Changed since that check<\/b> · Mobile button text/)
+  assert.deepEqual(snapshot(),before)
+  const progress=await save({...old,previous:merged.id,heading:'After school'})
+  assert.match(await open(progress.path),/Changed since that check<\/b> · Heading, Mobile button text/)
+  const confirmed=await save({...old,previous:progress.id,heading:'After school',mobileCta:'See the new set',review:next.id})
+  assert.doesNotMatch(await open(next.path),/>Review offer</)
+  assert.equal((await read(two)).next,null)
+  assert.equal((await read(confirmed)).previous,progress.id)
+  assert.deepEqual(snapshot().slice(0,before.length),before)
+  assert.equal(count(),before.length+2)
+})
+
+test('a plain offer arriving during review lets an editor retain the draft without recording a check',async t=>{
+  const {ctx,save,open,read,count}=desk(t)
+  const first=await save(offer)
+  const a=await save({...page,offerId:first.id})
+  const tip=await appendDraft(ctx,first.id,{title:'Later terms',body:'Collection after four',notes:null})
+  const changes={...page,previous:a.id,heading:'An evening show'}
+  const response=await app(ctx,new Request(ctx.origin+'/app/draft',{method:'POST',headers:{origin:ctx.origin,accept:'text/html'},
+    body:new URLSearchParams({...changes,review:first.id})}),'Studio','editor')
+  assert.equal(response.status,409)
+  const html=await response.text()
+  assert.match(html,/Compare the shared offer in a new tab/)
+  assert.match(html,/name="heading" value="An evening show"/)
+  assert.doesNotMatch(html,/name="review"|name="recover"/)
+  assert.equal(count(),3)
+  const progress=await save(changes)
+  assert.match(await open(progress.path),/Shared offer has a plain edit/)
+  const source=await save({...offer,previous:first.id,recover:tip.id,terms:'After four'})
+  assert.match(await open(source.path),/Clubs .*Review offer/)
+  assert.equal((await read(progress)).previous,a.id)
+  assert.match((await read(progress)).draft.body,/An evening show/)
+})
+
+test('a check submitted after a second offer change covers only the version the editor saw',async t=>{
+  const {open,post,save,read,count}=desk(t)
+  const first=await save(offer)
+  const base=await save({...page,offerId:first.id})
+  const shown=await save({...offer,previous:first.id,terms:'Open all week.'})
+  const later=await save({...offer,previous:shown.id,terms:'Saturdays only.'})
+  const other=await save({...offer,name:'Different kit'})
+  const correction={...page,previous:base.id,terms:'Open all week.'}
+  await assert.rejects(post({...correction,review:other.id}),/own offer/)
+  const partial=await save({...correction,review:shown.id})
+  const before=await read(partial)
+  const html=await open(partial.path)
+  assert.ok(html.includes(`href="/app?brief=${shown.id}">this offer`))
+  assert.ok(html.includes(`name="review" value="${later.id}"`))
+  assert.match(html,/Clubs .*Review offer/)
+  assert.match(await open('/app/drafts'),/Clubs .*Review offer/)
+  const fixed=await save({...correction,previous:partial.id,terms:'Saturdays only.',review:later.id})
+  assert.match(await open(fixed.path),/Clubs .*layouts checked/)
+  assert.deepEqual((await read(partial)).draft,before.draft)
+  assert.equal((await read(later)).next,null)
+  assert.equal(count(),7)
+})
+
+test('linking to an offer is distinct from checking both layouts, including a human choice to keep a paraphrase',async t=>{
+  const {open,save,read,count}=desk(t)
+  const source=await save(offer)
+  const a=await save({...page,offerId:source.id})
+  const b=await save({...page,audience:'Solo',offerId:source.id})
+  assert.match(await open(a.path),/No layout check recorded/)
+  assert.equal((await open('/app/drafts')).match(/layouts unchecked/g).length,2)
+  const checked=await save({...page,previous:a.id,review:source.id})
+  assert.notEqual(checked.id,a.id)
+  const update={...page,previous:checked.id,section:'Pick up your kit in person.',mobilePosition:'after'}
+  const pending=await save(update)
+  const html=await open(pending.path)
+  assert.match(html,/Changed since that check<\/b> · Section text, Mobile section position/)
+  assert.match(html,/Clubs .*Review offer/)
+  assert.match(html,/Solo .*layouts unchecked/)
+  const kept=await save({...update,previous:pending.id,review:source.id})
+  assert.deepEqual((await read(kept)).draft,(await read(pending)).draft)
+  assert.match(await open(kept.path),/Clubs .*layouts checked/)
+  assert.match(await open(b.path),/Solo .*layouts unchecked/)
+  assert.equal((await read(source)).next,null)
+  assert.equal(count(),6)
 })

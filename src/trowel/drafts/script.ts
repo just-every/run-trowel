@@ -38,7 +38,7 @@ function panels() {
   }
   if (page) {
     const link=one('#review-link')
-    if (link) link.textContent=fields.review.checked?'Linking to the offer shown above · check again':'Saving without linking · review the offer'
+    if (link) link.textContent=fields.review.checked?'Both layouts checked · see offer':'Saving without a check · review the offer'
     form.querySelectorAll('[data-local]').forEach(node=>{
       const key=node.dataset.local, text=value(key)
       const {latest,earlier}=node.closest('.local').dataset
@@ -82,7 +82,10 @@ form.addEventListener('input',event=>{
   changed=true
   const input=event.target
   input.setCustomValidity(input.required && !input.value.trim()?'Enter some text.':'')
-  one('#draft-status').textContent='Unsaved edits'
+  const copyChanged=page && !['review','recover','note'].includes(input.name)
+  if (copyChanged && fields.review) fields.review.checked=false
+  one('#draft-status').textContent=!copyChanged?'Unsaved edits':fields.review?
+    'Unsaved edits · check both layouts again':'Save changes, then check both layouts.'
   update()
 })
 form.querySelectorAll('[data-focus]').forEach(button=>button.onclick=()=>{
@@ -95,7 +98,7 @@ form.querySelectorAll('[data-put]').forEach(button=>button.onclick=()=>{
   input.value=button.value
   input.dispatchEvent(new Event('input',{bubbles:true}))
   input.focus()
-  one('#draft-status').textContent='Field updated. Save to keep this version.'
+  if (!page) one('#draft-status').textContent='Field updated. Save to keep this version.'
 })
 form.addEventListener('invalid',event=>{
   if(event.target.closest('#desktop-copy')) sizes[0].click()

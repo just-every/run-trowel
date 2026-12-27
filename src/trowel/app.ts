@@ -9,7 +9,7 @@ import { contactsCsv } from './leads/download.ts'
 import { inbox, latestInquiries, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
 import { saveBrief } from './drafts/versions.ts'
-import { reconcileDraft } from './drafts/editor.ts'
+import { reconcileDraft } from './drafts/conflict.ts'
 import { briefStyle } from './drafts/script.ts'
 import { editorStyle } from './editor-style.ts'
 import { withRevision } from './links.ts'
@@ -41,11 +41,18 @@ const answered=(screen:Awaited<ReturnType<typeof answerPage>>)=>'location' in sc
   new Response(null,{status:303,headers:{...privateHeaders,Location:screen.location}}) :
   new Response(screen.html,{status:screen.status,headers:privateHeaders})
 
-async function draft(ctx:Context, data:Record<string,string>, brand:string, owner:boolean) {
+async function draft(ctx:Context, data:Record<string,string>, brand:string, owner:boolean, wantsHtml:boolean) {
   if (data.editorial) {
     const saved=await saveBrief(ctx,data)
-    if ('mine' in saved) return new Response(`${head('Review edits · '+brand,editorStyle+briefStyle)}
-      ${nav(brand,owner,'Editorial drafts',data.revision)}${reconcileDraft(saved,data)}</body></html>`,{status:409,headers:privateHeaders})
+    if ('mine' in saved) {
+      // Only an interactive comparison can ask about a newer plain edit.
+      const changedTip=saved.compared && saved.head.previous!==saved.compared.id
+      if (!wantsHtml && (saved.pendingOffer || saved.head.pending || changedTip)) {
+        throw new Invalid('Reopen the draft and compare the latest edit before saving.',409)
+      }
+      return new Response(`${head('Review edits · '+brand,editorStyle+briefStyle)}
+        ${nav(brand,owner,'Editorial drafts',data.revision)}${reconcileDraft(saved,data)}</body></html>`,{status:409,headers:privateHeaders})
+    }
     const path=saved.path+(saved.unchanged?'&unchanged':'&saved')+(data.size==='mobile'?'&size=mobile':'')
     return new Response(null,{status:303,headers:{...privateHeaders,Location:withRevision(path,data.revision)}})
   }
@@ -173,7 +180,7 @@ export async function app(ctx:Context, request:Request, brand:string, role:'owne
       await verify(ctx,{releaseId:result.publishedReleaseId})
       return openRevision(result.revision)
     }
-    if (pathname==='/app/draft') return draft(ctx,args,brand,owner)
+    if (pathname==='/app/draft') return draft(ctx,args,brand,owner,!!request.headers.get('Accept')?.includes('text/html'))
     if (pathname==='/app/answer') return answered(await answerForm({...ctx,now:new Date().toISOString()},brand,args))
     if (pathname==='/app/notices') {
       await chooseNotices(ctx,form)

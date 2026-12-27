@@ -1,15 +1,15 @@
 import { e, hidden } from '../fields.ts'
-import { draftPath } from '../editorial.ts'
+import { draftPath, type LayoutReview } from '../editorial.ts'
 import { previewFrame } from '../editor.ts'
 import { withRevision } from '../links.ts'
 import { draftPreview } from '../pages/render.ts'
 import { date } from '../shell.ts'
 import { label, limit, mobile, offerFields, pageFields, positionNames, quoted, rendered, required, type Words } from './copy.ts'
-import { oldWording, type Clash, type Editor, type Version } from './versions.ts'
+import { oldWording, type Editor, type Version } from './versions.ts'
 
-const stamp = (v:Version) => `${date(v.createdAt)} · ${e(v.actor)} · ${e(v.id.slice(-8))}`
-const versionName = (v:Version) => e(v.notes || v.copy.values.audience || v.copy.values.name)
-const show = (key:string,value:string) => e((key==='position' || key===mobile('position')?positionNames[value]:value)
+export const stamp = (v:Pick<Version,'createdAt'|'actor'|'id'>) => `${date(v.createdAt)} · ${e(v.actor)} · ${e(v.id.slice(-8))}`
+export const versionName = (v:Version) => e(v.notes || v.copy.values.audience || v.copy.values.name)
+export const show = (key:string,value:string) => e((key==='position' || key===mobile('position')?positionNames[value]:value)
   || (key.startsWith('mobile')?'Use desktop':'Empty'))
 const put = (key:string,value:string,title:string) =>
   `<button class="secondary" type="button" data-put="${key}" value="${e(value)}">${e(title)}</button>`
@@ -70,7 +70,9 @@ function changes(earlier:Version[], link:Link, archived:boolean) {
   const rows=earlier.slice(0,-1).map((next,i)=>{
     const old=earlier[i+1], a=old.copy.values, b=next.copy.values
     const source=old.copy.kind==='page' && next.copy.kind==='page' && old.copy.offerId!==next.copy.offerId?
-      `<p>Offer used · <a href="${link(old.copy.offerId)}">Previous</a> → <a href="${link(next.copy.offerId)}">Reviewed version</a></p>`:''
+      `<p>Offer used · <a href="${link(old.copy.offerId)}">Previous</a> → <a href="${link(next.copy.offerId)}">${next.copy.checked===true?'Reviewed version':'Linked version'}</a></p>`:''
+    const check=next.copy.kind==='page' && next.copy.checked===true?
+      `<p>Both layouts checked against <a href="${link(next.copy.offerId)}">this offer</a>.</p>`:''
     const edits=Object.keys(b).filter(k=>a[k]!==b[k]).map(k=>{
       const restore=!archived && !touched.has(k)
       touched.add(k)
@@ -81,7 +83,7 @@ function changes(earlier:Version[], link:Link, archived:boolean) {
         ${restore?put(k,a[k],'Restore previous '+label(k).toLowerCase()):''}</div>`
     }).join('')
     return `<details class="item" ${i===0?'open':''}><summary>${versionName(next)} · ${stamp(next)}</summary>
-      ${source}${edits || (source?'':'<p>Copy unchanged.</p>')}
+      ${source}${check}${edits || (source || check?'':'<p>Copy unchanged.</p>')}
       ${next.previous && next.previous!==old.id?`<p><a href="${link(next.previous)}">Read intervening plain edit</a></p>`:''}
       <a href="${link(old.id)}">Open previous version</a></details>`
   }).join('')
@@ -106,8 +108,17 @@ function compareField(key:string, earlier:Words|null, latest:Words, words:Words,
   </div>`
 }
 
+function lastReview({checked,words,base}:Editor, link:Link) {
+  if (!base) return ''
+  if (!checked || checked.copy.kind!=='page') return '<p>No layout check recorded for this copy.</p>'
+  const changed=pageFields.filter(k=>words[k]!==checked.copy.values[k])
+  return `<div><p>Both layouts last checked · <a href="${link(checked.id)}">${versionName(checked)}</a>
+    against <a href="${link(checked.copy.offerId)}">this offer</a> <small>${stamp(checked)}</small></p>
+    ${changed.length?`<p><b>Changed since that check</b> · ${changed.map(label).join(', ')}</p>`:''}</div>`
+}
+
 function reference(editor:Editor, link:Link, archived:boolean) {
-  const {source,current,comparison,words}=editor
+  const {source,current,comparison,words,review,checked,base}=editor
   if (!source || !current || !comparison) return ''
   if (current.pending) return `<section class="review" id="offer-review">
     <h2>Shared offer has a plain edit</h2>
@@ -117,25 +128,33 @@ function reference(editor:Editor, link:Link, archived:boolean) {
   const changed=comparison.id!==current.id
   const fields=offerFields.filter(k=>a[k]!==b[k])
   const remaining=oldWording(a,b,words)
-  return `<section id="offer-review" class="stack ${changed?'review':'goal'}">
-    <div><h2>${changed?source.id===current.id?'Earlier wording returned · check both layouts':'Offer changed · review both layouts':'Shared offer'}</h2>
+  const heading=changed?source.id===current.id?'Earlier wording returned · check both layouts':'Offer changed · review both layouts':
+    review?'Check both layouts against the shared offer':'Shared offer'
+  const quotedFields=changed?'':quoted.map(k=>compareField(k,null,b,words,archived)).join('')
+  const canCheck=!archived && (review || (base && !checked))
+  return `<section id="offer-review" class="stack ${review?'review':'goal'}">
+    <div><h2>${heading}</h2>
       ${changed?'Earlier · ':''}<a href="${link(comparison.id)}">${e(a.name)} · ${e(a.reference)}</a>
       <small> ${stamp(comparison)}</small></div>
-    ${changed?`<div>Latest · <a href="${link(current.id)}">${e(b.name)} · ${e(b.reference)}</a> <small>${stamp(current)}</small></div>
-      ${fields.map(k=>compareField(k,a,b,words,archived)).join('')}
+    ${changed?`<div>Latest · <a href="${link(current.id)}">${e(b.name)} · ${e(b.reference)}</a> <small>${stamp(current)}</small></div>`:''}
+    ${lastReview(editor,link)}
+    ${changed?`${fields.map(k=>compareField(k,a,b,words,archived)).join('')}
       ${fields.length?'':'<p>New version with the same reference and wording.</p>'}
-      ${remaining.length?`<p>Earlier wording at last save · ${e(remaining.map(label).join(', '))}</p>`:''}
-      <p class="sub">Check the whole page, including paraphrases. Changing desktop also changes inherited mobile text. Custom mobile fields stay yours.</p>
-      ${archived?'':`<div class="stack">
-        <label class="tick"><input type="checkbox" name="review" value="${e(current.id)}">
-          I checked both layouts. Link this draft to the latest offer shown above.</label>
-        <small>Leave unchecked to keep reviewing. Earlier quotations and changed amounts can still trigger a warning.</small>
-        <a href="#draft-save">Name and save this version</a>
-      </div>`}`:
-      `<details><summary>Compare the reference text</summary>
-        <div class="stack">${quoted.map(k=>compareField(k,null,b,words,archived)).join('')}</div></details>`}
+      ${remaining.length?`<p>Earlier wording at last save · ${e(remaining.map(label).join(', '))}</p>`:''}`:
+      review?quotedFields:`<details><summary>Compare the reference text</summary><div class="stack">${quotedFields}</div></details>`}
+    ${canCheck?`<div class="stack">
+      <p class="sub">Read the whole page, including paraphrases and both buttons. Custom mobile fields stay yours.</p>
+      <label class="tick"><input type="checkbox" name="review" value="${e(current.id)}">
+        I checked both layouts against the offer shown above.</label>
+      <small>Leave unchecked to keep reviewing. Earlier quotations and changed amounts can still trigger a warning.</small>
+      <a href="#draft-save">Name and save this version</a>
+    </div>`:''}
   </section>`
 }
+
+export const reviewBadge = (review:LayoutReview) => review==='open'?'<span class="pill amber">Review offer</span>':
+  review==='linked'?'<span class="pill amber">Latest offer · layouts unchecked</span>':
+  '<span class="pill">Latest offer · layouts checked</span>'
 
 function linked(editor:Editor, link:Link) {
   const {siblings,current,base}=editor
@@ -145,8 +164,7 @@ function linked(editor:Editor, link:Link) {
       ${!current.pending && base && base.id===editor.head?.id?`<a class="button secondary" href="${link(current.id,'&audience')}">Create audience draft</a>`:''}</div></div>
     <div class="actions">${siblings.slice(0,20).map(s=>`<a href="${link(s.id)}" ${s.id===base?.id?'aria-current="page"':''}>
       ${e(s.audience)} ${s.pending?'<span class="pill amber">Compare plain edit</span>':
-        current.pending || s.offerId!==current.id || s.reviewFrom?'<span class="pill amber">Review offer</span>':
-        '<span class="pill">Latest offer</span>'}</a>`).join('')}
+        reviewBadge(current.pending || s.offerId!==current.id?'open':s.review)}</a>`).join('')}
       ${siblings.length>20?'<small>Showing the 20 most recent. See Editorial drafts for older pages.</small>':''}</div>
     </section>`
 }
@@ -156,7 +174,7 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
   const page=kind==='page'
   const archived=!!base && base.id!==head?.id
   const pending=archived?null:head?.pending
-  const review=page && (!!current?.pending || editor.comparison?.id!==current?.id)
+  const review=page && editor.review
   const revision=params.get('revision')
   const phone=params.get('size')==='mobile'
   const link:Link=(id,extra='')=>e(withRevision(draftPath(id)+extra+(phone?'&size=mobile':''),revision))
@@ -198,7 +216,7 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
             <label>Version name · optional<input id="draft-save" name="note" maxlength="160"></label>
             ${pending?`<label class="tick"><input required type="checkbox" name="recover" value="${e(pending.id)}">
               I compared the plain edit with ${page?'both layouts':'the offer fields'} and checked the wording to keep.</label>`:''}
-            ${review && !current?.pending?'<a href="#offer-review" id="review-link">Review the offer before linking this draft</a>':''}
+            ${review && !current?.pending?'<a href="#offer-review" id="review-link">Check both layouts against the offer</a>':''}
             <div class="actions"><button type="submit">${page?'Save draft':'Save offer'}</button>
             <a href="#draft-preview">See preview</a></div></div>`}
         </div>
@@ -211,35 +229,4 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
         <div role="status" id="draft-status"></div>
       </aside>
     </form></div>`
-}
-
-export function reconcileDraft({base,head,mine,note}:Clash, data:Words) {
-  const latest=head.copy.values, original=base.copy.values
-  const kept:string[]=[], saved:string[]=[]
-  let collisions=0
-  const fields=(base.copy.kind==='offer'?offerFields:pageFields).map(k=>{
-    if (mine[k]!==original[k] && latest[k]!==original[k] && mine[k]!==latest[k]) {
-      collisions++
-      return `<fieldset class="item stack"><legend><b>${label(k)}</b></legend>
-        <p class="words">Before · ${show(k,original[k])}</p>
-        <label class="tick"><input type="radio" name="${k}" value="${e(mine[k])}" required><span class="words">Your edit · ${show(k,mine[k])}</span></label>
-        <label class="tick"><input type="radio" name="${k}" value="${e(latest[k])}" required><span class="words">Saved edit · ${show(k,latest[k])}</span></label></fieldset>`
-    }
-    if (mine[k]!==original[k]) kept.push(`<p class="words">${label(k)} · ${show(k,mine[k])}</p>`)
-    else if (latest[k]!==original[k]) saved.push(`<p class="words">${label(k)} · ${show(k,latest[k])}</p>`)
-    return hidden(k,mine[k]===original[k]?latest[k]:mine[k])
-  }).join('')
-  return `<main id="main" tabindex="-1" class="brief conflict"><header><h1>Another version was saved</h1></header>
-    <form method="post" action="/app/draft" class="stack card">
-      ${hidden('editorial',base.copy.kind)}${hidden('previous',head.id)}${hidden('note',note)}
-      ${hidden('revision',data.revision)}${hidden('size',data.size)}
-      <p>${e(latest.audience || latest.name)} · ${head.notes?versionName(head)+' · ':''}${stamp(head)}</p>
-      <p>Your work is here, still unsaved. ${collisions?'Choose what to keep for each field you both changed.':'The edits fit together. Check the combined changes before saving.'}</p>
-      ${kept.length?`<div><h2>Your edits to keep</h2>${kept.join('')}</div>`:''}
-      ${saved.length?`<div><h2>Saved edits to keep</h2>${saved.join('')}</div>`:''}
-      ${fields}
-      ${data.review?'<p>Check both layouts again after combining. This save keeps the reference of the latest saved draft.</p>':''}
-      <div class="actions"><button>Save combined version</button>
-        <a href="${e(withRevision(draftPath(head.id)+'&size='+encodeURIComponent(data.size),data.revision))}">Discard my edits and open latest</a></div>
-    </form></main>`
 }

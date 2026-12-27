@@ -3,6 +3,7 @@ import { draftPath, type draftPage } from './editorial.ts'
 import { head,nav } from './shell.ts'
 import { e } from './fields.ts'
 import { briefPrefix } from './drafts/copy.ts'
+import { reviewBadge } from './drafts/editor.ts'
 
 const time = (date:string) => e(date.slice(0,16).replace('T',' ')) + ' UTC'
 
@@ -39,7 +40,7 @@ export function editorialView({selected,recover,entries,more,before}:Awaited<Ret
       </details>
     </article><aside class="card stack"><h3>Saved drafts and versions</h3>
       ${entries.map(row=>`<a class="item" href="${link(row.id)}${cursor}" ${row.id===selected.id?'aria-current="page"':''}>
-        <b>${e(row.title)} ${row.review?'<span class="pill amber">Review offer</span>':''}</b>
+        <b>${e(row.title)} ${row.review?reviewBadge(row.review):''}</b>
         ${row.versionName?`<span>${e(row.versionName)}</span>`:''}<small>${time(row.createdAt)} · ${e(row.id.startsWith(briefPrefix)?row.id.slice(-8):row.id.slice(0,8))}</small></a>`).join('')}
       ${more ? `<a href="${back(page+'?before='+entries.at(-1)!.id)}">Older drafts</a>` : ''}
       ${before ? `<a href="${back(page)}">Most recent drafts</a>` : ''}

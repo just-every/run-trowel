@@ -5,7 +5,14 @@ import { field, Invalid } from '../model.ts'
 export const briefPrefix = 'brief1-'
 export type Words = Record<string,string>
 export type Offer = { kind:'offer', root:string|null, values:Words }
-export type Page = { kind:'page', root:string, offerId:string, reviewFrom?:string, values:Words }
+export type Page = {
+  kind:'page', root:string, offerId:string, values:Words
+  // True marks the version checked by its author. Later saves point back
+  // to it. Null means no check yet. Older writers omitted this field.
+  checked?:true|string|null
+  // An earlier offer to compare, or the same offer for changed layouts.
+  reviewFrom?:string
+}
 export type Brief = Offer | Page
 
 export const quoted = ['claim','terms','cta'] as const
