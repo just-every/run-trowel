@@ -295,9 +295,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.48
+   git branch before-0.1.49
    git fetch origin --tags
-   git merge v0.1.48
+   git merge v0.1.49
    rer install
    ```
 
@@ -306,9 +306,42 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.48`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.48`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.49`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.49`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.49
+
+From 0.1.48, follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282 and the frozen lock. There is no new migration, setting, scope, schedule or approval requirement. The last migration remains `0056_request_amendments.sql`. From 0.1.47 or earlier, first do what [Updating to v0.1.48](#updating-to-v0148) asks before the switch.
+
+**Before the switch,** stop everybody who writes, people and agents.
+
+1. Ask each editor to save open offers and audience drafts. On **Another version was saved**, choose the wording and save it, or copy the work into a private note. Only the open tab holds it. An offer or draft that answers 500 on 0.1.48 can wait: compare it after the update.
+2. Have the owner decide the waiting approvals and decline each assessment that rests on an old reading of a request. The approval page does not show what the visitor wrote, so compare it with **Requests**. Then press **Pause agents** on `/agents` and let work in progress finish. Pausing ends every approval that still waits.
+3. [Back up and prove the copy](#back-up-and-prove-the-copy). Keep the latest erasure journal.
+
+**After the update,** check `/health`. Open **Editorial drafts**, one offer, and each of its audiences on **Desktop** and **Mobile**. Compare them with before. Then let people edit again and press **Resume agents**. Agents read the requests again and ask anew.
+
+* **Plain edits.** A draft that an older version saved as plain text opens again. Compare its text with the last saved fields, starting with the shared offer. See [When an older version saved plain text](docs/drafts.md#when-an-older-version-saved-plain-text).
+* **Two people, one draft.** The second person sees both corrections and chooses the wording. A new audience keeps its fields when the offer changes before the first save. Choose **Check offer again** after the offer is resolved, compare, then save once.
+* **Reviews.** Changing checked copy reopens the review, also after a merge or a restored field. A draft that read **Latest offer** before can now ask for a fresh check. **Latest offer · layouts checked** records what a person decided. That person can be wrong, and Trowel cannot judge a paraphrase. Read both layouts in full.
+* **Unsaved work stays in the tab.** Going Back, reloading or closing it can lose edits. Open **Copy your work for later** and keep a private note before you leave. If you are not sure that a save arrived, look in **Editorial drafts** before you try again.
+* **Requests.** The cautions for 0.1.48 still hold. Check the current words, fit and wanted follow-up before each decision. Never reuse an assessment reference from before that update. A decision recorded earlier stays as it is, so check those by hand.
+
+One wrong correction needs no return to an older version. Choose **Restore previous** beside the field, inspect both layouts and save a new version.
+
+**To undo,** go back to 0.1.48 for reading only.
+
+1. Stop everybody who writes. Finish each open comparison and save, or copy the work into a private note. Have the owner decide the waiting approvals, then press **Pause agents** and let work in progress finish.
+2. Back up. Keep the store, 0056, the migration ledger and the latest erasure journal. Never reverse the migration or restore the backup for this.
+3. Put back the 0.1.48 Worker and its own assets together on the same store. This update brought no migration, so for a hosted copy that ran 0.1.48 use `rer deploy --put-back VERSION_ID` as above. Coming from an older version, see [its section](#updating-to-v0148) too.
+4. Until you are on 0.1.49 again nobody saves a draft, decides, approves or replies, and agents stay paused. Leave the hourly schedule running, so that erasure and expiry go on.
+
+On 0.1.48 an offer recovered from a plain edit can answer 500, and so can later versions of it and its audiences, while `/health` answers 200. The records are complete. The plain text may still open at `/app/drafts?id=DRAFT_ID` with the ID of the plain version. Leave every version alone.
+
+**Forward again** is the repair. Deploy 0.1.49 on the same store. Do not enter or send earlier saves again. Compare the offers, both layouts of each audience, their history and review labels with before. Then resume edits and press **Resume agents**.
+
+This return was tried with local copies and invented data, not on a hosted installation.
 
 ## Updating to v0.1.48
 
@@ -349,7 +382,7 @@ From 0.1.46, follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282
 
 **Forward again,** deploy 0.1.47 on the same store. Offers, audience drafts, their history and open reviews return as they were. Open one of each before you resume draft writes, and press **Resume agents** if you paused.
 
-**If somebody revised one on 0.1.46.** The IDs of these drafts start with `brief1-`. 0.1.46 accepts such an ID as `previous` and saves plain text after it. On 0.1.47 the editor then answers 500 for that draft. After a revised offer it does so for every audience draft of that offer too. The saved text is not lost. Read it with `trowel.page.read_draft` or at `/app/drafts?id=DRAFT_ID`, and enter it again under **Draft from a brief**.
+**If somebody revised one on 0.1.46.** The IDs of these drafts start with `brief1-`. 0.1.46 accepts such an ID as `previous` and saves plain text after it. On 0.1.47 the editor then answers 500 for that draft. After a revised offer it does so for every audience draft of that offer too. The saved text is not lost. Read it with `trowel.page.read_draft` or at `/app/drafts?id=DRAFT_ID`, and enter it again under **Draft from a brief**. From 0.1.49 the editor opens it again and lets you compare the plain text with the last saved fields.
 
 ## Updating to v0.1.46
 

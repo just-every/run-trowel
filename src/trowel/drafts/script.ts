@@ -1,16 +1,55 @@
 import { responsivePreview } from '../editor-script.ts'
-import { mobile, sections } from './copy.ts'
+import { label, mobile, offerFields, pageFields, positionNames, sections } from './copy.ts'
 
-export const briefScript = String.raw`
-const form=document.querySelector('.brief form.editor')
-const one=selector=>form.querySelector(selector)
+// Comparisons arrive with unsaved text, before the first keystroke.
+// Only the editor decides whether to take a copy out of the open tab.
+export const comparisonScript = String.raw`
+const form=document.querySelector('.brief form')
 const fields=form.elements
 const page=fields.editorial.value==='page'
+const keep=document.querySelector('#keep-copy')
+let changed=!!keep
+if (keep) {
+  const text=keep.querySelector('textarea')
+  const names=page?${JSON.stringify(pageFields)}:${JSON.stringify(offerFields)}
+  const labels=${JSON.stringify(Object.fromEntries([...pageFields,...offerFields].map(k=>[k,label(k)])))}
+  const positions=${JSON.stringify(positionNames)}
+  const collect=()=>{
+    if (!keep.open) return
+    const lines=names.map(name=>{
+      const inputs=form.querySelectorAll('[name="'+name+'"]')
+      const chosen=inputs.length===1?inputs[0]:[...inputs].find(input=>input.checked)
+      const heading=labels[name]+' · '
+      if (!chosen) return heading+'Undecided\n'+[...inputs].map(input=>input.labels[0].textContent).join('\n')
+      const value=['position','mobilePosition'].includes(name)?positions[chosen.value]:chosen.value
+      return heading+(value || (name.startsWith('mobile')?'Use desktop':'Empty'))
+    })
+    lines.push('Version name · '+fields.note.value)
+    text.value=lines.join('\n\n')
+  }
+  keep.hidden=false
+  keep.addEventListener('toggle',()=>{ if (keep.open) collect(); else text.value='' })
+  form.addEventListener('input',collect)
+  keep.querySelector('button').onclick=()=>{ collect(); text.focus(); text.select() }
+}
+form.addEventListener('input',()=>changed=true)
+window.addEventListener('beforeunload',event=>{
+  if (changed) { event.preventDefault(); event.returnValue=true }
+})
+form.addEventListener('submit',()=>changed=false)
+window.addEventListener('pageshow',()=>{ if (keep) changed=true })
+`
+
+export const briefScript = comparisonScript + String.raw`
+const one=selector=>form.querySelector(selector)
 const phoneFields=${JSON.stringify(Object.fromEntries(sections.map(k=>[k,mobile(k)])))}
 const value=key=>fields.namedItem(key)?.value.trim() || ''
 const copy=(key,phone)=>(phone && value(phoneFields[key])) || value(!page && key==='heading'?'name':key)
 ${responsivePreview}
 function paintPage(doc) {
+  // A resize can see <main> before the two layouts have finished
+  // parsing. The frame's load event paints both with the latest fields.
+  if (doc.readyState==='loading') return
   for (const layout of ['desktop','phone']) {
     const block=doc.querySelector('.message.'+layout)
     const phone=layout==='phone'
@@ -38,7 +77,7 @@ function panels() {
   }
   if (page) {
     const link=one('#review-link')
-    if (link) link.textContent=fields.review.checked?'Linking to the offer shown above · check again':'Saving without linking · review the offer'
+    if (link) link.textContent=fields.review.checked?'Both layouts checked · see offer':'Saving without a check · review the offer'
     form.querySelectorAll('[data-local]').forEach(node=>{
       const key=node.dataset.local, text=value(key)
       const {latest,earlier}=node.closest('.local').dataset
@@ -66,23 +105,24 @@ function keepWidth() {
     return url
   }
   document.querySelectorAll('.brief a[href*="brief="]').forEach(link=>link.href=adjust(new URL(link.href)))
-  history.replaceState(null,'',adjust(new URL(location.href)))
+  if (!keep) history.replaceState(null,'',adjust(new URL(location.href)))
 }
 sizes.forEach(button=>button.addEventListener('click',keepWidth))
 form.querySelectorAll('[data-switch]').forEach(button=>button.onclick=()=>{
   sizes[one('#desktop-copy').hidden?0:1].click()
   fields[one('#desktop-copy').hidden?'mobileHeading':'heading'].focus()
 })
-let changed=false
 function update() {
   panels()
   paintPreview()
 }
 form.addEventListener('input',event=>{
-  changed=true
   const input=event.target
   input.setCustomValidity(input.required && !input.value.trim()?'Enter some text.':'')
-  one('#draft-status').textContent='Unsaved edits'
+  const copyChanged=page && !['review','recover','note'].includes(input.name)
+  if (copyChanged && fields.review) fields.review.checked=false
+  one('#draft-status').textContent=fields.compareOffer?'Unsaved edits · resolve the shared offer first':!copyChanged?'Unsaved edits':fields.review?
+    'Unsaved edits · check both layouts again':'Save changes, then check both layouts.'
   update()
 })
 form.querySelectorAll('[data-focus]').forEach(button=>button.onclick=()=>{
@@ -95,15 +135,11 @@ form.querySelectorAll('[data-put]').forEach(button=>button.onclick=()=>{
   input.value=button.value
   input.dispatchEvent(new Event('input',{bubbles:true}))
   input.focus()
-  one('#draft-status').textContent='Field updated. Save to keep this version.'
+  if (!page) one('#draft-status').textContent='Field updated. Save to keep this version.'
 })
 form.addEventListener('invalid',event=>{
   if(event.target.closest('#desktop-copy')) sizes[0].click()
 },true)
-window.addEventListener('beforeunload',event=>{
-  if (changed) { event.preventDefault(); event.returnValue=true }
-})
-form.addEventListener('submit',()=>changed=false)
 window.addEventListener('pageshow',update)
 update()
 `

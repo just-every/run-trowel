@@ -3,10 +3,11 @@ import { draftPath, type draftPage } from './editorial.ts'
 import { head,nav } from './shell.ts'
 import { e } from './fields.ts'
 import { briefPrefix } from './drafts/copy.ts'
+import { reviewBadge } from './drafts/editor.ts'
 
 const time = (date:string) => e(date.slice(0,16).replace('T',' ')) + ' UTC'
 
-export function editorialView({selected,entries,more,before}:Awaited<ReturnType<typeof draftPage>>, brand:string, revision:string|null,owner:boolean) {
+export function editorialView({selected,recover,entries,more,before}:Awaited<ReturnType<typeof draftPage>>, brand:string, revision:string|null,owner:boolean) {
   const back = (path:string)=>e(withRevision(path,revision))
   const link = (id:string)=>back(draftPath(id))
   const page = '/app/drafts'
@@ -28,6 +29,7 @@ export function editorialView({selected,entries,more,before}:Awaited<ReturnType<
     ${selected ? `<div class="drafts"><article class="stack"><b>Unverified copy</b><small>This draft has no observation or measurements. It cannot be published.</small>
       <h2>${e(selected.draft.title)}</h2>
       ${structured?`<div><a class="button" href="${link(selected.id)}">Open in the draft editor</a></div>`:''}
+      ${recover?`<a class="button" href="${link(recover)}">Compare this edit with the saved fields</a>`:''}
       <small>${time(selected.createdAt)}${selected.actor.includes(' for ')?' · '+e(selected.actor):''}</small>
       <div class="actions">${selected.previous ? `<a href="${link(selected.previous)}">Previous version</a>` : ''}
         ${selected.next ? `<a href="${link(selected.next)}">Newer version</a>` : ''}</div>
@@ -38,7 +40,7 @@ export function editorialView({selected,entries,more,before}:Awaited<ReturnType<
       </details>
     </article><aside class="card stack"><h3>Saved drafts and versions</h3>
       ${entries.map(row=>`<a class="item" href="${link(row.id)}${cursor}" ${row.id===selected.id?'aria-current="page"':''}>
-        <b>${e(row.title)} ${row.review?'<span class="pill amber">Review offer</span>':''}</b>
+        <b>${e(row.title)} ${row.review?reviewBadge(row.review):''}</b>
         ${row.versionName?`<span>${e(row.versionName)}</span>`:''}<small>${time(row.createdAt)} · ${e(row.id.startsWith(briefPrefix)?row.id.slice(-8):row.id.slice(0,8))}</small></a>`).join('')}
       ${more ? `<a href="${back(page+'?before='+entries.at(-1)!.id)}">Older drafts</a>` : ''}
       ${before ? `<a href="${back(page)}">Most recent drafts</a>` : ''}
