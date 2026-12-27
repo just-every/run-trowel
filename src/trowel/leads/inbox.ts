@@ -4,7 +4,7 @@ import { standings } from './reply/standing.ts'
 import { sentWith } from './reply/service.ts'
 import { latestMark, markColumns, type Mark } from './elsewhere.ts'
 import { colleagues } from './elsewhere-view.ts'
-import { latestQualification, qualificationQuery, type QualificationCounts } from './qualification.ts'
+import { carriedAssessment, latestQualification, qualificationQuery, refreshAssessments, type QualificationCounts } from './qualification.ts'
 import { field, Invalid, type Context } from '../model.ts'
 import { release } from '../publishing.ts'
 import { expire } from './delivery.ts'
@@ -21,7 +21,8 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
       t.reference AS replyRef,t.invalid,answer.disposition,answer.started_at AS replyStarted,
       answer.attempt AS replyAttempt,answer.version AS replyVersion,answer.delivery_id AS replyId,answer.provider_id AS providerId,answer.sender_ref AS senderRef,${markColumns},
       q.version,q.decision,q.reopened,q.recorded_at AS recordedAt,
-      r.assessment_ref AS assessmentRef,q.agent_id AS agentId,q.sponsor,q.fit,q.follow_up AS followUp,q.basis,
+      CASE WHEN NOT ${carriedAssessment} THEN r.assessment_ref END AS assessmentRef,
+      q.agent_id AS agentId,q.sponsor,q.fit,q.follow_up AS followUp,q.basis,
       ${status} AS delivery, ${confirmation} AS confirmation, CASE WHEN a.event_key GLOB '${confirmationPrefix}*'
         THEN substr(a.event_key, length('${confirmationPrefix}')+1) ELSE a.id END AS attempt,
       a.started_at AS started, c.reference, c.outcome AS checked, ${checkDeadline} AS expires,
@@ -47,10 +48,12 @@ export async function inbox(ctx: Context, releaseId: string, page: number, recei
       generation:number,currentCheck:number|null,reference:string|null,checked:string|null,expires:number|null,verifier:string|null,checkedAt:string|null,
       endpoint:string|null,deliveryId:string|null,available:number|null}
   // A correction must appear in the current row and release totals together.
-  const snapshot = await ctx.db.batch<Row | QualificationCounts | CheckWindow | {gone:number}>([
+  const read = () => ctx.db.batch<Row | QualificationCounts | CheckWindow | {gone:number}>([
     pageQuery,qualificationQuery(ctx,releaseId),ctx.db.prepare(currentWindow),
     ctx.db.prepare('SELECT COUNT(*) AS gone FROM lead_receipts WHERE release_id=? AND synthetic=0 AND erased_at IS NOT NULL').bind(releaseId)
   ])
+  let snapshot = await read()
+  if (await refreshAssessments(ctx, (snapshot[0]!.results as Row[]).slice(0,50))) snapshot = await read()
   const results = snapshot[0]!.results as Row[]
   const counts = snapshot[1]!.results[0] as QualificationCounts | undefined
   const window = snapshot[2]!.results[0] as CheckWindow

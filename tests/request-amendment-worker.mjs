@@ -1,9 +1,10 @@
 // Run after build. A local Worker, its migrated store, the public form, Requests and two MCP readers. No mail or receiver.
 import assert from 'node:assert/strict'
-import { cp, mkdtemp, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { assessment, checks, step, worker } from './hosted-worker.mjs'
-import { intake, manager, no, yes } from './delegated-qualification.mjs'
+import { grant, intake, manager, no, yes } from './delegated-qualification.mjs'
 import { autonomousPolicy } from './agent-signing.mjs'
 
 const hidden = html => Object.fromEntries([...html.matchAll(/type="hidden" name="(\w+)" value="([^"]+)"/g)].map(m => [m[1], m[2]]))
@@ -12,25 +13,43 @@ const original = 'Please quote four seats. I can approve. <b>Office</b> ari@desk
 const amended = 'Please quote four seats. Our treasurer must approve.'
 const masked = 'Please quote four seats. I can approve. <b>Office</b> [address, see Requests] [number, see Requests]'
 
-// Also exercise a return to v0.1.47 when its untouched build is available. Keep one migrated store throughout.
+// Keep the same disposable D1 through each switch. For an upgrade, start with just the migrations through 0055.
 const old = process.env.TROWEL_V047_DIST
-async function installation(t) {
+async function installation(t, upgrade) {
   if (!old) return worker(t)
-  const dir = await mkdtemp('.request-return-')
-  t.after(() => rm(dir, { recursive: true, force: true }))
-  await cp(old + '/server/assets', dir + '/server/assets', { recursive: true })
-  await cp('dist', dir, { recursive: true })
+  const root = await mkdtemp('.request-return-')
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dir = upgrade ? root + '/dist' : root
+  const migration = '0056_request_amendments.sql'
+  if (upgrade) await cp('migrations/core', root + '/migrations/core', {
+    recursive: true, filter: path => path < 'migrations/core/' + migration,
+  })
+  await cp((upgrade ? 'dist' : old) + '/server/assets', dir + '/server/assets', { recursive: true })
+  await cp(upgrade ? old : 'dist', dir, { recursive: true })
   const site = await worker(t, undefined, undefined, { wrangler: dir + '/server/wrangler.json' })
-  return { ...site, async swap(build) {
+  async function swap(build) {
     await cp(build, dir, { recursive: true })
     await site.rebind([])
     assert.equal((await site.request(site.origin + '/health')).status, 200)
+  }
+  return { ...site, swap, async upgrade() {
+    // The host migrates only at startup. Run the real file once on the populated DB between the two builds.
+    const { unstable_splitSqlQuery } = await import('wrangler')
+    const sql = await readFile('migrations/core/' + migration, 'utf8')
+    const sha = createHash('sha256').update(sql).digest('hex')
+    await writeFile(dir + '/server/index.js', `export default { async scheduled(_, { DB }) {
+      await DB.batch([...${JSON.stringify(unstable_splitSqlQuery(sql))}.map(statement => DB.prepare(statement)),
+        DB.prepare("INSERT INTO _rer_deploy_migrations VALUES (?,?,'applied')").bind('${migration}','${sha}')])
+    } }`)
+    await site.rebind([])
+    await site.scheduled()
+    await swap('dist')
   } }
 }
 
-test('a returning reader can compare a quote amendment, a delayed POST and a deliberate correction', async t => {
-  const site = await installation(t)
-  const { call, cookie, origin, request, rebind } = site
+async function quotes(t, upgrade = false) {
+  const site = await installation(t, upgrade)
+  const { call, cookie, origin, request } = site
   const { id: observationId } = await call('search.snapshot_import', step('search.snapshot_import'))
   const { revision } = await call('change.propose', { ...step('change.propose'), observationId,
     form: { question: 'What should we know about the quote?', telephone: 'Only to discuss this quote.' } })
@@ -47,12 +66,19 @@ test('a returning reader can compare a quote amendment, a delayed POST and a del
     return html
   }
   const view = async path => (await request(origin + path, { headers: { cookie } })).text()
-  const { path, fields, save, report } = assessment({ ...site, view })
-  const { prepare, submit, select, read } = manager(site)
+  const { report } = assessment(site)
   const list = (scope = intake.scope) => call('lead.requests', { releaseId }, undefined,
     { scope, act: { sub: 'reviewer', name: 'Returning reader' } })
   const measured = async () => (await call('campaign.results', { releaseId })).current.counts.leads
   const decisions = async () => (await report(releaseId)).releases[0]
+  return { ...site, open, send, view, list, measured, decisions, releaseId }
+}
+
+test('a returning reader can compare a quote amendment, a delayed POST and a deliberate correction', async t => {
+  const site = await quotes(t)
+  const { call, cookie, origin, request, rebind, open, send, view, list, measured, decisions, releaseId } = site
+  const { path, fields, save } = assessment(site)
+  const { prepare, submit, select, read } = manager(site)
   const form = await open()
   const a = { question: original, telephone: '202 555 0111', marketing: 'on' }, b = { question: amended }
   const thanks = await send(form, a)
@@ -193,4 +219,121 @@ test('a returning reader can compare a quote amendment, a delayed POST and a del
   const db = await site.database()
   assert.equal(await db.prepare("SELECT count(*) AS n FROM lead_receipts WHERE answer_history<>'[]' OR confirmed_change IS NOT NULL").first('n'), 0)
   assert.equal(await measured(), 2)
+})
+
+if (old) for (const readFirst of [false, true]) test(`v0.1.47 cancellations survive 0056 with ${readFirst ? 'reads' : 'decisions'} first`, async t => {
+  const site = await quotes(t, true)
+  const { call, releaseId, open, send, list, view, decisions, measured, rebind } = site
+  const { fields, path, save } = assessment(site)
+  const { hold, prepare, read, select, submit } = manager(site)
+  const cancel = 'Cancel my quote. Please do not follow up.'
+  const ask = async question => {
+    const form = await open()
+    await send(form, { question })
+    const { id } = (await list()).items[0]
+    return { id, releaseId, form }
+  }
+  const pending = await ask('Quote for two'), delayed = await ask('Quote for six')
+  const kept = await ask('Quote for five'), unchanged = await ask('Quote for nine')
+  const revised = await ask('Quote for forty')
+  await submit(await prepare(revised, no))
+  const recorded = await prepare(kept, yes)
+  await submit(recorded)
+  const before = await select(kept)
+  const proposal = await prepare(pending, yes), direct = await prepare(delayed, yes)
+  const valid = await prepare(unchanged, yes), owner = await fields(delayed)
+  const policy = autonomousPolicy()
+  policy.rules.push({ id: 'review', class: 'sensitive', do: 'approval', approver: ['person:owner'], wait: 'PT1H' })
+  await site.adopt(policy)
+  const waiting = await hold(proposal), control = await hold(valid)
+  await site.adopt(autonomousPolicy())
+  for (const { form } of [pending, delayed]) await send(form, { question: cancel })
+  await send(revised.form, { question: 'Actually, quote for eight.' })
+  const carried = (await list()).items.filter(row => row.visitorWrote === cancel)
+  assert.deepEqual(carried.map(row => row.assessmentRef).sort(), [proposal.assessmentRef, direct.assessmentRef].sort())
+  const initial = { releaseId, total: 5, qualified: 1, ruledOut: 1, unknown: 3 }
+  assert.deepEqual(await decisions(), initial)
+  const ledger = async () => (await site.database()).prepare('SELECT name FROM _rer_deploy_migrations ORDER BY rowid DESC LIMIT 1').first('name')
+  assert.equal(await ledger(), '0055_dealt_elsewhere.sql')
+  await site.upgrade()
+  assert.equal(await ledger(), '0056_request_amendments.sql')
+  const ownerFirst = readFirst && await view(path(revised))
+  const review = () => Promise.all([list(), list(), view(path(pending))])
+  const first = readFirst && await review()
+  await rebind([])
+
+  // Neither a yes on a saved call nor a first direct write can apply to the replacement words.
+  const { result } = await (await site.rpc('tools/call', { name: 'trowel.lead.qualify', arguments: direct }, grant)).json()
+  const decision = await waiting.decide()
+  assert.deepEqual({
+    direct: result._meta['com.runeditrun/error']?.code, approval: [decision.state, decision.code],
+    owner: await save(owner, 'qualified'), counts: await decisions(),
+  }, {
+    direct: 'revision_conflict', approval: ['refused', 'revision_conflict'], owner: 409, counts: initial,
+  })
+  const [a, b, html] = first || await review()
+  assert.deepEqual(a, b)
+  assert.deepEqual(await list(), a)
+  const current = item => a.items.find(row => row.id === item.id)
+  if (readFirst) assert.ok(ownerFirst.includes(current(revised).assessmentRef))
+  assert.ok(html.includes(current(pending).assessmentRef))
+  for (const [item, past] of [[pending, proposal], [delayed, direct]]) {
+    const { assessmentRef, visitorWrote, amendments, resendsWithoutHistory } = current(item)
+    assert.deepEqual([visitorWrote, amendments, resendsWithoutHistory], [cancel, undefined, true])
+    assert.notEqual(assessmentRef, past.assessmentRef)
+    await read({ releaseId, assessmentRef: past.assessmentRef }, 'record_unavailable')
+    const now = await read({ releaseId, assessmentRef })
+    assert.deepEqual([now.version, now.decision, now.recordedBy], [0, 'unknown', 'none'])
+    await submit(past, 'revision_conflict')
+  }
+  assert.deepEqual(await select(kept), before)
+  assert.equal((await submit(recorded)).version, 1)
+  assert.equal((await control.decide()).state, 'executed')
+  // The manager verified the cancellation independently. An owner editing the same version still conflicts.
+  const alsoOpen = await fields(pending)
+  assert.equal((await submit(await prepare(pending, no))).version, 1)
+  assert.equal(await save(alsoOpen, 'qualified'), 409)
+  assert.equal(await save(await fields(delayed), 'ruled_out'), 303)
+
+  // The company separately verified fit and wanted follow-up for the smaller quote.
+  assert.equal(current(revised).visitorWrote, 'Actually, quote for eight.')
+  const fresh = await prepare(revised, yes)
+  assert.equal(fresh.version, 1)
+  await site.adopt(policy)
+  const reviewed = await hold(fresh)
+  await rebind([])
+  assert.equal((await reviewed.decide()).state, 'executed')
+  await site.adopt(autonomousPolicy())
+  assert.equal((await read(await select(revised))).version, 2)
+  const expected = { releaseId, total: 5, qualified: 3, ruledOut: 2, unknown: 0 }
+  assert.deepEqual(await decisions(), expected)
+  assert.equal(await measured(), 5)
+
+  const retained = await list()
+  const pause = async paused => assert.equal((await site.post('/agents/api/pause', { paused }, { cookie: site.cookie })).status, 200)
+  await pause(true)
+  await site.swap(old)
+  assert.deepEqual(await site.discovery(grant), [])
+  await call('lead.requests', { releaseId }, 'agents_paused', intake)
+  assert.ok((await view(path(pending))).includes(cancel))
+  await site.swap('dist')
+  assert.deepEqual(await site.discovery(grant), [])
+  await pause(false)
+  assert.deepEqual(await list(), retained)
+  assert.deepEqual(await decisions(), expected)
+  const month = (await call('lead.requests', { view: 'months' })).items[0]
+  assert.deepEqual([month.asked, month.open, month.ruledOut], [5, 3, 2])
+
+  // Erasure and expiry retire the new references and evidence, without losing either capture.
+  assert.equal(await checks(site).change('erase', { releaseId, id: pending.id }), 303)
+  const db = await site.database()
+  await db.prepare("UPDATE lead_receipts SET captured_at='2001-01-01' WHERE id=?").bind(revised.id).run()
+  const remaining = { releaseId, total: 5, qualified: 2, ruledOut: 1, unknown: 2 }
+  assert.deepEqual(await decisions(), remaining)
+  await site.scheduled()
+  assert.equal(await db.prepare(`SELECT count(*) AS n FROM lead_receipts r WHERE erased_at IS NOT NULL
+    AND assessment_ref IS NULL AND confirmed_change IS NULL AND question IS NULL
+    AND NOT EXISTS (SELECT 1 FROM lead_qualifications WHERE lead_id=r.id)`).first('n'), 2)
+  assert.deepEqual(await decisions(), remaining)
+  assert.equal(await measured(), 5)
 })

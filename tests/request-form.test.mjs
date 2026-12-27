@@ -10,6 +10,7 @@ import { newestAnswers } from '../src/trowel/leads/choices.ts'
 import { accept } from '../src/trowel/leads/public-capture.ts'
 import { commands } from '../src/trowel/leads/index.ts'
 import { eraseLead, expireLeads } from '../src/trowel/leads/retention.ts'
+import { yes } from './delegated-qualification.mjs'
 import { store } from './store.mjs'
 
 const folder = new URL('../migrations/core/', import.meta.url)
@@ -161,6 +162,81 @@ test('a pre-upgrade resend has no recoverable earlier wording and a possible rep
   assert.equal(read().resent, 3)
   const [change] = JSON.parse(read().answer_history)
   assert.deepEqual([change.version, change.previous, change.confirmed], [3, 'Treasurer must approve', 1])
+})
+
+test('a restored resend needs a fresh reference even for a correction to a recorded decision', async t => {
+  const migration = files.find(name => name.endsWith('_request_amendments.sql'))
+  const old = store(migration)
+  t.after(() => old.close())
+  form(old.sql)
+  lead(old.sql, 'later-page', { question: 'Six seats by Friday', resent: 1, captured_at: '2026-03-01T06:00:00.000Z' })
+  lead(old.sql, 'one', { question: 'Ask for six instead', resent: 2 })
+  lead(old.sql, 'other', { question: 'Ask for three', resent: 1 })
+  old.sql.exec(`INSERT INTO tw_revisions VALUES('rev','repair','{}','','');
+    UPDATE tw_releases SET body='{"revision":"rev"}';
+    INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('owner','owner@example.invalid','Owner','owner','active',1);
+    INSERT INTO lead_qualifications(lead_id,version,criterion,decision,recorded_at,sponsor,agent_id,operation_id,fit,follow_up,basis)
+      VALUES('one',1,'fit-v1','ruled_out',1,'owner','first','op','no','unknown','company_record'),
+        ('later-page',1,'fit-v1','qualified',2,'owner',NULL,NULL,NULL,NULL,NULL)`)
+  const ref = (store, id) => store.sql.prepare('SELECT assessment_ref FROM lead_receipts WHERE id=?').get(id).assessment_ref
+  const previous = ref(old, 'one')
+  const later = ref(old, 'later-page')
+  const db = await restored(t, old, files.filter(name => name < migration))
+  assert.equal(ref(db, 'one'), previous)
+  const ctx = { db, now: '2026-03-01T08:00:00.000Z', qualificationAgent: { sponsor: 'owner', agentId: 'reviewer', operationId: 'review' } }
+  const target = { releaseId: 'one', assessmentRef: previous }
+  const decide = assessmentRef => commands['lead.qualify'](ctx, { ...target, assessmentRef, criterion: 'fit-v1', version: 1, ...yes })
+  // Exercise the actual compare-and-append without an approval summary or any intervening intake read.
+  await assert.rejects(decide(previous), { status: 409 })
+  await assert.rejects(commands['lead.assessment'](ctx, target), { status: 404 })
+  const plain = await commands['lead.requests']({ db, now: ctx.now, actor: 'owner' }, { releaseId: 'one' })
+  assert.ok(plain.items.every(item => !item.assessmentRef))
+  assert.equal(ref(db, 'one'), previous)
+  // An older Worker on migrated storage can leave history but no explicit correction marker.
+  db.sql.exec("UPDATE lead_receipts SET question='Ask for four',resent=resent+1 WHERE id='other'")
+  const changed = ref(db, 'other')
+  const list = async () => (await commands['lead.requests'](ctx, { releaseId: 'one', limit: 2 })).items
+  const [a, b] = await Promise.all([list(), list()])
+  assert.deepEqual(a, b)
+  assert.equal(ref(db, 'later-page'), later)
+  const last = await commands['lead.requests'](ctx, { releaseId: 'one', after: a.at(-1).id, limit: 2 })
+  const renewed = last.items[0].assessmentRef
+  assert.notEqual(renewed, later)
+  const kept = await commands['lead.assessment'](ctx, { ...target, assessmentRef: renewed })
+  assert.deepEqual([kept.decision, kept.version, kept.recordedBy], ['qualified', 1, 'owner'])
+  assert.equal(a.find(row => row.id === 'other').assessmentRef, changed)
+  const { assessmentRef, visitorWrote, amendments } = a.find(row => row.id === 'one')
+  assert.notEqual(assessmentRef, previous)
+  assert.deepEqual([visitorWrote, amendments], ['Ask for six instead', undefined])
+  const head = await commands['lead.assessment'](ctx, { ...target, assessmentRef })
+  assert.deepEqual([head.decision, head.version, head.recordedBy], ['ruled_out', 1, 'agent'])
+  // A possible replay after the read still needs confirmation and cannot invalidate that review again.
+  const retry = await newestAnswers(db, { releaseId: 'one', form: 'open', first: 'one', id: 'one', delivery: 'retry',
+    question: 'An older question', telephone: null, now: ctx.now })
+  assert.equal(retry.repeat, true)
+  assert.equal(ref(db, 'one'), assessmentRef)
+  await assert.rejects(decide(previous), { status: 409 })
+  assert.deepEqual(await decide(assessmentRef), { status: 'recorded', version: 2 })
+  const evidence = db.sql.prepare("SELECT decision,fit,follow_up,agent_id FROM lead_qualifications WHERE lead_id='one' ORDER BY version").all()
+  assert.deepEqual(evidence.map(row => Object.values(row)), [['ruled_out', 'no', 'unknown', 'first'], ['qualified', 'yes', 'yes', 'reviewer']])
+})
+
+test('an address correction alone cannot make an earlier assessment usable before the first review', async t => {
+  const db = store()
+  t.after(() => db.close())
+  form(db.sql)
+  db.sql.exec(`INSERT INTO tw_routes VALUES('repair','one');
+    INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES('owner','owner@example.invalid','Owner','owner','active',1)`)
+  const request = crypto.randomUUID(), ctx = { db, now: '2026-03-01T08:00:00.000Z' }
+  const send = email => accept(ctx, { id: 'one' }, new URLSearchParams({ release: 'one', request, email, consent: 'on',
+    question: 'Please cancel' }), false, undefined, asks)
+  const { id } = await send('mistake@example.invalid')
+  // As left by 0056 after a v0.1.47 resend with no retained history.
+  db.sql.prepare('UPDATE lead_receipts SET resent=1 WHERE id=?').run(id)
+  const { assessmentRef } = db.sql.prepare('SELECT assessment_ref AS assessmentRef FROM lead_receipts WHERE id=?').get(id)
+  assert.notEqual((await send('correct@example.invalid')).id, id)
+  await assert.rejects(commands['lead.qualify']({ ...ctx, qualificationAgent: { sponsor: 'owner', agentId: 'writer', operationId: 'op' } },
+    { releaseId: 'one', assessmentRef, criterion: 'fit-v1', version: 0, ...yes }), { status: 409 })
 })
 
 test('a late POST for an erased or expired address cannot put its details on a later address', async t => {

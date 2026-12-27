@@ -88,8 +88,8 @@ export async function newestAnswers(db: D1Database, { id, question, telephone, c
       if (!saved) throw stale()
       return after(current, current.resent, true)
     }
-    // Before 0056 only the counter survived. On the first disputed send, retire any waiting assessment
-    // once, without rewriting archived receipts at migration. Zero marks an unconfirmed change.
+    // A disputed send can arrive before the first review of a pre-0056 resend.
+    // Whichever comes first retires its reference once. Zero means no confirmed edit.
     if (current.resent > previous.length) {
       if (!previous.length && current.confirmed === null) {
         await db.prepare(`UPDATE lead_receipts SET assessment_ref='fit-' || lower(hex(randomblob(16))),confirmed_change=0
@@ -103,9 +103,13 @@ export async function newestAnswers(db: D1Database, { id, question, telephone, c
   const replaced = changed.some(row => row.question !== null && row.question !== question || row.telephone !== null && row.telephone !== telephone)
   try {
     await db.batch([
-      db.prepare(`UPDATE lead_receipts SET question=?,telephone=?,confirmed_change=CASE WHEN ? THEN resent+1 ELSE 0 END,resent=resent+1
+      // An address-only change does not fire lead_answers_changed. Keep an outstanding pre-0056
+      // reference blocked until review, even when the current answers travel to a new address.
+      db.prepare(`UPDATE lead_receipts SET question=?,telephone=?,resent=resent+1,
+          confirmed_change=CASE WHEN ? THEN resent+1
+            WHEN resent>0 AND confirmed_change IS NULL AND question IS ? AND telephone IS ? THEN NULL ELSE 0 END
         WHERE (id,resent) IN (SELECT value->>0,value->>1 FROM json_each(?)) AND erased_at IS NULL`)
-        .bind(question, telephone, Number(!!correctAfter), versions),
+        .bind(question, telephone, Number(!!correctAfter), question, telephone, versions),
       db.prepare('INSERT INTO rer_erasure_guard(value) VALUES(changes()=?)').bind(changed.length),
       ...replaced ? await redactionStatements(db) : [],
       db.prepare('DELETE FROM rer_erasure_guard'),

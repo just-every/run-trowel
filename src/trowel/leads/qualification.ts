@@ -12,6 +12,23 @@ export const coverage = 'All native inquiries by original release, including out
 export const latestQualification = `LEFT JOIN lead_qualifications q ON q.lead_id=r.id
   AND q.version=(SELECT MAX(version) FROM lead_qualifications WHERE lead_id=r.id)`
 
+// Before 0056 a resend could replace the answers without consuming the reference.
+// Reject it even before the first read, both when resolving an approval and at the insert.
+export const carriedAssessment = "(r.resent>0 AND r.confirmed_change IS NULL AND r.answer_history='[]')"
+const currentAssessment = `r.assessment_ref=? AND NOT ${carriedAssessment}`
+
+// Renew only visible references, using the same zero marker as a disputed resend.
+// Even if another reader won, reread the answers and reference together.
+export async function refreshAssessments(ctx: Context, rows: {id:string,assessmentRef:string|null}[]) {
+  const ids = rows.filter(row => !row.assessmentRef).map(row => row.id)
+  if (!ids.length) return false
+  await ctx.db.prepare(`UPDATE lead_receipts AS r SET assessment_ref='fit-' || lower(hex(randomblob(16))),confirmed_change=0
+    WHERE r.id IN (SELECT value FROM json_each(?)) AND r.synthetic=0 AND r.erased_at IS NULL
+      AND ${carriedAssessment} AND ${withinRetention} AND ${activeOwner}`)
+    .bind(JSON.stringify(ids),ctx.now,ctx.qualificationAgent?.sponsor ?? ctx.actor).run()
+  return true
+}
+
 export const decisions = ['qualified','ruled_out','unknown'] as const
 export const findings = ['yes','no','unknown'] as const
 export const bases = ['requester_reply','company_record','unverified'] as const
@@ -37,7 +54,7 @@ export function assessmentHead(db: D1Database, input: Input, now: string, sponso
       COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
       CASE WHEN q.version IS NULL OR q.reopened THEN 'none' WHEN q.agent_id IS NULL THEN 'owner' ELSE 'agent' END AS recordedBy
     FROM lead_receipts r ${latestQualification}
-    WHERE r.release_id=? AND r.assessment_ref=? AND r.synthetic=0 AND r.erased_at IS NULL
+    WHERE r.release_id=? AND ${currentAssessment} AND r.synthetic=0 AND r.erased_at IS NULL
       AND ${withinRetention} AND ${activeOwner}`)
     .bind(input.releaseId,input.assessmentRef,now,sponsor)
     .first<{releaseId:string,version:number,decision:string,recordedBy:string}>()
@@ -59,7 +76,7 @@ async function record(ctx: Context, releaseId: string, reference: string, versio
       (lead_id,version,criterion,decision,recorded_at,sponsor,agent_id,operation_id,fit,follow_up,basis)
     SELECT r.id,?,?,?,?,?,?,?,?,?,?
     FROM lead_receipts r ${latestQualification}
-    WHERE r.release_id=? AND ${agent ? 'r.assessment_ref' : 'r.id'}=? AND r.synthetic=0 AND r.erased_at IS NULL
+    WHERE r.release_id=? AND ${agent ? currentAssessment : 'r.id=?'} AND r.synthetic=0 AND r.erased_at IS NULL
       AND ${withinRetention} AND COALESCE(q.version,0)=? ${agent ? '' : 'AND r.resent=?'}
       AND COALESCE(q.decision,'unknown')<>? AND ${activeOwner}
     RETURNING version`)

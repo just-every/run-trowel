@@ -4,7 +4,7 @@ import { otherAnswer, type OtherAnswer } from './reply/asked.ts'
 import { replyHistory } from './reply/history.ts'
 import { proposeReply, reply } from './reply/send.ts'
 import { replyStatus } from './reply/status.ts'
-import { assessment, qualifyByAgent, qualification } from './qualification.ts'
+import { assessment, carriedAssessment, qualifyByAgent, qualification, refreshAssessments } from './qualification.ts'
 import { field, Invalid } from '../model.ts'
 import type { Command, Context, Input, Release } from '../model.ts'
 import { activeOwner } from './window.ts'
@@ -160,9 +160,9 @@ async function requests(ctx: Context, input: Input) {
     .bind(releaseId).first<{receiver:string|null}>()
   if (!form) throw new Invalid('Request form unavailable', 404)
   const now = Date.parse(ctx.now)
-  const { results } = await ctx.db.prepare(`SELECT r.id, r.captured_at AS capturedAt, ${status} AS status, ${confirmation} AS confirmation,
+  const page = ctx.db.prepare(`SELECT r.id, r.captured_at AS capturedAt, ${status} AS status, ${confirmation} AS confirmation,
       CASE WHEN ${activeOwner} THEN t.reference END AS replyRef,
-      CASE WHEN ${activeOwner} THEN r.assessment_ref END AS assessmentRef,
+      CASE WHEN ${activeOwner} AND NOT ${carriedAssessment} THEN r.assessment_ref END AS assessmentRef,
       CASE WHEN ${usableCheck} THEN c.reference END AS attemptRef,
       r.question, r.telephone IS NOT NULL AS telephone, r.answer_history AS history, r.resent, ${markColumns}, ${otherAnswer} AS other, ${checkDeadline} AS deadline, FIRST_VALUE(r.id) OVER (PARTITION BY lower(r.email) ORDER BY r.captured_at,r.rowid) AS first,
       CASE WHEN d.enabled=1 AND d.id='request-v1' AND d.endpoint=? AND d.endpoint=? THEN 1 ELSE 0 END AS consented
@@ -176,7 +176,9 @@ async function requests(ctx: Context, input: Input) {
         AND coalesce((r.captured_at,r.rowid)<(c.captured_at,c.rowid),r.rowid<c.rowid)))
     ORDER BY r.captured_at DESC,r.rowid DESC LIMIT ?`)
     .bind(now, ctx.replyAgent?.sponsor ?? null, ctx.qualificationAgent?.sponsor ?? null, now, ctx.confirmationSponsor ?? null, form.receiver, ctx.requestReceiver ?? null, releaseId, ctx.now, after, releaseId, after, limit+1)
-    .all<Mark & {id:string,capturedAt:string,resent:number,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,question:string|null,telephone:number,history:string,other:OtherAnswer|null,deadline:number|null,first:string}>()
+  type Row = Mark & {id:string,capturedAt:string,resent:number,status:string,confirmation:string|null,consented:number,replyRef:string|null,assessmentRef:string|null,attemptRef:string|null,question:string|null,telephone:number,history:string,other:OtherAnswer|null,deadline:number|null,first:string}
+  let { results } = await page.all<Row>()
+  if (ctx.qualificationAgent && await refreshAssessments(ctx, results.slice(0,limit))) results = (await page.all<Row>()).results
   // Only an agent that may answer or assess people reads what they wrote.
   const reads = !!ctx.replyAgent?.reads || !!ctx.qualificationAgent
   const items = results.slice(0,limit).map(({id,question,telephone,history,other,capturedAt,status,confirmation,consented,replyRef,assessmentRef,attemptRef,deadline,first,...mark}) => ({
