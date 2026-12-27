@@ -1,6 +1,7 @@
 import { redactionStatements } from '@runeditrun/rer/modules/portability/journal'
 import { digest } from '../revisions.ts'
-import { dealtWith } from './elsewhere.ts'
+import { Invalid } from '../model.ts'
+import { withinRetention } from './retention.ts'
 import { blockingAttempt } from './state.ts'
 
 /** What every correction sent from one form starts with. The form's own key is never stored, so only a later
@@ -21,21 +22,102 @@ async function earlierSends({ releaseId, form, first, delivery }: Sent) {
   return [first, from, from + 'g', delivery]
 }
 
-/** The question and the number of the last send stand for the whole request, also when it leaves one out.
- * An answer that waits for a yes ends when they change or when the form came back with another address (`resent`).
- * A send that brings nothing new does not reopen a request that was dealt with elsewhere.
- * An older backup must not bring back what the visitor changed. */
-export async function newestAnswers(db: D1Database, { id, question, telephone, ...sent }: Sent & { id: string; question: string | null; telephone: string | null }) {
-  const fresh = 'EXISTS (SELECT 1 FROM lead_receipts n WHERE n.id=? AND n.delivery_id=?)'
-  const changed = `${earlier} AND (r.id<>? AND (${fresh} OR NOT ${dealtWith}) OR r.question IS NOT ? OR r.telephone IS NOT ?)`
-  const values = [...await earlierSends(sent), id, id, sent.delivery, question, telephone]
-  const replaced = await db.prepare(`SELECT MAX(r.question IS NOT NULL AND r.question IS NOT ? OR r.telephone IS NOT NULL AND r.telephone IS NOT ?)
-    AS replaced FROM lead_receipts r WHERE ${changed}`).bind(question, telephone, ...values).first<number | null>('replaced')
-  if (replaced === null) return
-  await db.batch([
-    db.prepare(`UPDATE lead_receipts AS r SET question=?,telephone=?,resent=resent+1 WHERE ${changed}`).bind(question, telephone, ...values),
-    ...replaced ? await redactionStatements(db) : [],
-  ])
+export interface Amendment {
+  version: number; at: string; previous: string | null; hadTelephone: number; confirmed: number
+  repeatedAfter?: number; repeatedAt?: string
+}
+
+const stale = () => new Invalid('This request changed or is no longer available. Check the latest receipt before trying to correct it.', 409)
+const limit = () => new Invalid('This form has reached its limit of eight changes. Open the page again to send a separate request.', 409)
+const retained = `FROM lead_receipts r WHERE ${earlier} AND r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention}`
+
+interface Answers { id: string; question: string | null; telephone: string | null }
+interface Earlier extends Answers { resent: number; history: string; confirmed: number | null; delivery: string }
+const amendments = (row: Earlier): Amendment[] => JSON.parse(row.history)
+
+/** A comparison with one receipt and version, never a way to read a contact. */
+export async function correctionAt(form: string, id: string, delivery: string, version: number, repeat = false) {
+  return { correctAfter: await digest(JSON.stringify(['correct', form, id, delivery, version])), repeat }
+}
+
+/** Refuse a change that would discard evidence before taking a new address on the same form. */
+export async function checkNewAddress(db: D1Database, sent: Sent, now: string, question: string | null, telephone: string | null) {
+  const full = await db.prepare(`SELECT 1 ${retained} AND (r.question IS NOT ? OR r.telephone IS NOT ?)
+    AND json_array_length(r.answer_history)>=8 LIMIT 1`).bind(...await earlierSends(sent), now, question, telephone).first()
+  if (full) throw limit()
+}
+
+/** Only a new address or changed answers reopen a request. Earlier wording sent again might be a retry.
+ * Leave it on record and offer a blank correction form bound to this receipt and this version. */
+export async function newestAnswers(db: D1Database, { id, question, telephone, correctAfter, now, fresh, ...sent }:
+    Sent & Answers & { correctAfter?: string | null; now: string; fresh?: boolean }) {
+  const { results } = await db.prepare(`SELECT r.id,r.question,r.telephone,r.resent,r.answer_history AS history,
+      r.confirmed_change AS confirmed,r.delivery_id AS delivery ${retained}`)
+    .bind(...await earlierSends(sent), now).all<Earlier>()
+  const current = results.find(row => row.id === id)
+  const different = (row: Earlier) => row.question !== question || row.telephone !== telephone
+  const changed = results.filter(row => fresh || different(row))
+  const after = (row: Earlier, version = row.resent, repeat = false) => correctionAt(sent.form, id, row.delivery, version, repeat)
+  if (correctAfter && (!current || correctAfter !== (await after(current)).correctAfter)) {
+    // A double click on the just-accepted correction can still collect the receipt.
+    if (current && !changed.length && current.confirmed === current.resent &&
+      correctAfter === (await after(current, current.resent - 1)).correctAfter) return after(current)
+    throw stale()
+  }
+  if (!changed.length || current && !different(current)) return current && after(current)
+  if (!current && !fresh) {
+    // An erased or expired address cannot supply new details to a retained address, or replay an earlier answer there.
+    for (const row of changed) {
+      const held = amendments(row).filter(change => change.previous === question)
+      if (telephone && telephone !== row.telephone || row.question !== question && !held.length ||
+          held.some(change => !!change.hadTelephone === !!telephone)) return
+    }
+  }
+  if (changed.some(row => different(row) && amendments(row).length >= 8)) throw limit()
+  if (current && !correctAfter) {
+    const previous = amendments(current)
+    const index = previous.map(item => item.previous).lastIndexOf(question)
+    if (index >= 0) {
+      // One indication per earlier answer, not a new request or a decision about the sender's intent.
+      if (previous[index]!.repeatedAfter === current.resent) return after(current, current.resent, true)
+      const entry = '$[' + index + ']'
+      const saved = await db.prepare(`UPDATE lead_receipts SET answer_history=CASE
+          WHEN json_extract(answer_history,?)=resent THEN answer_history ELSE json_set(answer_history,?,resent,?,?) END
+        WHERE id=? AND resent=? AND erased_at IS NULL RETURNING id`)
+        .bind(entry + '.repeatedAfter', entry + '.repeatedAfter', entry + '.repeatedAt', now, id, current.resent).first()
+      if (!saved) throw stale()
+      return after(current, current.resent, true)
+    }
+    // Before 0056 only the counter survived. On the first disputed send, retire any waiting assessment
+    // once, without rewriting archived receipts at migration. Zero marks an unconfirmed change.
+    if (current.resent > previous.length) {
+      if (!previous.length && current.confirmed === null) {
+        await db.prepare(`UPDATE lead_receipts SET assessment_ref='fit-' || lower(hex(randomblob(16))),confirmed_change=0
+          WHERE id=? AND resent=? AND confirmed_change IS NULL AND erased_at IS NULL`).bind(id, current.resent).run()
+      }
+      return after(current, current.resent, true)
+    }
+  }
+  // The answers still apply to all retained addresses of this form. Compare every version at the write.
+  const versions = JSON.stringify(changed.map(row => [row.id, row.resent]))
+  const replaced = changed.some(row => row.question !== null && row.question !== question || row.telephone !== null && row.telephone !== telephone)
+  try {
+    await db.batch([
+      db.prepare(`UPDATE lead_receipts SET question=?,telephone=?,confirmed_change=CASE WHEN ? THEN resent+1 ELSE 0 END,resent=resent+1
+        WHERE (id,resent) IN (SELECT value->>0,value->>1 FROM json_each(?)) AND erased_at IS NULL`)
+        .bind(question, telephone, Number(!!correctAfter), versions),
+      db.prepare('INSERT INTO rer_erasure_guard(value) VALUES(changes()=?)').bind(changed.length),
+      ...replaced ? await redactionStatements(db) : [],
+      db.prepare('DELETE FROM rer_erasure_guard'),
+    ])
+  } catch (error) {
+    if (!(error instanceof Error && /CHECK constraint failed: value=1/.test(error.message))) throw error
+    // Another copy can win while this one is being checked. Acknowledge only that same next version.
+    if (!current || !await db.prepare(`SELECT 1 FROM lead_receipts r WHERE id=? AND resent=? AND confirmed_change=?
+        AND question IS ? AND telephone IS ? AND erased_at IS NULL AND ${withinRetention}`)
+      .bind(id, current.resent+1, correctAfter ? current.resent+1 : 0, question, telephone, now).first()) throw stale()
+  }
+  return current && after(current, current.resent + 1)
 }
 
 /** The same form again without a choice takes that choice back for every address it brought, and never adds one.

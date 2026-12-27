@@ -1084,7 +1084,23 @@ over from it. Its yes to marketing counts only while no stop is known for that a
 ticked before the stop. Historical delivery
 routing is preserved by rollback, including revocation.
 
-A page can also ask for a question and a telephone number, both optional for the visitor. They stand in `question` and `telephone` of `lead_receipts` since `0050_request_answers.sql` and are part of the request: erasure, expiry, backup and **Download all contacts** take them with the address. When the visitor sends the same form again, the question and the number of the last send stand for the whole request, under each address it brought, and one they leave out is gone. A backup from before that is refused like one from before an erasure. They never reach the request receiver, the goal receiver, the Business or a campaign count. An older Worker on the same store keeps serving such a page, but it stores the address only and refuses a form over 4,096 bytes. What is already stored stays, and a trigger removes it when that Worker erases or expires the request.
+### Correcting a request
+
+On the receipt open **Change my answers**. Enter the same email and all current answers, then choose **Replace my answers**. Blank clears the current field. Leaving choices unticked withdraws them where possible. Ticking a box cannot restore a withdrawn choice. A stale correction needs a fresh check against the latest receipt.
+
+The original open form also accepts edits. If earlier wording comes back, or the record of earlier sends is incomplete, **Check your correction** keeps the current answers and offers that same explicit choice. A retry adds no request, measurement or decision. Edits apply to the retained addresses from that form. Correcting an address keeps a separate receipt for it but adds no measured inquiry. Opening the page afresh makes a separate request, even with the same address and words. Back can also reload the page.
+
+In **Requests** match the release, request ID and capture time. Open **Compare earlier answers** for the words in order, change times, explicit corrections and repeats. A repeat marker dates the first return of those words after the indicated change. It cannot distinguish a delayed retry from a change of mind. Even an explicit change proves neither identity nor purchasing authority.
+
+A changed answer reopens a positive or negative qualification as **Unknown**. Earlier assessment references and waiting replies become stale. Verify fit and wanted follow-up independently before recording a new decision. Reopen to verify it. An answer that already went stays on record.
+
+Only the current question and telephone field go in **Download all contacts**. Earlier questions can contain personal details. They stay with the contact under the same access, backup, erasure and expiry rules. The history records only whether the telephone field was filled in. It keeps eight changes and refuses further edits. Changes do not extend retention. With the latest journal, replacing or removing a supplied answer blocks restoring an older backup. The request receiver, goal receiver, Business and campaign counts get none of the answers.
+
+**Upgrade and return.** Apply `0056_request_amendments.sql` after `0055_dealt_elsewhere.sql` before serving this build. Previously overwritten wording cannot be recovered. A gap in change numbers can mean an address correction or an earlier send before history was kept. The migration preserves existing decisions and references. Decline doubtful pre-upgrade approvals and verify older decisions privately. On a previously resent form with no history, the first different submission invalidates the old assessment reference and asks for confirmation.
+
+For a temporary return to v0.1.47 keep the same migrated store and journal. Do not reverse the migration or restore an older snapshot. Hold edits, approvals and replies during that return. v0.1.47 shows only current answers and can accept an earlier POST as an edit. The store still records changes, reopens decisions and clears history on erasure or expiry. Back on this build, reopen the same IDs and check the retained changes and current assessment before acting.
+
+After building, run `node --experimental-strip-types --test tests/request-amendment-worker.mjs` for the fictional offline journey. Set `TROWEL_V047_DIST` to the untouched v0.1.47 build’s `dist` directory to exercise both Workers against one disposable migrated store, including expiry on the older version.
 
 ### Optional request receiver
 

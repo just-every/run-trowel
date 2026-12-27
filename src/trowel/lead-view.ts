@@ -2,6 +2,7 @@ import { action,head,nav } from './shell.ts'
 import { e,hidden } from './fields.ts'
 
 import { elsewhereForm } from './leads/elsewhere-view.ts'
+import type { Amendment } from './leads/choices.ts'
 import { mailbox, requestTime } from './leads/reply/mail.ts'
 import { standingLine } from './leads/reply/standing.ts'
 import { answerAction } from './leads/reply/answer-view.ts'
@@ -13,9 +14,23 @@ import { latestLimit, type inbox, type latestInquiries } from './leads/inbox.ts'
 type RequestRow = Awaited<ReturnType<typeof inbox>>['results'][number]
 
 /** What the visitor chose to add. Their own words, so it is set apart from ours. */
-export const wrote = ({question,telephone}:{question:string|null,telephone:string|null}, look='style="white-space:pre-line;overflow-wrap:anywhere"') =>
-  (question ? `<blockquote ${look}>${e(question)}</blockquote>` : '')+
-  (telephone ? `<p>Telephone <b>${e(telephone)}</b> · for this request only, as the form said</p>` : '')
+export function wrote({question,telephone,history,resent}:{question:string|null,telephone:string|null,history?:string,resent?:number}, look='style="white-space:pre-line;overflow-wrap:anywhere"') {
+  const words = (text:string|null) => text ? `<blockquote ${look}>${e(text)}</blockquote>` : '<p>No question.</p>'
+  const changes: Amendment[] = JSON.parse(history ?? '[]')
+  const current = (question || changes.length ? words(question) : '')+
+    (telephone ? `<p>Telephone <b>${e(telephone)}</b> · for this request only, as the form said</p>` : '')+
+    ((resent ?? 0) > changes.length ? '<p>Some resends have no earlier answers on record. An address may have changed, or the form came back before history was kept.</p>' : '')
+  if (!changes.length) return current
+  const repeated = changes.some(change => (change.repeatedAfter ?? 0) >= changes.at(-1)!.version)
+  return `<p><b>Amended request · current answers</b></p>${current}
+    ${repeated ? '<p><b>Earlier wording came back.</b> It could be a retry or a change of mind. Check which answers apply before deciding.</p>' : ''}
+    <details><summary>Compare earlier answers (${changes.length})</summary>
+      <p>Changes in the order received. An explicit correction means someone chose “Replace my answers”.</p>
+      <ol>${changes.map(change => `<li>Before change ${e(change.version)} · ${e(change.at)} · ${change.confirmed ? 'explicit correction' : 'same form'}
+        ${words(change.previous)}${change.hadTelephone ? '<p>A telephone number was supplied.</p>' : ''}
+        ${change.repeatedAfter ? `<p><b>${change.previous ? 'These words' : 'A blank question'} came again after change ${e(change.repeatedAfter)}</b> · ${e(change.repeatedAt)}. The answers stayed as they were.</p>` : ''}</li>`).join('')}</ol>
+    </details>`
+}
 
 export function qualificationSummary(counts: QualificationCounts) {
   return `<p><b>${counts.total} inquiries</b> · ${counts.qualified} qualified · ${counts.ruledOut} ruled out · ${counts.unknown} unknown</p>`
@@ -27,13 +42,14 @@ function qualificationForm(row: RequestRow, releaseId: string) {
   return `<p>Request <code>${e(row.id)}</code></p>
     <p>Qualification · <b>${e(labels[current])}</b>
       ${row.recordedAt ? ' · Decision '+row.version+' · '+new Date(row.recordedAt).toISOString() : ''}</p>
+    ${row.reopened ? '<p>The answers changed. The earlier decision no longer applies. Verify both facts again before assessing this request.</p>' : ''}
     ${row.assessmentRef ? `<details><summary>For an agent’s assessment that waits for your yes: the reference to compare</summary>
       <p>Current reference <code>${e(row.assessmentRef)}</code> · Version ${row.version ?? 0}</p>
       <p>Check both against the approval and verify the evidence privately. Editing invalidates this reference.</p></details>` : ''}
     ${row.agentId ? `<p>Agent ${e(row.agentId)} for ${e(row.sponsor)} · ${e(row.basis?.replace('_',' '))}<br>
       Need fits offer · ${e(row.fit)} · Wants follow-up · ${e(row.followUp)}</p>` : ''}
     <form action="/app/leads/qualify" method="post" class="actions">
-      ${hidden('releaseId',releaseId)}${hidden('id',row.id)}${hidden('version',row.version ?? 0)}${hidden('criterion',criterion)}
+      ${hidden('releaseId',releaseId)}${hidden('id',row.id)}${hidden('version',row.version ?? 0)}${hidden('resent',row.resent)}${hidden('criterion',criterion)}
       <label>Business assessment<select name="decision" required>
         <option value="">Choose a decision</option>
         ${Object.entries(labels).filter(([value])=>value!==current)

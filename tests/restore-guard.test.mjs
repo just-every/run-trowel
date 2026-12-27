@@ -102,7 +102,7 @@ test('an older backup is refused once a visitor changed what they asked or took 
   db.sql.exec(`INSERT INTO tw_releases(id,slug,operation,action,previous,body) VALUES('one','repair','one','publish',NULL,'{}');
     INSERT INTO lead_forms(release_id,notice) VALUES('one','Notice');
     INSERT INTO lead_receipts(id,release_id,delivery_id,email,marketing,synthetic,captured_at) VALUES('ana','one','d','ana@example.invalid',0,0,'2026-10-03T12:00:00.000Z')`)
-  const send = (delivery,question,telephone) => newestAnswers(db,{releaseId:'one',form:'open',first:'ana',id:'ana',delivery,question,telephone})
+  const send = (delivery,question,telephone) => newestAnswers(db,{releaseId:'one',form:'open',first:'ana',id:'ana',delivery,question,telephone,now:'2026-10-03T12:00:01.000Z'})
   const plain = await backup('plain')
   await send('e','Do you fit pumps?','030 901820')
   const added = await backup('added')

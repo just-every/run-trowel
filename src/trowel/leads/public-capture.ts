@@ -3,7 +3,7 @@ import { boundedText } from '../body.ts'
 import type { Labels } from '../outcomes/labels.ts'
 import { countedOn, kept, receiptHash } from '../outcomes/receipts.ts'
 import { queueReport } from '../outcomes/business-relay.ts'
-import { correctedId, newestAnswers, takeBack } from './choices.ts'
+import { checkNewAddress, correctedId, correctionAt, newestAnswers, takeBack } from './choices.ts'
 import { measuredRequest, ordinaryMeasurement, requestKey, ordinaryRequest } from './form.ts'
 import { emailAddress } from './email.ts'
 import { answered, type RequestForm } from './asks.ts'
@@ -25,7 +25,7 @@ interface Kept { email: string | null; sentAs: string | null }
 
 // The split can serve a historical release. Resolve its authority at capture
 // time, in the same transaction as the lead and its optional attribution.
-export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean, labels?: Labels, asks?: RequestForm): Promise<{ id: string }> {
+export async function accept(ctx: Context, release: Release, form: URLSearchParams, measure: boolean, labels?: Labels, asks?: RequestForm): Promise<{ id: string; correction?: { correctAfter: string; repeat: boolean } }> {
   // The public endpoint only accepts native inquiries. Never promote a labelled test.
   if (form.has('synthetic')) throw new Invalid('Use the public request form')
   const request = form.get('request')
@@ -55,6 +55,10 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   if (handoff.length > 1 || (handoff.length && handoff[0] !== 'on')) throw new Invalid('Check receiver consent')
   const email = emailAddress(form.get('email'))
   const question = answered(form, asks, 'question'), telephone = answered(form, asks, 'telephone')
+  const correctAfter = form.get('correctAfter')
+  if (correctAfter !== null && (!/^[a-f0-9]{64}$/.test(correctAfter) || answers('correctAfter').length !== 1)) {
+    throw new Invalid('Check the correction form')
+  }
   const first = await receiptHash(release.id, 'lead', 'capture:' + request)
   const sentAs = await correctedId(release.id, request, email)
   // Once the address is erased or has expired, only this mark can tell whether another one came.
@@ -68,6 +72,8 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   const id = corrected ? sentAs : first
   const formHash = assigned ? await receiptHash(release.id, 'lead', request) : null
   const delivery = crypto.randomUUID()
+  const sent = { releaseId: release.id, form: request, first, delivery }
+  if (corrected && !known.again && !correctAfter) await checkNewAddress(ctx.db, sent, ctx.now, question, telephone)
   const now = Date.parse(ctx.now)
   let active = `FROM lead_forms f JOIN tw_releases r ON r.id=f.release_id
     JOIN tw_routes route ON route.slug=r.slug
@@ -145,11 +151,12 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   if (ctx.sender) steps.push(ctx.db.prepare(countInquiry(fresh)).bind(...from, id, delivery))
   if (ctx.notices?.on) steps.push(queueNotices(ctx, fresh, id, delivery))
   const accepted = ctx.db.prepare(`SELECT (SELECT email FROM lead_receipts WHERE id=?) AS email,
-      (SELECT sent_as FROM lead_receipts WHERE id=?) AS sentAs ${active}
-    AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`).bind(id, id, ...args, id)
-  const result = await ctx.db.batch<Kept>([...steps, accepted])
-  const sent = { releaseId: release.id, form: request, first, delivery }
-  await takeBack(ctx.db, { ...sent, marketing: marketing.length > 0, sharing: handoff.length > 0 })
+      (SELECT sent_as FROM lead_receipts WHERE id=?) AS sentAs, ${fresh} AS inserted ${active}
+    AND EXISTS (SELECT 1 FROM lead_receipts WHERE id=?)`).bind(id, id, id, delivery, ...args, id)
+  // The explicit correction may only edit a retained receipt. Never insert, measure or queue a notice for it.
+  const result = await ctx.db.batch<Kept & { inserted: number }>(correctAfter ? [accepted] : [...steps, accepted])
+  const withdraw = () => takeBack(ctx.db, { ...sent, marketing: marketing.length > 0, sharing: handoff.length > 0 })
+  if (!correctAfter) await withdraw()
   const held = result.at(-1)?.results[0]
   // Both came at once and the other address was first. It is there to be read now, so this one is kept as the correction.
   if (held && another(held)) return accept(ctx, release, form, measure, labels, asks)
@@ -162,6 +169,9 @@ export async function accept(ctx: Context, release: Release, form: URLSearchPara
   // An older Worker took this request and its address is gone, so nobody can tell whether this is another one.
   // Nothing is stored, so never say that it was.
   if (id === first && !held.email && !held.sentAs) throw new Invalid('Your request was not sent. Open the page again and send it from there.', 409)
-  await newestAnswers(ctx.db, { ...sent, id, question, telephone })
-  return { id }
+  const edit = held.inserted && !corrected ? undefined :
+    await newestAnswers(ctx.db, { ...sent, id, question, telephone, correctAfter, now: ctx.now, fresh: !!held.inserted })
+  if (correctAfter) await withdraw()
+  if (!asks?.question && !asks?.telephone) return { id }
+  return { id, correction: held.inserted ? await correctionAt(request, id, delivery, 0) : edit }
 }

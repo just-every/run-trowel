@@ -35,7 +35,7 @@ export function supportsDecision(input: Input) {
 export function assessmentHead(db: D1Database, input: Input, now: string, sponsor: string) {
   return db.prepare(`SELECT r.release_id AS releaseId,
       COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
-      CASE WHEN q.version IS NULL THEN 'none' WHEN q.agent_id IS NULL THEN 'owner' ELSE 'agent' END AS recordedBy
+      CASE WHEN q.version IS NULL OR q.reopened THEN 'none' WHEN q.agent_id IS NULL THEN 'owner' ELSE 'agent' END AS recordedBy
     FROM lead_receipts r ${latestQualification}
     WHERE r.release_id=? AND r.assessment_ref=? AND r.synthetic=0 AND r.erased_at IS NULL
       AND ${withinRetention} AND ${activeOwner}`)
@@ -46,13 +46,13 @@ export function assessmentHead(db: D1Database, input: Input, now: string, sponso
 export async function assessment(ctx: Context, input: Input) {
   if (!ctx.qualificationAgent) throw new Invalid('Qualification authority required',403)
   const row = await assessmentHead(ctx.db,input,ctx.now,ctx.qualificationAgent.sponsor)
-  if (!row) throw new Invalid('Assessment unavailable. Every decision gives the inquiry a new reference to assess it by. Read lead.requests again and use the one it shows now.',404)
+  if (!row) throw new Invalid('Assessment unavailable. A decision or changed answers give the inquiry a new reference. Read lead.requests again and use the one it shows now.',404)
   return { criterion, definition, ...row }
 }
 
 // One compare-and-append for the signed-in owner and delegated decisions.
 // Even clearing to unknown advances the head. Never rebase an approval.
-async function record(ctx: Context, releaseId: string, reference: string, version: number, decision: string, evidence?: Evidence) {
+async function record(ctx: Context, releaseId: string, reference: string, version: number, decision: string, evidence?: Evidence, resent = 0) {
   const agent = evidence ? ctx.qualificationAgent : undefined
   if (evidence && !agent) throw new Invalid('Qualification authority required',403)
   const saved = await returning<{version:number}>(ctx, ctx.db.prepare(`INSERT INTO lead_qualifications
@@ -60,12 +60,12 @@ async function record(ctx: Context, releaseId: string, reference: string, versio
     SELECT r.id,?,?,?,?,?,?,?,?,?,?
     FROM lead_receipts r ${latestQualification}
     WHERE r.release_id=? AND ${agent ? 'r.assessment_ref' : 'r.id'}=? AND r.synthetic=0 AND r.erased_at IS NULL
-      AND ${withinRetention} AND COALESCE(q.version,0)=?
+      AND ${withinRetention} AND COALESCE(q.version,0)=? ${agent ? '' : 'AND r.resent=?'}
       AND COALESCE(q.decision,'unknown')<>? AND ${activeOwner}
     RETURNING version`)
     .bind(version+1,criterion,decision,Date.parse(ctx.now),agent?.sponsor ?? ctx.actor,
       agent?.agentId ?? null,agent?.operationId ?? null,evidence?.fit ?? null,evidence?.followUp ?? null,evidence?.basis ?? null,
-      releaseId,reference,ctx.now,version,decision,agent?.sponsor ?? ctx.actor))
+      releaseId,reference,ctx.now,version,...agent ? [] : [resent],decision,agent?.sponsor ?? ctx.actor))
   if (!saved) throw new Invalid('Request unavailable or decision unchanged. Reopen Requests before correcting.',409)
   return saved.version
 }
@@ -92,13 +92,15 @@ export async function qualifyByAgent(ctx: Context, input: Input) {
 
 export async function qualify(ctx: Context, form: URLSearchParams) {
   const fields = ['releaseId','id','version','criterion','decision']
+  if (form.has('resent')) fields.push('resent')
+  const resent = form.get('resent') ?? '0'
   const { releaseId, id, version, decision } = Object.fromEntries(form)
   if (form.size !== fields.length || fields.some(key => !form.get(key)) ||
       !requestKey.test(releaseId) || !/^[a-f0-9]{64}$/.test(id) ||
-      !validVersion(version) || form.get('criterion') !== criterion ||
+      !validVersion(version) || !validVersion(resent) || form.get('criterion') !== criterion ||
       !decisions.some(value=>value===decision)) throw new Invalid('Check qualification')
 
-  await record(ctx,releaseId,id,Number(version),decision)
+  await record(ctx,releaseId,id,Number(version),decision,undefined,Number(resent))
   return releaseId
 }
 
