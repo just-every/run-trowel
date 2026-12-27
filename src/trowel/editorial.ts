@@ -2,11 +2,12 @@ import { run } from './write.ts'
 import { field, Invalid, type Context, type Input } from './model.ts'
 import { keys, object } from './observations/validate.ts'
 import { digest } from './revisions.ts'
+import { briefPrefix, draftText } from './drafts/copy.ts'
 
 type Entry = { id:string, previous:string|null, actor:string, createdAt:string }
 type Copy = { title:string, body:string, notes:string|null }
 
-export const draftPath = (id:string) => '/app/drafts?id=' + encodeURIComponent(id)
+export const draftPath = (id:string) => (id.startsWith(briefPrefix)?'/app?brief=':'/app/drafts?id=') + encodeURIComponent(id)
 
 export async function saveDraft(ctx:Context, input:Input) {
   keys(input, ['draft','previous'])
@@ -16,10 +17,15 @@ export async function saveDraft(ctx:Context, input:Input) {
   const body = field(draft,'body',12000)
   const notes = draft.notes === undefined ? null : field(draft,'notes',2000)
   const previous = input.previous === null ? null : field(input,'previous')
+  if (previous?.startsWith(briefPrefix)) throw new Invalid('Edit this offer or page in Editorial drafts to keep its sections.',409)
+  return appendDraft(ctx,previous,{title,body,notes})
+}
+
+export async function appendDraft(ctx:Context, previous:string|null, {title,body,notes}:Copy, prefix='') {
   if (previous && !await ctx.db.prepare('SELECT 1 FROM tw_editorial_drafts WHERE id=?').bind(previous).first()) {
     throw new Invalid('Previous draft unavailable',404)
   }
-  const id = await digest(JSON.stringify(['editorial',ctx.actor,previous,title,body,notes]))
+  const id = prefix + await digest(JSON.stringify(['editorial',ctx.actor,previous,title,body,notes]))
   // A duplicate retains its original timestamp. A competing edit with the
   // same predecessor cannot replace the winner, even on concurrent saves.
   const read = () => ctx.db.prepare('SELECT id,previous,actor,created_at AS createdAt FROM tw_editorial_drafts WHERE id=?')
@@ -41,14 +47,24 @@ export async function readDraft(ctx:Context, input:Input) {
     .bind(id).first<Entry & Copy & {next:string|null}>()
   if (!row) throw new Invalid('Draft unavailable',404)
   const {title,body,notes,...entry} = row
-  return { ...entry, kind:'editorial', path:draftPath(id), draft:{title,body,...(notes === null ? {} : {notes})} }
+  const text=id.startsWith(briefPrefix)?draftText(JSON.parse(body)):body
+  return { ...entry, kind:'editorial', path:draftPath(id), draft:{title,body:text,...(notes === null ? {} : {notes})} }
 }
 
 export async function draftPage(ctx:Context, params:URLSearchParams) {
   const before = params.get('before')
-  const {results} = await ctx.db.prepare(`SELECT id,title,created_at AS createdAt FROM tw_editorial_drafts
-    WHERE ? IS NULL OR (created_at,rowid) < (SELECT created_at,rowid FROM tw_editorial_drafts WHERE id=?) ORDER BY created_at DESC,rowid DESC LIMIT 21`)
-    .bind(before,before).all<Pick<Entry,'id'|'createdAt'> & {title:string}>()
+  // Structured drafts expose their history in the editor. Show each once
+  // here, while retaining the existing list of plain editorial versions.
+  type Listing = Pick<Entry,'id'|'createdAt'> & {title:string, versionName:string|null, review:number|null}
+  const {results} = await ctx.db.prepare(`SELECT d.id,d.title,d.created_at AS createdAt,
+      CASE WHEN d.id GLOB ?1 THEN d.notes END AS versionName,
+      CASE WHEN d.id GLOB ?1 THEN json_extract(d.body,'$.reviewFrom') IS NOT NULL OR
+        EXISTS (SELECT 1 FROM tw_editorial_drafts WHERE previous=json_extract(d.body,'$.offerId')) END AS review
+    FROM tw_editorial_drafts d
+    WHERE (d.id NOT GLOB ?1 OR NOT EXISTS (SELECT 1 FROM tw_editorial_drafts WHERE previous=d.id))
+      AND (?2 IS NULL OR (d.created_at,d.rowid) < (SELECT created_at,rowid FROM tw_editorial_drafts WHERE id=?2))
+    ORDER BY d.created_at DESC,d.rowid DESC LIMIT 21`)
+    .bind(briefPrefix+'*',before).all<Listing>()
   const draftId = params.get('id') ?? results[0]?.id
   return { selected:draftId === undefined ? null : await readDraft(ctx,{draftId}),
     entries:results.slice(0,20), more:results.length>20, before }

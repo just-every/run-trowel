@@ -83,6 +83,14 @@ function step(n:number, title:string, panel:string, summary='') {
   </section>`
 }
 
+// A private draft has text and a disabled placeholder only. Keep the
+// existing question composer's example form and links out of the tab order.
+export function previewFrame(html:string,{phone=false,draft=false}={}) {
+  return `<div class="spread"><b>Page preview</b><div class="sizes"><button type="button" class="secondary" aria-pressed="${!phone}">Desktop</button><button type="button" class="secondary" aria-pressed="${phone}">Mobile</button></div></div>
+    <div class="sample-page${phone?' mobile':''}" ${draft?'tabindex="0" role="region" aria-label="Page preview"':''}>
+      <iframe ${draft?'':'inert'} sandbox="allow-same-origin" tabindex="-1" title="Visitor preview" srcdoc="${e(html)}"></iframe></div>`
+}
+
 export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspace['observations'][number],look?:Look,owner=true) {
   const p=fresh?null:w.page, o=p?.observation??source, b=p?.brief, c=p?.copy
   const link=b && b.href!=='lead'
@@ -93,7 +101,7 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
     ${question(w.observations,o)}
 
     <div class="next">
-      <a href="${e(withRevision('/app/drafts',w.page?.id))}">Without a source · Editorial drafts</a>
+      <a href="${e(withRevision('/app/drafts',w.page?.id))}">Open editorial drafts</a>
       <button type="button" data-next>Continue to source report</button>
     </div>`
   const second=`
@@ -113,8 +121,7 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
       <option value="no" ${c?.indexed===false?'selected':''}>Campaign only · noindex</option>
     </select></label>`
   const preview=`<div id="composition" class="stack" hidden>
-    <div class="spread"><b>Page preview</b><div class="sizes"><button type="button" class="secondary" aria-pressed="true">Desktop</button><button type="button" class="secondary" aria-pressed="false">Mobile</button></div></div>
-    <div class="sample-page"><iframe inert sandbox="allow-same-origin" tabindex="-1" title="Visitor preview" srcdoc="${e(visitorPreview(look))}"></iframe></div>${lookLink(owner)}
+    ${previewFrame(visitorPreview(look))}${lookLink(owner)}
     <div id="proposed" data-base="${e(origin)}/p/">
       <b>Proposed URL</b> <span></span><br><small>Saving will use this address as the canonical.</small>
     </div><p id="no-address">No page URL or canonical yet</p>
@@ -134,7 +141,8 @@ export function editor(w:Workspace, origin:string, fresh:boolean,source?:Workspa
     <div class="actions"><button type="submit">Save and preview</button>
       <small>Saving keeps the public page unchanged.</small></div>`
   return `<header><h1>${p?o?.siteRead?'Revise the answer':'Edit a copy':'What did visitors search for?'}</h1>
-    ${w.page?`<a href="${e(withRevision('/app',w.page.id))}">Back to pages</a>`:''}</header>
+    <div class="actions">${fresh?`<a class="button secondary" href="${e(withRevision('/app?brief',w.page?.id))}">Draft from a brief without a search report</a>`:''}
+    ${w.page?`<a href="${e(withRevision('/app',w.page.id))}">Back to pages</a>`:''}</div></header>
     <ol class="progress"><li>Question</li><li>Answer &amp; address</li><li>Visitor action</li></ol>
     <form class="editor" method="post" action="/app/draft" novalidate>
       ${hidden('previous',p?.id)}

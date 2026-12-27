@@ -5,6 +5,9 @@ import { fitProof } from './proof.ts'
 import { e } from './fields.ts'
 import { editAuthored,editor } from './editor.ts'
 import { editorScript } from './editor-script.ts'
+import { openBrief } from './drafts/versions.ts'
+import { briefEditor } from './drafts/editor.ts'
+import { briefScript,briefStyle } from './drafts/script.ts'
 import { editorStyle } from './editor-style.ts'
 import { head,nav } from './shell.ts'
 import { listAnswers,details,type Answers } from './answers.ts'
@@ -46,16 +49,20 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
  for(const key of ['window','answered','offset'])if(params.has(key))filters.set(key,params.get(key)!)
  const trail=filters.size?'&amp;'+e(filters.toString()):''
  const id=params.get('edit')||params.get('revision')||undefined
- const editing=params.has('new')||params.has('edit')
+ const brief=params.has('brief')
+ const editing=brief||params.has('new')||params.has('edit')
  const tab=params.get('tab')
  const list=editing||tab?null:await listAnswers(ctx,params)
  const first=list?.matches[0]
  const closed=params.has('closed')
  const obs=params.get('observation')||(!id&&!first?.revision?first?.o.id:null)
  const selected=id||(!obs?first?.revision:undefined)||undefined
- const w=await appWorkspace(ctx,selected)
+ const w=brief?null:await appWorkspace(ctx,selected)
  let body='',script=''
- if(editing&&!params.has('new')&&w.page?.support){
+ if(w===null){
+  body=briefEditor(await openBrief(ctx,params),params)
+  script=briefScript
+ }else if(editing&&!params.has('new')&&w.page?.support){
   body=editAuthored(w.page,owner)
  }else if(editing){
   if(params.has('source')){
@@ -92,7 +99,7 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
  const waits=list&&owner&&await ctx.db.prepare(`SELECT 1 FROM agent_door_approvals WHERE state='pending'
   AND datetime(json_extract(saved,'$.expires_at'))>datetime(?) LIMIT 1`).bind(ctx.now).first()
  if(waits)body='<p class="item">A request from an agent waits for an answer. <a href="/agents">Open Agent access</a></p>'+body
- return `${head(brand+' · Search and landing pages',editing?editorStyle:reviewStyle)}
- ${nav(brand,owner,!editing&&tab==='results'?'Results':'Answers',selected)}<main id="main" tabindex="-1">${body}</main>
+ return `${head(brand+' · Search and landing pages',brief?editorStyle+briefStyle:editing?editorStyle:reviewStyle)}
+ ${nav(brand,owner,brief?'Editorial drafts':!editing&&tab==='results'?'Results':'Answers',selected)}<main id="main" tabindex="-1">${body}</main>
  <script nonce="${nonce}">${script}</script></body></html>`
 }

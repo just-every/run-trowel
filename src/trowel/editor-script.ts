@@ -3,6 +3,28 @@ import { addressSteps } from './pages/address.ts'
 import { framing, titleLimit } from './pages/index.ts'
 import { searchScript } from './search-view.ts'
 
+export const responsivePreview = String.raw`
+const preview=one('.sample-page')
+const frame=preview.querySelector('iframe')
+function paintPreview() {
+  const doc=frame.contentDocument
+  if (!doc?.querySelector('main') || !preview.clientWidth) return
+  paintPage(doc)
+  const width=preview.classList.contains('mobile')?390:1000
+  frame.style.width=width+'px'
+  frame.style.zoom=String(Math.min(1,preview.clientWidth/width))
+  frame.style.height=Math.ceil(doc.body.getBoundingClientRect().height)+2+'px'
+}
+frame.addEventListener('load',paintPreview)
+new ResizeObserver(paintPreview).observe(preview)
+const sizes=one('.sizes').querySelectorAll('button')
+sizes.forEach((button,i)=>button.onclick=()=>{
+  preview.classList.toggle('mobile',i===1)
+  paintPreview()
+  sizes.forEach(other=>other.setAttribute('aria-pressed',String(other===button)))
+})
+`
+
 export const editorScript = searchScript + String.raw`
 const one=selector=>form.querySelector(selector)
 const steps=[...form.querySelectorAll('.step')]
@@ -71,11 +93,8 @@ function openStep(index, focus=true) {
     target?.focus({preventScroll:true})
   }
 }
-const preview=one('.sample-page')
-const frame=preview.querySelector('iframe')
-function paintPreview() {
-  const doc=frame.contentDocument
-  if (!doc?.querySelector('main') || !preview.clientWidth) return
+${responsivePreview}
+function paintPage(doc) {
   const link=fields.actionType.value==='link'
   doc.querySelector('h1').textContent=fields.ownHeading.value.trim() || composition().title
   doc.querySelector('.answer').textContent=fields.assertion.value.trim()
@@ -86,13 +105,7 @@ function paintPreview() {
   question.querySelector('span').firstChild.data=fields.questionWords.value.trim()+' '
   telephone.hidden=!fields.telephoneAsked.checked
   telephone.querySelector('p').textContent=fields.telephoneWords.value.trim()
-  const width=preview.classList.contains('mobile')?390:1000
-  frame.style.width=width+'px'
-  frame.style.zoom=String(Math.min(1,preview.clientWidth/width))
-  frame.style.height=Math.ceil(doc.body.getBoundingClientRect().height)+2+'px'
 }
-frame.addEventListener('load',paintPreview)
-new ResizeObserver(paintPreview).observe(preview)
 function update() {
   checkHeading()
   const {record,query,title}=composition()
@@ -157,12 +170,6 @@ slug.oninput=()=>{
   slug.setAttribute('aria-describedby','slug-why address-change')
 }
 slug.onchange=settleAddress
-const sizes=one('.sizes').querySelectorAll('button')
-sizes.forEach((button,i)=>button.onclick=()=>{
-  preview.classList.toggle('mobile',i===1)
-  paintPreview()
-  sizes.forEach(other=>other.setAttribute('aria-pressed',String(other===button)))
-})
 steps.forEach((step,i)=>step.querySelector('button').onclick=()=>openStep(i))
 function advance() {
   if (!current && !recorded() && !report.open) {
