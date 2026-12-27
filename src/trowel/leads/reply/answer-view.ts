@@ -52,7 +52,7 @@ function screen(ctx: Context, open: OpenRequest, brand: string, text: string, st
     <main id="main"><header><div><a href="${e(requestLink(publication.id, row.id))}">Back to the request</a><h1>Answer</h1></div></header>
     <article class="stack">${message && message !== blocked ? `<p class="goal" role="alert"><b>${e(message)}</b></p>` : ''}
     <section class="stack"><h2>Who asked</h2><p><b>${e(row.email)}</b><br>${e(requestTime(row.capturedAt))} on ${e(publication.url)}</p>
-    ${row.question || row.telephone ? wrote(row) : '<p>They left their email address only.</p>'}</section>
+    ${row.question || row.telephone || row.history !== '[]' ? wrote(row) : '<p>They left their email address only.</p>'}</section>
     ${body}</article></main></body></html>`
 }
 

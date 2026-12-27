@@ -12,6 +12,23 @@ export const coverage = 'All native inquiries by original release, including out
 export const latestQualification = `LEFT JOIN lead_qualifications q ON q.lead_id=r.id
   AND q.version=(SELECT MAX(version) FROM lead_qualifications WHERE lead_id=r.id)`
 
+// Before 0056 a resend could replace the answers without consuming the reference.
+// Reject it even before the first read, both when resolving an approval and at the insert.
+export const carriedAssessment = "(r.resent>0 AND r.confirmed_change IS NULL AND r.answer_history='[]')"
+const currentAssessment = `r.assessment_ref=? AND NOT ${carriedAssessment}`
+
+// Renew only visible references, using the same zero marker as a disputed resend.
+// Even if another reader won, reread the answers and reference together.
+export async function refreshAssessments(ctx: Context, rows: {id:string,assessmentRef:string|null}[]) {
+  const ids = rows.filter(row => !row.assessmentRef).map(row => row.id)
+  if (!ids.length) return false
+  await ctx.db.prepare(`UPDATE lead_receipts AS r SET assessment_ref='fit-' || lower(hex(randomblob(16))),confirmed_change=0
+    WHERE r.id IN (SELECT value FROM json_each(?)) AND r.synthetic=0 AND r.erased_at IS NULL
+      AND ${carriedAssessment} AND ${withinRetention} AND ${activeOwner}`)
+    .bind(JSON.stringify(ids),ctx.now,ctx.qualificationAgent?.sponsor ?? ctx.actor).run()
+  return true
+}
+
 export const decisions = ['qualified','ruled_out','unknown'] as const
 export const findings = ['yes','no','unknown'] as const
 export const bases = ['requester_reply','company_record','unverified'] as const
@@ -35,9 +52,9 @@ export function supportsDecision(input: Input) {
 export function assessmentHead(db: D1Database, input: Input, now: string, sponsor: string) {
   return db.prepare(`SELECT r.release_id AS releaseId,
       COALESCE(q.version,0) AS version, COALESCE(q.decision,'unknown') AS decision,
-      CASE WHEN q.version IS NULL THEN 'none' WHEN q.agent_id IS NULL THEN 'owner' ELSE 'agent' END AS recordedBy
+      CASE WHEN q.version IS NULL OR q.reopened THEN 'none' WHEN q.agent_id IS NULL THEN 'owner' ELSE 'agent' END AS recordedBy
     FROM lead_receipts r ${latestQualification}
-    WHERE r.release_id=? AND r.assessment_ref=? AND r.synthetic=0 AND r.erased_at IS NULL
+    WHERE r.release_id=? AND ${currentAssessment} AND r.synthetic=0 AND r.erased_at IS NULL
       AND ${withinRetention} AND ${activeOwner}`)
     .bind(input.releaseId,input.assessmentRef,now,sponsor)
     .first<{releaseId:string,version:number,decision:string,recordedBy:string}>()
@@ -46,26 +63,26 @@ export function assessmentHead(db: D1Database, input: Input, now: string, sponso
 export async function assessment(ctx: Context, input: Input) {
   if (!ctx.qualificationAgent) throw new Invalid('Qualification authority required',403)
   const row = await assessmentHead(ctx.db,input,ctx.now,ctx.qualificationAgent.sponsor)
-  if (!row) throw new Invalid('Assessment unavailable. Every decision gives the inquiry a new reference to assess it by. Read lead.requests again and use the one it shows now.',404)
+  if (!row) throw new Invalid('Assessment unavailable. A decision or changed answers give the inquiry a new reference. Read lead.requests again and use the one it shows now.',404)
   return { criterion, definition, ...row }
 }
 
 // One compare-and-append for the signed-in owner and delegated decisions.
 // Even clearing to unknown advances the head. Never rebase an approval.
-async function record(ctx: Context, releaseId: string, reference: string, version: number, decision: string, evidence?: Evidence) {
+async function record(ctx: Context, releaseId: string, reference: string, version: number, decision: string, evidence?: Evidence, resent = 0) {
   const agent = evidence ? ctx.qualificationAgent : undefined
   if (evidence && !agent) throw new Invalid('Qualification authority required',403)
   const saved = await returning<{version:number}>(ctx, ctx.db.prepare(`INSERT INTO lead_qualifications
       (lead_id,version,criterion,decision,recorded_at,sponsor,agent_id,operation_id,fit,follow_up,basis)
     SELECT r.id,?,?,?,?,?,?,?,?,?,?
     FROM lead_receipts r ${latestQualification}
-    WHERE r.release_id=? AND ${agent ? 'r.assessment_ref' : 'r.id'}=? AND r.synthetic=0 AND r.erased_at IS NULL
-      AND ${withinRetention} AND COALESCE(q.version,0)=?
+    WHERE r.release_id=? AND ${agent ? currentAssessment : 'r.id=?'} AND r.synthetic=0 AND r.erased_at IS NULL
+      AND ${withinRetention} AND COALESCE(q.version,0)=? ${agent ? '' : 'AND r.resent=?'}
       AND COALESCE(q.decision,'unknown')<>? AND ${activeOwner}
     RETURNING version`)
     .bind(version+1,criterion,decision,Date.parse(ctx.now),agent?.sponsor ?? ctx.actor,
       agent?.agentId ?? null,agent?.operationId ?? null,evidence?.fit ?? null,evidence?.followUp ?? null,evidence?.basis ?? null,
-      releaseId,reference,ctx.now,version,decision,agent?.sponsor ?? ctx.actor))
+      releaseId,reference,ctx.now,version,...agent ? [] : [resent],decision,agent?.sponsor ?? ctx.actor))
   if (!saved) throw new Invalid('Request unavailable or decision unchanged. Reopen Requests before correcting.',409)
   return saved.version
 }
@@ -92,13 +109,15 @@ export async function qualifyByAgent(ctx: Context, input: Input) {
 
 export async function qualify(ctx: Context, form: URLSearchParams) {
   const fields = ['releaseId','id','version','criterion','decision']
+  if (form.has('resent')) fields.push('resent')
+  const resent = form.get('resent') ?? '0'
   const { releaseId, id, version, decision } = Object.fromEntries(form)
   if (form.size !== fields.length || fields.some(key => !form.get(key)) ||
       !requestKey.test(releaseId) || !/^[a-f0-9]{64}$/.test(id) ||
-      !validVersion(version) || form.get('criterion') !== criterion ||
+      !validVersion(version) || !validVersion(resent) || form.get('criterion') !== criterion ||
       !decisions.some(value=>value===decision)) throw new Invalid('Check qualification')
 
-  await record(ctx,releaseId,id,Number(version),decision)
+  await record(ctx,releaseId,id,Number(version),decision,undefined,Number(resent))
   return releaseId
 }
 

@@ -10,7 +10,7 @@ import { stale } from './stale.ts'
 
 interface Row {
   approval:string, state:string, saved:string, release:string, url:string|null, lead:string|null, email:string|null, capturedAt:string, decision:string|null,
-  question:string|null, telephone:string|null, others:number, answered:number, unsure:number, also:string, went:'accepted'|'uncertain'|'sending'|null
+  question:string|null, telephone:string|null, history:string, resent:number, others:number, answered:number, unsure:number, also:string, went:'accepted'|'uncertain'|'sending'|null
   dealt:number, elsewhere:number
 }
 interface Other { at:string, question:string|null, telephone:string|null }
@@ -21,11 +21,11 @@ const answersOf = (states:string) => `(SELECT count(*) FROM held o JOIN lead_rep
 /** Who sent a request and what they wrote, for the approval page of an answer to it. The approval itself is readable
  * outside this installation, so it holds none of this. It is read here, when the signed-in owner opens the page. */
 async function people(db:D1Database, approval:string, now:string, mail?:ReplyMail) {
-  const {results} = await db.prepare(`WITH held AS (SELECT r.id,r.release_id,r.email,r.captured_at,r.question,r.telephone,q.decision,${dealtWith} AS dealt
+  const {results} = await db.prepare(`WITH held AS (SELECT r.id,r.release_id,r.email,r.captured_at,r.question,r.telephone,r.answer_history,r.resent,q.decision,${dealtWith} AS dealt
       FROM lead_receipts r ${latestQualification} WHERE r.synthetic=0 AND r.erased_at IS NULL AND ${withinRetention})
     SELECT p.id AS approval,p.state,p.saved,t.release_id AS release,r.id AS lead,r.email,r.captured_at AS capturedAt,r.decision,r.dealt,own.disposition AS went,
       (SELECT count(*) FROM held o WHERE lower(o.email)=lower(r.email) AND o.id<>r.id AND o.dealt) AS elsewhere,
-      r.question,r.telephone,json_extract(page.body,'$.url') AS url,
+      r.question,r.telephone,r.answer_history AS history,r.resent,json_extract(page.body,'$.url') AS url,
       (SELECT count(*) FROM held o WHERE lower(o.email)=lower(r.email) AND o.id<>r.id) AS others,
       ${answersOf("'accepted'")} AS answered,${answersOf("'uncertain','sending'")} AS unsure,
       (SELECT json_group_array(json_object('at',captured_at,'question',question,'telephone',telephone)) FROM
@@ -68,7 +68,7 @@ function said(row:Asked) {
   const why = noUse(row), stopped = stop ? `They told ${toldWhom(stop)} to stop.` : ''
   return `<div class="notice" data-request-person><h2>Who asked</h2><p class="target">${e(email)}</p>
     <p>Sent ${e(requestTime(capturedAt))}${url ? ' on '+e(url) : ''}</p>
-    ${question || telephone ? wrote({question,telephone},'class="words"') : '<p>They left their email address only.</p>'}
+    ${question || telephone || row.history !== '[]' ? wrote(row,'class="words"') : '<p>They left their email address only.</p>'}
     ${why ? `<p><b>${e(why)} A yes sends nothing.</b> Decline this one, so that it no longer waits.</p>` :
       state==='pending' ? '<p>If you decline because it does not fit or needs no answer, record it in Requests as ruled out too. Until then it stays open there.</p>' : ''}
     ${more}${stopped && stopped!==why ? `<p><b>${e(stopped)}</b></p>` : ''}

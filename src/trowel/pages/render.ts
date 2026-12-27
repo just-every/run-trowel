@@ -1,4 +1,5 @@
 import { notice } from '../leads/form.ts'
+import { hidden } from '../fields.ts'
 import { answerLimits, suggested, type RequestForm } from '../leads/asks.ts'
 import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
@@ -151,11 +152,11 @@ export function actionLink(id: string, labels: Labels = {}) {
   return `<a class="cta" href="${escape(labelled('/go/' + id, labels))}">`
 }
 
-function visitorAction(id:string,cta:string,form:boolean,receiver?:string,asks:RequestForm={}) {
+function visitorAction(id:string,cta:string,form:boolean,receiver?:string,asks:RequestForm={},fields='') {
   const label = escape(cta) + ' <span aria-hidden="true">→</span>'
   return form ? `
     <div class="action">
-      <form method="post" action="/lead/${id}">
+      <form method="post" action="/lead/${id}">${fields}
         <label class="email">Email address
           <input type="email" name="email" autocomplete="email" required aria-describedby="lead-notice">
         </label>
@@ -227,23 +228,47 @@ export function lookPreview(look?: Look) {
 /** A slip in the address can still be corrected while the form is open. The address itself is not repeated here. */
 export const correctable = 'If you mistyped your address, go back, correct it and send the form again.'
 
+interface Correction {
+  revision: string; form: URLSearchParams; correctAfter: string; repeat: boolean
+  asks?: RequestForm; receiver?: string
+}
+
+/** Back can open a fresh form. Keep this one available without echoing any answers or contact fields. */
+function correctionForm({ revision, form, correctAfter, repeat, asks, receiver }: Correction) {
+  const fields = ['release', 'request', 'start'].filter(name => form.has(name)).map(name => hidden(name, form.get(name))).join('')
+  const action = visitorAction(revision, 'Replace my answers', true, receiver, asks, fields + hidden('correctAfter', correctAfter))
+  return `<details${repeat ? ' open' : ''}>
+      <summary>Change my answers</summary>
+      <p>Use the same email and enter the complete answers you want us to use. A blank field clears that answer.
+      We keep earlier wording with your request until it expires or is erased.</p>
+      <p>Leaving a choice unticked takes it back where possible. Ticking it cannot bring back a choice you withdrew.</p>
+      ${action}</details>`
+}
+
 /** What a visitor reads after sending a request, in the look of the page they came from. */
-export function receivedPage(look: Look, next?: string, company = 'The company') {
+export function receivedPage(look: Look | undefined, next?: string, company = 'The company', edit?: Correction) {
+  const title = edit?.repeat ? 'Check your correction' : 'Request received'
+  const message = edit?.repeat
+    ? '<p class="answer">We kept the answers already on file because this may be a repeat of an earlier submission.</p><p>If this was a repeat, you can close this page.</p>'
+    : `<p class="answer">Thank you. ${escape(company)} received your request.</p>${next ? `
+      <p class="answer">${escape(next)}</p>` : ''}
+      <p>${correctable}</p>`
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Request received</title>
-  <style>${styles}${lookStyles({ ...look, photos: [] })}main { grid-template-columns: minmax(0, 1fr); max-width: 44rem; }</style>
+  <title>${title}</title>
+  <style>${styles}${look ? lookStyles({ ...look, photos: [] }) : ''}${edit ? askStyles : ''}
+    main { grid-template-columns: minmax(0, 1fr); max-width: 44rem; }
+    summary { margin-top: 1.5rem; font-weight: 700; cursor: pointer; }</style>
 </head>
 <body>
   <main>
     <div class="message">
-      ${logoMark(look)}<h1>Request received</h1>
-      <p class="answer">Thank you. ${escape(company)} received your request.</p>${next ? `
-      <p class="answer">${escape(next)}</p>` : ''}
-      <p>${correctable}</p>
+      ${look ? logoMark(look) : ''}<h1>${title}</h1>
+      ${message}
+      ${edit ? correctionForm(edit) : ''}
     </div>
   </main>
 </body>

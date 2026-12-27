@@ -74,7 +74,8 @@ export async function expireLeads(ctx: Context) {
     AND NOT EXISTS (SELECT 1 FROM lead_replies WHERE lead_id=r.id AND disposition='sending' AND started_at>?)`)
     .bind(ctx.now, ctx.actor, ctx.now, Date.parse(ctx.now)-lease)
   // A saved answer can hold what a visitor wrote. It goes first, so that it never outlasts their request.
-  const { results: wrote } = await ctx.db.prepare(`SELECT r.id FROM lead_receipts r WHERE ${pending} AND r.question IS NOT NULL`)
+  const { results: wrote } = await ctx.db.prepare(`SELECT r.id FROM lead_receipts r WHERE ${pending}
+    AND (r.question IS NOT NULL OR r.answer_history<>'[]')`)
     .bind(ctx.now).all<{id: string}>()
   for (const ids of parts(wrote.map(row => row.id))) await ctx.db.batch(heldCallErasure(ctx.db, ids))
   await ctx.db.batch([expire, ...await journal(ctx), update])

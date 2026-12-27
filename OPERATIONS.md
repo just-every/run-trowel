@@ -295,9 +295,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.47
+   git branch before-0.1.48
    git fetch origin --tags
-   git merge v0.1.47
+   git merge v0.1.48
    rer install
    ```
 
@@ -306,9 +306,30 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.47`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.47`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.48`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.48`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.48
+
+From 0.1.47, follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282 and the frozen lock. There is one migration, `0056_request_amendments.sql`, applied after `0055_dealt_elsewhere.sql` and before the new Worker serves. Without it `/health` answers 503 `migrations_missing`. No setting, scope, schedule or saved policy changes.
+
+**Before the switch,** [back up and prove the copy](#back-up-and-prove-the-copy). Have the owner go through the waiting assessments on `/agents` and decline each one that rests on an old reading of a request. The approval page does not show what the visitor wrote, so compare it with **Requests**.
+
+**After the update,** open **Requests** and read each request again before anybody decides.
+
+* **Old reviews are refused.** If a request was sent again on 0.1.47 or earlier, its old assessment reference no longer works. An agent's decision and the owner's yes to one both end in `revision_conflict`, and nothing is recorded. Reading the request gives it a new reference once. Check the current words, fit and wanted follow-up, then decide afresh. This can also hit a request where only the address changed.
+* **Unchanged requests** keep their reference, and a waiting decision about them still works.
+* **Overwritten words are gone.** Trowel cannot recover what 0.1.47 or earlier replaced. `resendsWithoutHistory` marks such a request.
+* **Recorded decisions stay.** A request that was marked **Qualified** before the update stays so, even if the visitor had cancelled. Trowel cannot tell which came first. Check those by hand and use **Correct qualification**.
+
+From here on each change is kept. See [Correcting a request](#correcting-a-request).
+
+**To undo,** have the owner press **Pause agents** on `/agents`, and let work in progress finish. Until you are on 0.1.48 again nobody edits a request, decides, approves or replies. Then put back the 0.1.47 Worker and assets together on the same store. This update brought a migration, so on a hosted copy follow the last step under [Update, and go back](#update-and-go-back). Keep 0056, its columns and the journal. Never reverse the migration or restore the backup for this. Leave the hourly schedule running, so that erasure and expiry go on.
+
+0.1.47 shows only the current words. It accepts a delayed first version as an edit, and it accepts the old reference of a request that was resent before the update and not read since. A ninth change to one request answers 500 there.
+
+**Forward again,** deploy 0.1.48 on the same store. Compare the requests, changes, decisions and totals with before, then press **Resume agents**. Pausing ends every approval that was waiting, so agents read the requests again and ask anew.
 
 ## Updating to v0.1.47
 
@@ -1084,7 +1105,25 @@ over from it. Its yes to marketing counts only while no stop is known for that a
 ticked before the stop. Historical delivery
 routing is preserved by rollback, including revocation.
 
-A page can also ask for a question and a telephone number, both optional for the visitor. They stand in `question` and `telephone` of `lead_receipts` since `0050_request_answers.sql` and are part of the request: erasure, expiry, backup and **Download all contacts** take them with the address. When the visitor sends the same form again, the question and the number of the last send stand for the whole request, under each address it brought, and one they leave out is gone. A backup from before that is refused like one from before an erasure. They never reach the request receiver, the goal receiver, the Business or a campaign count. An older Worker on the same store keeps serving such a page, but it stores the address only and refuses a form over 4,096 bytes. What is already stored stays, and a trigger removes it when that Worker erases or expires the request.
+### Correcting a request
+
+On the receipt open **Change my answers**. Enter the same email and all current answers, then choose **Replace my answers**. Blank clears the current field. Leaving choices unticked withdraws them where possible. Ticking a box cannot restore a withdrawn choice. A stale correction needs a fresh check against the latest receipt.
+
+The original open form also accepts edits. If earlier wording comes back, or the record of earlier sends is incomplete, **Check your correction** keeps the current answers and offers that same explicit choice. A retry adds no request, measurement or decision. Edits apply to the retained addresses from that form. Correcting an address keeps a separate receipt for it but adds no measured inquiry. Opening the page afresh makes a separate request, even with the same address and words. Back can also reload the page.
+
+In **Requests** match the release, request ID and capture time. Open **Compare earlier answers** for the words in order, change times, explicit corrections and repeats. A repeat marker dates the first return of those words after the indicated change. It cannot distinguish a delayed retry from a change of mind. Even an explicit change proves neither identity nor purchasing authority.
+
+A changed answer reopens a positive or negative qualification as **Unknown**. Earlier assessment references and waiting replies become stale. Verify fit and wanted follow-up independently before recording a new decision. Reopen to verify it. An answer that already went stays on record.
+
+Only the current question and telephone field go in **Download all contacts**. Earlier questions can contain personal details. They stay with the contact under the same access, backup, erasure and expiry rules. The history records only whether the telephone field was filled in. It keeps eight changes and refuses further edits. Changes do not extend retention. With the latest journal, replacing or removing a supplied answer blocks restoring an older backup. The request receiver, goal receiver, Business and campaign counts get none of the answers.
+
+**Upgrade and return.** Apply `0056_request_amendments.sql` after `0055_dealt_elsewhere.sql` before serving this build. To [restore a v0.1.47 archive](#back-up-and-prove-the-copy), use an empty installation and the latest journal. The upgrade leaves recorded decisions and evidence intact. Check older decisions privately. A resend might have changed only the address, and Trowel cannot recover overwritten answers or tell when a decision was made relative to that resend.
+
+For a request resent before history was kept, the Worker refuses an old assessment reference immediately, including on a waiting approval. Opening the request in **Requests** or reading it with qualification access gives it a fresh reference once. A disputed submission can do this first and still needs confirmation. Check the current answers, fit and wanted follow-up before deciding again. Requests with no resend keep their assessment reference.
+
+For a temporary return, press **Pause agents** on `/agents`, drain work in progress and hold edits, approvals and replies. Put back the v0.1.47 Worker and assets together on the same migrated store and journal. Never reverse 0056 or restore a snapshot for this. The older Worker lacks the check on earlier resends, shows only current answers and can accept a delayed POST as an edit. Keep erasure and expiry running. Return to this build on the same store and verify the request IDs, changes, decisions and totals before resuming.
+
+For the offline journey, build v0.1.47 (`f7a926afafa6b392d3ff81916a2b01fb8e781720`) in a separate checkout and build this version here. Run `TROWEL_V047_DIST=/path/to/v0.1.47/dist node --experimental-strip-types --test tests/request-amendment-worker.mjs`. This includes cancellations on 0055, the upgrade, reads before and after the decisions, a paused return and expiry. Run `node --experimental-strip-types --test tests/request-form.test.mjs tests/restore-guard.test.mjs` for older archives and the journal checks.
 
 ### Optional request receiver
 

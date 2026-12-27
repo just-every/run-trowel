@@ -52,3 +52,5 @@ await import('./copy-worker.mjs')
 await import('./own-keys-worker.mjs')
 // The website check, from the owner's proof to what their agent is told.
 await import('./site-check-worker.mjs')
+// The same request after a restart, a delayed resend and a deliberate correction.
+await import('./request-amendment-worker.mjs')

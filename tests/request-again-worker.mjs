@@ -126,6 +126,11 @@ test('an answer to a request that already fits also ends when the visitor asks s
   assert.equal(messages.length,0)
   const {items} = await call('lead.requests',{releaseId:item.releaseId},undefined,intake)
   assert.equal(items.find(({id})=>id===item.id).visitorWrote,'Do you fit boilers?')
+  // A new approval cannot use the assessment of the earlier question. Check fit again first.
+  assert.equal((await status(item)).decision,'unknown')
+  await call('lead.reply',await args(item),'revision_conflict',access)
+  assert.equal(messages.length,0)
+  assert.equal(await save(await fields(item),'qualified'),303)
   assert.equal((await decide(await call('lead.reply',{...await args(item),idempotency_key:randomUUID()},'approval_required',access))).approval.state,'executed')
   assert.equal(messages.length,1)
 })

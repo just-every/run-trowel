@@ -95,6 +95,8 @@ The [manager guide](src/trowel/agent/README.md#count-measured-inquiries) shows h
 
 In **Requests**, open the original release, including an older one if needed. Match the exact request ID and capture time. Two inquiries from one address can have different answers. Under **fit-v1**, choose **Qualified** only when the business has verified both that the stated need fits this offer and that the requester wants follow-up. Choose **Ruled out** if either is known to be false. Leave incomplete evidence **Unknown**. Submission, marketing permission and delivery alone establish neither condition.
 
+For an amended request, open **Compare earlier answers**. A repeat can be an old submission or a change of mind. Check the current need and wanted follow-up independently before deciding again. See [Correcting a request](OPERATIONS.md#correcting-a-request) for what survives a restart and how to handle an earlier version.
+
 Use **Record qualification**, then reopen the request to check the decision. Use **Correct qualification** to change it or return it to **Unknown**. If another decision won, refresh and review before acting. No notes, handoffs or messages are involved. Contact erasure and expiry remove all decisions for that inquiry.
 
 To keep decisions owner-only, leave `trowel:lead:qualify` ungranted. To delegate, give an owner-sponsored manager this explicit scope and separate intake read access. Decide whether sensitive work runs autonomously, needs prior approval or gets reviewed afterwards. The manager must already have authorised evidence for the exact request. Trowel checks consistency with the decision and cannot establish the truth of the evidence.
