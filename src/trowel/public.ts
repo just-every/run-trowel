@@ -26,9 +26,21 @@ export const htmlHeaders = {
 const count = (ctx: Context, release: Release, kind: 'visit' | 'click', labels: Labels) =>
   record(ctx, release, kind, crypto.randomUUID(), labels).catch(error => uncounted(kind, error))
 
+async function clickRelease(ctx: Context, page: Revision, live: Release, query: URLSearchParams) {
+  const ids = query.getAll('release')
+  if (ids.length > 1) return null
+  if (ids[0] === live.id) return live
+  // An older revision-only link is ambiguous once two releases could have served it.
+  const { results } = await ctx.db.prepare(`SELECT body FROM tw_releases
+    WHERE slug=? AND action<>'unpublish' AND json_extract(body,'$.revision')=?
+      ${ids.length ? 'AND id=?' : ''} LIMIT 2`)
+    .bind(page.slug, page.id, ...ids).all<{body: string}>()
+  return results.length === 1 ? JSON.parse(results[0].body) as Release : null
+}
+
 export async function publicPage(ctx: Context, request: Request, handoff?: Handoff): Promise<Response | null> {
-  const path = new URL(request.url).pathname
-  const match = /^\/(p|go|lead)\/([a-z0-9-]+)$/.exec(path)
+  const url = new URL(request.url)
+  const match = /^\/(p|go|lead)\/([a-z0-9-]+)$/.exec(url.pathname)
   if (!match) return null
   const [, kind, key] = match
   if (kind === 'lead' ? request.method !== 'POST' : !['GET','POST'].includes(request.method)) {
@@ -82,18 +94,21 @@ export async function publicPage(ctx: Context, request: Request, handoff?: Hando
     if (request.method !== 'GET') return new Response(null, { status: 405 })
     let html: string | null = row.html
     if (page.brief.href === 'lead') html = row.leadForm ? leadPage(row.html, release.id, publicRequest(measure), labels) : null
+    else if (measure) html = html.replace(actionLink(page.id), () => actionLink(page.id, labels, release.id))
     if (html === null) throw new Invalid('Lead form unavailable', 503)
     if (measure) await count(ctx, release, 'visit', labels)
-    html = labelQuestions(html.replace(actionLink(page.id), () => actionLink(page.id, labels)), release.url, labels)
+    html = labelQuestions(html, release.url, labels)
     return new Response(html, { headers: { ...headers, 'Cache-Control': 'no-store, no-transform' } })
   }
   if (kind === 'go' && page.brief.href !== 'lead') {
     const target = new URL(page.brief.href)
     if (target.protocol !== 'https:' || target.username || target.password) throw new Invalid('Invalid destination')
     carryLabels(target, labels, handoff)
-    if (measure) {
-      if (handoff && !page.omitGoalReference) await attachReference(target, ctx.origin, release.id, handoff)
-      await count(ctx, release, 'click', labels)
+    const served = measure && await clickRelease(ctx, page, release, url.searchParams)
+      .catch(error => uncounted('click', error))
+    if (served) {
+      if (handoff && !page.omitGoalReference) await attachReference(target, ctx.origin, served.id, handoff)
+      await count(ctx, served, 'click', labels)
     }
     // The company's own site learns which host sent the visitor, never the page or its labels.
     return new Response(null, { status: 303, headers: { Location: target.href, 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin' } })

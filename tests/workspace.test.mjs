@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commands } from '../src/trowel/commands.ts'
 import { publicPage } from '../src/trowel/public.ts'
+import { readGoalReference } from '../src/trowel/outcomes/handoff.ts'
 import { listAnswers } from '../src/trowel/answers.ts'
 import { history } from '../src/trowel/agent/history.ts'
 import { visitor } from './visitor.mjs'
@@ -13,16 +14,58 @@ const url = origin + '/p/' + slug
 const now = '2026-01-05T00:00:00.000Z'
 const day = n => `2026-01-0${n}T00:00:00.000Z`
 
-function setup(t) {
+function setup(t, handoff) {
   const db = store()
   t.after(() => db.close())
   const ctx = { db, origin, actor: 'operator', now }
   return {
     db,
     call: (name, input = {}) => commands[name](ctx, input),
-    visit: (path, init) => publicPage(ctx, new Request(new URL(path, origin), visitor(init))),
+    visit: (path, init) => publicPage(ctx, new Request(new URL(path, origin), visitor(init)), handoff),
   }
 }
+
+test('after Restore, old and fresh buttons credit the releases that served the same revision', async t => {
+  const destination = 'https://offer.example.org/start?plan=team%20trial#signup'
+  const handoff = { destination, secret: crypto.randomUUID() }
+  const { call, visit } = setup(t, handoff)
+  t.mock.method(globalThis, 'fetch', visit)
+  const fact = { assertion: 'Trials are available.', source: 'https://offer.example.org/', capturedAt: now }
+  const { id: observationId } = await call('change.observe_site', { companySite: fact.source, question: 'Trial?', fact })
+  async function publish(cta, prior) {
+    const { revision } = await call('change.propose', {
+      observationId, slug, previous: prior?.revision, rationale: 'Try a new button.',
+      brief: { audience: 'Teams', channel: 'Search', offer: fact.assertion, goal: 'Trial', cta, href: destination, fact },
+      copy: { title: 'Trial?', heading: 'Trial?', answer: fact.assertion, description: fact.assertion, indexed: false },
+    })
+    return call('release.publish', { revisionId: revision.id, expected: prior?.id ?? null, operation: revision.id })
+  }
+  async function button(release, campaign) {
+    assert.equal((await call('release.verify', { releaseId: release.id })).outcome, 'verified')
+    const html = await (await visit(release.url + '?utm_campaign=' + campaign)).text()
+    return /href="(\/go\/[^"]+)"/.exec(html)[1].replaceAll('&amp;', '&')
+  }
+  const first = await publish('Learn more')
+  const old = await button(first, 'spring')
+  const second = await publish('View offer', first)
+  const third = await publish('Continue', second)
+  assert.equal((await visit(old)).status, 404)
+  const back = await call('release.rollback', { releaseId: first.id, expected: third.id, operation: 'restore' })
+  assert.equal(back.revision, first.revision)
+  assert.notEqual(back.id, first.id)
+  const fresh = await button(back, 'summer')
+  for (const [link, release, campaign] of [[old, first, 'spring'], [fresh, back, 'summer']]) {
+    const click = await visit(link)
+    assert.equal(click.status, 303)
+    const { campaigns } = await call('campaign.results', { releaseId: release.id })
+    assert.deepEqual(campaigns.named.map(c => [c.utm_campaign, c.visits, c.clicks]), [[campaign, 1, 1]])
+    assert.equal(await readGoalReference(new URL(click.headers.get('Location')), origin, handoff), release.id)
+  }
+  // A link from before buttons named their release still works, but could belong to either one.
+  assert.equal((await visit('/go/' + first.revision)).headers.get('Location'), destination)
+  const { current, previous } = await call('campaign.results', { releaseId: back.id, previousReleaseId: first.id })
+  assert.deepEqual([previous.counts.clicks, current.counts.clicks], [1, 1])
+})
 
 test('workspace follows the public route after releases and checks are restored in reverse order', async t => {
   const { db, call, visit } = setup(t)

@@ -295,9 +295,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.49
+   git branch before-0.1.50
    git fetch origin --tags
-   git merge v0.1.49
+   git merge v0.1.50
    rer install
    ```
 
@@ -306,9 +306,27 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.49`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.49`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.50`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.50`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.50
+
+From 0.1.49 follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282 and the frozen lock. No migration, setting, permission, approval or schedule changes. For an earlier starting version follow the intervening instructions too, including [0.1.49](#updating-to-v0149).
+
+**Before the switch,** pause publication changes, restores and decisions based on campaign results. Let work in progress finish. Keep a private record of the switch time, live and earlier release IDs, revision IDs, destinations and counts. [Back up and prove the copy](#back-up-and-prove-the-copy). Switch the Worker and its own assets together at the same origin with the same stores and bindings. Keep `0056_request_amendments.sql`, the migration ledger and the latest erasure journal.
+
+**After the update,** check `/health`, the live page and its destination. Use **Check live revision** or `trowel.release.verify` under existing authority. A verification read checks the saved revision without counting a visit or adding a release ID to its button. For a manual check send `DNT: 1`. Leave the page published. No republish or change to the saved artifact is needed.
+
+**Choosing an answer after Restore.** Each **Restore and check** makes a new publication, even when you bring the same revision back twice. Under **Release history** expand **Artifact and actor** for the full release ID, or read `trowel.workspace.read({view: "releases"})`. Match each ID to its revision and publication time. Read `trowel.campaign.results({releaseId})` separately for each. Compare `current.counts` and `campaigns.named` over comparable periods. The Results panel shows the current publication even when you select an older revision.
+
+* A measured link from the original tab credits the original release when that revision is live again. A newly opened page credits the restored release. Each visit stays where it was recorded. A click can fall on a later UTC date than its visit, outside a short reporting window. A configured [signed goal reference](#carry-the-clicked-release-to-a-signup-server) follows the same release as the click.
+* A tab opened before the update can have only the revision in its link. If just one publication could have served it, that publication still gets credit. Otherwise the link still opens the destination but leaves no click or goal reference. This can undercount clicks. With a different revision live or the page unpublished, the old link returns 404.
+* Links can be copied, edited or reused. Neither a campaign label nor a signed reference establishes who clicked. A click alone cannot confirm a signup. Past counts and outstanding references stay as recorded. Flag uncertain periods and collect fresh evidence before choosing between answers. Never move counts or replay clicks or goals.
+
+**To undo,** pause and record the same details again. Let active work finish and back up. Put back the 0.1.49 Worker and its matching assets together on the retained stores, bindings, 0056, ledger and journal. Never reverse SQL or restore a snapshot for this. Check health and the live release again. Version 0.1.49 ignores the new field, even in a tab opened on 0.1.50. It can again give the restored publication a click and a signed reference that belong to an earlier one.
+
+**Forward again,** switch both parts to 0.1.50, repeat the checks above and mark the return interval in your records. Open tabs from 0.1.49 still have the older links. Refresh your own tabs. Keep affected comparisons on hold until you have comparable fresh measurements.
 
 ## Updating to v0.1.49
 
@@ -1126,7 +1144,9 @@ An older backup brings back whoever was erased after it was taken and forgets ev
 
 ## Public routes and measurement
 
-Only published revisions are served at `/p/{slug}`. A request to `/go/{revision}` counts a link activation and redirects to the revision’s HTTPS destination. `/lead/{revision}` accepts same-origin form submissions. Processing consent and optional marketing consent are separate. Reusing the same submitted form
+Only published revisions are served at `/p/{slug}`. For an ordinary measured link Trowel adds `release` to the internal `/go/{revision}` address. The revision must still be live. Trowel checks the release against that revision before counting the click or adding a signed reference. A repeated, unknown or mismatched release, or an ambiguous [older link](#updating-to-v0150), still redirects to the revision’s HTTPS destination without either. The internal field stays off the destination URL. Opt-outs, experiment forms and request forms keep their existing rules.
+
+`/lead/{revision}` accepts same-origin form submissions. Processing consent and optional marketing consent are separate. Reusing the same submitted form
 records one request. Sent again without a choice, it takes that choice back unless the receiver may already have the request. Replaced and retired forms cannot accept new submissions. Owners open
 **Requests** in release history to view and erase contact details. The form sends no email.
 Contact details go 30 days after the request, and with them the yes to marketing. They go sooner where the captured destination policy says so. Expired

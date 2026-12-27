@@ -147,9 +147,11 @@ function asked({question,telephone}:RequestForm) {
         ` : '')
 }
 
-/** The opening tag of a page's link, with the labels its visitor arrived with. */
-export function actionLink(id: string, labels: Labels = {}) {
-  return `<a class="cta" href="${escape(labelled('/go/' + id, labels))}">`
+/** Only a served link knows its release. The saved artifact names the revision alone. */
+export function actionLink(revisionId: string, labels: Labels = {}, releaseId?: string) {
+  const path = labelled('/go/' + revisionId, labels)
+  const served = releaseId ? (path.includes('?') ? '&' : '?') + 'release=' + encodeURIComponent(releaseId) : ''
+  return `<a class="cta" href="${escape(path + served)}">`
 }
 
 function visitorAction(id:string,cta:string,form:boolean,receiver?:string,asks:RequestForm={},fields='') {

@@ -53,10 +53,11 @@ async function publish(t, {call, request, origin, cookie}, args, expected) {
   const live = await request(release.url)
   assert.equal(live.headers.get('X-Trowel-Release'), release.id)
   const html = await live.text()
-  assert.equal(html, await page.text())
+  const href = `/go/${revisionId}?release=${release.id}`
+  assert.equal(html, (await page.text()).replace(`href="/go/${revisionId}"`, `href="${href}"`))
   const {heading, title, description, answer} = args.copy
   for (const fragment of [`<h1>${heading}</h1>`, `<title>${title}</title>`, `name="description" content="${description}"`,
-    `<strong>${args.brief.offer}</strong>`, `class="answer">${answer}</p>`, `href="/go/${revisionId}">${args.brief.cta}`]) {
+    `<strong>${args.brief.offer}</strong>`, `class="answer">${answer}</p>`, `href="${href}">${args.brief.cta}`]) {
     assert.ok(html.includes(fragment), fragment)
   }
   assert.doesNotMatch(html, /Private|project planning workspace|How do teams plan projects|brings project boards|studio\.example/i)
@@ -145,10 +146,10 @@ test('built Worker publishes two authored answers, compares them and restores a 
   await call('release.publish', {revisionId:a.revision,expected:current,operation:'stale'}, 'revision_conflict')
   const undo = await call('release.rollback', {releaseId:a.id,expected:current,operation:'restore'})
   assert.equal((await call('release.verify', {releaseId:undo.id})).outcome, 'verified')
-  assert.equal(await (await request(undo.url)).text(), a.html)
+  assert.equal(await (await request(undo.url)).text(), a.html.replace('?release='+a.id, '?release='+undo.id))
   const legacy = await call('release.rollback', {releaseId:old.id,expected:undo.id,operation:'legacy'})
   assert.equal((await call('release.verify',{releaseId:legacy.id})).outcome,'verified')
-  assert.equal(await (await request(old.url)).text(),original)
+  assert.equal(await (await request(old.url)).text(), original.replace('?release='+old.id, '?release='+legacy.id))
 })
 
 test('built Worker binds handoff to the submitted disclosure and live authority across restart', async t => {
