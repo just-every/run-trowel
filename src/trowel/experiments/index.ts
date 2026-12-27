@@ -3,7 +3,7 @@ import { Invalid } from '../model.ts'
 import type { Command, Context, Input } from '../model.ts'
 import { localReport } from './report.ts'
 import { requireVane } from './routing.ts'
-import { findExperiment, identifier, readConfig, receipt, requireExperiment, verifiedRelease, verifyPair } from './store.ts'
+import { findExperiment, finishReceipt, identifier, readConfig, receipt, requireExperiment, verifiedRelease, verifyPair } from './store.ts'
 import type { FinishReceipt } from './store.ts'
 import type { VaneExperiments, VaneReport } from './vane.ts'
 
@@ -65,9 +65,7 @@ async function finish(ctx: Context, input: Input): Promise<FinishReceipt> {
   let finished = experiment.finished
   if (!finished) {
     const release = await verifiedRelease(ctx, releaseId, url)
-    const next: FinishReceipt = {
-      ...receipt(ctx), event: 'experiment.ended', experimentId: id, url, releaseId, revision: release.revision,
-    }
+    const next = finishReceipt(ctx, experiment, releaseId, release.revision)
     await ctx.db.prepare('UPDATE tw_experiments SET finished = ? WHERE id = ? AND finished IS NULL')
       .bind(JSON.stringify(next), id).run()
     finished = (await requireExperiment(ctx, id)).finished
@@ -92,7 +90,7 @@ async function results(ctx: Context, input: Input, vane?: VaneExperiments) {
   const summary = { experiment, source: measurement.source }
   if (!experiment.started) return { ...summary, status: 'not_started', report: null }
   if (measurement.source === 'local') {
-    const report = await localReport(ctx, experiment.id, measurement.assignmentWindowSeconds, measurement.minimumSamplePerArm, experiment.config.metric, measurement.treatmentPercent, !!experiment.finished)
+    const report = await localReport(ctx, experiment, measurement)
     return { ...summary, status: 'reported', report }
   }
   if (!vane) return { ...summary, status: 'unavailable', reason: 'vane_connector_unavailable', report: null }

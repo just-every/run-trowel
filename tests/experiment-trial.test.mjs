@@ -462,6 +462,7 @@ test('an in-flight form cannot cross a guarded finish or a superseding rollback'
   const crossingFinish = await hold(exposed)
   const end = done(await write('experiment.finish',finish))
   assert.equal(end.revision,a.revision)
+  assert.ok(!('goalReceiver' in end))
   const verify = async releaseId => assert.equal(done(await write('release.verify',{releaseId})).outcome,'verified')
   await verify(end.publishedReleaseId)
   await crossingFinish()

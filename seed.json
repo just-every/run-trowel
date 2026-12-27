@@ -1,7 +1,7 @@
 {
   "id": "trowel",
   "name": "Trowel",
-  "version": "0.1.45",
+  "version": "0.1.46",
   "importScopes": [
     "trowel:search:write",
     "trowel:page:write",

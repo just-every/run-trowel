@@ -243,6 +243,25 @@ test('one report ranks the searches to answer, then dates show what each live pa
   // The same search listed for one page is already inside its own row.
   done(await add([{ query: 'team size', url: url('trial'), impressions: 55, clicks: 2 }], table))
   assert.deepEqual((await ranked()).reportTotals.map(r => r.listed), [{ rows: 2, impressions: 90, clicks: 3 }])
+
+  // A search without a page covers only its own detail, even across ranked pages.
+  const mixed = { ...table, source: 'Colour report', end: date(2) }
+  const colours = args => ranked({ source: mixed.source, ...args })
+  const provider = { impressions: 120, clicks: 12 }
+  const red = { query: 'red', impressions: 10, clicks: 1 }
+  done(await add([provider, { query: 'blue', url: url('blue'), impressions: 90, clicks: 9 }], mixed))
+  assert.deepEqual((await colours()).reportTotals[0].listed, { rows: 1, impressions: 90, clicks: 9 })
+  done(await add([red], mixed))
+  assert.equal(done(await add([red], mixed)).alreadyRecorded, 1)
+  const bluePage = await colours({ limit: 1 })
+  const redPage = await colours({ limit: 1, after: bluePage.next })
+  assert.deepEqual([...bluePage.items, ...redPage.items].map(r => [r.query, r.url]), [['blue', url('blue')], ['red', null]])
+  assert.deepEqual(bluePage.reportTotals, [{ ...mixed, ...provider, listed: { rows: 2, impressions: 100, clicks: 10 } }])
+  assert.deepEqual(redPage.reportTotals, bluePage.reportTotals)
+  done(await add([{ query: 'blue', impressions: 100, clicks: 10 }], mixed))
+  assert.deepEqual((await colours()).reportTotals, [{ ...mixed, ...provider, listed: { rows: 2, impressions: 110, clicks: 11 } }])
+  done(await add([{ query: 'green', url: url('green'), impressions: null, clicks: 1 }], mixed))
+  assert.deepEqual((await colours()).reportTotals, [{ ...mixed, ...provider, listed: { rows: 3, impressions: null, clicks: 12 } }])
   sql.exec("DELETE FROM tw_observations WHERE json_extract(body,'$.coverage')='Export'")
 
   // One mistyped year must not hide the real count for good.

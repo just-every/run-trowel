@@ -5,7 +5,7 @@ import { evidenceGuard, revision, staleEvidence } from '../revisions.ts'
 import { picturesGuard, requirePictures } from '../look/store.ts'
 import { experimentQualification } from './qualification.ts'
 import { commands, prepare as savePlan } from './index.ts'
-import { readConfig, receipt, requireExperiment, verifyPair, type Config } from './store.ts'
+import { finishReceipt, readConfig, receipt, requireExperiment, verifyPair, type Config } from './store.ts'
 
 function arm(config: Config, id: string) {
   return id === config.controlReleaseId || id === config.treatmentReleaseId
@@ -78,7 +78,8 @@ async function start(ctx: Context, input: Input) {
 export async function finish(ctx: Context, input: Input) {
   const expected = field(input, 'expected')
   const releaseId = field(input, 'releaseId')
-  const { id, config, started, finished } = await requireExperiment(ctx, field(input, 'id'))
+  const experiment = await requireExperiment(ctx, field(input, 'id'))
+  const { id, config, started, finished } = experiment
   if (!arm(config, releaseId)) throw new Invalid('Choose the control or treatment release')
   if (started?.expected !== expected || finished && (finished.superseded || finished.releaseId !== releaseId)) {
     throw new Invalid('Review the current live release and experiment before finishing', 409)
@@ -88,8 +89,7 @@ export async function finish(ctx: Context, input: Input) {
   if (chosen.body.url !== config.url || config.url !== ctx.origin + '/p/' + chosen.slug) {
     throw new Invalid('Different publication origin', 409)
   }
-  const decision = { ...receipt(ctx), event: 'experiment.ended' as const, experimentId: id,
-    url: config.url, releaseId, revision: chosen.body.revision }
+  const decision = finishReceipt(ctx, experiment, releaseId, chosen.body.revision)
   await publish(ctx, { expected, releaseId, operation: decision.id }, 'rollback', decision)
   return (await requireExperiment(ctx, id)).finished
 }

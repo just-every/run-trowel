@@ -80,9 +80,9 @@ export function testResults(w:Workspace,d:Detail,owner:boolean){
  <small>All inquiries on each release, including outside this test and without measurement.
  Unknown includes erased and expired requests. These counts do not affect the test decision or establish sales.</small></section>` : ''}`:''}
  <p>Minimum sample ${r.reasons.includes('minimum_sample')?'not reached':'reached'} · ${r.minimumSamplePerArm} per arm.
- ${r.decision==='inconclusive'?'Inconclusive.':''} ${silent?'No receiver is connected, so a confirmed goal can happen without showing here.':''} ${r.reasons.includes('interval_includes_parity')?'The interval includes parity.':''}
+ ${r.decision==='inconclusive'?'Inconclusive.':''} ${e(r.goalCoverage??'')} ${r.reasons.includes('interval_includes_parity')?'The interval includes parity.':''}
  ${r.imbalance.flagged?'Imbalance detected.':''}</p><small>Counts only. No causal claim.</small>
- <p>Assignment window · ${r.assignmentWindowSeconds} seconds. ${r.interval?'95% interval for the difference in '+(clicks?'click':leads?'accepted inquiry':'confirmed goal')+' rates · '+r.interval.lower.toFixed(3)+' to '+r.interval.upper.toFixed(3):silent?'No interval without reported goals.':'No interval until both arms have mature assignments.'}</p>
+ <p>Assignment window · ${r.assignmentWindowSeconds} seconds. ${r.interval?'95% interval for the difference in '+(clicks?'click':leads?'accepted inquiry':'confirmed goal')+' rates · '+r.interval.lower.toFixed(3)+' to '+r.interval.upper.toFixed(3):silent?'No interval because goals may be missing.':'No interval until both arms have mature assignments.'}</p>
  <details><summary>Test design and coverage</summary><p>${e(config.hypothesis)}</p><p>${e(r.coverage)}</p></details>`:
  `<p>${x.started?'Report unavailable.':'Test has not started.'}</p>`}
  ${finished?.superseded?'Superseded by another release.':finished?`<b>Kept revision ${e(finished.revision.slice(0,8))} · ${date(finished.at)}</b>`:

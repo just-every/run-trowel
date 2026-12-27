@@ -76,11 +76,13 @@ export async function rankedReports(ctx: Context, input: Input) {
     ctx.db.prepare(reports + ` SELECT subject, sum(inside) total, sum(NOT inside) overlapping FROM latest GROUP BY subject`)
       .bind(...bindings),
     // The provider's own total beside what its rows add up to. A missing count leaves the sum unknown.
-    // A search listed alone already holds its clicks on each page, so rows that also name a page count only when no search stands alone.
+    // Count each query's aggregate when present. Otherwise count all its page rows.
     ctx.db.prepare(reports + `, listing AS (
         SELECT *, json_extract(body,'$.source') source, json_extract(body,'$.coverage') coverage,
           json_extract(body,'$.impressions') impressions, json_extract(body,'$.clicks') clicks,
-          subject=? AND paged=min(paged) OVER (PARTITION BY json_extract(body,'$.source'), json_extract(body,'$.coverage'), firstDay, lastDay, subject) listed
+          subject=? AND paged=min(paged) OVER (
+            PARTITION BY json_extract(body,'$.source'), json_extract(body,'$.coverage'), firstDay, lastDay, subject, json_extract(body,'$.query')
+          ) listed
         FROM latest WHERE inside AND evidence IS NULL)
       SELECT source, coverage, firstDay start, lastDay AS "end",
         max(CASE WHEN subject='total' THEN impressions END) impressions, max(CASE WHEN subject='total' THEN clicks END) clicks, sum(listed) AS rows,
@@ -104,6 +106,6 @@ export async function rankedReports(ctx: Context, input: Input) {
       ({ ...total, listed: { rows, impressions: listedImpressions, clicks: listedClicks } })),
     next: found.length > limit ? items.at(-1)!.id : null,
     note: 'Latest capture of each report that lies wholly inside these dates, for one subject: query, page or total. others counts the rows of the other two. ' +
-      'reportTotals sets the total the provider gave beside the sum of its listed rows, for the 20 latest reports with both. Searches add up to less because a provider leaves rare ones out. Pages can add up to more because one search can show several. Quote the total, never the sum. overlapping counts reports left out because they cross them. ' +
+      'reportTotals sets the total the provider gave beside the sum of its listed rows, for the 20 latest reports with both. For each query, listed uses its aggregate if present, otherwise its page rows. Providers may omit rare searches, and one search can show several pages. Quote the provider total, never the sum. overlapping counts reports left out because they cross the requested dates. ' +
       'Never add reports whose dates overlap. A null count or position was not reported. page is the live page at that address.' }
 }

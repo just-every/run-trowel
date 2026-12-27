@@ -145,9 +145,13 @@ test('explicit consent, stable assignments, visit deduplication and verified goa
   assert.equal(await convert({ ...conversion, eventId: 'goal-2' }), false)
 
   await run('finish', { id: plan.id, releaseId: 'control' }, 5)
+  // This host records exposures without native clicks. The second one can still convert.
+  const withoutReceiver = async seconds => (await commands['experiment.results']({ ...ctx(seconds), goalReceiver: false }, { id: plan.id })).report
+  assert.ok((await withoutReceiver(5)).reasons.includes('goals_not_reported'))
   assert.equal(await recordExperimentConversion(ctx(6), 'granted', {
     ...conversion, ...second, eventId: 'goal-2', occurredAt: at(6),
   }), true)
+  assert.ok(!(await withoutReceiver(7)).reasons.includes('goals_not_reported'))
   const report = (await run('results', undefined, 62)).report
   const arm = report[assigned.arm]
   assert.equal(report.assignmentWindowSeconds, 60)

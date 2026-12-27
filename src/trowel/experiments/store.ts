@@ -1,6 +1,7 @@
 import { loopbackOrigin } from '../publishing.ts'
 import { field, Invalid } from '../model.ts'
 import type { Context, Input, Release } from '../model.ts'
+import { receiverState } from '../outcomes/reported-goals.ts'
 import type { VaneMapping } from './vane.ts'
 
 export type Arm = 'control' | 'treatment'
@@ -35,6 +36,8 @@ export interface FinishReceipt extends Receipt {
   revision: string
   publishedReleaseId?: string
   superseded?: boolean
+  /** Confirmed tests only. Absent where nothing recorded it: an older finish, or another release that ended the test. */
+  goalReceiver?: ReturnType<typeof receiverState>
 }
 
 export interface Experiment {
@@ -185,4 +188,13 @@ export async function routedExperiment(ctx: Context, url: string): Promise<Exper
 
 export function receipt(ctx: Context): Receipt {
   return { id: crypto.randomUUID(), actor: ctx.actor, at: ctx.now }
+}
+
+// Save receiver configuration with the choice. It cannot establish delivery.
+export function finishReceipt(ctx: Context, { id, config }: Experiment, releaseId: string, revision: string): FinishReceipt {
+  const confirmed = config.measurement.source === 'local' && (config.metric ?? 'confirmed') === 'confirmed'
+  return {
+    ...receipt(ctx), event: 'experiment.ended', experimentId: id, url: config.url, releaseId, revision,
+    ...(confirmed && { goalReceiver: receiverState(ctx) }),
+  }
 }

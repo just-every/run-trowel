@@ -295,9 +295,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.45
+   git branch before-0.1.46
    git fetch origin --tags
-   git merge v0.1.45
+   git merge v0.1.46
    rer install
    ```
 
@@ -306,9 +306,22 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.45`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.45`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.46`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.46`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.46
+
+From 0.1.45, follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282 and the frozen lock. There is no new migration, setting, scope, schedule or approval requirement. The last migration remains `0055_dealt_elsewhere.sql`.
+
+**Before the switch,** [back up and prove the copy](#back-up-and-prove-the-copy). Keep the goal receiver connected until the last assignment expires. Leave running tests and waiting approvals in place.
+
+**After the update,** check both revisions of a running test in **Results**. Preparing the next test on the same release leaves the counts and finish action on the running test. Read a particular plan or history with `trowel.experiment.results({id})`.
+
+* A local test of confirmed goals finished without a receiver stays inconclusive even after reconnecting. It still counts eligible goals that arrive before assignment expiry. If none arrived and coverage is missing, both arms show **Not reported**. A measured zero stays zero. The receiver setting alone cannot establish delivery. See [how to read coverage](src/trowel/agent/README.md#read-a-test-whose-goals-may-be-missing).
+* Reopen an imported search report with `trowel.search.observations` in the ranked view. For each query, `reportTotals[].listed` counts its total if present, otherwise its page rows. For example, rows covering 100 impressions and 10 clicks may sit beside a provider total of 120 and 12. Quote the provider total. No reimport is needed.
+
+**To undo,** restore the 0.1.45 Worker and assets on the same store. For a hosted copy use `rer deploy --put-back VERSION_ID` as above. The older version preserves the extra field in completed tests but ignores it. It can hide a running test behind a plan, show a direction despite missing goals and undercount mixed search reports. Use the experiment ID, hold conclusions where goals may be missing and use provider totals. Tests finished on 0.1.45 show `not_recorded` for receiver status at the finish once you go forward again.
 
 ## Updating to v0.1.45
 
@@ -1149,7 +1162,9 @@ WHERE id = 'request-v1' AND EXISTS (
 
 To accept downstream goals, bind one dedicated high-entropy secret (32 bytes or more) as `TROWEL_GOAL_SECRET` outside Git. [Set it through `rer deploy`](#optional-request-receiver), as `TROWEL_GOAL_DESTINATION` below. It signs goals for any release on this installation, so a new release counts goals without a redeploy. Send JSON to `POST /api/trowel/goal` with the releaseId returned by `release.publish`, an eventId, timestamp and signature. An unknown release answers 404. The signature is lower-case hex HMAC-SHA256 over UTF-8 `JSON.stringify(["trowel.goal.v1", origin, releaseId, eventId, timestamp])`. Use the exact origin without a trailing slash and Unix seconds within five minutes. Re-sign retries with the original opaque event ID. Never use an email or contact identifier for event IDs.
 
-Without this secret, screens say **Not reported** and agents read `goals: null` with `goalReceiver: "none"`. Goals confirmed earlier stay counted. A running test on confirmed goals stays inconclusive until the secret is back.
+Without this secret, screens say **Not reported** and agents read `goals: null` with `goalReceiver: "none"`. Goals confirmed earlier stay counted. A running test on confirmed goals stays inconclusive until the secret is back. Finished without the secret, it stays inconclusive for good. Before you remove the secret, finish these tests and wait until their last assignment has expired. See [Read a test whose goals may be missing](src/trowel/agent/README.md#read-a-test-whose-goals-may-be-missing).
+
+Since 0.1.46, a confirmed test records `goalReceiver` in the finish receipt. See [Updating to v0.1.46](#updating-to-v0146) for earlier records and rollback.
 
 ### Carry the clicked release to a signup server
 

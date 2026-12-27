@@ -1,5 +1,5 @@
 import type { Context } from '../model.ts'
-import type { Arm, Config } from './store.ts'
+import type { Arm, Config, Experiment, FinishReceipt } from './store.ts'
 import { receiverState } from '../outcomes/reported-goals.ts'
 
 // ?1 is the experiment id and ?2 the read time in milliseconds. Publication
@@ -22,6 +22,7 @@ interface ArmCounts {
 
 interface CountRow extends ArmCounts {
   arm: Arm
+  pending: number
 }
 
 interface LeadTotals {
@@ -98,29 +99,53 @@ function summarize(controlCounts: ArmCounts, treatmentCounts: ArmCounts, minimum
   }
 }
 
+const unseen = 'These records cannot rule out a temporary disconnection or a fault at the receiver.'
+
+function goalCoverage(connected: boolean, end: FinishReceipt | null, pending: boolean) {
+  if (!end) return connected
+    ? { gap: false, note: 'A receiver is connected now. ' + unseen }
+    : { gap: true, note: 'No receiver is connected, so a confirmed goal can happen without showing here.' }
+  if (end.goalReceiver === 'none') return { gap: true,
+    note: 'No receiver was connected when this test finished. Goals may be missing. Reconnecting can add goals that arrive in time, but the result stays inconclusive.' }
+  if (!end.goalReceiver) return connected
+    ? { gap: false, note: 'A receiver is connected now. Whether one was connected when this test ended was not recorded. ' + unseen }
+    : { gap: true, note: 'No receiver is connected now. Whether one was connected when this test ended was not recorded. Goals may be missing.' }
+  if (connected) return { gap: false, note: 'A receiver was connected at the finish and is connected now. ' + unseen }
+  return pending
+    ? { gap: true, note: 'A receiver was connected at the finish but is disconnected now. Some goals could still have arrived after the test ended and may be missing.' }
+    : { gap: false, note: 'The receiver was connected at the finish and is now disconnected. No eligible goals remain outstanding from that test. ' + unseen }
+}
+
 export async function localReport(
-  ctx: Context, experimentId: string, assignmentWindowSeconds: number, minimumSamplePerArm: number, metric: Config['metric'] = 'confirmed',
-  treatmentPercent = 50, finished = false,
+  ctx: Context, experiment: Experiment, measurement: Extract<Config['measurement'], { source: 'local' }>,
 ) {
+  const { id: experimentId, config: { metric = 'confirmed' }, finished } = experiment
+  const { assignmentWindowSeconds, minimumSamplePerArm, treatmentPercent = 50 } = measurement
+  const end = metric === 'confirmed' ? finished : null
+  // If the receiver was removed, check for missing goals in the same snapshot as the counts.
+  // Native visits need a click. A host recording its own conversions needs only an exposure.
+  const checkAfter = end?.goalReceiver === 'connected' && !ctx.goalReceiver ? Date.parse(end.at) : null
   // Use assignment windows as units. Visit-level rates would treat repeat visits as independent.
   const converted = metric === 'clicks' ? 'clicks' : 'completions'
   const cutoff = metric === 'leads' ? leadCutoff : '?2'
   const query = ctx.db.prepare(`
     WITH units AS (
-      SELECT a.arm, a.expires_at <= ${cutoff} AS mature, COUNT(v.exposed_at) AS exposures, COUNT(v.clicked_at) AS clicks, COUNT(v.goal_receipt) AS completions
+      SELECT a.arm, a.expires_at <= ${cutoff} AS mature, COUNT(v.exposed_at) AS exposures, COUNT(v.clicked_at) AS clicks, COUNT(v.goal_receipt) AS completions,
+        COUNT(*) FILTER (WHERE a.expires_at > ?3 AND a.withdrawn = 0 AND v.goal_receipt IS NULL
+          AND v.exposed_at IS NOT NULL AND (v.click_hash IS NULL OR v.clicked_at IS NOT NULL)) AS pending
       FROM tw_experiment_assignments a
       LEFT JOIN tw_experiment_visits v ON v.experiment_id = a.experiment_id AND v.assignment_id = a.id
       WHERE a.experiment_id = ?1
       GROUP BY a.id
     )
-    SELECT arm, COUNT(*) AS assignments,
+    SELECT arm, COUNT(*) AS assignments, SUM(pending) AS pending,
       SUM(exposures > 0) AS exposedAssignments, SUM(${converted} > 0) AS convertedAssignments,
       SUM(exposures) AS exposures, SUM(clicks) AS clicks, SUM(completions) AS completions,
       SUM(mature) AS matureAssignments,
       SUM(mature AND exposures > 0) AS matureExposed,
       SUM(mature AND ${converted} > 0) AS matureConverted
     FROM units GROUP BY arm
-  `).bind(experimentId, Date.parse(ctx.now))
+  `).bind(experimentId, Date.parse(ctx.now), checkAfter)
   // Read the intake total and the attributed subset from one snapshot.
   const [arms, intake] = metric === 'leads' ? await ctx.db.batch<CountRow | LeadTotals>([
     query,
@@ -140,25 +165,28 @@ export async function localReport(
   const counts = (arm: Arm): ArmCounts => {
     const row = arms.results.find((row): row is CountRow => 'arm' in row && row.arm === arm)
     if (!row) return zero
-    const { arm: _, ...values } = row
+    const { arm: _, pending: _pending, ...values } = row
     return values
   }
   const summary = summarize(counts('control'), counts('treatment'), minimumSamplePerArm, treatmentPercent / 100)
-  // Without a receiver a goal can happen and stay unknown, so its absence is no result.
-  const silent = metric === 'confirmed' && !ctx.goalReceiver
-  const unreported = silent && !summary.control.completions && !summary.treatment.completions
-  const withheld = unreported || silent && !finished ? {
+  // In a gap a goal can happen and stay unknown. The goals that arrived stay counted, but they give no rate to compare.
+  const pending = arms.results.some(row => 'pending' in row && row.pending > 0)
+  const goals = metric === 'confirmed' ? goalCoverage(!!ctx.goalReceiver, end, pending) : null
+  const gap = !!goals?.gap
+  const unreported = gap && !summary.control.completions && !summary.treatment.completions
+  const withheld = gap ? {
     decision: 'inconclusive' as const,
-    reasons: ['goals_not_reported', ...summary.reasons.filter(reason => !unreported || reason !== 'interval_includes_parity')],
-    ...(unreported && { interval: null }),
+    reasons: ['goals_not_reported', ...summary.reasons.filter(reason => reason !== 'interval_includes_parity')],
+    interval: null,
   } : {}
   const measured = (name: Arm, arm: typeof summary.control) => totals ? {
     ...arm, releaseId: totals[`${name}Release`], revisionId: totals[`${name}Revision`],
     acceptedInquiries: arm.completions,
   } : metric === 'clicks' ? {
     ...arm, completions: null, matureCompletionRate: null, matureClickRate: arm.matureCompletionRate,
-  } : unreported ? {
-    ...arm, completions: null, convertedAssignments: null, matureConverted: null, matureCompletionRate: null, interval: null,
+  } : gap ? {
+    ...arm, ...(unreported && { completions: null, convertedAssignments: null, matureConverted: null }),
+    matureCompletionRate: null, interval: null,
   } : arm
   return {
     metric, assignmentWindowSeconds,
@@ -172,7 +200,8 @@ export async function localReport(
     method: `Simultaneous anytime Hoeffding bounds on mature assignment ${metric === 'clicks' ? 'click' : totals ? 'accepted inquiry' : 'confirmed goal'} rates. The difference is treatment minus control.`,
     coverage: (totals ? 'Accepted inquiries include unmeasured requests. Only consented, unexpired exposures can receive credit. Windows cut short by publication never mature. ' : '') +
       'Eligible first-party assignments only. A request that shows it is a machine takes none, as counting.since in campaign.results dates it. An assignment matures at expiry. The rate includes all mature assignments, including those with no recorded exposure. Repeat visitors across windows may limit independence.',
-    ...(metric === 'confirmed' && { goalReceiver: receiverState(ctx) }),
+    ...(goals && { goalReceiver: receiverState(ctx), goalCoverage: goals.note }),
+    ...(end && { goalReceiverAtFinish: end.goalReceiver ?? 'not_recorded' }),
     ...summary, ...withheld, control: measured('control', summary.control), treatment: measured('treatment', summary.treatment),
   }
 }
