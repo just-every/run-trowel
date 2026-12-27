@@ -8,9 +8,10 @@ import { chooseNotices } from './leads/notices/index.ts'
 import { contactsCsv } from './leads/download.ts'
 import { inbox, latestInquiries, eraseFromInbox, reconcile } from './leads/inbox.ts'
 import { draftPage } from './editorial.ts'
-import { saveBrief } from './drafts/versions.ts'
+import { openBrief, saveBrief } from './drafts/versions.ts'
+import { briefEditor } from './drafts/editor.ts'
 import { reconcileDraft } from './drafts/conflict.ts'
-import { briefStyle } from './drafts/script.ts'
+import { briefScript, briefStyle, comparisonScript } from './drafts/script.ts'
 import { editorStyle } from './editor-style.ts'
 import { withRevision } from './links.ts'
 import { addressForm, readFormFields } from './editor.ts'
@@ -44,14 +45,26 @@ const answered=(screen:Awaited<ReturnType<typeof answerPage>>)=>'location' in sc
 async function draft(ctx:Context, data:Record<string,string>, brand:string, owner:boolean, wantsHtml:boolean) {
   if (data.editorial) {
     const saved=await saveBrief(ctx,data)
+    const comparison=(body:string,script:string)=>{
+      const nonce=crypto.randomUUID().replaceAll('-','')
+      return new Response(`${head('Review edits · '+brand,editorStyle+briefStyle)}
+        ${nav(brand,owner,'Editorial drafts',data.revision)}${body}
+        <script nonce="${nonce}">${script}</script></body></html>`,{status:409,headers:{...privateHeaders,
+        'Content-Security-Policy':privateHeaders['Content-Security-Policy']+`; script-src 'nonce-${nonce}'`}})
+    }
+    if ('unsaved' in saved) {
+      if (!wantsHtml) throw new Invalid('Compare the shared offer before saving this audience.',409)
+      const params=new URLSearchParams({brief:data.offerId,audience:'',size:data.size,revision:data.revision || ''})
+      const editor=await openBrief(ctx,params,saved.unsaved)
+      return comparison(`<main id="main" tabindex="-1">${briefEditor(editor,params)}</main>`,briefScript)
+    }
     if ('mine' in saved) {
       // Only an interactive comparison can ask about a newer plain edit.
       const changedTip=saved.compared && saved.head.previous!==saved.compared.id
       if (!wantsHtml && (saved.pendingOffer || saved.head.pending || changedTip)) {
         throw new Invalid('Reopen the draft and compare the latest edit before saving.',409)
       }
-      return new Response(`${head('Review edits · '+brand,editorStyle+briefStyle)}
-        ${nav(brand,owner,'Editorial drafts',data.revision)}${reconcileDraft(saved,data)}</body></html>`,{status:409,headers:privateHeaders})
+      return comparison(reconcileDraft(saved,data),comparisonScript)
     }
     const path=saved.path+(saved.unchanged?'&unchanged':'&saved')+(data.size==='mobile'?'&size=mobile':'')
     return new Response(null,{status:303,headers:{...privateHeaders,Location:withRevision(path,data.revision)}})

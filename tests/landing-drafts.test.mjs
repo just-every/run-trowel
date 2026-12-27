@@ -10,6 +10,10 @@ const offer = { editorial:'offer', name:'Paper theatre', reference:'Kit card', c
 const page = { editorial:'page', audience:'Clubs', heading:'Stage a show', claim:offer.claim, terms:offer.terms, cta:offer.cta,
   sectionTitle:'Rehearsal', section:'Try the forest scene.', position:'after', mobilePosition:'before', mobileClaim:'12 scenes per kit.' }
 
+const submitEditor=(ctx,data,origin=ctx.origin)=>app(ctx,new Request(ctx.origin+'/app/draft',{
+  method:'POST',headers:{origin,accept:'text/html'},body:new URLSearchParams(data)
+}),'Studio','editor')
+
 function desk(t) {
   const db=store(), origin='http://127.0.0.1'
   t.after(()=>db.close())
@@ -447,4 +451,101 @@ test('linking to an offer is distinct from checking both layouts, including a hu
   assert.match(await open(b.path),/Solo .*layouts unchecked/)
   assert.equal((await read(source)).next,null)
   assert.equal(count(),6)
+})
+
+test('a refused first save keeps the submitted audience separate from the pending offer and never retries it',async t=>{
+  const {ctx,save,post,read,count,open}=desk(t)
+  const first=await save(offer)
+  const plain=await appendDraft(ctx,first.id,{title:'Card <update>',body:'Only <eight> scenes',notes:'A & B'})
+  const mine={...page,offerId:first.id,revision:'from-pages',size:'mobile',note:'First "try" & <edit>',
+    mobileHeading:'</textarea><script>untrusted()</script>',section:'Stage left\r\n& right'}
+  const before=await read(plain)
+  await assert.rejects(open(first.path+'&audience'),{status:409})
+  await assert.rejects(post(mine),{status:409})
+  await assert.rejects(submitEditor(ctx,mine,'https://elsewhere.invalid'),{status:403})
+  await assert.rejects(submitEditor(ctx,{...mine,recover:plain.id}),{status:409})
+  await assert.rejects(submitEditor(ctx,{...mine,position:'invalid'}),{status:400})
+  const response=await submitEditor(ctx,{...mine,review:first.id})
+  assert.equal(response.status,409)
+  assert.match(response.headers.get('cache-control'),/no-store/)
+  assert.match(response.headers.get('x-robots-tag'),/noindex/)
+  const html=await response.text()
+  const nonce=html.match(/<script nonce="([a-f0-9]+)">/)[1]
+  assert.ok(response.headers.get('content-security-policy').includes("script-src 'nonce-"+nonce+"'"))
+  assert.match(html,/Audience draft not saved/)
+  assert.match(html,/Card &lt;update&gt;[\s\S]*Only &lt;eight&gt; scenes[\s\S]*A &amp; B/)
+  assert.match(html,/&lt;\/textarea&gt;&lt;script&gt;untrusted\(\)&lt;\/script&gt;/)
+  assert.match(html,/Stage left\n&amp; right/)
+  assert.match(html,/name="note"[^>]*value="First &quot;try&quot; &amp; &lt;edit&gt;"/)
+  assert.match(html,/name="size" value="mobile"/)
+  assert.match(html,/name="previous" value=""/)
+  assert.ok(html.includes('name="offerId" value="'+first.id+'"'))
+  assert.ok(html.includes('href="/app?brief='+first.id+'&amp;size=mobile&amp;revision=from-pages" target="_blank" rel="noopener"'))
+  assert.doesNotMatch(html,/name="(?:review|recover|finish)"|>Save draft<|\/app\/requests|<script>|href="[^"]*untrusted/)
+  assert.deepEqual(await read(plain),before)
+  const later=await saveDraft(ctx,{previous:plain.id,draft:{title:'Update again',body:'Eight scenes only.'}})
+  const check={...mine,compareOffer:'1'}
+  assert.match(await (await submitEditor(ctx,check)).text(),/Eight scenes only\./)
+  assert.equal(count(),3)
+  const changes={...offer,claim:'Each box contains 8 scenes.'}
+  const corrected=await save({...changes,previous:first.id,recover:later.id})
+  assert.equal((await read(corrected)).previous,later.id)
+  for (const data of [mine,check,{...check,finish:corrected.id,review:corrected.id}]) {
+    const response=await submitEditor(ctx,data)
+    assert.equal(response.status,409)
+    const comparison=await response.text()
+    assert.match(comparison,/Offer changed · review both layouts/)
+    assert.ok(comparison.includes('name="finish" value="'+corrected.id+'"'))
+    assert.ok(comparison.includes('name="review" value="'+corrected.id+'"'))
+    assert.doesNotMatch(comparison,/name="review"[^>]*checked|name="recover"/)
+  }
+  assert.equal(count(),4)
+  const progress=await save({...mine,finish:corrected.id,review:corrected.id})
+  assert.match(await open(progress.path),/Clubs .*Review offer/)
+  assert.equal((await read(progress)).previous,null)
+  await assert.rejects(submitEditor(ctx,{...check,previous:progress.id,heading:'Conflict'}),{status:409})
+  await assert.rejects(submitEditor(ctx,{...changes,compareOffer:'1',previous:corrected.id,cta:'Replace'}),{status:409})
+  assert.equal(count(),5)
+})
+
+test('another offer save invalidates the first comparison and only the final explicit check is recorded',async t=>{
+  const {ctx,save,open,read,count}=desk(t)
+  const first=await save(offer)
+  const newer=await save({...offer,previous:first.id,terms:'Thursdays only.'})
+  const mine={...page,offerId:first.id,terms:'Thursdays only.',note:'First layout'}
+  assert.equal((await submitEditor(ctx,mine)).status,409)
+  const current=await save({...offer,previous:newer.id,terms:'Fridays only.'})
+  const other=await save({...offer,name:'Another kit'})
+  for (const [finish,review] of [[newer.id,newer.id],[current.id,newer.id],[other.id,other.id]]) {
+    const result=await submitEditor(ctx,{...mine,finish,review})
+    assert.equal(result.status,409)
+    const html=await result.text()
+    assert.ok(html.includes('name="review" value="'+current.id+'"'))
+    assert.match(html,/Thursdays only\./)
+    assert.doesNotMatch(html,/name="review"[^>]*checked/)
+  }
+  assert.equal(count(),4)
+  const finish={...mine,finish:current.id,review:current.id,terms:'Fridays only.'}
+  const saved=await save(finish)
+  assert.deepEqual(await save(finish),saved)
+  assert.match(await open(saved.path),/Clubs .*layouts checked/)
+  assert.equal((await read(saved)).previous,null)
+  assert.equal(count(),5)
+  const unchecked=await save({...mine,finish:current.id,audience:'Solo'})
+  assert.match(await open(unchecked.path),/Solo .*Review offer/)
+  assert.equal((await read(other)).next,null)
+})
+
+test('an offer edit between reading and inserting a new audience still refuses the insert',async t=>{
+  const {ctx,save,count}=desk(t)
+  const first=await save(offer)
+  const writer={...ctx,actor:'Another desk'}
+  ctx.agentWrite=async statement=>{
+    await appendDraft(writer,first.id,{title:'Last moment',body:'Pickup only.',notes:null})
+    return [await statement.run()]
+  }
+  const response=await submitEditor(ctx,{...page,offerId:first.id,finish:first.id})
+  assert.equal(response.status,409)
+  assert.match(await response.text(),/Pickup only\.[\s\S]*Stage a show/)
+  assert.equal(count(),2)
 })

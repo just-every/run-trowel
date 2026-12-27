@@ -75,7 +75,9 @@ async function related(ctx:Context, root:string) {
   return results
 }
 
-export async function openBrief(ctx:Context, params:URLSearchParams) {
+type UnsavedAudience = { words:Words, note:string|null }
+
+export async function openBrief(ctx:Context, params:URLSearchParams, unsaved?:UnsavedAudience) {
   const id=params.get('brief')
   const selected=id?await version(ctx,id):null
   const create=params.has('audience')
@@ -87,9 +89,9 @@ export async function openBrief(ctx:Context, params:URLSearchParams) {
     source?latest(ctx,source):null,
     base?.copy.kind==='page'?latest(ctx,base):null,
     base?.previous?history(ctx,base):[],
-    source?related(ctx,group(source)):[],
+    source && !unsaved?related(ctx,group(source)):[],
   ])
-  if (create && current?.pending) throw new Invalid('Resolve the plain offer edit first',409)
+  if (create && current?.pending && !unsaved) throw new Invalid('Resolve the plain offer edit first',409)
   const head=activePage??current
   const comparison=page?.reviewFrom && page.reviewFrom!==source?.id && source?.id===current?.id?
     await version(ctx,page.reviewFrom):source
@@ -98,8 +100,8 @@ export async function openBrief(ctx:Context, params:URLSearchParams) {
     earlier.find(v=>v.id===lastCheck)??await version(ctx,lastCheck)
   const review=!!(page?.reviewFrom || current?.pending || source?.id!==current?.id)
   const kind=create?'page':base?.copy.kind??'offer'
-  const words:Words=base?.copy.values??(create?{...source!.copy.values,heading:source!.copy.values.name,position:'after'}:{})
-  return {kind,base,head,source,current,comparison,earlier,siblings,words,review,checked}
+  const words:Words=unsaved?.words??base?.copy.values??(create?{...source!.copy.values,heading:source!.copy.values.name,position:'after'}:{})
+  return {kind,base,head,source,current,comparison,earlier,siblings,words,review,checked,unsaved}
 }
 export type Editor = Awaited<ReturnType<typeof openBrief>>
 
@@ -136,7 +138,7 @@ export type Clash = {
 }
 
 type Saved = { id:string, path:string, unchanged?:boolean }
-export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
+export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash|{unsaved:UnsavedAudience}> {
   const kind=data.editorial
   if (kind!=='offer' && kind!=='page') throw new Invalid('Choose an offer or audience draft')
   const base=data.previous?await version(ctx,data.previous):null
@@ -149,6 +151,12 @@ export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
   }
   const words=values(data,kind)
   const note=data.note?.trim()?field(data,'note',160):null
+  // Checking again always goes back to the editor, even if another
+  // tab has resolved the offer or the browser resubmits this form.
+  if (data.compareOffer!==undefined) {
+    if (kind!=='page' || base) throw new Invalid('Choose a new audience to compare',409)
+    return {unsaved:{words,note}}
+  }
   const sameFields=base && Object.keys(words).every(k=>words[k]===base.copy.values[k])
   // The submitted comparison identifies what the editor saw. It cannot
   // authorize a write after a different plain edit or replace a winner.
@@ -156,7 +164,7 @@ export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
     base,head:await latest(ctx,base),mine:words,note,pendingOffer,
     compared:recover?await readDraft(ctx,{draftId:recover}):null,
   })
-  let copy:Brief, title:string
+  let copy:Brief, title:string, expectedOffer:string|undefined
   if (kind==='offer') {
     title='Offer · '+words.name
     copy={kind,root:base?group(base):null,values:words}
@@ -164,11 +172,17 @@ export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
     const page=base?.copy.kind==='page'?base.copy:null
     const used=await version(ctx,page?.offerId??data.offerId)
     if (used.copy.kind!=='offer') throw new Invalid('Choose an offer')
-    if (!page || data.review) {
+    if (!base || data.review) {
       const current=await latest(ctx,used)
-      if (current.pending) {
-        if (base) return clash(base,current.id)
-        throw new Invalid('Resolve the plain offer edit first',409)
+      if (!base) {
+        // A new audience has no saved predecessor. Keep the original
+        // reference for comparison. Only a deliberate save against the
+        // offer shown can finish it, even on resubmission of the POST.
+        if (current.pending || (data.finish ?? used.id)!==current.id ||
+            (data.review && data.review!==current.id)) return {unsaved:{words,note}}
+        expectedOffer=current.id
+      } else if (current.pending) {
+        return clash(base,current.id)
       }
     }
     // Bind only the version actually shown for review. A later source
@@ -203,9 +217,11 @@ export async function saveBrief(ctx:Context, data:Words):Promise<Saved|Clash> {
     return {id:base.id,path:draftPath(base.id),unchanged:true}
   }
   try {
-    return await appendDraft(ctx,recover || base?.id || null,{title,body:JSON.stringify(copy),notes:note},briefPrefix)
+    return await appendDraft(ctx,recover || base?.id || null,{title,body:JSON.stringify(copy),notes:note},briefPrefix,expectedOffer)
   } catch (error) {
-    if (!base || !(error instanceof Invalid) || error.status!==409) throw error
-    return clash(base)
+    if (!(error instanceof Invalid) || error.status!==409) throw error
+    if (expectedOffer) return {unsaved:{words,note}}
+    if (base) return clash(base)
+    throw error
   }
 }

@@ -26,7 +26,11 @@ Older drafts recorded fewer details. A changed offer link or a cleared warning s
 
 If somebody else saved first, keep the **Another version was saved** tab open. Choose **Open saved fields in a new tab** to inspect the winner. Compare **Your edit** and **Saved edit**, select the wording to keep and choose **Save combined version**. Changes to separate fields normally carry over together. Saving changed copy adds a version after the winner. **Discard my edits and open latest** leaves the winner alone.
 
-Your submitted copy is still unsaved on the comparison screen. Reloading can ask to resubmit the form and show the comparison again. Closing the tab or leaving the screen can lose that copy. Save before leaving. If another change wins in the meantime, compare again.
+On either comparison screen, use **Copy your work for later** → **Select text**, then copy and paste into a private note if you need to leave. Check the note before closing. It includes your version name and current choices, with both alternatives for undecided fields. You will need to check the wording again.
+
+Only the open tab holds this work. After you interact with the page the browser may warn before leaving. Cancel to stay. A reload can resubmit earlier fields and lose your latest choices. Going Back, closing the tab, a failed connection during submission or an expired session can also lose edits. A server restart leaves the open tab usable if you still have access.
+
+If a save response goes missing, open **Editorial drafts** in another tab. Check the version name, author, time and exact fields before trying another save. Reopen the saved version if present. If the tab is gone and the edit never reached the store, use your private note to re-enter the missing fields. Trowel has no hidden recovery copy.
 
 Open **Version changes** and find the editor, time and version name. Choose **Restore previous** beside one field, inspect both layouts and save a new version. The editor offers the last change to each field in the ten most recent changes. Use **Previous version** to inspect earlier copies and **Open latest version** to return. Older versions are read-only.
 
@@ -34,13 +38,28 @@ Open **Version changes** and find the editor, time and version name. Choose **Re
 
 Open the latest plain edit in **Editorial drafts** and choose **Compare this edit with the saved fields**. You can also reopen the original offer or audience link. The editor shows the new text and notes beside the last saved fields. Follow the plain edit’s title and **Previous version** to check any intermediate edits.
 
-For a shared offer, correct the offer first. Enter the wording you want to keep, tick the comparison box and save. Even keeping the same fields creates a version after the plain edit. Check each audience separately under **Review offer**. Comparing a plain edit never checks **I checked both layouts** for you. While the offer is unresolved you can save audience work in progress.
+For a shared offer, correct the offer first. Enter the wording you want to keep, tick the comparison box and save. Even keeping the same fields creates a version after the plain edit. Check each audience separately under **Review offer**. Comparing a plain edit never checks **I checked both layouts** for you. While the offer is unresolved you can save work in progress on an audience that already has a saved version.
 
 If two people recover the same plain edit, the second sees the plain text, their wording and the saved version. Even a field the first person kept unchanged is a choice when your correction differs. If **New plain edit to compare** appears, read that text and its notes, then tick the new comparison box. A check of the earlier text covers only that edit. **Version changes** links back to intervening plain text. To undo a correction, restore the earlier fields and save another version.
 
+## When the offer changes before the first audience save
+
+**Audience draft not saved** means the offer changed. Your audience name, desktop and mobile copy, section positions and version name are in the form. No audience version exists yet. Keep this tab open.
+
+1. If there is a plain edit, choose **Compare the shared offer in a new tab**. Read the latest text and notes and resolve the offer there. If a colleague already resolved it, inspect their saved offer. Keep any competing correction you want to make in that second tab.
+2. Return to the audience tab and choose **Check offer again**. This only refreshes the comparison. A pending plain edit still blocks the first save. If the offer already has new saved fields, the comparison appears directly.
+3. Compare the earlier offer, the latest one and your wording. Inspect **Desktop** and **Mobile**, including overrides. Tick **I checked both layouts** only for the wording you reviewed, then choose **Save draft** once. Leaving the box clear keeps the original offer link and leaves review open. A further offer change brings the comparison back with the check cleared.
+4. Verify the version name, offer and review label in **Editorial drafts**. Reopen the saved fields before making further edits. Other audiences keep their own versions.
+
+## Returning to an earlier editor
+
+Save or privately copy outstanding work first. Stop draft writes, including agent writes, and keep the store, migration 0056, migration ledger and latest erasure journal intact. Change the Worker and its matching assets together. This editor adds no migration.
+
+For a code rollback, prefer `8676051b`. On the [local first-save journey](../tests/draft-recovery-browser.mjs) it reopened the original offer, plain edit, both corrections and both audiences on the same store. It can still lose a new audience at the first conflict. Chromium returned 409 on both Save and Back. Resolve outstanding plain edits before starting another audience there.
+
 ## Returning to 0.1.48
 
-Save outstanding work first. Stop draft writes, including agent writes, and keep the store, migration 0056, migration ledger and latest erasure journal intact. Use the matching 0.1.48 Worker and assets together for read-only inspection. Leave the database in place. This editor adds no migration.
+Use public 0.1.48 (`031095e3`) for read-only inspection. On that same store it reopened the draft list, original offer, plain edit and audiences, but returned 500 for both corrections.
 
 On the [local recovery journey](../tests/draft-recovery-browser.mjs), 0.1.48 returned 200 for `/health` and the plain version at `/app/drafts?id=DRAFT_ID`. It returned 500 opening the offer with a plain edit at the tip. After recovery it returned 200 for the original offer and both audience drafts, but 500 for the recovered offer and its next two versions. The plain row was still in the recent history the old editor tried to read as structured fields. Old review labels can also be incomplete.
 

@@ -21,7 +21,7 @@ export async function saveDraft(ctx:Context, input:Input) {
   return appendDraft(ctx,previous,{title,body,notes})
 }
 
-export async function appendDraft(ctx:Context, previous:string|null, {title,body,notes}:Copy, prefix='') {
+export async function appendDraft(ctx:Context, previous:string|null, {title,body,notes}:Copy, prefix='', expectedOffer?:string) {
   if (previous && !await ctx.db.prepare('SELECT 1 FROM tw_editorial_drafts WHERE id=?').bind(previous).first()) {
     throw new Invalid('Previous draft unavailable',404)
   }
@@ -32,8 +32,11 @@ export async function appendDraft(ctx:Context, previous:string|null, {title,body
     .bind(id).first<Entry>()
   let entry = await read()
   if (!entry) {
+    // A first audience has no unique predecessor to protect it. Refuse
+    // an offer successor arriving between comparison and this insert.
     await run(ctx, ctx.db.prepare(`INSERT INTO tw_editorial_drafts(id,previous,title,body,notes,actor,created_at)
-      VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`).bind(id,previous,title,body,notes,ctx.actor,ctx.now))
+      SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM tw_editorial_drafts WHERE previous=?)
+      ON CONFLICT DO NOTHING`).bind(id,previous,title,body,notes,ctx.actor,ctx.now,expectedOffer??null))
     entry = await read()
   }
   if (!entry) throw new Invalid('Draft has a newer version',409)

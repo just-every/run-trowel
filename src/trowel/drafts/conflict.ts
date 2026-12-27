@@ -2,7 +2,7 @@ import { draftPath } from '../editorial.ts'
 import { e, hidden } from '../fields.ts'
 import { withRevision } from '../links.ts'
 import { label, offerFields, pageFields, type Words } from './copy.ts'
-import { show, stamp, versionName } from './editor.ts'
+import { keepCopy, plainEdit, show, stamp, versionName } from './editor.ts'
 import type { Clash } from './versions.ts'
 
 export function reconcileDraft({base,head,mine,note,compared,pendingOffer}:Clash, data:Words) {
@@ -27,16 +27,14 @@ export function reconcileDraft({base,head,mine,note,compared,pendingOffer}:Clash
     return hidden(k,mine[k]===original[k]?latest[k]:mine[k])
   }).join('')
   const plain=(entry:NonNullable<Clash['compared']>,title:string)=>`<section class="review">
-    <h2>${title}</h2><a href="${link(entry.id)}" target="_blank" rel="noopener">${e(entry.draft.title)}</a>
-    <small> (new tab) · ${stamp(entry)}</small>
-    <p class="words">${e(entry.draft.body)}</p>
-    ${entry.draft.notes?`<p class="words">Notes · ${e(entry.draft.notes)}</p>`:''}</section>`
+    <h2>${title}</h2>${plainEdit(entry,link)}</section>`
   return `<main id="main" tabindex="-1" class="brief conflict"><header><h1>Another version was saved</h1></header>
-    <form method="post" action="/app/draft" class="stack card">
+    <form method="post" action="/app/draft" class="stack card" autocomplete="off">
       ${hidden('editorial',base.copy.kind)}${hidden('previous',head.id)}
       ${hidden('revision',data.revision)}${hidden('size',data.size)}
       <p>Your work is here, still unsaved. ${collisions?'Choose which version of each field to keep.':'Check the combined changes before saving.'}
         The saved version stays in history.</p>
+      ${keepCopy}
       <p><a href="${link(head.id)}" target="_blank" rel="noopener">Open saved fields in a new tab</a>
         · ${versionName(head)} · ${stamp(head)}</p>
       ${pendingOffer?`<p class="review">The shared offer now has a plain edit.

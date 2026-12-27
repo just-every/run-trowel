@@ -5,7 +5,7 @@ import { withRevision } from '../links.ts'
 import { draftPreview } from '../pages/render.ts'
 import { date } from '../shell.ts'
 import { label, limit, mobile, offerFields, pageFields, positionNames, quoted, rendered, required, type Words } from './copy.ts'
-import { oldWording, type Editor, type Version } from './versions.ts'
+import { oldWording, type Clash, type Editor, type Version } from './versions.ts'
 
 export const stamp = (v:Pick<Version,'createdAt'|'actor'|'id'>) => `${date(v.createdAt)} · ${e(v.actor)} · ${e(v.id.slice(-8))}`
 export const versionName = (v:Version) => e(v.notes || v.copy.values.audience || v.copy.values.name)
@@ -65,6 +65,21 @@ function copyFields(words:Words, phone:boolean, archived:boolean) {
 
 type Link = (id:string,extra?:string)=>string
 
+export function plainEdit(entry:NonNullable<Clash['compared']>, link:Link) {
+  return `<a href="${link(entry.id)}" target="_blank" rel="noopener">${e(entry.draft.title)}</a>
+    <small> (new tab) · ${stamp(entry)}</small>
+    <p class="words">${e(entry.draft.body)}</p>
+    ${entry.draft.notes?`<p class="words">Notes · ${e(entry.draft.notes)}</p>`:''}`
+}
+
+export const keepCopy=`<div class="stack">
+  <p>Keep this tab open. Going Back, reloading or closing it can lose your unsaved work.</p>
+  <details hidden id="keep-copy"><summary>Copy your work for later</summary>
+    <label>Copy this text to a private note before leaving. You can enter it again by hand.
+      <textarea readonly rows="8" autocomplete="off"></textarea></label>
+    <button class="secondary" type="button">Select text</button>
+  </details></div>`
+
 function changes(earlier:Version[], link:Link, archived:boolean) {
   const touched=new Set<string>()
   const rows=earlier.slice(0,-1).map((next,i)=>{
@@ -120,6 +135,13 @@ function lastReview({checked,words,base}:Editor, link:Link) {
 function reference(editor:Editor, link:Link, archived:boolean) {
   const {source,current,comparison,words,review,checked,base}=editor
   if (!source || !current || !comparison) return ''
+  if (current.pending && !base) return `<section class="review stack" id="offer-review">
+    <div><h2>Plain edit to the shared offer</h2>${plainEdit(current.pending,link)}</div>
+    <div><h3>Offer you started with</h3>
+      <a href="${link(source.id)}" target="_blank" rel="noopener">${e(source.copy.values.name)} · ${e(source.copy.values.reference)} (new tab)</a>
+      <small>${stamp(source)}</small></div>
+    ${quoted.map(k=>compareField(k,null,source.copy.values,words,true)).join('')}
+  </section>`
   if (current.pending) return `<section class="review" id="offer-review">
     <h2>Shared offer has a plain edit</h2>
     <p><a href="${link(current.id)}">Compare and save the shared offer</a> before reviewing either layout.
@@ -127,26 +149,29 @@ function reference(editor:Editor, link:Link, archived:boolean) {
   const a=comparison.copy.values, b=current.copy.values
   const changed=comparison.id!==current.id
   const fields=offerFields.filter(k=>a[k]!==b[k])
+  const compared=base?fields:offerFields.filter(k=>fields.includes(k) || quoted.some(q=>q===k))
   const remaining=oldWording(a,b,words)
   const heading=changed?source.id===current.id?'Earlier wording returned · check both layouts':'Offer changed · review both layouts':
     review?'Check both layouts against the shared offer':'Shared offer'
   const quotedFields=changed?'':quoted.map(k=>compareField(k,null,b,words,archived)).join('')
   const canCheck=!archived && (review || (base && !checked))
+  const open=editor.unsaved?' target="_blank" rel="noopener"':''
   return `<section id="offer-review" class="stack ${review?'review':'goal'}">
     <div><h2>${heading}</h2>
-      ${changed?'Earlier · ':''}<a href="${link(comparison.id)}">${e(a.name)} · ${e(a.reference)}</a>
+      ${changed?'Earlier · ':''}<a href="${link(comparison.id)}"${open}>${e(a.name)} · ${e(a.reference)}</a>
       <small> ${stamp(comparison)}</small></div>
-    ${changed?`<div>Latest · <a href="${link(current.id)}">${e(b.name)} · ${e(b.reference)}</a> <small>${stamp(current)}</small></div>`:''}
+    ${changed?`<div>Latest · <a href="${link(current.id)}"${open}>${e(b.name)} · ${e(b.reference)}</a> <small>${stamp(current)}</small></div>`:''}
     ${lastReview(editor,link)}
-    ${changed?`${fields.map(k=>compareField(k,a,b,words,archived)).join('')}
-      ${fields.length?'':'<p>New version with the same reference and wording.</p>'}
-      ${remaining.length?`<p>Earlier wording at last save · ${e(remaining.map(label).join(', '))}</p>`:''}`:
+    ${changed?`${fields.length?'':'<p>New version with the same reference and wording.</p>'}
+      ${compared.map(k=>compareField(k,a,b,words,archived)).join('')}
+      ${remaining.length?`<p>Earlier wording ${base?'at last save':'in your edit'} · ${e(remaining.map(label).join(', '))}</p>`:''}`:
       review?quotedFields:`<details><summary>Compare the reference text</summary><div class="stack">${quotedFields}</div></details>`}
     ${canCheck?`<div class="stack">
       <p class="sub">Read the whole page, including paraphrases and both buttons. Custom mobile fields stay yours.</p>
       <label class="tick"><input type="checkbox" name="review" value="${e(current.id)}">
         I checked both layouts against the offer shown above.</label>
-      <small>Leave unchecked to keep reviewing. Earlier quotations and changed amounts can still trigger a warning.</small>
+      <small>${!base && changed?'Leave unchecked to save with the earlier offer link and keep reviewing.':'Leave unchecked to keep reviewing.'}
+        Earlier quotations and changed amounts can still trigger a warning.</small>
       <a href="#draft-save">Name and save this version</a>
     </div>`:''}
   </section>`
@@ -170,10 +195,11 @@ function linked(editor:Editor, link:Link) {
 }
 
 export function briefEditor(editor:Editor,params:URLSearchParams) {
-  const {kind,base,head,current,source,earlier,words}=editor
+  const {kind,base,head,current,source,earlier,words,unsaved}=editor
   const page=kind==='page'
   const archived=!!base && base.id!==head?.id
-  const pending=archived?null:head?.pending
+  const pending=base && !archived?head?.pending:null
+  const blocked=unsaved && current?.pending
   const review=page && editor.review
   const revision=params.get('revision')
   const phone=params.get('size')==='mobile'
@@ -190,17 +216,25 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
     ${archived?'<p class="review">Earlier version · Open the latest version to edit.</p>':
       params.has('unchanged')?`<p role="status" class="goal">Copy unchanged. No new version was saved.${review?' The offer still needs review.':''}</p>`:
       params.has('saved')?`<p role="status" class="goal">Version saved. ${review?'This draft still needs review against the latest offer.':page?'Other drafts are unchanged.':'Create a draft for each audience. Existing drafts keep their wording.'}</p>`:''}
-    ${linked(editor,link)}
-    <form class="editor" method="post" action="/app/draft">
+    ${unsaved?`<section class="review stack" id="unsaved">
+      <h2>Audience draft not saved</h2>
+      ${blocked?`<p>The shared offer has a plain edit. Compare and save the offer first, then come back here.
+        Checking again keeps your words here without saving the audience.</p>
+        <div class="actions"><a href="${link(current.id)}" target="_blank" rel="noopener">Compare the shared offer in a new tab</a>
+          <button type="submit" form="audience-draft">Check offer again</button></div>`:
+        `<p>The shared offer changed. <a href="#offer-review">Compare your wording with the latest offer</a>,
+        check Desktop and Mobile, then choose Save draft. Your fields still contain your edits.</p>`}
+      ${keepCopy}
+    </section>`:linked(editor,link)}
+    <form class="editor" method="post" action="/app/draft" ${unsaved?'id="audience-draft" autocomplete="off"':''}>
       ${hidden('editorial',kind)}${hidden('previous',base?.id)}${hidden('revision',revision)}
       ${hidden('size',phone?'mobile':'desktop')}${page?hidden('offerId',source!.id):''}
+      ${blocked?hidden('compareOffer','1'):''}
       <div class="stack">
         <div class="card stack">
           ${pending?`<section class="review stack">
             <h2>Compare the latest plain edit</h2>
-            <a href="${link(pending.id)}">${e(pending.draft.title)} · ${date(pending.createdAt)} · ${e(pending.actor)}</a>
-            <p class="words">${e(pending.draft.body)}</p>
-            ${pending.draft.notes?`<p class="words">Notes · ${e(pending.draft.notes)}</p>`:''}
+            <div>${plainEdit(pending,link)}</div>
             <p>The fields and preview show the last structured version. Enter the changes you want to keep.
             Saving adds a version after the plain edit and keeps its text in history.</p>
           </section>`:''}
@@ -213,11 +247,12 @@ export function briefEditor(editor:Editor,params:URLSearchParams) {
           </fieldset>
           ${page?copyFields(words,false,archived)+copyFields(words,true,archived):''}
           ${archived?'':`<div class="stack save">
-            <label>Version name · optional<input id="draft-save" name="note" maxlength="160"></label>
+            <label>Version name · optional<input id="draft-save" name="note" maxlength="160" value="${e(unsaved?.note)}"></label>
             ${pending?`<label class="tick"><input required type="checkbox" name="recover" value="${e(pending.id)}">
               I compared the plain edit with ${page?'both layouts':'the offer fields'} and checked the wording to keep.</label>`:''}
             ${review && !current?.pending?'<a href="#offer-review" id="review-link">Check both layouts against the offer</a>':''}
-            <div class="actions"><button type="submit">${page?'Save draft':'Save offer'}</button>
+            <div class="actions">${blocked?'<a href="#unsaved">Resolve the shared offer first</a>':
+              `<button type="submit" ${page && !base?`name="finish" value="${e(current!.id)}"`:''}>${page?'Save draft':'Save offer'}</button>`}
             <a href="#draft-preview">See preview</a></div></div>`}
         </div>
         <div id="changes">${changes(earlier,link,archived)}</div>
