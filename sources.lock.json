@@ -2856,7 +2856,7 @@
       "executable": false
     },
     "src/trowel/observations/ranked.ts": {
-      "sha256": "a416b77864693af24087a8c6c2e198e66a950757401bf9f472250281a0cb5f71",
+      "sha256": "9c783391dc2af72eeea704b2bf7800ac136bdd3d54bcdada302c9666d2b5a3fc",
       "executable": false
     },
     "src/trowel/observations/site.ts": {
@@ -3420,7 +3420,7 @@
       "executable": false
     },
     "tests/search-results.test.mjs": {
-      "sha256": "38b209f7ca60e151061594440775bbc033d37268710fb423ddf7de6cadf5db08",
+      "sha256": "43efd9302a10879ab3cae4ec4cb6bfceae24d7550f5b3d4e08132b7f82e8d241",
       "executable": false
     },
     "tests/shown-words-return.mjs": {
