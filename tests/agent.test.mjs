@@ -327,3 +327,69 @@ test('signed Business access carries an observation through a guarded, replay-sa
   sql.exec('UPDATE bs_settings SET stopped=1')
   assert.equal((await tool('workspace.read')).status,401)
 })
+
+test('a release comparison is ready at midnight UTC after both receipt windows close', async t => {
+  // SQLite's clock stays real, so move the installation forward to the next publication dates.
+  const day = 86400000
+  const tomorrow = Date.parse(new Date().toISOString().slice(0, 10)) + day
+  const secondDate = new Date(tomorrow + day).toISOString().slice(0, 10)
+  t.mock.timers.enable({ apis: ['Date'], now: tomorrow + 18 * 3600000 })
+  const { adopt, tool, get, env } = await installation(t, () => nativeCommands)
+  const { trowel } = await import('../src/trowel/http.ts')
+  const call = async (name, args, auth) => done(await tool(name, args, auth))
+  const write = (name, args) => call(name, { ...args, idempotency_key: crypto.randomUUID() })
+  const requests = args => call('lead.requests', args, { scope: 'trowel:lead:read' })
+  await adopt(autonomousPolicy())
+  const { id: observationId } = await write('search.snapshot_import', { ...observation, url: origin + '/p/trial' })
+  async function publish(heading, previous) {
+    const { revision } = await write('change.propose', { ...proposal, observationId, previous: previous?.revision ?? null,
+      copy: { ...proposal.copy, heading }, form: { question: 'What would you like to know?' } })
+    return write('release.publish', { revisionId: revision.id, expected: previous?.id ?? null, operation: revision.id })
+  }
+
+  const first = await publish('Trial?')
+  const page = '/p/trial?utm_campaign=workshops'
+  const html = await (await get(page)).text()
+  const action = html.match(/action="(\/lead\/[^"]+)"/)[1]
+  const body = new URLSearchParams({ release: first.id, request: html.match(/name="request" value="([^"]+)"/)[1],
+    email: 'buyer@example.invalid', consent: 'on', question: 'Can a group join?' })
+  const submit = () => trowel(new Request(origin + action, person({ method: 'POST', headers: { origin }, body })), env)
+  assert.equal((await submit()).status, 200)
+  const deals = (won, lost) => requests({ view: 'searches', deals: [{ releaseId: first.id, won, lost, open: 0 }] })
+  assert.equal((await deals(0, 1)).searches[0].lost, 1)
+
+  t.mock.timers.tick(day)
+  assert.equal((await submit()).status, 200) // A retry on another date is still the original inquiry.
+  await adopt(autonomousPolicy())
+  const second = await publish('Looking for trial?', first)
+  await get(page)
+  const input = { releaseId: second.id, previousReleaseId: first.id, days: 1 }
+  t.mock.timers.setTime(tomorrow + 2 * day - 1)
+  await adopt(autonomousPolicy())
+  const early = await call('search.compare', input)
+  assert.deepEqual([early.elapsed, early.delta], [false, null])
+
+  t.mock.timers.tick(1)
+  await get(page) // Outside the second release's first UTC date.
+  const history = await call('workspace.read', { view: 'pages', start: secondDate, end: secondDate })
+  assert.equal(history.elapsed, true)
+  assert.deepEqual([history.items[0].before.leads, history.items[0].counts.leads], [1, 0])
+  const report = await call('search.compare', input)
+  assert.equal(report.elapsed, true)
+  assert.deepEqual(report.delta, { visits: 0, clicks: 0, leads: -1, goals: null })
+  assert.deepEqual([report.search.window.elapsed, report.searchDelta], [false, null])
+  // Only the earlier release has had two dates. A comparison needs both.
+  assert.equal((await call('campaign.results', { releaseId: first.id, days: 2 })).elapsed, true)
+  assert.equal((await call('campaign.results', { ...input, days: 2 })).elapsed, false)
+  assert.equal((await call('campaign.results', { releaseId: second.id })).current.counts.visits, 2)
+
+  // Correcting the supplied deal counts changes neither the release nor the day of the request.
+  const intake = await requests({ releaseId: first.id })
+  assert.deepEqual([intake.origin.revisionId, intake.items.length, intake.items[0].hasQuestion], [first.revision, 1, true])
+  const [corrected] = (await deals(1, 0)).searches
+  assert.deepEqual(corrected.pages.map(p => [p.releaseId, p.inquiries, p.won, p.lost]),
+    [[second.id, 0, null, null], [first.id, 1, 1, 0]])
+  const original = await call('campaign.results', { releaseId: first.id, days: 1 })
+  assert.equal(original.campaigns.named[0].leads, 1)
+  assert.doesNotMatch(JSON.stringify([report, corrected, original]), /buyer@|Can a group join/)
+})

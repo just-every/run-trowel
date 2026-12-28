@@ -84,7 +84,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4645dc99e205f14949985721ab3222f1e3b7bd6f1af5276b0e22d7188749586a",
+      "sha256": "f1d3179d3e6e24326f6cb2f51ad130c3f3ba770b8e686768c05452d04be311a1",
       "executable": false
     },
     "CONTRACT.md": {
@@ -388,11 +388,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "69e581949d76cb044ae3978f8228f37916532bf6b102921b226ce9d704e5176b",
+      "sha256": "c5a3aecdc3853594f5b3cccff1a534078a1029857e0c4f8fb32339790407beb8",
       "executable": false
     },
     "package.json": {
-      "sha256": "d0805417fb29ea17c88bdcaf05b8d3ac17173fc3c54a78132b4bf52a1a5ff4f8",
+      "sha256": "6847f5bb6947e7a66334e23aef551fb1e988165c718b73420f374f3d301218e2",
       "executable": false
     },
     "packaging.json": {
@@ -464,7 +464,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "54ae87241e1f2ec179d959beb9f8b266916854b2e6abad7e72fecb10338a5c93",
+      "sha256": "222dc7deab806495050a84d161618284f8412ccd992df4db033d6adaf17db328",
       "executable": false
     },
     "rer-project.json": {
@@ -648,7 +648,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "d513c7336799f9fa1382e458642f3681dfa1b15d1761edacf84bce7485f48feb",
+      "sha256": "71db38eb1b5fa746f28963ac2a5cf6a9c7f2c0a54e027d73365569eb00efa0f9",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2436,7 +2436,7 @@
       "executable": false
     },
     "src/trowel/agent/README.md": {
-      "sha256": "944f6e73b581ecf6d7a0572a1903af541ab460017b8e01936526dbb797c8fd75",
+      "sha256": "92eb12757a9f17811b410bd2de94d1206a18fa8788dd744cefad3d853c3dc1c6",
       "executable": false
     },
     "src/trowel/agent/reply.md": {
@@ -2916,7 +2916,7 @@
       "executable": false
     },
     "src/trowel/outcomes/index.ts": {
-      "sha256": "4f56881c1828d5c4b9f258a06e57ae0a158946c0658bdb8af3c44cff62dc320d",
+      "sha256": "739a60766f7cb362f48bdb005b52e7e14df6e92dc4270d96dbaf1e4e38ea450e",
       "executable": false
     },
     "src/trowel/outcomes/labels.ts": {
@@ -3088,7 +3088,7 @@
       "executable": false
     },
     "tests/agent.test.mjs": {
-      "sha256": "54927e8fd3bc9d3451640d0283c3ca756aee01b1056a4668b8736dc4f6d02722",
+      "sha256": "d350f29d454f3fefb8b113e8e6cc80c72eddc4ae2bcb14b29c0f18942fb45272",
       "executable": false
     },
     "tests/business-relay-worker.mjs": {

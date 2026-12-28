@@ -295,9 +295,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.50
+   git branch before-0.1.51
    git fetch origin --tags
-   git merge v0.1.50
+   git merge v0.1.51
    rer install
    ```
 
@@ -306,9 +306,23 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.50`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.50`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.51`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.51`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.51
+
+From 0.1.50 follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282 and the frozen lock. There is no new migration, setting, scope, approval or schedule. From an earlier version also follow each intervening update, including [0.1.50](#updating-to-v0150).
+
+**Before the switch,** pause publication changes, restores and decisions that use these comparisons. Let active work finish. Privately record the switch time, full release and revision IDs, publication times, reporting dates and counts. [Back up and prove the copy](#back-up-and-prove-the-copy). Switch the Worker and its matching assets together at the same origin. Keep the stores, bindings, `0056_request_amendments.sql`, migration ledger and latest erasure journal in place.
+
+**After the update,** check `/health` and verify the live revision under existing authority. Leave the page published. Use `trowel.workspace.read({view: "releases"})` to match each publication to its time and revision, including after Restore. For two releases at the same URL, read `trowel.campaign.results` and `trowel.search.compare` with the same `releaseId`, `previousReleaseId` and `days`. Check the recorded counts against the same closed dates.
+
+* **Page activity.** Count the publication date as day one. With `days: 2`, a page published at 23:57 UTC on 30 December has three minutes that day and all of 31 December if it stays live. The receipt window ends as 1 January begins. A visit at midnight falls outside it. Once both windows end, `elapsed` is true. Read `delta` as current minus previous, checking `scope`, `counting` and `inquiryCoverage`. Omit `days` for lifetime totals.
+* **Requests.** A retry or amendment of the same measured request stays on its original publication and date. With separate intake access, match the receipt in `trowel.lead.requests`. Supply corrected deal counts against the original release in `view: "searches"`. That view spans the release lifetime. A change from lost to won adds no inquiry. Different hours live, interruptions and missed measurements can affect counts. A difference in counts alone establishes neither a conversion rate nor a cause.
+* **Organic search.** The first search date is the day after publication. Check `previousSearch` and `search` for the same URL, query and cohort. Read each window’s `elapsed`, `complete` and `limited` alongside the reporting lag. A closed receipt window tells you nothing about search coverage. Even with complete dates, `searchDelta` stays null if the earlier window reaches the new publication date or overlaps the later window. Hold comparisons with incomplete or unequal coverage. Leave missing figures unknown.
+
+**To undo,** pause again, let active work finish, record the current readings and verify a backup. Return the Worker and matching assets together to 0.1.50 on the same stores and bindings. Keep 0056, the ledger and the latest erasure journal. Check health, the live revision and the same reports. The earlier version counts the same dates but waits until each publication time plus `days` full 24-hour periods. In the example it waits until 23:57 UTC on 1 January if the other window is already ready. Wait for both or switch forward and read again. Never republish, replay requests, clicks or goals, reimport reports or rewind data to recover a comparison.
 
 ## Updating to v0.1.50
 

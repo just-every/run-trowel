@@ -1,5 +1,11 @@
 # Trowel changelog
 
+## 0.1.51 — 2026-12-28
+
+You can now compare recorded page activity as soon as both reporting windows close at midnight UTC. The publication date counts as day one. For a page published at 18:00 UTC, you can compare its first six hours at midnight instead of waiting until 18:00 the next day. The counts stay the same. Two pages can span the same number of dates but have different hours live. Fewer requests alone cannot tell you which page converted better. Search windows start the day after publication and can still be incomplete or overlap.
+
+Follow the update procedure and the v0.1.51 instructions in OPERATIONS.md. From 0.1.50 there is no migration or change to authority. Keep rer 0.2.282 and the frozen lock. Pause publication changes and comparisons, let active work finish, record release IDs, UTC dates and counts, and verify a backup. Switch the Worker and its matching assets together on the same stores and bindings. Keep 0056_request_amendments.sql, the migration ledger and the latest erasure journal. Check /health and the live release. Read trowel.campaign.results and trowel.search.compare with the same releaseId, previousReleaseId and days. Check search coverage separately. A missing difference is unknown. To return, pause again and put back the paired 0.1.50 build on the same data. It waits 24 hours per requested day from each publication before showing the difference. Wait and read again. Never replay events or restore an old snapshot.
+
 ## 0.1.50 — 2026-12-27
 
 After Restore, an ordinary link in an open tab can still earn its original publication a click. Each measured button now carries the ID of the publication that served it. If you restore the same revision, a fresh tab credits the new publication. Campaign counts and any signed goal reference follow that choice. A link from before the update still redirects when the revision is live. If more than one publication could have served it, Trowel leaves the click uncounted and sends no goal reference. A different or unpublished revision still gives 404. Shared links can be used more than once. Counts cannot tell you who clicked or prove a sale. Earlier totals stay as recorded.
