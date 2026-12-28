@@ -49,7 +49,7 @@ const results: Command = async (ctx, input) => {
     throw new Invalid('Supply a whole reporting window in days')
   }
   const complete = (value: Release) => days === undefined ||
-    Date.parse(ctx.now) >= Date.parse(value.publishedAt) + days * 86400000
+    Date.parse(ctx.now) >= firstDays(value, days)[1]
   const elapsed = complete(release) && (!baseline || complete(baseline))
   const [current, previous, search, previousSearch, inquiryRelay, currentRule, previousRule, campaigns] = await Promise.all([
     describe(ctx, release, days),
