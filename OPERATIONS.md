@@ -86,7 +86,28 @@ The hosted installation starts empty. Pages, searches and requests of the privat
 
 ## Finding older approvals and reviews
 
-Sign in at `/agents`. Follow **Older approvals** and **Older reviews** independently, even when a queue has no visible items. Each link keeps the other position and the selected revision. Each **Newest** link resets one queue. For a native session client, follow each list’s own `Link` through empty arrays until the header is absent. Preserve query strings and response headers through proxies. Keep cursors and decision links private. A cursor confers no access. See [Find older decisions](src/trowel/agent/README.md#find-older-decisions).
+Sign in at `/agents`. **Waiting for approval** lists the pending requests you can see. Open one to check the agent, its sponsor, the proposed action and when it expires. Under **Details**, check **Who decides**. If an item has left the list, use its original private approval link to check the outcome.
+
+**To review** shows open or flagged reviews of work that already ran. Pause and Resume leave these reviews in place. Authorised reviewers can inspect them while agents are paused.
+
+Follow **Older approvals** and **Older reviews** independently, even when a queue has no visible items. Each link keeps the other position and the selected revision. Each **Newest** link resets one queue.
+
+With a signed-in person’s session, `GET /agents/api/approvals` and `GET /agents/api/reviews` also show visible history. Follow each list’s own `Link` through empty arrays until the header is absent. Preserve query strings and response headers through proxies. Keep cursors and decision links private. A cursor confers no access. See [Find older decisions](src/trowel/agent/README.md#find-older-decisions).
+
+## Pause and waiting approvals
+
+**Pause agents** on `/agents` and Pause in Business each block new agent calls here. Let work in progress finish and check what ran. What still waits depends on how the agent got access. This corrects the advice about waiting approvals in the 0.1.48 and 0.1.49 release notes.
+
+* **A key the owner made at `/agents/keys`.** A request from your own agent can stay pending through either pause, even with a Business connected. One example is a request to save a draft with a **Look and work** key. **Stop** on `/agents/keys` revokes that key. Its request can still be listed, but a yes can no longer run it.
+* **Access issued by the Business.** Either pause refuses a pending request under that authority (`approval_authority_lost`). Business Stop ends that access and refuses pending requests under it (`sponsor_unavailable`).
+
+**While paused**, leave a request unanswered if you plan to decide later. An authorised approver can still choose **Decline** to close it. Giving the final approval during Pause can close it as refused (`agents_paused`) without running it.
+
+**Check the request’s deadline.** An expired key cannot make new calls, but a request it made can still run with approval. Each request has its own expiry time (`expires_at`), set by policy up to 30 days from when the agent asked. Time spent paused counts.
+
+[Check both lists](#finding-older-approvals-and-reviews) before and after **Resume agents**. That button lifts only the local pause. If you see **Paused in Business**, that pause still holds. Resume neither runs waiting requests nor reopens refused, declined or expired ones.
+
+Once both pauses are off, check each pending request against the current record. Choosing **Approve** can run the action immediately. It runs at most once, after all required approvals and only if the sponsor, permissions, policy and evidence still allow it. Never approve to clear the list or resubmit to find out what happened.
 
 ## Updating tool discovery for sponsors
 
@@ -349,10 +370,10 @@ From 0.1.48, follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282
 **Before the switch,** stop everybody who writes, people and agents.
 
 1. Ask each editor to save open offers and audience drafts. On **Another version was saved**, choose the wording and save it, or copy the work into a private note. Only the open tab holds it. An offer or draft that answers 500 on 0.1.48 can wait: compare it after the update.
-2. Have the owner decide the waiting approvals and decline each assessment that rests on an old reading of a request. The approval page does not show what the visitor wrote, so compare it with **Requests**. Then press **Pause agents** on `/agents` and let work in progress finish. Pausing ends every approval that still waits.
+2. Have the owner [check waiting approvals](#pause-and-waiting-approvals) on `/agents`. The approval page does not show what the visitor wrote, so compare each assessment with **Requests**. Decline any that rest on an old reading. Press **Pause agents**, let work in progress finish and check what still waits.
 3. [Back up and prove the copy](#back-up-and-prove-the-copy). Keep the latest erasure journal.
 
-**After the update,** check `/health`. Open **Editorial drafts**, one offer, and each of its audiences on **Desktop** and **Mobile**. Compare them with before. Then let people edit again and press **Resume agents**. Agents read the requests again and ask anew.
+**After the update,** check `/health`. Open **Editorial drafts**, one offer, and each of its audiences on **Desktop** and **Mobile**. Compare them with before. Then let people edit again and press **Resume agents**. Read **Requests** again before deciding on any assessment that still waits. Do not submit it a second time.
 
 * **Plain edits.** A draft that an older version saved as plain text opens again. Compare its text with the last saved fields, starting with the shared offer. See [When an older version saved plain text](docs/drafts.md#when-an-older-version-saved-plain-text).
 * **Two people, one draft.** The second person sees both corrections and chooses the wording. A new audience keeps its fields when the offer changes before the first save. Choose **Check offer again** after the offer is resolved, compare, then save once.
@@ -364,14 +385,14 @@ One wrong correction needs no return to an older version. Choose **Restore previ
 
 **To undo,** go back to 0.1.48 for reading only.
 
-1. Stop everybody who writes. Finish each open comparison and save, or copy the work into a private note. Have the owner decide the waiting approvals, then press **Pause agents** and let work in progress finish.
+1. Stop everybody who writes. Finish each open comparison and save, or copy the work into a private note. Have the owner [check both lists](#finding-older-approvals-and-reviews), press **Pause agents** and let work in progress finish.
 2. Back up. Keep the store, 0056, the migration ledger and the latest erasure journal. Never reverse the migration or restore the backup for this.
 3. Put back the 0.1.48 Worker and its own assets together on the same store. This update brought no migration, so for a hosted copy that ran 0.1.48 use `rer deploy --put-back VERSION_ID` as above. Coming from an older version, see [its section](#updating-to-v0148) too.
 4. Until you are on 0.1.49 again nobody saves a draft, decides, approves or replies, and agents stay paused. Leave the hourly schedule running, so that erasure and expiry go on.
 
 On 0.1.48 an offer recovered from a plain edit can answer 500, and so can later versions of it and its audiences, while `/health` answers 200. The records are complete. The plain text may still open at `/app/drafts?id=DRAFT_ID` with the ID of the plain version. Leave every version alone.
 
-**Forward again** is the repair. Deploy 0.1.49 on the same store. Do not enter or send earlier saves again. Compare the offers, both layouts of each audience, their history and review labels with before. Then resume edits and press **Resume agents**.
+**Forward again** is the repair. Deploy 0.1.49 on the same store. Do not enter or send earlier saves again. Compare the offers, both layouts of each audience, their history and review labels with before. [Check outstanding approvals](#pause-and-waiting-approvals), then resume edits and press **Resume agents**.
 
 This return was tried with local copies and invented data, not on a hosted installation.
 
@@ -394,7 +415,7 @@ From here on each change is kept. See [Correcting a request](#correcting-a-reque
 
 0.1.47 shows only the current words. It accepts a delayed first version as an edit, and it accepts the old reference of a request that was resent before the update and not read since. A ninth change to one request answers 500 there.
 
-**Forward again,** deploy 0.1.48 on the same store. Compare the requests, changes, decisions and totals with before, then press **Resume agents**. Pausing ends every approval that was waiting, so agents read the requests again and ask anew.
+**Forward again,** deploy 0.1.48 on the same store. Compare the requests, changes, decisions and totals with before. [Check what still waits](#pause-and-waiting-approvals) on `/agents` before and after **Resume agents**. Recheck each assessment against the current answers in **Requests**. A request from the owner's key can still be pending. Do not ask again while it waits.
 
 ## Updating to v0.1.47
 
@@ -408,7 +429,7 @@ From 0.1.46, follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282
 * **A person checks the meaning.** After an offer changes, each draft shows **Review offer** until somebody ticks **I checked both layouts** and no known earlier wording is found. A paraphrase can pass unnoticed: when 8 sheets became 6, “Eight prints from one box” was not flagged. **Latest offer** therefore does not prove that the copy is right. Read the desktop and mobile layouts in full.
 * **Agents.** `trowel.page.read_draft` returns the text of these drafts. `trowel.change.save_draft` refuses to revise them, because plain text would lose their sections. It still saves and revises plain drafts.
 
-**To undo,** pause draft writes first. Nobody may call `trowel.change.save_draft` until you are on 0.1.47 again: tell the agents. No rule can hold back this one tool, so to be certain have the owner press **Pause agents** on `/agents`, which stops all agent work here. Have the owner decide its waiting requests before that. Then put back the 0.1.46 Worker and assets together on the same store. For a hosted copy use `rer deploy --put-back VERSION_ID` as above. Never restore the backup for this.
+**To undo,** pause draft writes first. Tell agents to hold `trowel.change.save_draft` until you are on 0.1.47 again. No rule can hold back this one tool, so have the owner press **Pause agents** on `/agents`, let work in progress finish and [check outstanding approvals](#pause-and-waiting-approvals). Hold decisions on draft writes too. Then put back the 0.1.46 Worker and assets together on the same store. For a hosted copy use `rer deploy --put-back VERSION_ID` as above. Never restore the backup for this.
 
 0.1.46 lists every saved version of these drafts and shows it as JSON. The records are complete. Leave them alone: do not copy, tidy or delete them. Plain drafts, pages, Requests and Results work as before.
 
@@ -738,7 +759,7 @@ To undo, put back the complete signed 0.1.35 Worker and assets on the same store
 
 Start from signed 0.1.34 `c2c23cb954c38c6d16a3c658c37bcb78ba2903ed`. There is no migration. `0044_lead_stops.sql` stays the last one. Switch the Worker and assets together. rer 0.2.273, the frozen lock and every saved policy are unchanged. Follow [Update, and go back](#update-and-go-back).
 
-A held request now waits 30 days for a person, or the shorter wait the company's policy names. It no longer ends with the bearer that asked. Requests already waiting keep their old deadline. Answered in time they run, and after it they stay expired: the agent asks again with a new key and gets the new wait.
+A held request now waits 30 days for a person, or the shorter wait the company's policy names. It no longer ends with the bearer that asked. Requests already waiting keep their old deadline. A timely approval can run the action if current authority and policy allow it. An expired request stays closed. If the work is still wanted and authorised, check the current record before asking afresh. A new write needs a new idempotency key.
 
 The Business can now issue bearers that last up to a day, as `bearer_max_lifetime_seconds` in `/.well-known/oauth-protected-resource/mcp` says. A bearer longer than 15 minutes ends when a newer policy is adopted. Trowel accepts an access revocation for a bearer that expired up to 31 days ago. Do not delete the first `policy.adopted` event of the current policy sequence from `agent_door_events`.
 
