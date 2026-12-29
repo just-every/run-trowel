@@ -3,7 +3,9 @@ import type { Context } from '../model.ts'
 // A confirmed goal comes only from another server that signs it. Without one, nothing here
 // can tell zero from unknown, so the count is null and the reader is told why.
 export const goalReceivers = ['connected', 'none'] as const
-export const goalNote = 'goals counts what a connected receiver confirmed with its signature. null means not reported: no receiver is connected and none confirmed anything in this count. It is not zero. A number beside goalReceiver "none" was confirmed before the receiver was taken away.'
+export const goalNote = 'Only signed confirmations count as goals, by original release and UTC day first received. The goal name comes from that revision’s brief. ' +
+  'Clicks, requests and qualifications are separate. These counts do not establish payment. ' +
+  'For goals, 0 means no confirmations recorded. With no receiver and no recorded confirmations, null means not reported. It is not zero. A number beside goalReceiver "none" was confirmed before the receiver was taken away.'
 
 /** Whether another server can confirm goals here. It needs the secret that recordSignedGoal checks. */
 export function goalReceiver(env: { TROWEL_GOAL_SECRET?: string }): boolean {

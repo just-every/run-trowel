@@ -114,9 +114,10 @@ export const campaignOutput: JsonSchemaObject = {
     current: closed({
       releaseId: token, revisionId: token, url: { type:'string' },
       publishedAt: { type:'string' }, verifiedAt: { type:['string','null'] },
+      goal: { ...text(500), description: 'Goal declared on this release’s revision, when recorded.' },
       counts: closed({ visits: inquiries, clicks: inquiries, leads: inquiries,
         goals: { type: ['integer', 'null'], minimum: 0, description: 'Null means not reported, never zero.' } }),
-    }),
+    }, ['goal']),
     goalReceiver: { enum: [...goalReceivers] }, goalNote: { const: goalNote },
     campaigns: closed({
       named: { type: 'array', items: closed({ utm_source: label, utm_medium: label, utm_campaign: label, utm_content: label, ...actions }) },

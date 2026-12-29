@@ -9,7 +9,7 @@ const day = 86400000
 const kinds = { visit: 'visits', click: 'clicks', lead: 'leads', goal: 'goals' } as const
 type Counts = Record<typeof kinds[keyof typeof kinds], number>
 type Split = { id: string, url: string, startedAt: string, finishedAt: string | null }
-type Entry = { slug: string, action: string, release: Release, from: number, until: number }
+type Entry = { slug: string, action: string, release: Release, goal: string | null, from: number, until: number }
 
 /** Every live page with its claim and what it brought between two dates, whichever release was live then. */
 export async function livePages(ctx: Context, input: Input) {
@@ -28,8 +28,10 @@ export async function livePages(ctx: Context, input: Input) {
   const imported = await importedPages(ctx)
   const rule = await counting(ctx, 'slug', pages.map(row => row.slug), [[from, to], [from - length, from]])
   const [releases, receipts, reads, tests] = await ctx.db.batch<Record<string, unknown>>([
-    ctx.db.prepare(`SELECT slug, action, body FROM tw_releases WHERE slug IN (SELECT value FROM json_each(?))
-      ORDER BY julianday(json_extract(body,'$.publishedAt')), rowid`).bind(slugs),
+    ctx.db.prepare(`SELECT r.slug, r.action, r.body, json_extract(p.body,'$.brief.goal') AS goal
+      FROM tw_releases r LEFT JOIN tw_revisions p ON p.id=json_extract(r.body,'$.revision')
+      WHERE r.slug IN (SELECT value FROM json_each(?))
+      ORDER BY julianday(json_extract(r.body,'$.publishedAt')), r.rowid`).bind(slugs),
     ctx.db.prepare(`SELECT release_id AS id, kind, recorded_at>=? AS inside, COUNT(*) AS count FROM tw_outcome_receipts
       WHERE release_id IN (SELECT id FROM tw_releases WHERE slug IN (SELECT value FROM json_each(?)))
         AND recorded_at>=? AND recorded_at<? GROUP BY 1,2,3`).bind(from, slugs, from - length, to),
@@ -41,14 +43,14 @@ export async function livePages(ctx: Context, input: Input) {
       ORDER BY julianday(startedAt)`).bind(new Date(to).toISOString(), new Date(from - length).toISOString(), slugs),
   ])
   const history = new Map<string, Entry[]>()
-  for (const row of releases!.results as { slug: string, action: string, body: string }[]) {
+  for (const row of releases!.results as { slug: string, action: string, body: string, goal: string | null }[]) {
     const release = JSON.parse(row.body) as Release
     const entries = history.get(row.slug) ?? []
     if (!entries.length) history.set(row.slug, entries)
     const published = Date.parse(release.publishedAt)
     const previous = entries.at(-1)
     if (previous) previous.until = published
-    entries.push({ slug: row.slug, action: row.action, release, from: published, until: Infinity })
+    entries.push({ slug: row.slug, action: row.action, release, goal: row.goal, from: published, until: Infinity })
   }
   const recorded = receipts!.results as { id: string, kind: keyof typeof kinds, inside: number, count: number }[]
   const count = (ids: string[], inside: number) => {
@@ -90,8 +92,8 @@ export async function livePages(ctx: Context, input: Input) {
       ...(old.length && { imported: { urls: old.map(page => page.url), notes: old.reduce((total, page) => total + page.notes.length, 0) } }),
       // A split can bring visitors and inquiries to a release that was replaced long before.
       releases: entries.map(entry => ({ ...entry, counts: count([entry.release.id], 1) }))
-        .filter(entry => live(entry, from, to) || Object.values(entry.counts).some(Boolean)).map(({ release, until, counts }) => ({
-          releaseId: release.id, revisionId: release.revision, publishedAt: release.publishedAt,
+        .filter(entry => live(entry, from, to) || Object.values(entry.counts).some(Boolean)).map(({ release, goal, until, counts }) => ({
+          releaseId: release.id, revisionId: release.revision, goal, publishedAt: release.publishedAt,
           replacedAt: until === Infinity ? null : new Date(until).toISOString(), counts: reportedGoals(ctx, counts),
         })),
     }
@@ -104,7 +106,8 @@ export async function livePages(ctx: Context, input: Input) {
     note: (chosen ? '' : `No dates were sent, so these are the last 28 days up to today, ${range.end}. Send start and end for others, and with after send these two. `) +
       'UTC dates. counts covers these dates and before covers the same number of days just before them, across every release of the page. ' +
       'liveDays is how many of those days the page has been live so far. Compare two counts only when their liveDays match. ' +
-      'leads are measured inquiries only: lead.requests also holds the unmeasured ones. null in place of counts or before means the page was not live. ' + goalNote + ' ' +
+      'leads are measured inquiries only: lead.requests also holds the unmeasured ones. null in place of counts or before means the page was not live. ' +
+      'Page totals can mix goals. Check the goal and counts of each original release in releases. ' + goalNote + ' ' +
       'During one of splits only visitors who joined it are counted, so these counts run low. ' +
       'imported counts notes on what was tried on this page before it moved here: read them with view imports and its slug before changing it. ' +
       'In counting, earlier belongs to counts and earlierBefore to before. ' + countingNote + ' ' +

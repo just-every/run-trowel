@@ -64,7 +64,7 @@ function appearance({look,ownHeading}:Revision){
 }
 function customer(p:Revision,w:Workspace){
  const b=p.brief
- return `<section><h3>Customer action</h3>${rows({Audience:e(b.audience),Channel:e(b.channel),Goal:e(b.goal),'Visitor action':e(b.cta),'Action destination':b.href==='lead'?'Request form':e(address(b.href)),...(b.href==='lead'&&w.current?.release.revision===p.id&&w.totals?{'Form receipts':String(w.totals.leads)}:{})})}</section>`
+ return `<section><h3>Customer action</h3>${rows({Audience:e(b.audience),Channel:e(b.channel),Goal:e(b.goal),'Visitor action':e(b.cta),'Action destination':b.href==='lead'?'Request form':e(address(b.href)),...(b.href==='lead'&&w.measured?.revision===p.id&&w.totals?{'Form receipts':String(w.totals.leads)}:{})})}</section>`
 }
 function comparison(p:Revision,origin:string,target:string|null|undefined){
  const url=origin+'/p/'+p.slug
@@ -94,7 +94,7 @@ const title=(p:Revision)=>e(p.observation.siteRead?p.copy.heading:p.observation.
 function selected(w:Workspace,d:Detail){
  const p=w.page!,current=w.current
  const stage=d.waiting?'Waiting':d.experiment?.started&&!d.experiment.finished?'Counting':
- current?.release.revision!==p.id?'Previewed':current.action==='unpublish'?'Unpublished':
+ current?.release.revision!==p.id?w.measured?'Published earlier':'Previewed':current.action==='unpublish'?'Unpublished':
  current.outcome==='verified'?'Verified live':current.outcome==='unverified'?'Published · unverified':'Published'
  return `<small>/p/${e(p.slug)} · Revision ${e(p.id.slice(0,8))} · ${stage}</small>`
 }
@@ -135,7 +135,7 @@ export function record(w:Workspace,d:Detail,owner:boolean,origin:string,tab:stri
  const tabs=labels.map(label=>`<a href="${route(p,label.toLowerCase())}${trail}" ${tab===label.toLowerCase()?'aria-current="page"':''}>${label}</a>`).join('')
  const content=tab==='evidence'?evidence(p,d)+customer(p,w):
  tab==='checks'?comparison(p,origin,w.canonical)+history(w,owner):
- tab==='results'?customer(p,w)+totals(w)+testResults(w,d,owner)+(w.totals?'':'<p>No current release to measure.</p>'):
+ tab==='results'?customer(p,w)+totals(w)+testResults(w,d,owner)+(w.totals?'':'<p>No publication to measure for this revision.</p>'):
  `<div class="spread"><h2>Page revision</h2>${previewLink(p)}</div>
  <iframe sandbox title="Saved page preview" src="/app/preview/${e(p.id)}"></iframe><div id="layout" hidden>${e(w.html)}</div>
  ${pageFields(p)}${appearance(p)}<h3>Reason for the change</h3><p>${e(p.rationale)}</p>

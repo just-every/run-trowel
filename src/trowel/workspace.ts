@@ -1,9 +1,21 @@
 import { inspectProof } from './proof.ts'
-import { type Context, type Release, type Revision, type Observation } from './model.ts'
+import { Invalid, type Context, type Release, type Revision, type Observation } from './model.ts'
 import { counting, countingNote, goalNote, receiverState, reportedGoals, summary } from './outcomes/index.ts'
 import { digest, revision } from './revisions.ts'
 
-export async function appWorkspace(ctx: Context, selected?: string) {
+// An older revision can still receive confirmations after another page takes its place.
+// Read one publication, never a sum across publications of the same revision.
+async function publication(ctx: Context, page: Revision, releaseId: string | null, live: Release | null) {
+  if (live?.revision === page.id && (releaseId === null || releaseId === live.id)) return live
+  const row = await ctx.db.prepare(`SELECT body FROM tw_releases
+    WHERE slug=? AND json_extract(body,'$.revision')=? AND action!='unpublish' AND (? IS NULL OR id=?)
+    ORDER BY julianday(json_extract(body,'$.publishedAt')) DESC, rowid DESC LIMIT 1`)
+    .bind(page.slug, page.id, releaseId, releaseId).first<{ body: string }>()
+  if (!row && releaseId !== null) throw new Invalid('No such publication of this revision', 404)
+  return row ? JSON.parse(row.body) as Release : null
+}
+
+export async function appWorkspace(ctx: Context, selected?: string, results?: { releaseId: string | null }) {
   // A restored archive does not keep row order. The time each record carries says which is newest. Row order only breaks a tie.
   const rows = await ctx.db.prepare(`SELECT id,slug,json_type(body,'$.observation.siteRead') AS company,json_extract(body,'$.copy.heading') AS title
     FROM tw_revisions ORDER BY json_extract(body,'$.createdAt') DESC,rowid DESC LIMIT 50`)
@@ -30,20 +42,25 @@ export async function appWorkspace(ctx: Context, selected?: string) {
   }))
   const current = entries.find(row => row.isCurrent)?.entry ?? null
   const history = entries.map(row => row.entry)
-  const totals = current && current.action !== 'unpublish' ? reportedGoals(ctx, await summary(ctx, current.release)) : null
-  const rule = totals && (await counting(ctx, 'id', [current!.release.id], [[0, 8.64e15]]))(current!.release.id)
+  const live = current && current.action !== 'unpublish' ? current.release : null
+  const measured = results && page ? await publication(ctx, page, results.releaseId, live) : live
+  const totals = measured && reportedGoals(ctx, await summary(ctx, measured))
+  const rule = measured && (await counting(ctx, 'id', [measured.id], [[0, 8.64e15]]))(measured.id)
   const revisions = rows.results
   if (page && !revisions.some(r=>r.id===page.id)) {
     revisions.push({id:page.id,slug:page.slug,title:page.copy.heading,company:page.observation.siteRead?'object':null})
   }
   return { page, html:saved?.html, canonical:saved?await inspectProof(saved):undefined, revisions, observations: observations.results.map(r => JSON.parse(r.body) as Observation),
-    current, history, totals, ...(totals && { goalReceiver: receiverState(ctx), goalNote }), ...(rule && { counting: { since: rule.since, earlier: rule.earlier[0]!, note: countingNote } }) }
+    current, history, measured, totals, ...(totals && { goalReceiver: receiverState(ctx), goalNote }), ...(rule && { counting: { since: rule.since, earlier: rule.earlier[0]!, note: countingNote } }) }
 }
 export type Workspace = Awaited<ReturnType<typeof appWorkspace>>
 
 // Retain the command's original result and limit.
 export async function workspace(ctx:Context, selected?:string) {
-  const {revisions, html, canonical, ...state} = await appWorkspace(ctx,selected)
+  const {revisions, html, canonical, measured, ...state} = await appWorkspace(ctx,selected)
+  if (measured && measured.revision !== state.page?.id) {
+    state.goalNote = 'The totals describe current.release, a different revision. Use campaign.results with the original release ID. ' + goalNote
+  }
   return {...state, revisions:revisions.slice(0,50).map(({id,slug,title})=>({id,slug,title}))}
 }
 

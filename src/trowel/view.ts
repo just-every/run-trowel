@@ -57,7 +57,7 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
  const closed=params.has('closed')
  const obs=params.get('observation')||(!id&&!first?.revision?first?.o.id:null)
  const selected=id||(!obs?first?.revision:undefined)||undefined
- const w=brief?null:await appWorkspace(ctx,selected)
+ const w=brief?null:await appWorkspace(ctx,selected,{releaseId:tab==='results'?params.get('release'):null})
  let body='',script=''
  if(w===null){
   body=briefEditor(await openBrief(ctx,params),params)

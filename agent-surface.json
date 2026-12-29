@@ -1657,6 +1657,12 @@
                   "null"
                 ]
               },
+              "goal": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
+                "description": "Goal declared on this release’s revision, when recorded."
+              },
               "counts": {
                 "type": "object",
                 "properties": {
@@ -1707,7 +1713,7 @@
             ]
           },
           "goalNote": {
-            "const": "goals counts what a connected receiver confirmed with its signature. null means not reported: no receiver is connected and none confirmed anything in this count. It is not zero. A number beside goalReceiver \"none\" was confirmed before the receiver was taken away."
+            "const": "Only signed confirmations count as goals, by original release and UTC day first received. The goal name comes from that revision’s brief. Clicks, requests and qualifications are separate. These counts do not establish payment. For goals, 0 means no confirmations recorded. With no receiver and no recorded confirmations, null means not reported. It is not zero. A number beside goalReceiver \"none\" was confirmed before the receiver was taken away."
           },
           "campaigns": {
             "type": "object",

@@ -4,7 +4,10 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { origin } from './agent-installation.mjs'
 import { href, pages, trowel } from './experiment-pages.mjs'
+import { visitor } from './visitor.mjs'
+import { manager, yes, no } from './delegated-qualification.mjs'
 import { campaignOutput } from '../src/trowel/agent/input.ts'
+import { configuredHandoff, readGoalReference } from '../src/trowel/outcomes/handoff.ts'
 import { receiptHash } from '../src/trowel/outcomes/receipts.ts'
 import { goalReceiver } from '../src/trowel/outcomes/reported-goals.ts'
 import { validateSchema } from '../src/modules/agent-door/json-schema.ts'
@@ -74,6 +77,121 @@ test('a test on confirmed goals decides nothing while no receiver reports them',
 })
 
 const day = 86_400_000
+
+test('a late signup stays on its original page and release, independent of requests and corrections', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T23:50:00Z') })
+  const { env, call, publish, get, confirm, screen, renew } = await pages(t)
+  async function at(time) {
+    t.mock.timers.setTime(Date.parse(time))
+    await renew()
+  }
+  env.TROWEL_GOAL_SECRET = randomUUID()
+  env.TROWEL_GOAL_DESTINATION = href
+  const atlas = await publish('A team trial?', null, { slug: 'atlas' })
+  const birch = await publish('Looking for a team trial?', null, { slug: 'birch' })
+  async function visits(page, clicks) {
+    let reference
+    for (let i = 0; i < 4; i++) {
+      const html = await (await get(new URL(page.url).pathname)).text()
+      if (i >= clicks) continue
+      const path = /href="(\/go\/[^"]+)"/.exec(html)[1].replaceAll('&amp;', '&')
+      const redirect = await get(path)
+      assert.equal(redirect.status, 303)
+      reference = await readGoalReference(new URL(redirect.headers.get('location')), origin, configuredHandoff(env))
+      assert.equal(reference, page.id)
+    }
+    return reference
+  }
+  await visits(atlas, 3)
+  const signup = await visits(birch, 1)
+
+  await at('2027-01-04T23:55:00Z')
+  const request = { goal: 'Demo request', form: true }
+  const a = await publish('A team trial?', atlas, { ...request, slug: 'atlas' })
+  const b = await publish('Looking for a team trial?', birch, { ...request, slug: 'birch' })
+  async function inquire(page, number, headers = {}) {
+    const html = await (await get(new URL(page.url).pathname, headers)).text()
+    const fields = Object.fromEntries([...html.matchAll(/type="hidden" name="(release|request)" value="([^"]+)"/g)].map(m => [m[1], m[2]]))
+    const body = new URLSearchParams({ ...fields, email: 'reader' + number + '@example.invalid', consent: 'on' })
+    const path = /action="(\/lead\/[^"]+)"/.exec(html)[1]
+    const saved = await trowel(new Request(origin + path, visitor({ method: 'POST', headers: { origin, ...headers }, body })), env)
+    assert.equal(saved.status, 200)
+  }
+  await inquire(a, 1)
+  await inquire(a, 2)
+  const { items } = await call('lead.requests', { releaseId: a.id }, { scope: 'trowel:lead:read' })
+  await inquire(a, 3, { DNT: '1' })
+  await inquire(b, 4)
+  const assessor = manager({ call: (name, args, _, auth) => call(name, args, auth) })
+  const decide = async ({ id }, evidence) => assessor.submit(await assessor.prepare({ releaseId: a.id, id }, evidence))
+  for (const item of items) await decide(item, yes)
+  const reviewer = sub => (name, args) => call(name, args, { act: { sub, name: 'Report reader', specialist: 'acquisition' },
+    scope: 'trowel:lead:quality trowel:campaign:read trowel:workspace:read' })
+  const first = reviewer('first-reviewer'), second = reviewer('second-reviewer')
+  const quality = async read => (await read('lead.qualification', { releaseId: a.id, compareReleaseId: b.id }))
+    .releases.map(r => [r.total, r.qualified, r.ruledOut, r.unknown])
+  assert.deepEqual(await quality(first), [[3, 2, 0, 1], [1, 0, 0, 1]])
+  const result = page => screen('/app?revision=' + page.revision + '&tab=results')
+  for (const page of [atlas, birch]) assert.equal((await first('campaign.results', { releaseId: page.id })).current.counts.goals, 0)
+  assert.equal(shown(await result(birch)), '0')
+
+  // The signup server confirms one event after midnight, then retries it.
+  await at('2027-01-05T00:05:00Z')
+  const event = randomUUID()
+  await confirm(signup, event)
+  await confirm(signup, event)
+  const report = (page, days) => second('campaign.results', { releaseId: page.id, days })
+  assert.equal((await report(birch, 1)).current.counts.goals, 0)
+  assert.deepEqual((await report(birch)).current.counts, { visits: 4, clicks: 1, leads: 0, goals: 1 })
+  assert.deepEqual((await report(atlas)).current.counts, { visits: 4, clicks: 3, leads: 0, goals: 0 })
+  assert.deepEqual((await report(a)).current.counts, { visits: 2, clicks: 0, leads: 2, goals: 0 })
+  assert.deepEqual((await report(b)).current.counts, { visits: 1, clicks: 0, leads: 1, goals: 0 })
+  assert.equal((await second('campaign.results', { releaseId: birch.id, previousReleaseId: atlas.id })).delta, null)
+  assert.equal(shown(await result(birch)), '1')
+  assert.equal(shown(await result(b)), '0')
+  const history = await screen('/app?revision=' + b.revision + '&tab=checks')
+  const path = '/app?revision=' + birch.revision + '&tab=results&release=' + birch.id
+  assert.ok(history.includes('href="' + path.replaceAll('&', '&amp;') + '">Release results</a>'))
+  const original = await screen(path)
+  assert.ok(original.includes('Earlier release ' + birch.id.slice(0, 8)))
+  assert.equal(shown(original), '1')
+  await screen(path.replace(birch.id, b.id), 404)
+  const summary = await second('workspace.read', { revisionId: birch.revision })
+  assert.equal(summary.totals.goals, 0)
+  assert.match(summary.goalNote, /different revision/)
+  await at('2027-01-05T12:05:00Z')
+  await decide(items[1], no)
+  await confirm(signup, event)
+  assert.deepEqual(await quality(second), [[3, 1, 1, 1], [1, 0, 0, 1]])
+  assert.equal((await report(birch)).current.counts.goals, 1)
+  delete env.TROWEL_GOAL_SECRET
+  assert.equal(shown(await result(birch)), '1')
+  assert.equal(shown(await result(b)), 'Not reported')
+  const review = await second('workspace.read', { view: 'pages', start: '2027-01-05', end: '2027-01-05' })
+  const page = review.items.find(p => p.slug === 'birch')
+  assert.deepEqual(page.releases.map(r => [r.releaseId, r.goal, r.counts.goals]),
+    [[birch.id, 'Trial signup', 1], [b.id, 'Demo request', null]])
+})
+
+test('compare signed receipts only for the same declared goal', async t => {
+  const { env, call, publish, confirm } = await pages(t)
+  env.TROWEL_GOAL_SECRET = randomUUID()
+  const first = await publish('A team trial?')
+  const second = await publish('Looking for a team trial?', first)
+  const third = await publish('A team trial?', second, { goal: 'Demo booking' })
+  await confirm(second.id)
+  for (const name of ['campaign.results', 'search.compare']) {
+    const same = await call(name, { releaseId: second.id, previousReleaseId: first.id })
+    assert.equal(same.delta.goals, 1)
+    const changed = await call(name, { releaseId: third.id, previousReleaseId: second.id })
+    assert.deepEqual(changed.delta, { visits: 0, clicks: 0, leads: 0, goals: null })
+    assert.deepEqual([changed.previous.goal, changed.current.goal], ['Trial signup', 'Demo booking'])
+    assert.match(changed.interpretation, /do not name the same goal/)
+    assert.deepEqual([changed.previous.counts.goals, changed.current.counts.goals], [1, 0])
+    assert.ok(validateSchema(campaignOutput, changed))
+  }
+})
+
 const parts = report => [report.decision, report.reasons.includes('goals_not_reported'), report.goalReceiver, report.goalReceiverAtFinish]
 const higher = 'treatment_higher'
 

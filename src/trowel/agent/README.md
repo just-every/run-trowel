@@ -751,11 +751,17 @@ Compare each page's `window` and `reports` using the coverage checks below. The 
 
 No provider access is implied. If terms reserve a permitted step for a person, give that person the exact step, reason, destination, prepared change and return evidence needed. Resume from the returned receipt and verify the actual result. Skip prohibited promotion. Never request a password or impersonate a person.
 
+## Compare completions across pages
+
+1. Call `trowel.workspace.read({view: "pages", start, end})` for the same UTC dates. A page can have several releases and goals. In each page’s `releases`, match the original `releaseId`, `revisionId` and `goal`. The workspace summary’s `totals` describe the current release.
+2. Check `trowel.campaign.results({releaseId})` for each original release. `current.goal` comes from the brief. `current.counts.goals` counts signed confirmations. A late receipt counts on the UTC day it first arrives, even if a new revision is live. Recheck the lifetime count as well as the dated window. An earlier window can still show zero. With no receiver and no confirmations the count is null.
+3. Compare the same action only. Different URLs have no `delta`. At one URL, different goal names leave `delta.goals` null. A click records an outbound action, a measured form receipt counts a request and qualification records fit and wanted follow-up. None substitutes for a downstream confirmation. These reports cannot verify payment or establish which page caused a change.
+
 ## Compare completed signups at one URL
 
 Use the exact HTTPS signup URL connected in [Operations](../../../OPERATIONS.md#carry-the-clicked-release-to-a-signup-server) as `brief.href`. Check `goalHandoff` in `page.preview` or `release.prepare`. A value of `trowel_ref` means measured clicks carry a signed release reference. It does not confirm that the receiver is reporting. Null means no automatic handoff. Set `omitGoalReference: true` on a link proposal to suppress the reference even at a configured destination. Choose clicks for such experiments. Keep secrets out of tool calls.
 
-1. Save revision A and its verified release ID. Propose B with the same slug and destination and A’s revision ID as `previous`. Check that preparation returns A’s release ID as `expected` before publishing B. Verify B and keep both IDs.
+1. Save revision A and its verified release ID. Propose B with the same slug, goal and destination and A’s revision ID as `previous`. Check that preparation returns A’s release ID as `expected` before publishing B. Verify B and keep both IDs.
 2. Read `trowel.campaign.results({releaseId: A})` and repeat for B, using release IDs. The receiver keeps the reference from the click, so a signup started on A can finish after B is live. Count each completion once with the same event ID on retries.
 3. Call `trowel.search.compare({releaseId: B, previousReleaseId: A})`. Match `previous.revisionId` and `current.revisionId` to the saved revisions. Compare `counts.goals` alongside `counts.clicks`. One click each and only A completing gives a lifetime goal delta of −1 for B. `goalReceiver` says whether another server can confirm goals here. With `none`, `counts.goals` is null: say “not reported”, never zero. A number beside `none` was confirmed before the receiver was taken away, and a delta with a null side is null too. The totals cover recorded receipts and exposure periods can differ. With `days: 7`, wait for `elapsed` before reporting a window delta. A company page quotation supplies no search coverage. Empty reports and null query or lag leave search attribution unknown.
 
