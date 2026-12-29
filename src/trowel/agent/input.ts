@@ -5,6 +5,7 @@ import { bases, criterion, decisions, definition, coverage, findings, supportsDe
 import { ways } from '../leads/elsewhere.ts'
 import { cohortCoverage, splitCoverage, interpretation } from '../experiments/qualification.ts'
 import { inquiryCoverage } from '../outcomes/receipts.ts'
+import { campaignLimit } from '../outcomes/campaigns.ts'
 import { relayReasons, relayStates } from '../outcomes/business-relay.ts'
 import { goalNote, goalReceivers } from '../outcomes/reported-goals.ts'
 import { requestKey } from '../leads/form.ts'
@@ -102,6 +103,7 @@ const countingRule = {
 } satisfies Record<string, JsonSchema>
 const actions = { visits: inquiries, clicks: inquiries, leads: inquiries } satisfies Record<string, JsonSchema>
 const label = { type: ['string', 'null'] } satisfies JsonSchema
+const campaign = { utm_source: label, utm_medium: label, utm_campaign: label, utm_content: label, ...actions }
 export const campaignOutput: JsonSchemaObject = {
   type: 'object',
   properties: {
@@ -119,8 +121,14 @@ export const campaignOutput: JsonSchemaObject = {
     }),
     goalReceiver: { enum: [...goalReceivers] }, goalNote: { const: goalNote },
     campaigns: closed({
-      named: { type: 'array', items: closed({ utm_source: label, utm_medium: label, utm_campaign: label, utm_content: label, ...actions }) },
-      others: closed(actions), unlabelled: closed(actions), unrecorded: closed(actions), note: { type: 'string' },
+      named: { type: 'array', items: closed(campaign) },
+      others: closed(actions),
+      othersWithLeads: closed({
+        items: { type: 'array', maxItems: campaignLimit, items: closed({ ...campaign, leads: { ...inquiries, minimum: 1 } }),
+          description: 'A subset already counted in others, most measured requests first.' },
+        more: { type: 'boolean', description: 'More label combinations in others have measured requests.' },
+      }),
+      unlabelled: closed(actions), unrecorded: closed(actions), note: { type: 'string' },
     }),
   },
   required: ['source', 'coverage', 'inquiryCoverage', 'inquiryRelay', 'counting', 'current', 'goalReceiver', 'goalNote', 'campaigns'],

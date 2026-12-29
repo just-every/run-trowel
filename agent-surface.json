@@ -1789,6 +1789,76 @@
                 ],
                 "additionalProperties": false
               },
+              "othersWithLeads": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "utm_source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "utm_medium": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "utm_campaign": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "utm_content": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "visits": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "clicks": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "leads": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "utm_source",
+                        "utm_medium",
+                        "utm_campaign",
+                        "utm_content",
+                        "visits",
+                        "clicks",
+                        "leads"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "A subset already counted in others, most measured requests first."
+                  },
+                  "more": {
+                    "type": "boolean",
+                    "description": "More label combinations in others have measured requests."
+                  }
+                },
+                "required": [
+                  "items",
+                  "more"
+                ],
+                "additionalProperties": false
+              },
               "unlabelled": {
                 "type": "object",
                 "properties": {
@@ -1842,6 +1912,7 @@
             "required": [
               "named",
               "others",
+              "othersWithLeads",
               "unlabelled",
               "unrecorded",
               "note"

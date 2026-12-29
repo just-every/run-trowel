@@ -5,6 +5,8 @@ import { createPortability, readArchive } from '@runeditrun/rer/modules/portabil
 import { migrationReplay } from '@runeditrun/rer/modules/portability/migration-history'
 import { portabilityPolicy } from '../scripts/installer/portability.mjs'
 import { store } from './store.mjs'
+import { validateSchema } from '../src/modules/agent-door/json-schema.ts'
+import { campaignOutput } from '../src/trowel/agent/input.ts'
 import { livePages } from '../src/trowel/agent/pages.ts'
 import { relayReport } from '../src/trowel/outcomes/business-relay.ts'
 import { commands, record, summary } from '../src/trowel/outcomes/index.ts'
@@ -27,7 +29,7 @@ const counted = [
   ['two', 'lead', '2026-03-03T15:22:33.444Z', spring], ['two', 'visit', '2026-03-05T18:00:00.000Z', '{}'],
 ]
 
-function fill(sql) {
+function fill(sql, receipts = counted) {
   const page = { id: 'page', slug: 'repair', copy: { heading: 'Repair' },
     observation: { id: 'o', query: 'repair', url: 'https://go.example.org/p/repair', source: 'Search report', capturedAt: '2026-02-28T00:00:00Z',
       start: '2026-02-01', end: '2026-02-27', impressions: 10, clicks: 1, coverage: 'One page' },
@@ -36,7 +38,7 @@ function fill(sql) {
   for (const [id, publishedAt] of releases) sql.prepare('INSERT INTO tw_releases(id,slug,operation,action,previous,body) VALUES(?,?,?,?,?,?)')
     .run(id, 'repair', id, 'publish', id === 'two' ? 'one' : null, JSON.stringify({ id, revision: 'page', url: 'https://go.example.org/p/repair', digest: '', actor: 'owner', publishedAt, verifiedAt: null }))
   sql.prepare('INSERT INTO tw_routes(slug,current_id) VALUES(?,?)').run('repair', 'two')
-  counted.forEach(([release, kind, time, labels], i) => {
+  receipts.forEach(([release, kind, time, labels], i) => {
     sql.prepare('INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at,labels) VALUES(?,?,?,?,?)')
       .run(release, kind, (kind === 'lead' ? '' : 'people-') + 'r' + i, at(time), labels)
     if (kind === 'lead') sql.prepare("INSERT INTO tw_inquiry_reports(idempotency_key,state,queued_at) VALUES(?,'reported',?)").run('r' + i, at(time))
@@ -93,6 +95,79 @@ test('counts keep their day, and every count by day, campaign and page agrees', 
   db.sql.prepare("INSERT INTO tw_outcome_receipts(release_id,kind,receipt_hash,recorded_at) VALUES('two','visit','people-old',?)").run(at(ctx.now))
   assert.ok(times(db.sql).every(time => time % day === 0))
   assert.equal((await summary(ctx, { id: 'two', publishedAt: releases[1][1] })).visits, 4)
+})
+
+test('a quiet campaign keeps its measured requests inside others, including after a replay', async t => {
+  const db = store()
+  t.after(() => db.close())
+  fill(db.sql, counted.filter(([id]) => id === 'one'))
+  const ctx = { db, origin: 'https://go.example.org', actor: 'owner', now: '2026-03-08T12:00:00.000Z' }
+  const release = { id: 'two', publishedAt: releases[1][1] }
+  const save = (kind, id, labels, now = release.publishedAt) => record({ ...ctx, actor: 'visitor', now }, release, kind, id, labels)
+
+  async function read(releaseId, days) {
+    const report = await commands['campaign.results'](ctx, { releaseId, days })
+    assert.ok(validateSchema(campaignOutput, report))
+    const { named, others, unlabelled, unrecorded } = report.campaigns
+    const start = releases.find(([id]) => id === releaseId)[1].slice(0, 10)
+    const first = at(start) / day, end = new Date((first + days - 1) * day).toISOString().slice(0, 10)
+    const rows = raw(db.sql).filter(row => row.release === releaseId && row.day >= first && row.day < first + days)
+    for (const kind of ['visit', 'click', 'lead']) {
+      const total = rows.filter(row => row.kind === kind).reduce((n, row) => n + row.n, 0)
+      assert.equal([...named, others, unlabelled, unrecorded].reduce((n, row) => n + row[kind + 's'], 0), total)
+      assert.equal(report.current.counts[kind + 's'], total)
+    }
+    const page = await livePages(ctx, { view: 'pages', start, end })
+    assert.deepEqual(page.items[0].releases.find(row => row.releaseId === releaseId).counts, report.current.counts)
+    return report.campaigns
+  }
+
+  const busy = Array.from({ length: 50 }, (_, i) => 'busy-' + i).sort()
+  for (const utm_campaign of busy) {
+    await save('visit', utm_campaign + '-a', { utm_campaign })
+    await save('visit', utm_campaign + '-b', { utm_campaign })
+  }
+  const quiet = { utm_source: 'newsletter', utm_campaign: 'quiet-repair' }
+  await save('visit', 'quiet', quiet)
+  const before = await read('two', 1)
+  assert.deepEqual(before.named.map(row => row.utm_campaign), busy)
+  assert.deepEqual(before.othersWithLeads, { items: [], more: false })
+  assert.match(before.note, /subset of others/)
+  for (const [id, leads] of [['first', 1], ['first', 1], ['second', 2]]) {
+    await save('lead', id, quiet)
+    const { named, others, othersWithLeads } = await read('two', 1)
+    const requests = raw(db.sql).filter(row => row.release === 'two' && row.kind === 'lead')
+    assert.deepEqual(requests.map(row => [JSON.parse(row.labels), row.n]), [[quiet, leads]])
+    assert.deepEqual(named, before.named)
+    assert.deepEqual(others, { visits: 1, clicks: 0, leads })
+    assert.deepEqual(othersWithLeads, {
+      items: [{ ...quiet, utm_medium: null, utm_content: null, visits: 1, clicks: 0, leads }], more: false,
+    })
+  }
+
+  // The next date fills the detail. Only another labelled campaign with a request can overflow it.
+  const firstDay = await read('two', 1)
+  const next = (kind, id, labels) => save(kind, id, labels, '2026-03-04T00:00:00.000Z')
+  await next('lead', 'named', { utm_campaign: busy[0] })
+  await next('lead', 'without', {})
+  await next('lead', 'unknown')
+  await next('click', 'unknown')
+  await next('visit', 'no-request', { ...quiet, utm_content: 'other-link' })
+  await next('click', 'quiet', quiet)
+  const extra = Array.from({ length: 50 }, (_, i) => 'extra-' + i).sort()
+  for (const utm_campaign of extra.slice(1)) await next('lead', utm_campaign, { utm_campaign })
+  const full = (await read('two', 2)).othersWithLeads
+  assert.deepEqual([full.items.length, full.more], [50, false])
+  for (const id of ['a', 'b', 'c']) await next('lead', id, { utm_campaign: extra[0] })
+  const { others, othersWithLeads, unlabelled, unrecorded } = await read('two', 2)
+  assert.deepEqual(others, { visits: 2, clicks: 1, leads: 54 })
+  assert.deepEqual(unlabelled, { visits: 0, clicks: 0, leads: 1 })
+  assert.deepEqual(unrecorded, { visits: 0, clicks: 1, leads: 1 })
+  assert.equal(othersWithLeads.more, true)
+  assert.deepEqual(othersWithLeads.items.map(row => row.utm_campaign), [extra[0], quiet.utm_campaign, ...extra.slice(1, 49)])
+  assert.deepEqual(othersWithLeads.items[1], { ...firstDay.othersWithLeads.items[0], clicks: 1 })
+  assert.deepEqual(await read('two', 1), firstDay)
+  assert.deepEqual((await read('one', 3)).othersWithLeads, { items: [], more: false })
 })
 
 test('a backup from before restores with the same counts by day', async t => {
