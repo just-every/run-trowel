@@ -39,7 +39,7 @@ For a second key on the same computer, change the name `trowel` in the command o
 
 Neither key shows who wrote, answers anybody or says yes for you. The one thing both can read about people is the address of each person who asked to stop, so that your other tools leave them alone. A key made before version 0.1.41 cannot use the two calls for that, so make a new one. Without a Business it publishes without asking. To be asked before anything goes live or is taken down, open `/agents`, set **Running services** to **Ask first** and save. The choices then show as text. Where the keys page says **Ask first or Allow**, the stricter one counts and the agent waits for you. A waiting request shows on the start page and at `/agents`. To change a choice later, open **Edit policy document** there.
 
-The same page lists every key with its last action. **Stop** ends a key at once. **Pause** on `/agents` holds all agents. Keep keys out of chats and shared files.
+`/agents/keys` lists every key with its last action. **Stop** revokes that key. **Pause agents** on `/agents` holds all agents here. A request from your **Look and work** key can still be waiting for your yes after **Resume agents**. [Check what still waits](OPERATIONS.md#pause-and-waiting-approvals) before deciding. Keep keys out of chats and shared files.
 
 An agent begins with [First page to first inquiry](src/trowel/agent/README.md#first-page-to-first-inquiry). It never needs your private owner link. An installation connected to a Business also takes the agents of that Business. There, open Trowel from the Business before you make a key.
 
