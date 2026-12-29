@@ -1,5 +1,19 @@
 # Trowel changelog
 
+## 0.1.52 — 2026-12-29
+
+Did someone start a trial after you changed the offer? Open Results, then Release history. Choose Release results beside the original publication. A late confirmation stays with that offer. Clicking the active Results tab keeps its counts in view even after you restore the same revision. When goal names differ, Trowel reports the difference as unknown. Compare the same customer action and check exposure before drawing conclusions.
+
+Campaign reports now show which quieter campaigns received requests. Those requests already count in others. Never add them again. A contact CSV proves neither attribution nor completion.
+
+Claude Code setup now hides input before asking for the key. Run the whole block in interactive Bash or zsh, wait for “Paste key (hidden)”, then paste the key separately. Stop exposed keys immediately and stop prior keys when replacing them. Remove only the verified client entry separately. Protect settings and backups.
+
+The list can still look empty after a key becomes active. Reopen the list to see it and use Stop.
+
+Follow the v0.1.52 steps in OPERATIONS.md. From 0.1.51 there is no migration or authority change. Keep rer 0.2.282 and the frozen lock. Pause changes, let work finish, record readings and verify a backup. Requests from a Look and work key can survive Pause. Pending Business approvals are refused. Deadlines keep running. Switch the Worker and matching assets together on the same stores and bindings. Keep 0056_request_amendments.sql, the migration ledger, latest erasure journal and receipts. Check /health and the live release. Refresh tools/list. Give trowel.campaign.results and trowel.search.compare the same releaseId, previousReleaseId and days. Read othersWithLeads within others. Never pick a winner from different goals or unequal exposure.
+
+To return, pause again and restore the paired 0.1.51 build on the same data. Repeat health, discovery and receipt checks. Use both release IDs. Ignore differences across goals and treat missing campaign detail as unknown. Leave new key setup until back on the corrected version. Never replay work or rewind data.
+
 ## 0.1.51 — 2026-12-28
 
 You can now compare recorded page activity as soon as both reporting windows close at midnight UTC. The publication date counts as day one. For a page published at 18:00 UTC, you can compare its first six hours at midnight instead of waiting until 18:00 the next day. The counts stay the same. Two pages can span the same number of dates but have different hours live. Fewer requests alone cannot tell you which page converted better. Search windows start the day after publication and can still be incomplete or overlap.

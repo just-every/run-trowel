@@ -28,9 +28,14 @@ The agent on your computer, such as Claude Code or Codex, can work here. That ta
 1. Sign in as the owner. In a private copy, opening the `RER_OPEN` address does that. If you see **Finish setup**, choose it.
 2. Open `/agents/keys` on the same address, or choose **+** and then **Let your own agent in**.
 3. Name the agent and choose **Look only** or **Look and work**. Choose how long the key works, then **Make key**.
-4. The key is shown once. Copy the ready command for Claude Code or the lines for Codex, start the agent again and ask it to read `trowel.workspace.version`. Then choose **I have saved it**.
+4. The key is shown once. Check the address and suggested connection name against your settings. Leave other connections in place.
+   * **Claude Code** needs a version that can read JSON from standard input. Run the whole Claude Code block in an interactive Bash or zsh terminal with `stty`. Wait for **Paste key (hidden)**. Only then copy **Key** separately, paste it there and press Enter. Never paste it at a shell prompt. Run `claude mcp list` to check the connection.
+   * **Codex** shows a block that includes the key. Put it in your private `~/.codex/config.toml`.
+5. Both clients store the key in plain text. Protect settings, clipboard and backups. Choose **I have saved it** to refresh the list. Restart your agent, ask it to read `tools/list` and check `trowel.workspace.version`.
 
-For a second key on the same computer, change the name `trowel` in the command or the Codex lines, for example to `trowel-look`. With the same name the new key takes the place of the first.
+Every new key has its own identity. Check its rules even if you reuse a display name. **Stop** an exposed key immediately at `/agents/keys`. Open the list afresh if it still looks empty. When replacing a key, stop the prior key there too. Removing a client entry alone leaves the key working.
+
+Remove the old client entry separately. Check the actual name, address, profile and scope first. An older entry might be called `trowel` or have a name you chose. For a verified Claude Code user entry, run `claude mcp remove --scope user NAME` with that name. In Codex remove only the matching block.
 
 | Key | What the agent can do |
 |---|---|

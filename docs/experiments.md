@@ -2,7 +2,9 @@
 
 Choose **Results** in the menu and open a page. Page views, CTA clicks, form receipts and confirmed goals measure different things. A click cannot prove that a trial started. Crawlers, link previews and other machines that show themselves are left out since 0.1.36. Do not compare older counts with newer ones. Privacy preferences can limit coverage. Each release has its own counts. **Confirmed goals** counts signed confirmations from a server such as your signup server. With a receiver connected, 0 means no confirmations have arrived for this release. Without a receiver, earlier confirmations stay visible and an empty count reads **Not reported**. Form receipts count only measured requests. In **Requests** the owner can inspect a release’s contacts. **Erase contact** clears the contact details and keeps the anonymous count.
 
-For an earlier publication, open **Release history** and choose **Release results** beside its date and release ID. The counts belong to that publication. Opening a revision by itself shows its latest publication. A confirmation that arrives late still counts for the original release, even if the page now has a different goal. A qualified inquiry alone cannot confirm a downstream action, and Trowel cannot verify payment.
+For an earlier publication, open **Release history** and choose **Release results** beside its date and release ID. Clicking the active **Results** tab keeps that publication selected. Opening a revision by itself shows its latest publication. A confirmation that arrives late still counts for the original release, even if the page now has a different goal. A qualified inquiry alone cannot confirm a downstream action, and Trowel cannot verify payment.
+
+Check the release ID on each side. Compare the same customer action, even when the goal names match. Different goals or unequal time in front of visitors cannot tell you which offer did better. The contact CSV proves neither campaign attribution nor completion.
 
 ## Read a test
 

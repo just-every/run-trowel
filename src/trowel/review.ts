@@ -132,7 +132,12 @@ const fieldLabels:Record<ReturnType<typeof diff>['changes'][number]['field'],str
 export function record(w:Workspace,d:Detail,owner:boolean,origin:string,tab:string,trail:string){
  const p=w.page!,changes=diff(d.previous,p).changes
  const labels=['Evidence','Changes','Checks','Results']
- const tabs=labels.map(label=>`<a href="${route(p,label.toLowerCase())}${trail}" ${tab===label.toLowerCase()?'aria-current="page"':''}>${label}</a>`).join('')
+ const tabs=labels.map(label=>{
+  const name=label.toLowerCase(),active=tab===name
+  // Restore can publish this revision again. Keep the publication whose counts are on screen.
+  const release=active&&name==='results'&&w.measured?'&amp;release='+encodeURIComponent(w.measured.id):''
+  return `<a href="${route(p,name)}${release}${trail}" ${active?'aria-current="page"':''}>${label}</a>`
+ }).join('')
  const content=tab==='evidence'?evidence(p,d)+customer(p,w):
  tab==='checks'?comparison(p,origin,w.canonical)+history(w,owner):
  tab==='results'?customer(p,w)+totals(w)+testResults(w,d,owner)+(w.totals?'':'<p>No publication to measure for this revision.</p>'):

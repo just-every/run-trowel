@@ -1,6 +1,6 @@
 import { workStatus } from './activity.ts'
 import type { AuditRow } from './audit.ts'
-import { onlyThisComputer } from './own-key-connection.ts'
+import { connectionName, onlyThisComputer } from './own-key-connection.ts'
 import { ownKeyScript } from './own-key-script.ts'
 import { confirmed, KEY_DAYS, KEY_NAME_LENGTH, offeredScopes, OWN_KEYS_API, ownKeys, type KeyAccess, type KeyState } from './own-keys.ts'
 import { action, escape, openFromBusiness, shell, time, zone } from './page-frame.ts'
@@ -46,10 +46,15 @@ async function makeForm(rt: Runtime, state: PolicyState): Promise<string> {
 /** Filled by the page script from the one answer that carries the key. The server never writes it into a page. */
 function handOver(rt: Runtime): string {
   const part = (id: string, label: string, help = '') => `<div class="field"><h3 id="${id}-label">${label}</h3>${help ? `<p class="meta">${help}</p>` : ''}<pre id="${id}" class="words" tabindex="0" role="region" aria-labelledby="${id}-label"></pre><button type="button" class="secondary" data-copy="${id}" aria-describedby="${id}-label">Copy</button></div>`
+  const claude = 'Run the whole block below in an interactive Bash or zsh terminal with <code>stty</code>. Wait for “Paste key (hidden)”, then copy the <strong>Key</strong> above, paste it there and press Enter. Nothing shows as you paste. Never paste the key at a shell prompt.'
   return `<section aria-labelledby="made-title" data-own-key-made hidden><h2 id="made-title" tabindex="-1">Your key is ready</h2>
 <p><strong>This key is shown only this once.</strong> Give it to your agent now. Whoever holds it can do what it opens, so keep it out of chats and shared files.</p><p data-key-ends></p>
 ${onlyThisComputer(rt.options.origin) ? '<p class="notice" data-this-computer>This address works only on this computer, while the app is running. Your agent must run here too.</p>' : ''}
-${part('key-address', 'Address')}${part('key-token', 'Key', 'The agent sends it as a bearer token.')}${part('key-claude-code', 'Claude Code', `Run this in a terminal. If ${escape(rt.options.seed)} already exists there, first run: claude mcp remove --scope user ${escape(rt.options.seed)}`)}${part('key-codex', 'Codex', `Add this to ~/.codex/config.toml, in place of any earlier [mcp_servers.${escape(rt.options.seed)}].`)}
+${part('key-address', 'Address')}${part('key-token', 'Key', 'The agent sends it as a bearer token.')}
+${part('key-claude-code', 'Claude Code', claude)}
+<p>Run <code>claude mcp list</code> to check the connection. Claude Code saves the key in plain text in your user settings for later sessions. If it cannot read JSON from standard input, update Claude Code and run the block again.</p>
+<p class="meta">Each new key belongs to a separate agent. Check its rules. Stop any exposed key immediately. To retire a previous key, stop it here and remove its client entry separately. Check the address, profile, scope and actual connection name first. Older names may differ. For a verified user entry, run <code>claude mcp remove --scope user NAME</code> with its actual name.</p>
+${part('key-codex', 'Codex', 'This block contains the key. Add it to ~/.codex/config.toml. Remove only the verified old entry. Protect the clipboard, settings and backups for both clients.')}
 <p class="field"><button type="button" data-own-key-done>I have saved it</button></p></section>`
 }
 
@@ -59,6 +64,7 @@ function keyItem(rt: Runtime, key: OwnKey, person: Person): string {
   const maker = key.made_by.id === person.id ? '' : ` by ${escape(key.made_by.name ?? 'someone no longer here')}`
   const live = key.state === 'active' || key.state === 'access_ended' || key.state === 'not_offered'
   return `<li data-own-key="${escape(key.id)}" data-own-key-state="${key.state}"><p class="row-title">${escape(key.name)} <span class="tag">${accessWords[key.access]}</span></p>
+<p class="meta">Suggested connection name <code>${escape(connectionName(rt.options.seed, key.id))}</code></p>
 <p class="meta">${stateWords[key.state]}${key.stopped_at ? ` ${time(key.stopped_at)}` : ''} · made ${time(key.made_at)}${maker}${key.state === 'stopped' ? '' : ` · end date ${time(key.ends_at)}`}</p>
 <p class="meta" data-own-key-used>${key.last_used_at ? `Last used ${time(key.last_used_at)}` : 'Not used yet'}</p>
 ${row && link ? `<p data-own-key-last>Last action: ${link} <span class="meta">${escape(workStatus(rt, key.last!, row))} · ${time(row.at)}</span></p>` : ''}

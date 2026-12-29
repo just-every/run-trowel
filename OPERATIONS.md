@@ -316,9 +316,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.51
+   git branch before-0.1.52
    git fetch origin --tags
-   git merge v0.1.51
+   git merge v0.1.52
    rer install
    ```
 
@@ -327,9 +327,26 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.51`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.51`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.52`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.52`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.52
+
+From 0.1.51 follow [Update, and go back](#update-and-go-back). Keep rer 0.2.282 and the frozen lock. No new migration, binding, permission or approval rule is needed. From an earlier version also follow each intervening update.
+
+**Before the switch,** hold publication changes, restores, key setup and decisions based on results. Let work finish. Privately record full release and revision IDs, publication times, goals, UTC dates, counts and outstanding approvals. [Check both approval lists](#pause-and-waiting-approvals). If you pause agents, an owner's **Look and work** request can stay pending. A pending Business request is refused. Deadlines continue through Pause. Resume runs nothing by itself.
+
+[Back up and prove the copy](#back-up-and-prove-the-copy). Switch the Worker and matching assets together at the same origin. Keep the same stores and bindings, `0056_request_amendments.sql`, migration ledger, latest erasure journal, receipts, stops and policy.
+
+**After the update,** check `/health` and the live revision. Refresh `tools/list` for each connection. Check the same counts and approvals before resuming work.
+
+1. In **Results**, open the page and choose **Release history**. Match each publication by date and ID under **Artifact and actor**. **Release results** keeps the original offer separate from a later restore of the same revision. A late signed confirmation counts on the original release on the UTC day first received. Check its lifetime total as well as the closed window.
+2. Find both full IDs with `trowel.workspace.read({view: "releases"})`. For two publications of one URL, give `trowel.campaign.results` and `trowel.search.compare` the same `{releaseId: B, previousReleaseId: A, days: 7}`. Omit `days` for lifetime counts. Match `current` and `previous` to the intended IDs and goals. Different goal names leave `delta.goals` null. Even when names match, confirm the same actual action. Never choose a winner from different goals or unequal exposure. Check [search coverage](#updating-to-v0151) separately.
+3. Read each release as `releaseId` in turn for its own campaigns. Count `named`, `others`, `unlabelled` and `unrecorded` once each. `othersWithLeads.items` shows up to 50 quieter campaigns already in `others`. Check `more`. One measured request, a retry of that same receipt and a distinct request give 1 → 1 → 2. The contact CSV proves neither campaign attribution nor completion.
+4. Existing keys keep their identity and rules. For [new connections](README.md#let-your-own-agent-in), run the whole Claude Code block before copying the key. Wait for **Paste key (hidden)** and paste separately. Treat the Codex block as the key. Protect the clipboard, settings and backups. Reopen `/agents/keys` and **Stop** exposed keys immediately and previous keys when replacing them. Separately remove only the client entry whose name, address, profile and scope you verified.
+
+**To undo,** hold changes again, drain work, record current readings and verify a backup. Put the 0.1.51 Worker and its matching assets back together at the same origin on the same stores and bindings. Keep 0056, the ledger, latest erasure journal, receipts, stops and policy. Recheck health, live publication, approvals and receipts. Refresh `tools/list`. Read both full release IDs explicitly. The older screen can show the restored release instead of the original. Ignore numeric goal differences across different actions. Missing campaign detail is unknown. Keep working connections private, stop any exposed key, and defer new setup until back on 0.1.52. Never run the old inline command, rewind data, republish or replay requests, confirmations or approvals.
 
 ## Updating to v0.1.51
 
