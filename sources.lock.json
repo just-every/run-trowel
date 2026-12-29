@@ -68,7 +68,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "b5df70b7d7b14476c46b942825e2f5fdf537e073216ec90d8a82fa5a0c0d86c8",
+      "sha256": "f83fe36051eab67c4c30a4d42d53597040d310cea851c18853d717024bd69716",
       "executable": false
     },
     "AGENTS.md": {
@@ -2412,7 +2412,7 @@
       "executable": false
     },
     "src/trowel/agent/input.ts": {
-      "sha256": "fa6219dc02f0e2241e24b2943b23f3ff179f1f79b3dd3b2a50d3ffe95cb2f33f",
+      "sha256": "e07a9b2a68ea8d38744122eb0149a26436e8fbde1b0e5df98184e54e4a6f7cb0",
       "executable": false
     },
     "src/trowel/agent/move.ts": {
@@ -2904,7 +2904,7 @@
       "executable": false
     },
     "src/trowel/outcomes/campaigns.ts": {
-      "sha256": "2017ecc3b75eced1b48e4e5fbd9c73d7553da32ad4b476e743041db7a70d5412",
+      "sha256": "48b3418cd152976610ffe5eac14d0fd2ef134c16bd4c28bdc2a1304e11baa6d8",
       "executable": false
     },
     "src/trowel/outcomes/goals.ts": {
@@ -3100,7 +3100,7 @@
       "executable": false
     },
     "tests/campaign-days.test.mjs": {
-      "sha256": "e90cbf2fb21b1eba16ac5faf43fd6e7767d2c86c82354c5bb635ddb42b8e5491",
+      "sha256": "b4dab9fdd81da7df9f869589a396e7178feaff5e5f7019ee0311a95def33d25a",
       "executable": false
     },
     "tests/change.test.mjs": {
