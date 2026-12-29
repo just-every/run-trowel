@@ -68,7 +68,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "7fabbc53124896ab0d9c0e8a5d05e84040d8033cc5b1e78c36e105c2073da04d",
+      "sha256": "c07189926aa79e07ec70c1e20b4b521786c8315ea73f7a00a9b730678fbc76a9",
       "executable": false
     },
     "AGENTS.md": {
@@ -2412,7 +2412,7 @@
       "executable": false
     },
     "src/trowel/agent/input.ts": {
-      "sha256": "38652cf22b43aa0f3d9ae7c197a0d294984e1d73b0b6d5fc2cd8abd4a53fe7d8",
+      "sha256": "ad949d567d6eb427e2127f4b1822c1f1e2819c4d633e37d546487c91ef497496",
       "executable": false
     },
     "src/trowel/agent/move.ts": {
@@ -2436,7 +2436,7 @@
       "executable": false
     },
     "src/trowel/agent/README.md": {
-      "sha256": "77a6d6e19705b169661774841f105cea1314eb633c5dbbd85016e9b1faab711b",
+      "sha256": "1eef9f00d116cc4ad249f2cc8eb53d6c8775068360913436bf9823c1dc1f0659",
       "executable": false
     },
     "src/trowel/agent/reply.md": {
@@ -2904,7 +2904,7 @@
       "executable": false
     },
     "src/trowel/outcomes/campaigns.ts": {
-      "sha256": "2017ecc3b75eced1b48e4e5fbd9c73d7553da32ad4b476e743041db7a70d5412",
+      "sha256": "48b3418cd152976610ffe5eac14d0fd2ef134c16bd4c28bdc2a1304e11baa6d8",
       "executable": false
     },
     "src/trowel/outcomes/goals.ts": {
@@ -2976,7 +2976,7 @@
       "executable": false
     },
     "src/trowel/release-view.ts": {
-      "sha256": "78dd268ecf31f00270235cfba7318ec3a0183d03ea6b72db22ae6a09f6df660d",
+      "sha256": "5a6f8e6726e05c8cf4529a20a817ef527c0c04d445d82ed7eac6b2720c6a631a",
       "executable": false
     },
     "src/trowel/review-style.ts": {
@@ -3100,7 +3100,7 @@
       "executable": false
     },
     "tests/campaign-days.test.mjs": {
-      "sha256": "e90cbf2fb21b1eba16ac5faf43fd6e7767d2c86c82354c5bb635ddb42b8e5491",
+      "sha256": "d75f2e6dee731889cc627b99ea9586159fbbe74279ab377b0d1553e9a27c41a9",
       "executable": false
     },
     "tests/change.test.mjs": {
@@ -3196,7 +3196,7 @@
       "executable": false
     },
     "tests/experiment-pages.mjs": {
-      "sha256": "8281150bafe0988d9a15e14df1581e63f2020ffe4d51ed73ee51a5f61d47442f",
+      "sha256": "cdd2a742d3b79ee2330d37e1de114c506314a0ccfc9cd9e15029d5d7446f2194",
       "executable": false
     },
     "tests/experiment-results.test.mjs": {
@@ -3428,7 +3428,7 @@
       "executable": false
     },
     "tests/reported-goals.test.mjs": {
-      "sha256": "32b3983d658809a24f54dcd386f5624f7db75e843df8fd6ca1964183c362df25",
+      "sha256": "f82bd8f9a26a121ce3ede6befeb8ebe448a658a6ab931824a209c5903a684bc6",
       "executable": false
     },
     "tests/request-again-worker.mjs": {

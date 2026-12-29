@@ -1,18 +1,31 @@
 // A confirmed goal comes from another server. Where none is connected the count is unknown, and unknown is never zero.
 import assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { origin } from './agent-installation.mjs'
 import { href, pages, trowel } from './experiment-pages.mjs'
-import { visitor } from './visitor.mjs'
 import { manager, yes, no } from './delegated-qualification.mjs'
 import { campaignOutput } from '../src/trowel/agent/input.ts'
 import { configuredHandoff, readGoalReference } from '../src/trowel/outcomes/handoff.ts'
 import { receiptHash } from '../src/trowel/outcomes/receipts.ts'
-import { goalReceiver } from '../src/trowel/outcomes/reported-goals.ts'
+import { goalNote, goalReceiver } from '../src/trowel/outcomes/reported-goals.ts'
 import { validateSchema } from '../src/modules/agent-door/json-schema.ts'
 
-const shown = html => /<dt>Confirmed goals<\/dt><dd[^>]*>([^<]*)<\/dd>/.exec(html)?.[1]
+function shown(html) {
+  const [, attributes, value] = /<dd data-metric="goals"([^>]*)>([^<]+)<\/dd>/.exec(html)
+  if (!attributes.includes('class="unreported"')) return value
+  assert.ok(value.trim())
+  assert.doesNotMatch(value, /\d/)
+  return null
+}
+function receiverNotice(html) {
+  const notice = /<small id="goal-receiver">([^<]+)<\/small>/.exec(html)?.[1]
+  assert.equal(/<dd data-metric="goals"[^>]*aria-describedby="goal-receiver"/.test(html), !!notice)
+  return notice
+}
 
 test('a receiver is connected once it has the secret that signs goals', () => {
   for (const secret of [undefined, '', 'x'.repeat(31)]) assert.equal(goalReceiver({ TROWEL_GOAL_SECRET: secret }), false)
@@ -27,13 +40,14 @@ test('goals nobody can confirm are not reported on any screen or in any result',
 
   let report = await results({ releaseId: a.id })
   assert.deepEqual([report.current.counts.goals, report.goalReceiver], [null, 'none'])
-  assert.match(report.goalNote, /not zero/)
+  assert.equal(report.goalNote, goalNote)
   assert.ok(validateSchema(campaignOutput, report))
   assert.equal((await call('workspace.read', {})).totals.goals, null)
   assert.deepEqual([(await live()).counts.goals, (await live()).releases[0].counts.goals], [null, null])
   let html = await screen('/app?revision=' + a.revision + '&tab=results')
-  assert.equal(shown(html), 'Not reported')
-  assert.match(html, /No receiver is connected, so nobody confirms a goal here/)
+  assert.equal(shown(html), null)
+  const missing = receiverNotice(html)
+  assert.ok(missing)
 
   // Connected and nothing confirmed yet is a measured zero.
   env.TROWEL_GOAL_SECRET = randomUUID()
@@ -42,7 +56,7 @@ test('goals nobody can confirm are not reported on any screen or in any result',
   assert.ok(validateSchema(campaignOutput, report))
   html = await screen('/app?revision=' + a.revision + '&tab=results')
   assert.equal(shown(html), '0')
-  assert.doesNotMatch(html, /No receiver is connected/)
+  assert.equal(receiverNotice(html), undefined)
 
   // What was confirmed stays counted after the receiver is taken away. The next release has none to compare it with.
   await confirm(a.id)
@@ -50,7 +64,8 @@ test('goals nobody can confirm are not reported on any screen or in any result',
   assert.equal((await results({ releaseId: a.id })).current.counts.goals, 1)
   html = await screen('/app?revision=' + a.revision + '&tab=results')
   assert.equal(shown(html), '1')
-  assert.match(html, /These goals were confirmed before/)
+  const retained = receiverNotice(html)
+  assert.ok(retained && retained !== missing)
   const b = await publish('Looking for a team trial?', a)
   const compared = await call('search.compare', { releaseId: b.id, previousReleaseId: a.id })
   assert.deepEqual([compared.previous.counts.goals, compared.current.counts.goals, compared.delta.goals], [1, null, null])
@@ -72,15 +87,94 @@ test('a test on confirmed goals decides nothing while no receiver reports them',
   assert.deepEqual([silent.control.completions, silent.control.matureConverted, silent.treatment.matureCompletionRate, silent.interval], [null, null, null, null])
   assert.deepEqual([silent.decision, silent.goalReceiver, silent.reasons.includes('goals_not_reported')], ['inconclusive', 'none', true])
   const table = /<section id="test"[\s\S]*?<\/section>/.exec(await screen('/app?revision=' + b.revision + '&tab=results'))[0]
-  assert.equal(table.match(/<td>Not reported<\/td>/g).length, 2)
-  assert.match(table, /a confirmed goal can happen without showing here/)
+  const completions = [...table.matchAll(/<td>([^<]+)<\/td><\/tr>/g)].map(match => match[1])
+  assert.equal(completions.length, 2)
+  assert.ok(completions.every(value => value.trim() && !/\d/.test(value)))
+  assert.ok(silent.goalCoverage && table.includes(silent.goalCoverage))
 })
 
 const day = 86_400_000
 
+test('a replacement keeps quiet requests separate from the earlier offer’s late confirmation across restart and restore', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'trowel-campaign-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const midnight = (Math.floor(Date.now() / day) + 2) * day
+  t.mock.timers.enable({ apis: ['Date'], now: midnight - 600_000 })
+  const { env, sql, publish, call, write, get, inquire, confirm, renew, screen } = await pages(t, join(dir, 'installation.db'))
+  env.TROWEL_GOAL_SECRET = randomUUID()
+  env.TROWEL_GOAL_DESTINATION = href
+  const trial = await publish('A team trial?')
+  const html = await (await get('/p/trial')).text()
+  const click = await get(/href="(\/go\/[^"]+)"/.exec(html)[1].replaceAll('&amp;', '&'))
+  assert.equal(click.status, 303)
+  const original = await readGoalReference(new URL(click.headers.get('location')), origin, configuredHandoff(env))
+  assert.equal(original, trial.id)
+
+  t.mock.timers.tick(60_000)
+  const demo = await publish('A team demo?', trial, { form: true, goal: 'Demo request',
+    offer: { source: 'https://studio.example.org/plans', capturedAt: new Date().toISOString(), assertion: 'Book a guided demo for your team.' } })
+  const pair = { releaseId: demo.id, previousReleaseId: trial.id }
+  const read = (args, name = 'campaign.results') => call(name, args, { scope: 'trowel:campaign:read trowel:search:read' })
+  for (let i = 0; i < 50; i++) {
+    for (let j = 0; j < 3; j++) assert.equal((await get('/p/trial?utm_campaign=busy-' + i)).status, 200)
+  }
+  const labels = { utm_source: 'bulletin', utm_campaign: 'workshop' }
+  async function check(leads) {
+    const report = await read(pair)
+    assert.ok(validateSchema(campaignOutput, report))
+    const { named, others, othersWithLeads } = report.campaigns
+    assert.equal(named.length, 50)
+    assert.ok(named.every(row => row.visits === 3 && row.leads === 0))
+    assert.deepEqual(others, { visits: leads, clicks: 0, leads })
+    assert.deepEqual(othersWithLeads, {
+      items: [{ ...labels, utm_medium: null, utm_content: null, ...others }], more: false,
+    })
+    assert.equal(sql.prepare('SELECT count(*) AS n FROM lead_receipts WHERE release_id=?').get(demo.id).n, leads)
+    assert.equal(report.inquiryRelay.localOnly, leads)
+    assert.deepEqual(report.current.counts, { visits: 150 + leads, clicks: 0, leads, goals: 0 })
+    assert.deepEqual([report.previous.goal, report.current.goal], ['Trial signup', 'Demo request'])
+    assert.deepEqual([report.delta.leads, report.delta.goals], [leads, null])
+    return report
+  }
+  const replay = await inquire(demo, 1, { labels })
+  await check(1)
+  sql.close()
+  sql.open()
+  await replay()
+  await check(1)
+  // A fresh form from the same address is a distinct request.
+  await inquire(demo, 1, { labels })
+  const before = await check(2)
+  assert.equal(before.previous.counts.goals, 0)
+
+  t.mock.timers.setTime(midnight + 60_000)
+  await renew()
+  const event = randomUUID()
+  await confirm(original, event)
+  await confirm(original, event)
+  const after = await check(2)
+  assert.deepEqual(after.campaigns, before.campaigns)
+  assert.deepEqual(after.previous.counts, { visits: 1, clicks: 1, leads: 0, goals: 1 })
+  assert.equal((await read({ ...pair, days: 1 })).previous.counts.goals, 0)
+  assert.deepEqual(await read(pair, 'search.compare'), after)
+
+  const restored = await write('release.rollback', { releaseId: trial.id, expected: demo.id, operation: randomUUID() })
+  assert.equal(restored.revision, trial.revision)
+  assert.notEqual(restored.id, trial.id)
+  const returned = await read({ releaseId: restored.id, previousReleaseId: demo.id })
+  assert.deepEqual(returned.current.counts, { visits: 0, clicks: 0, leads: 0, goals: 0 })
+  assert.deepEqual(returned.previous, after.current)
+  assert.deepEqual(returned.campaigns.othersWithLeads, { items: [], more: false })
+  assert.deepEqual((await read({ releaseId: returned.previous.releaseId })).campaigns, after.campaigns)
+  assert.deepEqual(await read(pair), after)
+  const results = '/app?revision=' + trial.revision + '&tab=results'
+  assert.equal(shown(await screen(results)), '0')
+  assert.equal(shown(await screen(results + '&release=' + trial.id)), '1')
+})
+
 test('a late signup stays on its original page and release, independent of requests and corrections', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-04T23:50:00Z') })
-  const { env, call, publish, get, confirm, screen, renew } = await pages(t)
+  const { env, call, publish, get, inquire, confirm, screen, renew } = await pages(t)
   async function at(time) {
     t.mock.timers.setTime(Date.parse(time))
     await renew()
@@ -109,18 +203,10 @@ test('a late signup stays on its original page and release, independent of reque
   const request = { goal: 'Demo request', form: true }
   const a = await publish('A team trial?', atlas, { ...request, slug: 'atlas' })
   const b = await publish('Looking for a team trial?', birch, { ...request, slug: 'birch' })
-  async function inquire(page, number, headers = {}) {
-    const html = await (await get(new URL(page.url).pathname, headers)).text()
-    const fields = Object.fromEntries([...html.matchAll(/type="hidden" name="(release|request)" value="([^"]+)"/g)].map(m => [m[1], m[2]]))
-    const body = new URLSearchParams({ ...fields, email: 'reader' + number + '@example.invalid', consent: 'on' })
-    const path = /action="(\/lead\/[^"]+)"/.exec(html)[1]
-    const saved = await trowel(new Request(origin + path, visitor({ method: 'POST', headers: { origin, ...headers }, body })), env)
-    assert.equal(saved.status, 200)
-  }
   await inquire(a, 1)
   await inquire(a, 2)
   const { items } = await call('lead.requests', { releaseId: a.id }, { scope: 'trowel:lead:read' })
-  await inquire(a, 3, { DNT: '1' })
+  await inquire(a, 3, { headers: { DNT: '1' } })
   await inquire(b, 4)
   const assessor = manager({ call: (name, args, _, auth) => call(name, args, auth) })
   const decide = async ({ id }, evidence) => assessor.submit(await assessor.prepare({ releaseId: a.id, id }, evidence))
@@ -151,14 +237,18 @@ test('a late signup stays on its original page and release, independent of reque
   assert.equal(shown(await result(b)), '0')
   const history = await screen('/app?revision=' + b.revision + '&tab=checks')
   const path = '/app?revision=' + birch.revision + '&tab=results&release=' + birch.id
-  assert.ok(history.includes('href="' + path.replaceAll('&', '&amp;') + '">Release results</a>'))
+  const links = [...history.matchAll(/<a href="([^"]+)">[^<]+<\/a>/g)].map(m => m[1].replaceAll('&amp;', '&'))
+  assert.ok(links.includes(path))
   const original = await screen(path)
-  assert.ok(original.includes('Earlier release ' + birch.id.slice(0, 8)))
+  assert.ok(original.includes('data-release="' + birch.id + '" data-current="false"'))
+  assert.ok(original.replace(/<[^>]+>/g, '').includes(birch.id.slice(0, 8)))
+  assert.ok((await result(b)).includes('data-release="' + b.id + '" data-current="true"'))
   assert.equal(shown(original), '1')
   await screen(path.replace(birch.id, b.id), 404)
   const summary = await second('workspace.read', { revisionId: birch.revision })
   assert.equal(summary.totals.goals, 0)
-  assert.match(summary.goalNote, /different revision/)
+  assert.deepEqual([summary.page.id, summary.current.release.id], [birch.revision, b.id])
+  assert.ok(summary.goalNote.endsWith(goalNote) && summary.goalNote !== goalNote)
   await at('2027-01-05T12:05:00Z')
   await decide(items[1], no)
   await confirm(signup, event)
@@ -166,7 +256,7 @@ test('a late signup stays on its original page and release, independent of reque
   assert.equal((await report(birch)).current.counts.goals, 1)
   delete env.TROWEL_GOAL_SECRET
   assert.equal(shown(await result(birch)), '1')
-  assert.equal(shown(await result(b)), 'Not reported')
+  assert.equal(shown(await result(b)), null)
   const review = await second('workspace.read', { view: 'pages', start: '2027-01-05', end: '2027-01-05' })
   const page = review.items.find(p => p.slug === 'birch')
   assert.deepEqual(page.releases.map(r => [r.releaseId, r.goal, r.counts.goals]),
@@ -186,7 +276,8 @@ test('compare signed receipts only for the same declared goal', async t => {
     const changed = await call(name, { releaseId: third.id, previousReleaseId: second.id })
     assert.deepEqual(changed.delta, { visits: 0, clicks: 0, leads: 0, goals: null })
     assert.deepEqual([changed.previous.goal, changed.current.goal], ['Trial signup', 'Demo booking'])
-    assert.match(changed.interpretation, /do not name the same goal/)
+    assert.ok(changed.interpretation.startsWith(same.interpretation))
+    assert.ok(changed.interpretation.length > same.interpretation.length)
     assert.deepEqual([changed.previous.counts.goals, changed.current.counts.goals], [1, 0])
     assert.ok(validateSchema(campaignOutput, changed))
   }
@@ -249,7 +340,7 @@ test('finishing a test without a receiver proves no winner, then or after a rece
   assert.deepEqual([finished.control.completions, finished.treatment.completions, finished.treatment.matureConverted], [0, 48, 48])
   assert.deepEqual([finished.control.matureCompletionRate, finished.control.interval, finished.treatment.interval], [null, null, null])
   assert.ok(finished.goalCoverage && (await table()).includes(finished.goalCoverage))
-  assert.doesNotMatch(await table(), /-?\d+\.\d{3} to -?\d+\.\d{3}/)
+  assert.doesNotMatch(await table(), /-?\d+\.\d{3}\D+-?\d+\.\d{3}/)
 
   assert.equal(await report(late), 404)
   connect()

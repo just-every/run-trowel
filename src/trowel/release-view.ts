@@ -38,11 +38,15 @@ export function totals(w:Workspace){
  const active=w.current?.release.id===r.id?w.current:null
  const older=w.counting?.earlier,since=w.counting?.since
  const old=older?older.visits+older.clicks+older.leads:0
+ const metric=(key:keyof typeof t,label:string)=>{
+  const val=t[key],note=key==='goals'&&w.goalReceiver==='none'?' aria-describedby="goal-receiver"':''
+  return `<div><dt>${label}</dt><dd data-metric="${key}"${note}${val===null?' class="unreported"':''}>${val===null?'Not reported':val.toLocaleString('en-US')}</dd></div>`
+ }
  return `<div class="stack"><b>/p/${e(w.page!.slug)} · ${active?'Current release':'Earlier release'} ${e(r.id.slice(0,8))} · revision ${e(r.revision.slice(0,8))}</b>
  <small>Published ${date(r.publishedAt)} · Lifetime counts for this release</small>
- <dl class="metrics">${Object.entries({'Page views':t.visits,'CTA clicks':t.clicks,'Form receipts':t.leads,'Confirmed goals':t.goals})
- .map(([key,val])=>`<div><dt>${key}</dt><dd${val===null?' class="unreported"':''}>${val===null?'Not reported':val.toLocaleString('en-US')}</dd></div>`).join('')}</dl>
- ${w.goalReceiver==='connected'?'':`<small>${t.goals===null?'No receiver is connected, so nobody confirms a goal here. That is not a count of zero.':'No receiver is connected now. These goals were confirmed before.'}</small>`}
+ <dl class="metrics" data-release="${e(r.id)}" data-current="${!!active}">
+ ${metric('visits','Page views')}${metric('clicks','CTA clicks')}${metric('leads','Form receipts')}${metric('goals','Confirmed goals')}</dl>
+ ${w.goalReceiver==='connected'?'':`<small id="goal-receiver">${t.goals===null?'No receiver is connected, so nobody confirms a goal here. That is not a count of zero.':'No receiver is connected now. These goals were confirmed before.'}</small>`}
  <small>Confirmed goals count signed receipts for this release, including late arrivals.${t.goals===0?' None have been recorded yet.':''} Clicks and qualified requests alone cannot confirm completion. These counts do not establish payment.</small>
  ${w.page!.brief.href==='lead'?'<small>Form receipts count measured requests. The Requests list also includes inquiries from people who declined measurement.</small>':''}
  <small>Crawlers, link previews and other machines are left out where they show it. Privacy preferences can limit coverage.</small>
