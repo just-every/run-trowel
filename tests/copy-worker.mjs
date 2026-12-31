@@ -21,12 +21,16 @@ async function quotation(call) {
   return {draft,brief,copy,release}
 }
 
-test('the built Worker rejects individual edits to a quotation page', async t => {
+test('the built Worker accepts individual copy edits to a quotation page and keeps the action rules', async t => {
   const {call} = await worker(t)
   const {draft,brief,copy} = await quotation(call)
   for (const key of ['heading','offer','answer','description','title','cta']) {
     const update = key in copy ? {copy:{...draft.copy,[key]:copy[key]}} : {brief:{...draft.brief,[key]:brief[key]}}
-    t.diagnostic(key + ' ' + await call('change.propose', {...draft, ...update}, 'invalid_arguments'))
+    if (key === 'cta') t.diagnostic(key + ' ' + await call('change.propose', {...draft, ...update}, 'invalid_arguments'))
+    else {
+      const {revision} = await call('change.propose', {...draft, ...update})
+      assert.equal(key in copy ? revision.copy[key] : revision.brief[key], key in copy ? copy[key] : brief[key])
+    }
   }
 })
 
@@ -129,12 +133,13 @@ test('built Worker publishes two authored answers, compares them and restores a 
   const before = await call('workspace.version', {})
   for (const change of [
     {copy:{...draft.copy, heading:'Guaranteed free trial'}},
-    {copy:{...draft.copy, answer:draft.copy.answer.replace('up to ', '')}},
     {brief:{...draft.brief, cta:'Book a demo'}},
     {brief:{...draft.brief, fact:{...draft.brief.fact, capturedAt:'2026-01-04T00:00:00Z'}}},
     {support:{...draft.support, siteReadId:observationId}},
   ]) await call('change.propose', {...draft,...change}, 'invalid_arguments')
   assert.deepEqual(await call('workspace.version', {}), before)
+  const edited = await call('change.propose', {...draft, copy:{...draft.copy, answer:draft.copy.answer.replace('up to ', '')}})
+  assert.match(edited.conditionNotes.join(' '), /up to 14 days/)
   const b = await publish(t, installation, draft, a.id)
   assert.equal(a.url, b.url)
   await checkEditor(installation, b, draft)

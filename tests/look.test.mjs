@@ -157,8 +157,8 @@ test('a heading in the company’s own words can greet and invite, and cannot pr
   assert.equal('ownHeading' in revisionOf({ previous: own.id, ownHeading: null }, {}, own), false)
   assert.equal('ownHeading' in revisionOf({ ownHeading: 'Bread for a wedding?' }), false)
   assert.throws(() => revisionOf({ ownHeading: '<b>Hello</b>' }), { status: 400 })
-  // The rule for the cited heading is as strict as before.
-  assert.throws(() => revisionOf({ copy: { ...own.copy, heading: 'Welcome to Harbour Bakes' } }), { status: 400 })
+  // The sourced heading can use the same greeting.
+  assert.equal(revisionOf({ copy: { ...own.copy, heading: 'Welcome to Harbour Bakes' } }).copy.heading, 'Welcome to Harbour Bakes')
 })
 
 test('a look is saved in versions, and a picture becomes public with the page that shows it', async t => {

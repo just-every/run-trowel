@@ -3,7 +3,7 @@ import { drawer,record,revisionScript } from './review.ts'
 import { reviewStyle } from './review-style.ts'
 import { fitProof } from './proof.ts'
 import { e } from './fields.ts'
-import { editAuthored,editor } from './editor.ts'
+import { editAuthored,editor,hasAuthoredCopy } from './editor.ts'
 import { editorScript } from './editor-script.ts'
 import { openBrief } from './drafts/versions.ts'
 import { briefEditor } from './drafts/editor.ts'
@@ -62,7 +62,7 @@ export async function view(ctx:Context,params:URLSearchParams,brand:string,owner
  if(w===null){
   body=briefEditor(await openBrief(ctx,params),params)
   script=briefScript
- }else if(editing&&!params.has('new')&&w.page?.support){
+ }else if(editing&&!params.has('new')&&w.page&&hasAuthoredCopy(w.page)){
   body=editAuthored(w.page,owner)
  }else if(editing){
   if(params.has('source')){

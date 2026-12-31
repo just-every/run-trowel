@@ -3,7 +3,7 @@ import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../
 import { askLimits, askNames, type RequestForm } from '../leads/asks.ts'
 import { checkOwnHeading, headingLimit } from '../look/heading.ts'
 import type { Look, Picture } from '../look/store.ts'
-import { normalized, ownAction, questions, readSupport } from './support.ts'
+import { checkFigures, normalized, ownAction, readSupport } from './support.ts'
 
 export { renderPage } from './render.ts'
 
@@ -109,22 +109,6 @@ function readCopy(input: Input): Copy {
   return Object.freeze({ title, heading, answer, description, indexed })
 }
 
-function checkQuotation({ title, heading, answer, description }: Copy, observation: Observation, brief: Brief) {
-  const { assertion } = brief.fact
-  if (brief.offer !== assertion) throw new Invalid('Use the complete source assertion for the offer or supply support for authored copy')
-  const query = normalized(observation.query).replace(/\?+$/, '').trimEnd()
-  const asked = questions(observation.query)
-  if (!asked.includes(normalized(heading))) {
-    throw new Invalid('Use the observation query as a question, or ask “Looking for [query]?”')
-  }
-  if (answer !== assertion) throw new Invalid('Use the complete source assertion for the answer')
-  for (const value of [title, description]) {
-    if (value !== assertion && normalized(value) !== query && !asked.includes(normalized(value))) {
-      throw new Invalid('Use the observation question or complete source assertion in the page metadata')
-    }
-  }
-}
-
 // What the form asks beside the address stays with the page until somebody changes it.
 function readForm(value: unknown, href: string, previous: Revision | null): RequestForm | undefined {
   if (value === undefined) return href === 'lead' ? previous?.form : undefined
@@ -139,7 +123,7 @@ function readForm(value: unknown, href: string, previous: Revision | null): Requ
   return Object.freeze(form)
 }
 
-// The company's own heading stays with the page until somebody changes it. null brings the question back.
+// The company's own heading stays with the page until somebody changes it. null brings the sourced heading back.
 function readOwnHeading(value: unknown, heading: string, previous: Revision | null): string | undefined {
   if (value === undefined) return previous?.ownHeading
   if (value === null) return undefined
@@ -168,9 +152,9 @@ export function makeRevision(
   }
   const copy = readCopy(record(draft.copy, 'copy'))
   const support = draft.support === undefined ? undefined : readSupport(
-    record(draft.support, 'support'), observation.siteRead ? observation : siteRead, observation.query, brief, copy)
+    record(draft.support, 'support'), observation.siteRead ? observation : siteRead, observation.query, brief)
   if (!support && previous?.support) throw new Invalid('Keep the site read and field citations when editing authored copy')
-  if (!support) checkQuotation(copy, observation, brief)
+  checkFigures({ brief, copy, support })
   checkAction(brief, support)
   const requestReceiver = draft.requestReceiver === undefined ? undefined :
     https(field(draft, 'requestReceiver', 2048), 'request receiver')
@@ -191,7 +175,7 @@ export function makeRevision(
     ...(form && { form }),
     ...(omitReference === true && { omitGoalReference: true as const }),
     ...(look && { look }),
-    // A title that only repeats the question gives way to the company's own heading. Any other title was chosen and stays.
+    // A title that only repeats the heading gives way to the company's own heading. Any other title was chosen and stays.
     ...(ownHeading && { ownHeading, ...(normalized(copy.title) === normalized(copy.heading) && { tabTitle: ownHeading }) }),
     ...(support && { support }),
     rationale: plain(draft, 'rationale', 2000),

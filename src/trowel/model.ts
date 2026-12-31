@@ -56,7 +56,7 @@ export interface Revision {
   omitGoalReference?: true
   /** The colour, logo and photos this version was made with. Absent on a page in Trowel's own design. */
   look?: import('./look/store.ts').Look
-  /** What visitors read as the heading, in the company's own words. copy.heading keeps the question the page answers. */
+  /** What visitors read as the heading, in the company's own words. copy.heading keeps the sourced heading. */
   ownHeading?: string
   /** What the browser tab says instead of copy.title. A version saved before this existed has none and keeps its page. */
   tabTitle?: string

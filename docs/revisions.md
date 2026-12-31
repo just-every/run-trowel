@@ -2,7 +2,7 @@
 
 Select an answer, choose **Edit a copy** and explain the change. The address stays fixed. **Save and preview** leaves the public route unchanged. Use the **Revision** selector and **Open** to return to an earlier saved version.
 
-For agent-written pages, **Edit a copy** keeps the citations, destination and campaign settings. Expand **Citation** under a field to see the words it draws on. Keep the full conditions together at the end of the answer. To change the source or campaign settings, ask the agent for a new proposal using this revision as the previous version.
+For agent-written copy, **Edit a copy** keeps the evidence, destination and campaign settings. You can edit the wording and search description separately. Where a field has a **Citation**, expand it to see the passage that must support any figures. Check **Evidence** after saving to see any conditions the new page may have left out. Each revision has its own notes. To change the source or campaign settings, ask the agent for a new proposal using this revision as the previous version.
 
 ## Read release history
 

@@ -14,7 +14,7 @@ import { reconcileDraft } from './drafts/conflict.ts'
 import { briefScript, briefStyle, comparisonScript } from './drafts/script.ts'
 import { editorStyle } from './editor-style.ts'
 import { withRevision } from './links.ts'
-import { addressForm, readFormFields } from './editor.ts'
+import { addressForm, hasAuthoredCopy, readFormFields } from './editor.ts'
 import { editorialView } from './editorial-view.ts'
 import { leadView } from './lead-view.ts'
 import { type Context, type Observation, Invalid, field } from './model.ts'
@@ -70,16 +70,16 @@ async function draft(ctx:Context, data:Record<string,string>, brand:string, owne
     return new Response(null,{status:303,headers:{...privateHeaders,Location:withRevision(path,data.revision)}})
   }
   const originalPage=data.previous ? (await revision(ctx,data.previous)).body : null
-  // An emptied field brings the question back as the heading. A form without the field changes nothing.
+  // An emptied field brings the sourced heading back. A form without the field changes nothing.
   const ownHeading=data.ownHeading===undefined ? undefined : data.ownHeading.trim() || null
-  if (originalPage?.support) {
+  if (originalPage && hasAuthoredCopy(originalPage)) {
     const {id,observation,slug,copy,brief,support}=originalPage
     const {heading,answer,title,description,offer,cta,rationale}=data
     const result=await propose(ctx,{observationId:observation.id,previous:id,slug,rationale,ownHeading,
       requestReceiver:originalPage.requestReceiver,omitGoalReference:originalPage.omitGoalReference,
       form:brief.href==='lead'?readFormFields(data):undefined,
       copy:{...copy,heading,answer,title,description},brief:{...brief,offer,cta},
-      support:{siteReadId:support.siteReadId,topic:support.topic,citations:support.citations}})
+      support:support && {siteReadId:support.siteReadId,topic:support.topic,citations:support.citations}})
     return openRevision(result.revision.id)
   }
   if (!originalPage && data.slug) {

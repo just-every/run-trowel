@@ -2122,25 +2122,25 @@
                 "type": "string",
                 "maxLength": 250,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
-                "description": "Browser tab and search result only. The observation query or the site read question, with a question mark, or authored words with support."
+                "description": "Browser tab and search result only. Use your own wording. Keep figures grounded in the source."
               },
               "heading": {
                 "type": "string",
                 "maxLength": 300,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
-                "description": "First on the page. The observation query or the site read question, with a question mark, or authored words with support."
+                "description": "First on the page. Use your own wording. Keep figures grounded in the source."
               },
               "answer": {
                 "type": "string",
                 "maxLength": 2000,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
-                "description": "On the page under brief.offer. The page shows heading, offer and answer, so do not repeat the answer in the offer."
+                "description": "Lead with the answer in your own words. Keep brief.fact exactly as recorded."
               },
               "description": {
                 "type": "string",
                 "maxLength": 2000,
                 "pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$",
-                "description": "Search results only. Never shown on the page."
+                "description": "Search results only. You can include a price or time supported by the quotation."
               },
               "indexed": {
                 "type": "boolean",
@@ -2166,7 +2166,7 @@
               "topic": {
                 "type": "string",
                 "maxLength": 80,
-                "description": "Optional informational subject of one to four words that stand together in both the query and one cited sentence. Use this to introduce a qualified quotation without asserting its terms separately."
+                "description": "Optional subject shared by the query and quotation. It does not constrain the wording."
               },
               "citations": {
                 "type": "object",
@@ -2225,7 +2225,7 @@
               "citations"
             ],
             "additionalProperties": false,
-            "description": "For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query or the site read question, with a question mark. Elsewhere use exact content phrases in your own order. The company name as its web address spells it fits anywhere. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. Outside the answer a whole sentence of them also fits word for word when it names no price, time, offer, promise or exception and the next sentence adds no condition. For a generic action like Learn more or Send request set citations.cta to null. A link can carry the whole action the source offers, such as Buy the course: cite it. Editorial words: a an the and or in on at for by with of to into from around across through as your you our we my its it this that these those is are do does how what which where when why who see view explore discover browse read learn find meet look inside take closer details information ask about inquire"
+            "description": "Cite complete consecutive sentences exactly as recorded for each field. You can select, reorder and paraphrase in the copy. Each number, price and time must be supported by that field’s citation, including in search copy. For a standard button such as Learn more or Send request set citations.cta to null. A link can quote the source’s own action in full. Review conditionNotes against the full quotation."
           },
           "rationale": {
             "type": "string",
@@ -2279,7 +2279,7 @@
                 "type": "null"
               }
             ],
-            "description": "What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. copy.heading stays the question the page answers. The browser tab and search results show it too when copy.title only repeats copy.heading. Any other copy.title stays. Leave out to keep what the previous revision has. null shows copy.heading again."
+            "description": "What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. Use copy.heading for a sourced heading. The browser tab and search results show it too when copy.title only repeats copy.heading. Any other copy.title stays. Leave out to keep what the previous revision has. null shows copy.heading again."
           },
           "photos": {
             "anyOf": [

@@ -45,7 +45,9 @@ For a sourced revision, find the search with `trowel.search.observations` under 
 Read the company’s public site. Save one complete quotation and its actual read time with
 `trowel.change.observe_site`. In `trowel.change.propose`, use the search ID for `observationId`, the site
 read ID for `support.siteReadId`, the exact fact and per-field `support.citations`. Without a search,
-use the site read ID for both and describe the question as a hypothesis. Keep all terms and conditions.
+use the site read ID for both and describe the question as a hypothesis. Write the copy in your own
+words. Support each number, price and time with the field’s citation or, without `support`, the
+quotation in `brief.fact`. Review `conditionNotes` against the full source.
 Both writes need `trowel:change:write`. Open `trowel.page.preview` with `trowel:page:read`. Review each
 claim against its source. Stop at the private preview for a draft. Under separate standing authority,
 prepare, publish and verify the exact revision, run a consented experiment and check the results.

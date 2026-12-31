@@ -1,6 +1,8 @@
 import { address, area, e, hidden, input } from './fields.ts'
 import { withRevision } from './links.ts'
 import { visitorPreview } from './pages/render.ts'
+import { framing } from './pages/index.ts'
+import { conditionNotes } from './pages/conditions.ts'
 import { citedFields } from './pages/support.ts'
 import { question } from './search-view.ts'
 import { askLimits, suggested, type RequestForm } from './leads/asks.ts'
@@ -30,18 +32,26 @@ export function readFormFields(data:Record<string,string>):RequestForm {
 
 // The page answers the question either way. This is only what visitors read first.
 const headingField=(value:string|undefined,question='')=>
-  `<div class="stack"><label>Heading in your own words · or empty for the question<input name="ownHeading" maxlength="${headingLimit}" value="${e(value)}" placeholder="${e(question)}" aria-describedby="heading-rule"></label>
-    <small id="heading-rule">Visitors read it at the top and in the browser tab, unless the page has a title of its own. Greet, name or invite. A number, price, time, offer or promise stays in the answer, beside its source.</small></div>`
+  `<div class="stack"><label>Heading in your own words · or empty for the page heading<input name="ownHeading" maxlength="${headingLimit}" value="${e(value)}" placeholder="${e(question)}" aria-describedby="heading-rule"></label>
+    <small id="heading-rule">Visitors read it at the top and in the browser tab, unless the page has a title of its own. Greet, name or invite. Use the sourced copy for a number, price, time, offer or promise.</small></div>`
 const rationaleUse='A note for you and your team. It stays with this version.'
 const lookLink=(owner:boolean)=>owner?'<a href="/app/look">Colour, logo and photos</a>':''
 
-// Editing a cited revision must not silently project it back into the
-// quotation composer. Reuse its evidence, destination and measurement setup.
+// Keep the question composer for pages it can reproduce. A short answer
+// or an independent search description would be lost in that editor.
+export function hasAuthoredCopy({support,copy,brief,observation}:Revision) {
+  const assertion=brief.fact.assertion
+  const question=observation.query.replace(/\?+$/,'').trimEnd()+'?'
+  return !!support || brief.cta!==(brief.href==='lead'?'Send request':'Learn more') ||
+    brief.offer!==assertion || copy.answer!==assertion || copy.description!==assertion ||
+    copy.title!==copy.heading || !Object.values(framing).some(prefix=>copy.heading===prefix+question)
+}
+
 export function editAuthored(page:Revision,owner=true) {
   const {brief,copy}=page
   const inputs=citedFields(page).map(({name,label,value,limit,quote})=>
     `<div><label>${label}<textarea required name="${name}" maxlength="${limit}">${e(value)}</textarea></label>
-    <details><summary>Citation</summary>${e(quote??'Standard action label')}</details></div>`).join('')
+    ${page.support?`<details><summary>Citation</summary>${e(quote??'Standard action label')}</details>`:''}</div>`).join('')
   return `<header><h1>Edit a copy</h1><a href="/app?revision=${e(page.id)}">Back to revision</a></header>
     <form class="editor" action="/app/draft" method="post">
       ${hidden('previous',page.id)}
@@ -54,8 +64,9 @@ export function editAuthored(page:Revision,owner=true) {
         <p>/p/${e(page.slug)} · ${copy.indexed?'Indexable':'Noindex'} · ${e(address(brief.href))}</p>
         <blockquote>${e(brief.fact.assertion)}</blockquote>
         <p>${e(brief.fact.source)} · ${e(brief.fact.capturedAt)}</p>
-        <p>Use phrases from each field’s citation. Keep terms together at the end of the answer.
-        Ask your agent for a new proposal to change citations or campaign settings.</p>
+        ${conditionNotes(page).map(note=>`<p>${e(note)}</p>`).join('')}
+        <p>Write in your own words. Check every number, price and time against ${page.support?'the citation for that field':'the quotation'}.
+        Ask your agent for a new proposal to change evidence or campaign settings.</p>
         <p>Saving keeps the public page unchanged.</p>${lookLink(owner)}
       </aside>
     </form>`

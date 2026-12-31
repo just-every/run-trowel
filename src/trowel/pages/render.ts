@@ -4,6 +4,7 @@ import { answerLimits, suggested, type RequestForm } from '../leads/asks.ts'
 import branding from '../../branding.json' with { type: 'json' }
 import type { Revision } from '../model.ts'
 import { labelled, type Labels } from '../outcomes/labels.ts'
+import { shownOffer } from './conditions.ts'
 import { linkQuestions } from './questions.ts'
 import type { Look } from '../look/store.ts'
 import { hasLook, logoMark, lookStyles, photoRow } from '../look/render.ts'
@@ -282,7 +283,7 @@ export function renderPage(revision: Revision, origin: string): string {
   const canonical = new URL('/p/' + encodeURIComponent(revision.slug), origin)
   const id = escape(encodeURIComponent(revision.id))
   const action = visitorAction(id,brief.cta,brief.href==='lead',revision.requestReceiver,revision.form)
-  const offer = revision.support ? `<p class="offer"><strong>${escape(brief.offer)}</strong></p>\n      ` : ''
+  const offer = shownOffer(revision) ? `<p class="offer"><strong>${escape(brief.offer)}</strong></p>\n      ` : ''
   const look = hasLook(revision.look) ? revision.look : null
 
   return `<!doctype html>

@@ -14,7 +14,6 @@ import { relayLimits } from '../leads/stops/relay.ts'
 import { askLimits } from '../leads/asks.ts'
 import { askedStates } from '../leads/reply/asked.ts'
 import { fromRelay, own } from '../leads/stops/store.ts'
-import { editorial } from '../pages/support.ts'
 import { subjects } from '../observations/ranked.ts'
 import { reportRowLimit } from '../observations/store.ts'
 import { headingLimit } from '../look/heading.ts'
@@ -73,22 +72,22 @@ const brief = closed({
   href: { ...text(2048), description: '"lead" for the built-in inquiry form on the page, or one HTTPS destination.' },
 } satisfies Record<keyof Brief, JsonSchema>)
 const copy = closed({
-  title: { ...text(250), description: 'Browser tab and search result only. The observation query or the site read question, with a question mark, or authored words with support.' },
-  heading: { ...text(300), description: 'First on the page. The observation query or the site read question, with a question mark, or authored words with support.' },
-  answer: { ...text(2000), description: 'On the page under brief.offer. The page shows heading, offer and answer, so do not repeat the answer in the offer.' },
-  description: { ...text(2000), description: 'Search results only. Never shown on the page.' },
+  title: { ...text(250), description: 'Browser tab and search result only. Use your own wording. Keep figures grounded in the source.' },
+  heading: { ...text(300), description: 'First on the page. Use your own wording. Keep figures grounded in the source.' },
+  answer: { ...text(2000), description: 'Lead with the answer in your own words. Keep brief.fact exactly as recorded.' },
+  description: { ...text(2000), description: 'Search results only. You can include a price or time supported by the quotation.' },
   indexed: { type: 'boolean', description: 'true lets search engines index the page. false adds noindex.' },
 } satisfies Record<keyof Copy, JsonSchema>)
 const support = {
   ...closed({
     siteReadId: token,
-    topic: { type:'string', maxLength:80, description:'Optional informational subject of one to four words that stand together in both the query and one cited sentence. Use this to introduce a qualified quotation without asserting its terms separately.' },
+    topic: { type:'string', maxLength:80, description:'Optional subject shared by the query and quotation. It does not constrain the wording.' },
     citations: closed({
       heading: text(2000), offer: text(2000), answer: text(2000), title: text(2000), description: text(2000),
       cta: { anyOf: [text(2000), { type: 'null' }] },
     }),
   }, ['topic']),
-  description: 'For authored copy, cite complete consecutive sentences of the site read for each field. The heading and title may ask the observation query or the site read question, with a question mark. Elsewhere use exact content phrases in your own order. The company name as its web address spells it fits anywhere. End the answer with the entire passage from the first qualified sentence (including numbers, prices, trials, conditions or negation) unchanged. Use these terms only as a whole. Outside the answer a whole sentence of them also fits word for word when it names no price, time, offer, promise or exception and the next sentence adds no condition. For a generic action like Learn more or Send request set citations.cta to null. A link can carry the whole action the source offers, such as Buy the course: cite it. Editorial words: ' + editorial,
+  description: 'Cite complete consecutive sentences exactly as recorded for each field. You can select, reorder and paraphrase in the copy. Each number, price and time must be supported by that field’s citation, including in search copy. For a standard button such as Learn more or Send request set citations.cta to null. A link can quote the source’s own action in full. Review conditionNotes against the full quotation.',
 }
 
 const paging = { after: text(200), limit: { type:'integer', minimum:1, maximum:100 } }
@@ -320,7 +319,7 @@ export const schemas = {
       next: { ...text(askLimits.next), description: 'One sentence about what happens next, such as how soon somebody answers. Visitors read it above the button and again on the thank-you page. A promise in the company’s name, so take it from the owner.' },
     }, ['question', 'telephone', 'next']), description: 'What a request form asks beside the email address, in the company’s words. Only with href lead. Leave out to keep what the previous revision has. {} removes all of it.' },
     omitGoalReference: { type: 'boolean', description: 'Set true to suppress automatic goal references. Link edits inherit suppression unless explicitly reset to false.' },
-    ownHeading: { anyOf: [text(headingLimit), { type: 'null' }], description: 'What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. copy.heading stays the question the page answers. The browser tab and search results show it too when copy.title only repeats copy.heading. Any other copy.title stays. Leave out to keep what the previous revision has. null shows copy.heading again.' },
+    ownHeading: { anyOf: [text(headingLimit), { type: 'null' }], description: 'What visitors read as the heading, in words the owner chose. It has no citation, so it cannot state a number, price, time, offer or promise. Use copy.heading for a sourced heading. The browser tab and search results show it too when copy.title only repeats copy.heading. Any other copy.title stays. Leave out to keep what the previous revision has. null shows copy.heading again.' },
     photos: { anyOf: [{ type: 'array', maxItems: photosOnPage, items: picture }, { type: 'null' }], description: 'Photo ids from page.look for this page only. [] shows none. null takes the photos of every new page. Leave out to keep what the previous revision has.' },
   }, ['support', 'requestReceiver', 'form', 'omitGoalReference', 'ownHeading', 'photos']),
   'page.look': closed({}),

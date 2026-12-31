@@ -73,8 +73,10 @@ An editor can use the [agent workflow](src/trowel/agent/README.md) to record a d
 For agent-written copy, use the [two-page MCP example](src/trowel/agent/README.md#write-and-compare-two-answers-to-one-search).
 The agent pairs a search observation with a dated site quotation and writes the heading, offer, answer,
 title, description and button. Open **Evidence** and expand **Copy and citations** entries to compare
-the wording with the source. Check meaning, pricing, qualifications and destination. The software
-checks cited wording and preserves recognized terms. **Verified live** checks the served artifact only.
+the wording with the source. The agent can lead with the answer and put a price in the search
+description. Trowel checks figures against the quotation or the field’s citation and privately
+flags conditions the page may have left out. Check meaning, pricing, qualifications and destination.
+**Verified live** checks the served artifact only.
 
 For a quotation page in the signed-in composer, follow these steps.
 

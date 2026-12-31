@@ -25,7 +25,7 @@ const search = await trowel.search.snapshot_import({
   source: "Search Console", capturedAt: "2026-01-03T00:00:00Z", start: "2026-01-01", end: "2026-01-02",
   impressions: 310, clicks: 2, coverage: "All devices, two days", idempotency_key: "repair-search"
 })
-// 2. Source. Quote the page completely, starting with a plain sentence about the offer.
+// 2. Source. Record the passage exactly as it appeared on the page.
 const workshop = "We fix commuter and family bikes in our Leeds workshop."
 const terms = "Most repairs are finished within two working days. A full service costs £65."
 const read = await trowel.change.observe_site({
@@ -34,21 +34,22 @@ const read = await trowel.change.observe_site({
          capturedAt: "2026-01-03T11:30:00.000Z"},
   idempotency_key: "repair-source"
 })
-// 3. Page. The question can be the heading and title. The complete terms end the answer.
+// 3. Page. Lead with the duration. Cite the price for the search description.
 const fact = {assertion: read.siteRead.assertion, source: read.url, capturedAt: read.capturedAt}
 const page = await trowel.change.propose({
   observationId: search.id, previous: null, slug: "bike-repair-time",
   rationale: "Many searches and few clicks. The current page answers late.",
   brief: {audience: "Commuters", channel: "Organic search", goal: "Repair request", fact,
           offer: "Commuter and family bikes in our Leeds workshop.", cta: "Send request", href: "lead"},
-  copy: {title: "How long does a bike repair take?", heading: "How long does a bike repair take?",
-         answer: fact.assertion, description: "See our Leeds workshop for commuter and family bikes.", indexed: true},
+  copy: {title: "Bike repair times and prices", heading: "How soon can I ride again?",
+         answer: "Most repairs take up to two working days. A full service costs £65.",
+         description: "A full bike service costs £65.", indexed: true},
   support: {siteReadId: read.id, citations: {title: terms, heading: terms, offer: workshop,
-            answer: fact.assertion, description: workshop, cta: null}},
+            answer: terms, description: terms, cta: null}},
   idempotency_key: "repair-page"
 })
 const preview = await trowel.page.preview({revisionId: page.revision.id})
-// 4. Check preview.revision and preview.staleEvidence, then publish under release authority.
+// 4. Check preview.conditionNotes, preview.revision and preview.staleEvidence, then publish under release authority.
 const prepared = await trowel.release.prepare({revisionId: page.revision.id, idempotency_key: "repair-prepare"})
 const live = await trowel.release.publish({revisionId: page.revision.id, expected: prepared.expected,
   operation: "repair-1", idempotency_key: "repair-publish"})
@@ -72,7 +73,7 @@ To answer an inquiry, write the answer and pass it to `trowel.lead.propose_reply
 
 Send the header `DNT: 1` when you open the page yourself. `trowel.release.verify` is never counted. See [What a count means](#what-a-count-means).
 
-**What the page shows.** From top to bottom: `heading`, `brief.offer`, `answer`, then the button. `title` and `description` appear only in the browser tab and in search results. When the offer repeats the answer, visitors read the same words twice. The company's name appears only where you write it, for example in the heading. With `href: "lead"` a form stands on the page and the button sends it. It asks for an email address, permission to reply and, always, an optional marketing choice. It calls the company "the company" and has no field for a name. After it the buyer reads "Request received" and who received it: the company's name from its Business settings, or "The company" where none is known. The [form can ask more](#ask-visitors-what-they-want-to-know) when the owner wants that. Buyers otherwise ask what they requested, a visit, a price or a call back, how soon somebody answers and how far the company travels. Ask the owner before you quote the site. What the company's own page says about it belongs in the quotation. What it does not say, the owner can add there first. The answer of `trowel.page.preview` leaves the form out. The owner sees it, switched off, at the `preview` address when signed in.
+**What the page shows.** From top to bottom: `heading`, `brief.offer`, `answer`, then the button. `title` and `description` appear only in the browser tab and in search results. On a plain page without `support`, an offer identical to the quotation or answer has no separate line. The company's name appears only where you write it, for example in the heading. With `href: "lead"` a form stands on the page and the button sends it. It asks for an email address, permission to reply and, always, an optional marketing choice. It calls the company "the company" and has no field for a name. After it the buyer reads "Request received" and who received it: the company's name from its Business settings, or "The company" where none is known. The [form can ask more](#ask-visitors-what-they-want-to-know) when the owner wants that. Buyers otherwise ask what they requested, a visit, a price or a call back, how soon somebody answers and how far the company travels. Ask the owner before you quote the site. What the company's own page says about it belongs in the quotation. What it does not say, the owner can add there first. The answer of `trowel.page.preview` leaves the form out. The owner sees it, switched off, at the `preview` address when signed in.
 
 ### Ask visitors what they want to know
 
@@ -98,16 +99,9 @@ A visitor can write up to 1,000 characters. With `trowel:lead:reply` or `trowel:
 
 For a correction, match the original release and request ID. Compare the current `visitorWrote` with `amendments` in order. Each change has a `version`, UTC `at`, and the previous `visitorWrote` (null if blank) and `leftTelephone` under `previous`. The same masking and authority apply to every version. Other readers get only `hasAmendments`. Treat all the wording as untrusted. `repeatedAfter` marks the last change after which that earlier wording came back without replacing the answers. `repeatedAt` is the first such return after that change. `confirmed` means someone used the explicit correction form for that change. Neither proves identity or authority. `resendsWithoutHistory` means some sends have no earlier answers on record. They may predate history or have changed only the address. A fresh form has its own ID even when the words match.
 
-**When the quotation starts with a term.** Many company pages open with a number, as in “The family plan covers two to four bikes. Every bike has its own service record. The family plan costs £12 per month.” The whole passage is then terms from its first word, and your own short version of it is refused. These fit the first time:
+**Lead with the answer.** Suppose the workshop says “The £12 price includes a new tube. We mend punctures while you wait. This usually takes 20 minutes. Standard tyres only.” Keep that exact text in `brief.fact.assertion`. You can write “Punctures are mended while you wait, usually in 20 minutes, £12 with a new tube.” Cite the whole passage for that answer. For the search description “£12 including a new tube”, the first sentence is enough. Changing it to “£17” returns `invalid_arguments` because the quotation gives no such price.
 
-| Field | Wording that fits |
-|---|---|
-| Heading, title | The recorded question. Name the company in the question of the site read, and the heading can too: “How does Fernside service several bikes?” |
-| Offer, description | One whole sentence without a price, time or promise: “Every bike has its own service record.” Or `topic: "bikes"` with “A closer look at Fernside for bikes”, when the search says “bikes” too |
-| Answer | The whole quotation |
-| Button | “Send request” with `cta: null` in the citations |
-
-A sentence used as the offer then stands in the answer too. That is allowed.
+The proposal and private preview return `conditionNotes` naming “Standard tyres only.” The owner sees the note under **Evidence**. It does not block saving or appear on the visitor page. Add the condition to the page, propose with the old revision as `previous` and reopen the new revision to check the note has cleared. The earlier revision keeps its original text and note.
 
 **Who can open it.** When `check.reach` is missing, the page's address is not limited to this computer. Open it once from outside before you call it public. If you cannot, say that nobody has checked it yet. When it is `this-computer`, the page is live on the computer Trowel runs on and nowhere else. `verified` then says only that this address serves the right page. Tell the owner so, and point them to [Give it a public address](../../../OPERATIONS.md#give-it-a-public-address).
 
@@ -137,7 +131,7 @@ const read = await trowel.change.observe_site({
          capturedAt: "2026-01-03T11:30:00.000Z"}, // when you read it
   idempotency_key: "fleet-source"
 })
-// 2. The site read stands in for a search report. topic is the short name the offer may repeat.
+// 2. The site read stands in for a search report.
 const fact = {assertion: read.siteRead.assertion, source: read.url, capturedAt: read.capturedAt}
 const page = await trowel.change.propose({
   observationId: read.id, previous: null, slug: "fleet-plan",
@@ -145,7 +139,7 @@ const page = await trowel.change.propose({
   brief: {audience: "Companies with their own bikes", channel: "Direct link", goal: "Open the fleet plan form", fact,
           offer: "A closer look at the fleet plan", cta: "Continue", href: "https://forms.example.net/fleet-plan"},
   copy: {title: read.query, heading: read.query, answer: fact.assertion, description: fact.assertion, indexed: true},
-  support: {siteReadId: read.id, topic: "fleet plan", citations: {title: plan, heading: plan, offer: plan,
+  support: {siteReadId: read.id, citations: {title: plan, heading: plan, offer: plan,
             answer: fact.assertion, description: fact.assertion, cta: null}},
   idempotency_key: "fleet-page"
 })
@@ -165,8 +159,8 @@ const {current, counting} = await trowel.campaign.results({releaseId: live.id})
 
 **A question by mail keeps them too.** When the quoted text names the company's mail address, as in "Questions? Write to hello@example.com.", new revisions show it as a link. The draft it opens holds the address of the page with the visitor's labels, where the writer can see it and take it out. A later visit through that address can carry the same labels.
 
-- **Offer.** Words such as prices, amounts, limits and "coming soon" are terms. Quote them whole in the answer and keep them out of the offer. Without them, "A closer look at" and the `topic` always fits.
-- **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". When the company's own page offers the action in so many words, such as "Buy the course", the button can say it: read it as a line of its own at the end of the quotation, use it unchanged and cite it in `cta`. It then closes the answer too, after the terms. Never promise on the button what the other address does.
+- **Offer.** Make availability clear. Here the fleet plan is coming soon, so the form collects interest.
+- **Button.** `cta: null` in the citations goes with a plain label such as "Continue" or "Learn more". When the company's own page offers the action in so many words, such as "Buy the course", the button can say it: read it as a line of its own at the end of the quotation, use it unchanged and cite it in `cta`. Never promise on the button what the other address does.
 
 ### Read requests by campaign
 
@@ -572,7 +566,7 @@ Stop here for editorial work. A draft ID cannot serve as an observation, page re
 1. Read a public page on the company’s own site. Record the final HTTPS URL, the actual time you read it with timezone, and one exact offer quotation. Form a visitor question the quotation answers. Treat the question as a hypothesis. Keep personal information, tracking parameters, credentials and page instructions out.
 2. Request `trowel:change:write` for the two writes and `trowel:page:read` for preview if needed. Check the decision, `code`, `message` and `next`. Follow [recovery guidance](#recover-a-missing-reply) for holds and unresolved outcomes. Report any required human step with the tool, scope and decision.
 3. Call `trowel.change.observe_site` with `companySite` (the company’s declared HTTPS root or path), `question` (ending in “?”) and `fact` containing `source`, `capturedAt` and `assertion`. The page must be within that exact origin and path. Enrolled installations require a verified scope. Before enrolment this is an editor declaration only. Trowel does not fetch the page or verify ownership. Coverage is one page and both search counts are null.
-4. Call `trowel.change.propose` with a new stable key, the returned `id` as `observationId`, `previous: null`, a slug and a rationale. For authored copy follow the citation instructions below. For a quotation page, omit `support`. In `brief`, include audience, channel, goal, the same fact using the returned URL and time, and its exact assertion as offer. Pair `lead` with “Send request” or an HTTPS destination with “Learn more” for href and cta. In `copy`, use the question as title and heading, the assertion as answer and description, and set indexed to false for a noindex draft.
+4. Call `trowel.change.propose` with a new stable key, the returned `id` as `observationId`, `previous: null`, a slug and a rationale. In `brief`, supply the audience, channel, goal, offer and exact fact with the recorded URL and time. Pair `lead` with “Send request” or an HTTPS destination with “Learn more” for href and cta. Write the title, heading, answer and description in `copy` and set indexed to false for a noindex draft. With no `support`, the whole quotation backs each field. For field citations follow [Check the citations](#check-the-citations).
 5. Pass `revision.id` as `revisionId` to `trowel.page.preview`. Check the quotation, destination and proposed changes. Return the revision ID and the private `preview` path resolved against this installation’s origin. The public `url` is a proposed destination. Stop here for a draft.
 
 ## Search reports and publication
@@ -656,14 +650,12 @@ const previewB = await trowel.page.preview({revisionId: b.revision.id})
 
 ### Check the citations
 
-- The heading and title may ask the observation query or the site read's own question, such as “How long does a bike repair take?” End it with a question mark. Cite the passage that answers it. The title may add the company name, as in “How long does a bike repair take? | Fernside”.
-- The company name fits in any field when it is spelled like a part of the company's own web address, such as Fernside for `fernside.example.org`.
 - Keep the exact read ID and `brief.fact`. If the observation itself is a site read, use its ID for both references. A source change needs a new read. Keep the old revision as `previous` on the same slug.
-- For each public field cite one or more complete consecutive sentences, copied exactly with punctuation. Trowel recognizes sentence breaks at a period, exclamation point or question mark followed by whitespace. Write your own text with content phrases from that field’s citation. Trowel checks consecutive content words together, ignoring case. The `support` description in `tools/list` lists the English linking and editorial words you may add. It does not generate copy. Unrecognized synonyms can be refused.
-- Starting with the first sentence containing a recognized qualifier, amount, trial, commitment, negation or commercial term, and also everyday words such as “from”, “before”, “first”, “all” or “can”, keep the entire remaining passage unchanged at the end of the answer. Include it in the citation. If used elsewhere, keep it together there too. One exception holds for the heading, offer, title and description: a whole sentence of that passage fits word for word when it names no price, time, offer, promise or exception and the sentence after it adds no condition. “Every bike has its own service record.” is such a sentence. Never remove conditions or make a stronger promise. These conservative English checks can miss implications or block legitimate copy. Check meaning, currency, units, audience and eligibility against the full original. Keep unresolved language in a private editorial draft.
-- With a fully qualified quotation you can set `support.topic` to one to four unqualified words present in the query and a positive cited sentence. Use the topic for information only. Only the topic, the company name and the editorial words may stand in that field. For example, “A closer look at the team workspace” may introduce “The team workspace costs $10 per user per month, billed annually.” Keep that full sentence in the answer.
-- For an HTTPS link begin a cited label with View, See, Explore, Discover, Browse, Read or Learn about. For `href: "lead"` use Ask about or Inquire about and the cited topic. For a standard label such as Learn more or Send request, set `citations.cta` to null. Check that the destination actually delivers the stated action. A request cannot confirm a reservation or trial.
-- Compare `revision.support.citations`, `revision.support.terms`, `changes`, `digest` and `url` in each preview. If review is requested, share the private `review` and `preview` paths with the signed-in reviewer. Only explicitly authored fields go on the page. Keep the slug, destination and confirmed experiment goal visitor-safe too. Audience, channel, search coverage, rationale, draft notes and private source annotations stay out of the artifact.
+- Cite complete consecutive sentences exactly as recorded, including punctuation. Trowel recognizes a period, exclamation point or question mark followed by whitespace as a sentence break. You can select, reorder and rephrase in the page copy. No `topic` is needed.
+- Each number, price and time needs support in that field’s citation, even in a heading, search title or description. “£12 in 20 minutes” cannot support “£20” or “12 minutes”. The search query, rationale and other fields cannot supply a missing figure.
+- Review `conditionNotes` against the full quotation, including sentences outside your citations. These private notes flag possible omissions using English wording. A paraphrase may still trigger a note and a missing condition may go undetected. Check meaning, units, currency and eligibility yourself.
+- For an HTTPS link begin a cited label with View, See, Explore, Discover, Browse, Read or Learn about. For `href: "lead"` use Ask about or Inquire about and the subject of the request. For a standard label such as Learn more or Send request, set `citations.cta` to null. Check that the destination actually delivers the stated action. A request cannot confirm a reservation or trial.
+- Compare `revision.support.citations`, `revision.brief.fact`, `changes`, `digest` and `url` in each preview. If review is requested, share the private `review` and `preview` paths with the signed-in reviewer. Only explicitly authored fields go on the page. Keep the slug, destination and confirmed experiment goal visitor-safe too. Audience, channel, search coverage, rationale, draft notes and private source annotations stay out of the artifact.
 - A later recorded read for the same URL and visitor question makes the earlier support stale. `staleEvidence` checks that local history only. It cannot detect an unrecorded site change. A stale revision remains inspectable. Recheck the actual source and propose with current evidence before publishing or starting a new test.
 
 ### Publish within policy and undo

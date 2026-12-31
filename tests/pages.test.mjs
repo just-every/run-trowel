@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { makeRevision, renderPage, diff } from '../src/trowel/pages/index.ts'
+import { conditionNotes } from '../src/trowel/pages/conditions.ts'
 import { Invalid } from '../src/trowel/model.ts'
 import { readArchive } from '../src/trowel/move/archive.ts'
 
@@ -207,17 +208,24 @@ test('authored copy keeps a cited offer, complete qualifications and a native re
   assert.ok(renderPage(asked,origin).includes('<h1>'+question+'</h1>'))
 })
 
-test('authored fields cannot borrow an unsupported claim, drop a condition or change provenance', () => {
+test('authored fields allow rewrites and flag omitted conditions but cannot borrow a figure or change provenance', () => {
+  const rewrite = edit => {
+    const draft = authored()
+    edit(draft)
+    return makeRevision(draft, observation, null, actor, now, read)
+  }
+  assert.equal(rewrite(d => { d.brief.offer = observation.query + '?' }).brief.offer, observation.query + '?')
+  assert.equal(rewrite(d => { d.brief.offer = 'Sessions for members' }).brief.offer, 'Sessions for members')
+  assert.equal(rewrite(d => { d.support.citations.heading = terms }).support.citations.heading, terms)
+  assert.match(conditionNotes(rewrite(d => { d.copy.answer = d.copy.answer.replace('may book up to','get') })).join(' '), /may book up to/)
+  assert.match(conditionNotes(rewrite(d => { d.copy.answer = d.copy.answer.replace('not ','') })).join(' '), /Clay is not included/)
+
   for (const edit of [
     d => { d.copy.heading = 'Unlimited studio time' },
     d => { d.copy.title = 'Free wheel throwing' },
     d => { d.copy.heading = 'Can my team try the workspace for free?' },
-    d => { d.brief.offer = observation.query + '?' },
     d => { d.copy.description = '2 sessions at $30' },
-    d => { d.copy.answer = d.copy.answer.replace('may book up to','get') },
-    d => { d.copy.answer = d.copy.answer.replace('not ','') },
     d => { d.copy.answer = d.copy.answer.replace('per person','per month') },
-    d => { d.brief.offer = 'Sessions for members' },
     d => { d.brief.cta = 'Book wheel throwing' },
     d => { d.brief.cta = 'Explore the studio' },
     d => { d.brief.href = 'https://studio.example.org/' },
@@ -226,18 +234,14 @@ test('authored fields cannot borrow an unsupported claim, drop a condition or ch
     d => { d.brief.fact.assertion += ' Free shipping.' },
     d => { d.support.citations.title = 'wheel throwing' },
     d => { d.support.citations.answer = features },
-    d => { d.support.citations.heading = terms },
     d => { delete d.support.citations.offer },
     d => { d.copy.heading = '<em>studio</em>' },
   ]) {
-    const draft = authored()
-    edit(draft)
-    assert.throws(() => makeRevision(draft, observation, null, actor, now, read), Invalid, String(edit))
+    assert.throws(() => rewrite(edit), Invalid, String(edit))
   }
 })
 
 test('a whole harmless sentence, the recorded question and the company name fit a quotation full of terms', () => {
-  // A plan page: "two" makes the first sentence a term, so nothing before it is free to use.
   const plan = 'Multi-site is for businesses with two to six locations. Every location keeps its own rota. ' +
     'Multi-site costs £59 per month. Every plan has phone support. Except Solo. You can cancel at the end of any month.'
   const site = {...read, id:'plan', query:'Which rota software suits several locations?', url:'https://www.rotahut.example.org/pricing',
@@ -256,21 +260,21 @@ test('a whole harmless sentence, the recorded question and the company name fit 
   assert.equal(page.support.terms, plan)
   assert.ok(renderPage(page,origin).includes('<strong>Every location keeps its own rota.</strong>'))
   create(d => { d.brief.offer = 'Multi-site is for businesses with two to six locations. Every location keeps its own rota.' })
-  const refused = (value, message, name = 'offer') => assert.throws(() => create(d => { (name === 'offer' ? d.brief : d.copy)[name] = value }),
-    error => error instanceof Invalid && message.test(error.message))
-  // The refusal hands over the one sentence that fits, and the next call takes it.
-  refused('Every location keeps its rota', /start with the sentence that says “two”.*word for word, cited in that field: “Multi-site is for businesses with two to six locations\.” or “Every location keeps its own rota\.”$/)
+  const accepts = (value, name = 'offer') => {
+    const page = create(d => { (name === 'offer' ? d.brief : d.copy)[name] = value })
+    assert.equal((name === 'offer' ? page.brief : page.copy)[name], value)
+  }
+  accepts('Every location keeps its rota')
   create(d => { d.support.topic = 'locations'; d.brief.offer = 'A closer look at Rotahut for locations' })
-  refused('Multi-site costs £59 per month.', /“£” needs its complete source passage/)
-  // The next sentence takes it back.
-  refused('Every plan has phone support.', /belongs to the terms/)
-  refused('Every plan has phone support.', /belongs to the terms/, 'description')
-  refused('Staff rota software for multiple locations', /“staff rota software for multiple locations\?”/, 'heading')
-  refused('Rotahut is unlimited', /“unlimited” is not a phrase/, 'heading')
+  accepts('Multi-site costs £59 per month.')
+  accepts('Every plan has phone support.')
+  accepts('Every plan has phone support.', 'description')
+  accepts('Staff rota software for multiple locations', 'heading')
+  assert.throws(() => create(d => { d.copy.heading = 'Rotahut is unlimited' }), /“unlimited” is missing/)
   assert.throws(() => create(d => { d.support.topic = 'staff rota' }), /Topic “staff rota” does not fit.*Words in both: “rota”, “locations”/)
 })
 
-test('a field may name only the company when the cited passage names it', () => {
+test('a field may introduce the company or use a short invitation', () => {
   const fact = 'Fernside repairs bikes in Leeds.'
   const make = value => {
     const draft = authored()
@@ -281,10 +285,10 @@ test('a field may name only the company when the cited passage names it', () => 
     return makeRevision(draft,{...observation},null,actor,now,{...read,siteRead:{...read.siteRead,assertion:fact,companySite:'https://fernside.example.org/'}})
   }
   make('A closer look at Fernside')
-  assert.throws(() => make('A closer look'), /name something from the cited passage/)
+  assert.equal(make('A closer look').copy.heading, 'A closer look')
 })
 
-test('“but” starts no terms, and a sentence it follows does not stand alone', () => {
+test('a sentence can stand alone while the author selects the rest of the copy', () => {
   const small = 'Our studio is small but friendly.', plan = 'Every plan has phone support. Solo is different, however. Plans cost £9.'
   const make = (fact, value) => {
     const draft = authored()
@@ -296,15 +300,14 @@ test('“but” starts no terms, and a sentence it follows does not stand alone'
     return makeRevision(draft,{...observation},null,actor,now,{...read,siteRead:{...read.siteRead,assertion:fact}})
   }
   assert.equal(make(small,'Our friendly studio').support.terms, null)
-  assert.throws(() => make(plan,'Every plan has phone support.'), /belongs to the terms/)
-  // An invitation to beginners names no price or promise and takes nothing back, so it stands alone and so does the sentence before it.
+  assert.equal(make(plan,'Every plan has phone support.').brief.offer, 'Every plan has phone support.')
   const open = 'Our studio runs pottery evenings. No pottery experience is needed. A course costs £90.'
   for (const sentence of ['Our studio runs pottery evenings.','No pottery experience is needed.']) assert.equal(make(open,sentence).brief.offer, sentence)
-  assert.throws(() => make('Our studio runs pottery evenings. No experience is needed. Except for glazing. A course costs £90.','No experience is needed.'), Invalid)
-  assert.throws(() => make('Our studio runs pottery evenings. No deposit is needed. A course costs £90.','No deposit is needed.'), Invalid)
+  assert.equal(make('Our studio runs pottery evenings. No experience is needed. Except for glazing. A course costs £90.','No experience is needed.').brief.offer, 'No experience is needed.')
+  assert.equal(make('Our studio runs pottery evenings. No deposit is needed. A course costs £90.','No deposit is needed.').brief.offer, 'No deposit is needed.')
 })
 
-test('a link carries the whole action of its source, and the terms stay in the answer', () => {
+test('a link carries the whole action of its source even when the answer omits a condition', () => {
   const action = 'Buy the course', full = assertion + ' ' + action
   const site = {...read,siteRead:{...read.siteRead,assertion:full}}
   const draft = authored()
@@ -326,10 +329,10 @@ test('a link carries the whole action of its source, and the terms stay in the a
   draft.brief.cta = action
   draft.support.citations.cta = action
   draft.copy.answer = draft.copy.answer.replace(terms,'')
-  assert.throws(create, /complete terms/)
+  assert.match(conditionNotes(create()).join(' '), /subject to availability/)
 })
 
-test('a qualified single sentence permits a shared topic only as information', () => {
+test('a shared topic does not constrain wording or bar a cited price', () => {
   const quote = 'The team workspace costs $10 per user per month, billed annually.'
   const site = {...read,query:'What is the team workspace?',siteRead:{...read.siteRead,assertion:quote}}
   const draft = authored()
@@ -342,10 +345,10 @@ test('a qualified single sentence permits a shared topic only as information', (
   const create = () => makeRevision(draft,site,null,actor,now)
   assert.equal(create().support.terms,quote)
   draft.copy.heading = 'Team workspace for $10'
-  assert.throws(create, Invalid)
+  assert.equal(create().copy.heading, 'Team workspace for $10')
   draft.copy.heading = 'A closer look at the team workspace'
   draft.support.topic = 'team'
-  assert.throws(create, Invalid)
+  assert.equal(create().support.topic, 'team')
   draft.support.topic = 'per user'
   assert.throws(create, Invalid)
 })

@@ -3,6 +3,7 @@ import { date,rows } from './shell.ts'
 import { report } from './search-view.ts'
 import { diff,pictureName,shownHeading,shownTitle } from './pages/index.ts'
 import { colourNotes } from './look/colour.ts'
+import { conditionNotes, shownOffer } from './pages/conditions.ts'
 import { citedFields } from './pages/support.ts'
 import { history,primary,receipt,testResults,totals } from './release-view.ts'
 import type { Workspace } from './workspace.ts'
@@ -34,10 +35,9 @@ function citationsByField(p:Revision,d:Detail) {
    <p>${quote?'Cited passage · “'+e(quote)+'”':'Standard action label'}</p></details>`).join('')
  return `<h3>Copy and citations</h3>
  ${d.staleEvidence?'<p class="pill amber">Stale site read · Check the latest source before publishing.</p>':''}
- <p>Editor-supplied quotation. Checks cover wording and recognized terms. Review the meaning and accuracy of each claim.</p>
+ <p>Compare each claim with the sentences cited for it. Check the meaning, figures and conditions.</p>
  ${support.topic?`<p>Topic shared with the query · ${e(support.topic)}</p>`:''}
  ${comparisons}
- ${support.terms?`<details><summary>Terms kept together</summary><p>${e(support.terms)}</p></details>`:''}
  <details><summary>Source record</summary>${rows({'Site read':e(support.siteReadId),'Declared site':e(support.companySite),
   'Proposed question':e(support.question),'Captured':e(p.brief.fact.capturedAt),'Revision by':e(p.actor)})}</details>`
 }
@@ -49,6 +49,7 @@ function evidence(p:Revision,d:Detail){
  ${citations(d,o.url)}`:'<p>The report names no page for this search.</p>'}</section>
  <section><h3>Offer evidence</h3><blockquote>“${e(f.assertion)}”</blockquote>
  <p>${link(f.source)} · Captured ${date(f.capturedAt)}</p>
+ ${conditionNotes(p).map(note=>`<p><strong>Review copy</strong> · ${e(note)}</p>`).join('')}
  ${citationsByField(p,d)}
  <details><summary>Reason for the change</summary>${e(p.rationale)}</details></section>`
 }
@@ -104,7 +105,7 @@ export function drawer(w:Workspace,d:Detail,owner:boolean,origin:string,close:st
  ${selected(w,d)}<div class="actions">${primary(w,d,owner)}<a href="${route(p,'changes')}${trail}">Open record</a>${edit(p)}<a href="#history">Release history</a></div>
  ${evidence(p,d)}
  <section><div class="spread"><h3>Page revision</h3>${previewLink(p)}</div>
- <div class="mini"><b>${e(shownHeading(p))}</b>${p.support?'<strong>'+e(p.brief.offer)+'</strong>':''}<p>${e(p.copy.answer)}</p><span>${e(p.brief.cta)}</span></div>
+ <div class="mini"><b>${e(shownHeading(p))}</b>${shownOffer(p)?'<strong>'+e(p.brief.offer)+'</strong>':''}<p>${e(p.copy.answer)}</p><span>${e(p.brief.cta)}</span></div>
  ${receipt(w,d,owner)}
  ${testResults(w,d,owner)}
  ${totals(w)}

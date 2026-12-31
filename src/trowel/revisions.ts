@@ -3,6 +3,7 @@ import { field, Invalid, type Context, type Input, type Revision } from './model
 import { draftSource } from './observations/store.ts'
 import { object } from './observations/validate.ts'
 import { makeRevision, renderPage, diff } from './pages/index.ts'
+import { conditionNotes } from './pages/conditions.ts'
 import { colourNotes } from './look/colour.ts'
 import { companyLook, pageLook, picturesGuard, requirePictures } from './look/store.ts'
 
@@ -66,11 +67,17 @@ export async function propose(ctx: Context, input: Input) {
     await requirePictures(ctx, next)
     throw new Invalid('Site read is stale. Check the latest quotation and update the citations.', 409)
   }
-  return { revision: next, digest: hash, changes: diff(previous, next), ...lookNotes(next) }
+  return { revision: next, digest: hash, changes: diff(previous, next), ...reviewNotes(next) }
 }
 
-/** What the company's colour does on this page and what was changed so that people can read it. */
-const lookNotes = ({ look }: Revision) => look?.colour ? { colourNotes: colourNotes(look.colour) } : {}
+// Derive review notes for this revision on both write and read. They
+// belong neither to the evidence nor to the saved visitor artifact.
+function reviewNotes(page: Revision) {
+  return {
+    conditionNotes: conditionNotes(page),
+    ...(page.look?.colour && { colourNotes: colourNotes(page.look.colour) }),
+  }
+}
 
 export async function prepare(ctx: Context, input: Input) {
   const { body, digest } = await revision(ctx, field(input, 'revisionId'))
@@ -78,8 +85,9 @@ export async function prepare(ctx: Context, input: Input) {
   const current = await ctx.db.prepare('SELECT current_id FROM tw_routes WHERE slug=?')
     .bind(body.slug).first<string>('current_id')
   const handoff = !body.omitGoalReference && ctx.goalDestination && body.brief.href !== 'lead' && new URL(body.brief.href).href === ctx.goalDestination
-  return { revision: body, digest, goalHandoff: handoff ? 'trowel_ref' : null, changes: diff(previous, body), expected: current, ...lookNotes(body),
-    ...(body.support && { staleEvidence: await staleEvidence(ctx, body), claimCheck: 'Source wording and terms only. Review meaning and accuracy.' }),
+  return { revision: body, digest, goalHandoff: handoff ? 'trowel_ref' : null, changes: diff(previous, body), expected: current, ...reviewNotes(body),
+    ...(body.support && { staleEvidence: await staleEvidence(ctx, body) }),
+    claimCheck: 'Check meaning and accuracy against the quotation. Figure checks and condition notes can miss implications.',
     url: ctx.origin + '/p/' + body.slug, preview: '/app/preview/' + body.id,
     review: '/app?revision=' + encodeURIComponent(body.id) + '&tab=evidence' }
 }
