@@ -35,12 +35,18 @@ test('the built Worker accepts individual copy edits to a quotation page and kee
 })
 
 async function publish(t, {call, request, origin, cookie}, args, expected) {
-  const {revision, digest} = await call('change.propose', args)
+  const {revision, digest, claimReview} = await call('change.propose', args)
   const revisionId = revision.id
   const preview = await call('page.preview', {revisionId})
   assert.equal(preview.staleEvidence, false)
   assert.deepEqual(preview.revision.brief.fact, args.brief.fact)
   assert.deepEqual(preview.revision.support.citations, args.support.citations)
+  assert.deepEqual(preview.claimReview, claimReview)
+  for (const name of ['answer','title','description']) {
+    const field = claimReview.find(item => item.name === name)
+    assert.equal(field.value, args.copy[name])
+    assert.equal(field.quote, args.support.citations[name])
+  }
   assert.equal(preview.revision.observation.id, args.observationId)
   const review = await request(origin+preview.review, {headers:{cookie}})
   assert.equal(review.status, 200)
@@ -64,7 +70,7 @@ async function publish(t, {call, request, origin, cookie}, args, expected) {
     `<strong>${args.brief.offer}</strong>`, `class="answer">${answer}</p>`, `href="${href}">${args.brief.cta}`]) {
     assert.ok(html.includes(fragment), fragment)
   }
-  assert.doesNotMatch(html, /Private|project planning workspace|How do teams plan projects|brings project boards|studio\.example/i)
+  assert.doesNotMatch(html, /Private|project planning workspace|How do teams plan projects|brings project boards|studio\.example|Copy and citations|Check the service/i)
   t.diagnostic(heading + ' · ' + proof.outcome + ' · ' + proof.status)
   return {...release, html}
 }
@@ -72,13 +78,24 @@ async function publish(t, {call, request, origin, cookie}, args, expected) {
 async function checkEditor({call, request, origin, cookie}, b, draft) {
   const edit = await request(origin+'/app?edit='+b.revision, {headers:{cookie}})
   assert.ok((await edit.text()).includes(draft.copy.heading))
+  const answer = draft.copy.answer.replace('up to ', '')
   const saved = await request(origin+'/app/draft', {method:'POST',headers:{origin,cookie},body:new URLSearchParams({
-    previous:b.revision,...draft.copy,heading:'Explore the calendar',offer:draft.brief.offer,cta:draft.brief.cta,rationale:'Private edit',
+    previous:b.revision,...draft.copy,answer,heading:'Explore the calendar',offer:draft.brief.offer,cta:draft.brief.cta,rationale:'Private edit',
   })})
   assert.equal(saved.status,303)
   const edited = await call('page.preview',{revisionId:new URL(saved.headers.get('Location'),origin).searchParams.get('revision')})
   assert.deepEqual(edited.revision.support.citations,draft.support.citations)
   assert.equal(edited.revision.copy.heading,'Explore the calendar')
+  assert.deepEqual(edited.revision.brief.fact,draft.brief.fact)
+  const field = edited.claimReview.find(item=>item.name==='answer')
+  assert.equal(field.value,answer)
+  assert.match(field.figures[0].passages[0], /up to 14 days/)
+  assert.match(edited.conditionNotes.join(' '), /up to 14 days/)
+  const evidence = await (await request(origin+edited.review,{headers:{cookie}})).text()
+  assert.match(evidence, /Source condition that may be missing.*up to 14 days/)
+  assert.match(evidence, /Source · “New teams may request a trial for up to 14 days/)
+  const visitor = await (await request(origin+edited.preview,{headers:{cookie}})).text()
+  assert.doesNotMatch(visitor, /up to 14 days|Source condition|Copy and citations/)
 }
 
 async function compare({call, request, origin}, a, b, draft) {

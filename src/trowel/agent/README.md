@@ -49,7 +49,8 @@ const page = await trowel.change.propose({
   idempotency_key: "repair-page"
 })
 const preview = await trowel.page.preview({revisionId: page.revision.id})
-// 4. Check preview.conditionNotes, preview.revision and preview.staleEvidence, then publish under release authority.
+// 4. Compare preview.claimReview with preview.revision.brief.fact before reviewing tone.
+//    Check preview.conditionNotes and preview.staleEvidence, then publish under release authority.
 const prepared = await trowel.release.prepare({revisionId: page.revision.id, idempotency_key: "repair-prepare"})
 const live = await trowel.release.publish({revisionId: page.revision.id, expected: prepared.expected,
   operation: "repair-1", idempotency_key: "repair-publish"})
@@ -652,7 +653,8 @@ const previewB = await trowel.page.preview({revisionId: b.revision.id})
 
 - Keep the exact read ID and `brief.fact`. If the observation itself is a site read, use its ID for both references. A source change needs a new read. Keep the old revision as `previous` on the same slug.
 - Cite complete consecutive sentences exactly as recorded, including punctuation. Trowel recognizes a period, exclamation point or question mark followed by whitespace as a sentence break. You can select, reorder and rephrase in the page copy. No `topic` is needed.
-- Each number, price and time needs support in that field’s citation, even in a heading, search title or description. “£12 in 20 minutes” cannot support “£20” or “12 minutes”. The search query, rationale and other fields cannot supply a missing figure.
+- Each number, price and time needs support for the same service in that field’s citation, even in a heading, search title or description. “£12 in 20 minutes” cannot support “£20” or “12 minutes”. The search query, rationale and other fields cannot supply a missing figure. A broad quotation can still give different services different times. If a refusal names two passages, correct the assignment and keep the original read.
+- Before reviewing tone, read `claimReview` on the proposal and reopen it with `trowel.page.preview` after each edit. Compare each field’s final `value` with its `quote` or, on a plain page, `revision.brief.fact.assertion`. Each item in `figures` pairs the words in `claim` with the source `passages` containing that figure. When `checkService` is true, check the alternatives in the full quotation. A `conflict` names a competing passage on a saved version. Match the service, price, units and terms yourself, including where a paraphrase, pronoun or combined sentence obscures the connection. Check claims without figures too.
 - Review `conditionNotes` against the full quotation, including sentences outside your citations. These private notes flag possible omissions using English wording. A paraphrase may still trigger a note and a missing condition may go undetected. Check meaning, units, currency and eligibility yourself.
 - For an HTTPS link begin a cited label with View, See, Explore, Discover, Browse, Read or Learn about. For `href: "lead"` use Ask about or Inquire about and the subject of the request. For a standard label such as Learn more or Send request, set `citations.cta` to null. Check that the destination actually delivers the stated action. A request cannot confirm a reservation or trial.
 - Compare `revision.support.citations`, `revision.brief.fact`, `changes`, `digest` and `url` in each preview. If review is requested, share the private `review` and `preview` paths with the signed-in reviewer. Only explicitly authored fields go on the page. Keep the slug, destination and confirmed experiment goal visitor-safe too. Audience, channel, search coverage, rationale, draft notes and private source annotations stay out of the artifact.

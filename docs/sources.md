@@ -14,6 +14,8 @@ When you edit a company page, keep the original quotation and address. A differe
 
 Ask your agent to record the complete, dated quotation from the company site. The agent can lead with the answer, rewrite the offer or put the price in the search description. Trowel checks numbers, prices and times against the quotation. When the agent cites sentences for each field, those sentences must support the figures in that field.
 
-Open **Evidence** to see the unchanged passage. For a cited page, expand each field under **Copy and citations**. A private note flags conditions that may be missing, such as “Standard tyres only.” You can still save the page. Check the meaning against the full source, since a reworded condition can trigger a note and some omissions can pass unnoticed. Visitors see only the page copy. A quotation alone establishes neither site ownership nor search demand.
+Before reviewing tone, open **Evidence** to see the unchanged passage. Under **Copy and citations** compare the final answer, title and description with the source passages for each figure. Check which service each price or time describes. If the copy assigns one service’s time to another, Trowel can point to both passages when you save. Correct the claim and keep the original evidence.
+
+**Check the service** means the wording needs a closer look. A private note also flags conditions that may be missing, such as “Standard tyres only.” These notes allow saving. Recheck after each edit. A paraphrase can trigger a note and some omissions can pass unnoticed. Visitors see only the page copy. A quotation alone establishes neither site ownership nor search demand.
 
 A later capture for the same URL and visitor question makes the earlier citation stale. Keep the old record for comparison. Ask for a new proposal with the updated read before publishing.

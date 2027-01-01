@@ -87,7 +87,7 @@ const support = {
       cta: { anyOf: [text(2000), { type: 'null' }] },
     }),
   }, ['topic']),
-  description: 'Cite complete consecutive sentences exactly as recorded for each field. You can select, reorder and paraphrase in the copy. Each number, price and time must be supported by that field’s citation, including in search copy. For a standard button such as Learn more or Send request set citations.cta to null. A link can quote the source’s own action in full. Review conditionNotes against the full quotation.',
+  description: 'Cite complete consecutive sentences exactly as recorded for each field. You can select, reorder and paraphrase in the copy. Each number, price and time must apply to the same service in that field’s citation, including in search copy. For a standard button such as Learn more or Send request set citations.cta to null. A link can quote the source’s own action in full. Review conditionNotes against the full quotation.',
 }
 
 const paging = { after: text(200), limit: { type:'integer', minimum:1, maximum:100 } }

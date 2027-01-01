@@ -1,10 +1,9 @@
 import { address,e } from './fields.ts'
 import { date,rows } from './shell.ts'
 import { report } from './search-view.ts'
-import { diff,pictureName,shownHeading,shownTitle } from './pages/index.ts'
+import { claimReview,diff,pictureName,shownHeading,shownTitle } from './pages/index.ts'
 import { colourNotes } from './look/colour.ts'
 import { conditionNotes, shownOffer } from './pages/conditions.ts'
-import { citedFields } from './pages/support.ts'
 import { history,primary,receipt,testResults,totals } from './release-view.ts'
 import type { Workspace } from './workspace.ts'
 import type { Detail } from './answers.ts'
@@ -29,17 +28,23 @@ function citations(d:Detail,url:string){
 }
 function citationsByField(p:Revision,d:Detail) {
  const support=p.support
- if(!support)return ''
- const comparisons=citedFields(p).map(({label,value,quote})=>
-  `<details><summary>${label} · ${e(value)}</summary>
-   <p>${quote?'Cited passage · “'+e(quote)+'”':'Standard action label'}</p></details>`).join('')
+ const comparisons=claimReview(p).map(({name,label,value,quote,figures})=>{
+  const source=quote?'Cited passage · “'+e(quote)+'”':quote===null?
+   (name==='cta'?'Standard action label':'Company heading without a citation'):'Full quotation above'
+  const matches=figures.map(({figure,claim,passages,checkService,conflict})=>
+   `<li><b>${e(figure)}</b>${claim===value?'':' in “'+e(claim)+'”'}
+    <br>${passages.length?'Source · '+passages.map(text=>'“'+e(text)+'”').join(' · '):'Figure missing from the evidence'}
+    ${checkService?`<br><strong>Check the service</strong> · ${conflict?'“'+e(conflict)+'”':'The quotation gives more than one figure.'}`:''}</li>`).join('')
+  return `<details${matches?' open':''}><summary>${label} · ${e(value)}</summary>
+   ${matches?`<ul>${matches}</ul>`:''}<p>${source}</p></details>`
+ }).join('')
  return `<h3>Copy and citations</h3>
  ${d.staleEvidence?'<p class="pill amber">Stale site read · Check the latest source before publishing.</p>':''}
- <p>Compare each claim with the sentences cited for it. Check the meaning, figures and conditions.</p>
- ${support.topic?`<p>Topic shared with the query · ${e(support.topic)}</p>`:''}
+ <p>Before reviewing tone, check each claim in the answer, search title and description. Does the source give that price or time for the same service under the same conditions?</p>
+ ${support?.topic?`<p>Topic shared with the query · ${e(support.topic)}</p>`:''}
  ${comparisons}
- <details><summary>Source record</summary>${rows({'Site read':e(support.siteReadId),'Declared site':e(support.companySite),
-  'Proposed question':e(support.question),'Captured':e(p.brief.fact.capturedAt),'Revision by':e(p.actor)})}</details>`
+ ${support?`<details><summary>Source record</summary>${rows({'Site read':e(support.siteReadId),'Declared site':e(support.companySite),
+  'Proposed question':e(support.question),'Captured':e(p.brief.fact.capturedAt),'Revision by':e(p.actor)})}</details>`:''}`
 }
 function evidence(p:Revision,d:Detail){
  const o=p.observation,f=p.brief.fact

@@ -11,7 +11,7 @@ function numeral(text: string) {
 }
 
 const currency = /(?:US|CA|AU|NZ|HK|SG)\$|\p{Sc}|GBP|USD|EUR|AUD|CAD|NZD|INR|JPY|CHF/u
-const duration = /(?:(?:working|business|calendar)\s+)?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?)/
+const duration = /(?:(?:working|business|calendar)[\s-]+)?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?)/
 const units = /a\.?m|p\.?m|percent|per cent|pence|p|pounds?|dollars?|euros?|cents?/
 const times = /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun|week)days?|weekends?|noon|midnight|tomorrow|overnight|same[ -]day|next[ -]day|forever)\b/
 const other = /\b(?:unlimited|complimentary|no charge|no cost|free of charge)\b|(?<![-\w])free\b/
@@ -32,19 +32,64 @@ function comparable(value: string) {
     .replace(/(?<=\w)-(?=[a-z])/g, '').replace(/\s+/g, '')
 }
 
-function quantities(value: string) {
-  return Array.from(value.matchAll(figure), match => ({
-    text: match[0], quantity: comparable(match.groups!.quantity!), rate: comparable(match.groups!.rate ?? ''),
-  }))
+const time = new RegExp(duration.source + '$|' + times.source + '|[ap]\\.?m$', 'i')
+const price = new RegExp(currency.source + '|' + other.source + '|(?:pence|p|pounds?|dollars?|euros?|cents?)$', 'iu')
+const kind = (value: string) => price.test(value) ? 'price' : time.test(value) ? 'time' : 'number'
+
+// Keep a service and its figure together in either order. Only split a list
+// at a join between figures, so “For local delivery, allow three days” stays whole.
+const separator = /[,;|–—\n]|\s+(?:and|or|but|while|with|&|\/)\s+/i
+const commonWord = /^(?:a|an|the|and|or|on|of|for|to|at|in|by|with|from|is|are|it|we|our|you|your|takes?|costs?)$/
+
+function passages(sentence: string) {
+  const parts: string[] = []
+  let start = 0, end = 0
+  for (const match of sentence.matchAll(figure)) {
+    const split = end && separator.exec(sentence.slice(end, match.index))
+    if (split) {
+      parts.push(sentence.slice(start, end + split.index).trim())
+      start = end + split.index + split[0].length
+    }
+    end = match.index + match[0].length
+  }
+  if (end) parts.push(sentence.slice(start).trim())
+  return parts
 }
 
-// A price can stand on its own. If the copy specifies a billing period,
-// that period must belong to this price in this field's evidence too.
-export function unsupportedFigure(value: string, quote: string) {
-  const supported = new Set<string>()
-  for (const {quantity, rate} of quantities(quote)) {
-    supported.add(quantity)
-    supported.add(quantity + rate)
+function quantities(value: string) {
+  return value.split(/(?<=[.!?;])\s+/).flatMap(passages).flatMap(passage => {
+    const tokens = passage.replace(figure, ' ').toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? []
+    const words = new Set(tokens.filter(word => !commonWord.test(word)))
+    return Array.from(passage.matchAll(figure), match => {
+      const { quantity, rate } = match.groups!
+      return { text: match[0], passage, words, kind: kind(quantity), quantity: comparable(quantity), rate: comparable(rate ?? '') }
+    })
+  })
+}
+
+export function compareFigures(assertion: string) {
+  const source = quantities(assertion)
+  return (value: string, citation?: string | null) => {
+    const cited = citation && citation !== assertion ? quantities(citation) : source
+    return quantities(value).map(claim => {
+      // A price may stand alone. Any stated billing period must match too.
+      const fits = (item: typeof claim) => item.quantity === claim.quantity && (!claim.rate || item.rate === claim.rate)
+      const matches = cited.filter(fits)
+      // The full source can expose a mix-up even when the citation only
+      // mentions one service. It cannot supply a figure missing from it.
+      const words = [...claim.words]
+      const shared = words.filter(word => matches.some(item => item.words.has(word)))
+      const distinct = words.filter(word => !shared.includes(word))
+      // Refuse only when a competing price, time or count shares all the
+      // same words plus a distinguishing word. Mixed or absent clues are
+      // for review, including a paraphrase that names neither service.
+      const others = source.filter(item => !fits(item) && item.kind === claim.kind)
+      const competing = others.filter(item => shared.every(word => item.words.has(word)))
+      const mentions = (item: typeof claim) => distinct.some(word => item.words.has(word))
+      const rival = matches.length && competing.find(mentions)
+      const unclear = matches.length && (competing.length || others.some(mentions) || (!shared.length && source.some(mentions)))
+      return { claim: claim.passage, figure: claim.text, passages: [...new Set(matches.map(item => item.passage))],
+        ...(unclear && { checkService: true }), ...(rival && { conflict: rival.passage }) }
+    })
   }
-  return quantities(value).find(({quantity, rate}) => !supported.has(quantity + rate))?.text
 }

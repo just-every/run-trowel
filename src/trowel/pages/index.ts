@@ -3,7 +3,8 @@ import type { Brief, Copy, CopySupport, Input, Observation, Revision } from '../
 import { askLimits, askNames, type RequestForm } from '../leads/asks.ts'
 import { checkOwnHeading, headingLimit } from '../look/heading.ts'
 import type { Look, Picture } from '../look/store.ts'
-import { checkFigures, normalized, ownAction, readSupport } from './support.ts'
+import { checkFigures, compareFields, normalized, ownAction, readSupport } from './support.ts'
+import { shownOffer } from './conditions.ts'
 
 export { renderPage } from './render.ts'
 
@@ -134,6 +135,15 @@ function readOwnHeading(value: unknown, heading: string, previous: Revision | nu
 export const shownHeading = ({ ownHeading, copy }: Pick<Revision, 'ownHeading' | 'copy'>) => ownHeading ?? copy.heading
 /** The title as the browser tab and search results show it. */
 export const shownTitle = ({ tabTitle, copy }: Pick<Revision, 'tabTitle' | 'copy'>) => tabTitle ?? copy.title
+
+/** Compare the saved words visitors can read. A replacement heading or tab
+ * title does not inherit the hidden field's citation. */
+export function claimReview(page: Revision) {
+  return compareFields(page).filter(field => field.name !== 'offer' || shownOffer(page)).map(field => {
+    const replacement = field.name === 'heading' ? page.ownHeading : field.name === 'title' ? page.tabTitle : undefined
+    return replacement ? { ...field, value: replacement, quote: null, figures: [] } : field
+  })
+}
 
 export function makeRevision(
   input: Input, observation: Observation, previous: Revision | null, actor: string, now: string,

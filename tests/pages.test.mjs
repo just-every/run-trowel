@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeRevision, renderPage, diff } from '../src/trowel/pages/index.ts'
+import { claimReview, makeRevision, renderPage, diff } from '../src/trowel/pages/index.ts'
 import { conditionNotes } from '../src/trowel/pages/conditions.ts'
 import { Invalid } from '../src/trowel/model.ts'
 import { readArchive } from '../src/trowel/move/archive.ts'
@@ -238,6 +238,31 @@ test('authored fields allow rewrites and flag omitted conditions but cannot borr
     d => { d.copy.heading = '<em>studio</em>' },
   ]) {
     assert.throws(() => rewrite(edit), Invalid, String(edit))
+  }
+
+  // Two services in a single sentence. A price belongs to the same
+  // service even when it leads the phrase or appears in search copy.
+  const prices = 'Steaming costs £8 and blocking costs £15.'
+  const site = {...read, siteRead:{...read.siteRead, assertion:prices}}
+  for (const cited of [false, true]) {
+    const draft = input({assertion:prices, cta:'Learn more'})
+    draft.brief.fact.source = site.url
+    draft.brief.offer = 'Felt care'
+    if (cited) draft.support = {siteReadId:site.id, citations:{
+      heading:prices, title:prices, offer:prices, answer:prices, description:prices, cta:null}}
+    const make = changes => makeRevision({...draft, copy:{...draft.copy, ...changes}}, site, null, actor, now)
+    const answer = '£15 for blocking, £8 for steaming.', description = 'Steaming for eight pounds.'
+    const page = make({answer,description})
+    assert.ok(renderPage(page,origin).includes('class="answer">'+answer+'</p>'))
+    assert.ok(renderPage(page,origin).includes('name="description" content="'+description+'"'))
+    assert.deepEqual(claimReview(page).find(field=>field.name==='answer').figures.map(item=>item.passages),
+      [['blocking costs £15.'],['Steaming costs £8']])
+    const ambiguous = make({answer:'Both steaming and blocking for £8.'})
+    assert.equal(claimReview(ambiguous).find(field=>field.name==='answer').figures[0].checkService,true)
+    assert.throws(()=>make({answer:'£15 for steaming and £8 for blocking.'}), /answer.*£15.*Steaming costs £8/)
+    assert.throws(()=>make({description:'Blocking for £8.'}), /description.*blocking costs £15/)
+    assert.throws(()=>make({title:'£15 steaming'}), /title.*£15/)
+    assert.throws(()=>make({description:'£12 for steaming.'}), /“£12” is missing/)
   }
 })
 

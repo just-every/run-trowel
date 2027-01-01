@@ -46,10 +46,11 @@ Read the company’s public site. Save one complete quotation and its actual rea
 `trowel.change.observe_site`. In `trowel.change.propose`, use the search ID for `observationId`, the site
 read ID for `support.siteReadId`, the exact fact and per-field `support.citations`. Without a search,
 use the site read ID for both and describe the question as a hypothesis. Write the copy in your own
-words. Support each number, price and time with the field’s citation or, without `support`, the
-quotation in `brief.fact`. Review `conditionNotes` against the full source.
-Both writes need `trowel:change:write`. Open `trowel.page.preview` with `trowel:page:read`. Review each
-claim against its source. Stop at the private preview for a draft. Under separate standing authority,
+words. Cite the number, price or time for that service in each field. Without `support`, use the
+quotation in `brief.fact`. Both writes need `trowel:change:write`.
+Open `trowel.page.preview` with `trowel:page:read`. Before reviewing tone, compare the answer, title
+and description in `claimReview` with `revision.brief.fact`. Check each service and its conditions,
+including `checkService` flags and `conditionNotes`. Stop at the private preview for a draft. Under separate standing authority,
 prepare, publish and verify the exact revision, run a consented experiment and check the results.
 A refusal covers only this call. For a lost reply keep the key, operation and arguments.
 Never repeat the action or change policy to collect. Check the original release with

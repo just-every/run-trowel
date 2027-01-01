@@ -65,7 +65,8 @@ export function editAuthored(page:Revision,owner=true) {
         <blockquote>${e(brief.fact.assertion)}</blockquote>
         <p>${e(brief.fact.source)} · ${e(brief.fact.capturedAt)}</p>
         ${conditionNotes(page).map(note=>`<p>${e(note)}</p>`).join('')}
-        <p>Write in your own words. Check every number, price and time against ${page.support?'the citation for that field':'the quotation'}.
+        <p>Write in your own words. Check each figure against ${page.support?'the citation for that field':'the quotation'}.
+        After saving, open Evidence to compare each service, price and time in the answer and search text before reviewing tone.
         Ask your agent for a new proposal to change evidence or campaign settings.</p>
         <p>Saving keeps the public page unchanged.</p>${lookLink(owner)}
       </aside>

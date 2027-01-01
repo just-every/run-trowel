@@ -1,6 +1,6 @@
 import { field, Invalid, type Brief, type CopySupport, type Input, type Observation, type Revision } from '../model.ts'
 import { instant, keys, object } from '../observations/validate.ts'
-import { unsupportedFigure } from './figures.ts'
+import { compareFigures } from './figures.ts'
 
 export const normalized = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
 
@@ -92,12 +92,21 @@ export function readSupport(input: Input, read: Observation | null, query: strin
     ...(topic && { topic }), terms, citations })
 }
 
+export function compareFields(page: PageCopy) {
+  const compare = compareFigures(page.brief.fact.assertion)
+  return citedFields(page).map(({ name, label, value, quote }) =>
+    ({ name, label, value, ...(quote !== undefined && { quote }), figures: compare(value, quote) }))
+}
+
 export function checkFigures(page: PageCopy) {
   const problems: string[] = []
-  for (const { name, value, quote } of citedFields(page)) {
-    const unsupported = unsupportedFigure(value, quote ?? page.brief.fact.assertion)
-    if (unsupported) problems.push('In ' + name + ', “' + unsupported + '” is missing from ' +
+  for (const { name, quote, figures } of compareFields(page)) {
+    const unsupported = figures.find(item => !item.passages.length)
+    if (unsupported) problems.push('In ' + name + ', “' + unsupported.figure + '” is missing from ' +
       (quote ? 'this field’s citation.' : 'the source quotation.'))
+    const mismatch = figures.find(item => item.conflict)
+    if (mismatch) problems.push('In ' + name + ', “' + mismatch.figure + '” appears to describe another service. ' +
+      'Compare “' + mismatch.claim + '” with “' + mismatch.conflict + '” and “' + mismatch.passages[0] + '”')
   }
   if (problems.length) throw new Invalid(problems.join(' '))
 }
