@@ -1,5 +1,17 @@
 # Trowel changelog
 
+## 0.1.53 — 2027-01-02
+
+Pickup takes one business day. Local delivery takes three. Trowel now refuses a draft that promises local delivery in one business day, whether that claim appears in the answer or the search description. You can put the answer first and reorder prices and times while keeping the original quotation intact.
+
+Open Evidence → Copy and citations. Before reviewing tone, compare each claim in the answer, search title and description with the service and conditions in the source. Check ambiguous paraphrases even when there is no warning. Notes about possibly missing conditions stay private. Review existing drafts and live pages separately. This update leaves them unchanged.
+
+The key list can still look empty just after a key becomes active. Reopen the list to see it and use Stop.
+
+Follow the v0.1.53 steps in OPERATIONS.md. From 0.1.52 there is no migration or authority change. Hold changes, drain work, inspect pending approvals and verify a backup. Switch the Worker and matching assets together. Check health, live revision and receipts. Refresh tools/list. Read claimReview and conditionNotes in trowel.page.preview after each edit. Compare each figure and qualification with revision.brief.fact.
+
+To return, use the verified signed 0.1.52 Worker and matching assets on the same origin, bindings and latest stores. Keep the migration ledger, erasure journal, approvals, stops and receipts. Repeat the checks. On 0.1.52 check every claim manually. Defer edits to newer drafts until back on 0.1.53. Never rewind data, restore a snapshot, republish or replay work.
+
 ## 0.1.52 — 2026-12-29
 
 Did someone start a trial after you changed the offer? Open Results, then Release history. Choose Release results beside the original publication. A late confirmation stays with that offer. Clicking the active Results tab keeps its counts in view even after you restore the same revision. When goal names differ, Trowel reports the difference as unknown. Compare the same customer action and check exposure before drawing conclusions.

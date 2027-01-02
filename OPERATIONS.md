@@ -316,9 +316,9 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 3. Mark where you are and merge the release. For a hosted installation also note the version ID that serves now, from `npx wrangler deployments list --name trowel-production`. Your own commits, such as the application name and colour, stay. Checking out the tag alone would drop them.
 
    ```sh
-   git branch before-0.1.52
+   git branch before-0.1.53
    git fetch origin --tags
-   git merge v0.1.52
+   git merge v0.1.53
    rer install
    ```
 
@@ -327,9 +327,19 @@ Do this in order. It holds from any version since 0.1.30 to any newer one, also 
 
 **Go back** on the same data. Never restore the backup for this, because it would lose everything since. First do what "to undo" says in each "Updating to" section you go back over. Below 0.1.35 nobody may answer a request that already waits until you are on the newer version again: a yes there closes it and nothing runs.
 
-* Local: `rer dev --stop`, `git switch before-0.1.52`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
-* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.52`, `rer install`, `rer deploy`. The Worker keeps its secrets.
+* Local: `rer dev --stop`, `git switch before-0.1.53`, `rer install`, `rer dev`. Newer tables stay and are ignored. `rer export` of the older version refuses such a store, so export from the newer one.
+* Hosted, when the update brought no migration: `rer deploy --put-back VERSION_ID`. If it answers that it cannot prove the settings, for example because you gave the Worker a new one with the update, nothing has changed. Deploy the older checkout instead: `git switch before-0.1.53`, `rer install`, `rer deploy`. The Worker keeps its secrets.
 * Hosted, when it did: `--put-back` and a deploy of the older checkout both refuse the longer migration history. Use `npx wrangler rollback VERSION_ID --name trowel-production`, which changes only the Worker. Afterwards go forward again with a deploy of the newer version.
+
+## Updating to v0.1.53
+
+From 0.1.52 follow [Update, and go back](#update-and-go-back). From earlier versions check each intervening update first. Keep rer 0.2.282 and the frozen lock. No migration, binding or permission changes.
+
+Hold edits and publications, let work finish and record the live release, revision IDs and outstanding requests privately. [Check both approval lists](#pause-and-waiting-approvals). A Look and work request can survive Pause. Pending Business requests are refused and deadlines keep running. [Verify a backup](#back-up-and-prove-the-copy). Switch the Worker and matching assets together at the same origin on the same stores and bindings.
+
+Check `/health`, the live publication, approvals and receipts. Refresh `tools/list`. Reopen each draft with `trowel.page.preview`. In **Evidence → Copy and citations**, match each figure in the answer and search text to its service and conditions before reviewing tone. Compare `claimReview` and `conditionNotes` with `revision.brief.fact` after each edit. Resolve ambiguous paraphrases even without a flag. Check live pages separately. Saving a draft leaves them unchanged.
+
+**To go back**, hold changes and drain work again. Verify the [signed 0.1.52 release](https://github.com/just-every/run-trowel/releases/tag/v0.1.52) and put its Worker and matching assets back together on the same origin, bindings and latest data. Keep `0056_request_amendments.sql`, the ledger, latest erasure journal, policies, approvals, stops and receipts. Repeat health, live publication, approval, receipt and tool discovery checks. On 0.1.52 check every claim manually against the quotation. Its editor can lose newer wording and its preview lacks the new checks. Leave newer revisions untouched until 0.1.53 is back. Never rewind stores, restore a snapshot, republish or replay requests, approvals or events.
 
 ## Updating to v0.1.52
 
